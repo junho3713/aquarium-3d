@@ -10,11 +10,12 @@
 - 휠이나 두 손가락으로 확대와 축소가 가능합니다. 키보드에서는 +와 -를 사용하고 0으로 배율을 되돌립니다.
 - L 키 또는 조명 메뉴에서 주간, 노을, 야간을 선택합니다. 왼쪽 위의 생물 이름을 눌러도 도감이 열립니다.
 - 관람 위치에서 **산호초 물고기**를 선택하면 작은 물고기가 암초 주변을 맴도는 모습을, **전갱이 떼**를 선택하면 무리가 회전하며 상어를 피하는 모습을 볼 수 있습니다.
+- **흰동가리**를 고르면 산호 옆에서 눈과 지느러미를 가까이 볼 수 있습니다. **청새치**와 **참치 (참다랑어)**는 한 마리를 따라가고 **범고래**는 세 마리의 움직임에 맞춰 시선을 돌립니다. 드래그, 이동 또는 Esc로 추적을 끝냅니다.
 - 관람 위치에서 백상아리를 고르면 세 마리 가운데 옆모습이 잘 보이는 개체가 지나가는 창으로 이동합니다. 다시 선택하면 그때의 위치와 방향을 반영합니다.
 - 관람 위치의 **사냥 관찰**에서 백상아리, 귀상어, 블랙팁 상어, 메갈로돈을 고르면 사냥을 잘 볼 수 있는 시간과 위치로 이동해 잠시 따라갑니다. 드래그, 이동 또는 Esc로 추적을 끝냅니다. 산책 중에도 상어가 물고기 떼를 추격하며, 먹잇감이 빠져나가기도 합니다.
 - 음표 버튼에서 **Sunlit Coral Reefs** 1번과 2번, **Sunlit Abyss**, **Blue Arc** 산호 정원과 먼바다 중 한 곡을 고르면 해당 곡이 반복됩니다. **자동 전환**에서는 산호 정원과 상어 터널에서 Sunlit Coral Reefs 1번을, 고대 바다·먼바다·고래 해역 또는 야간에는 Sunlit Abyss를 재생합니다.
 - **바다 소리만**을 선택하면 물소리와 기포, 혹등고래 근처의 울음소리를 들을 수 있습니다. 음악을 듣는 동안에는 음악 음량과 바다 소리 사용 여부를 따로 설정할 수 있습니다. 처음에는 소리가 꺼져 있으며 M 키나 스피커 버튼으로 전체 소리를 켜고 끕니다.
-- 드래그로 시선을 돌리고 WASD 또는 방향키로 걸어갑니다. 이동 중 Shift를 누르고 있으면 달립니다. 보행로 안에서 1.58m 눈높이로 걷습니다. 확대 시 최소 수직 시야각은 45도입니다.
+- 드래그로 시선을 돌리고 WASD 또는 방향키로 걸어갑니다. 이동 중 Shift를 누르고 있으면 달립니다. 보행로 안에서 1.58m 눈높이로 걷습니다. 확대 시 최소 수직 시야각은 기본 45도이며, 흰동가리를 추적할 때는 16도, 참다랑어는 36도입니다.
 - 모바일에서는 왼쪽 패드로 이동하고 나머지 화면을 드래그해 둘러봅니다.
 - 하단의 관람 위치 메뉴에서 특정 생물이나 수중 유적으로 이동할 수 있습니다.
 - G는 자동 산책, Space는 재생과 일시 정지, R은 처음 위치, F는 전체 화면입니다. 직접 움직이면 자동 산책이 끝납니다.
@@ -23,7 +24,8 @@
 
 터널과 생물에 같은 미터 단위를 사용합니다. 도감의 크기는 장면 속 개체가 몸을 편 상태의 길이이며 가오리는 양 날개 너비입니다. 작은 물고기는 외형이 비슷한 무리 단위로 소개합니다. 아래 수치는 종의 평균이나 최대치가 아닌 장면 속 설정입니다.
 
-- 범고래 7.6m, 혹등고래 13m와 16.6m, 흰긴수염고래 28.4m로 설정했습니다. [NOAA 범고래](https://www.fisheries.noaa.gov/species/killer-whale) · [혹등고래](https://www.fisheries.noaa.gov/national/outreach-and-education/fun-facts-about-wonderful-whales) · [흰긴수염고래](https://www.fisheries.noaa.gov/species/blue-whale)
+- [흰동가리](https://animaldiversity.org/accounts/Amphiprion_ocellaris/) 15마리(8~11cm), [청새치](https://www.fisheries.noaa.gov/s3/2021-07/Southwest-Region-Observer-Program-Training-Manual.pdf#page=89) 3마리(2.64~3.11m), [참다랑어](https://www.fisheries.noaa.gov/species/pacific-bluefin-tuna) 두 무리 총 10마리(1.35~1.94m)를 배치했습니다. 세 종은 AI로 만든 피부 무늬를 입체 모델에 맞춰 입히고 눈 주변의 굴곡을 얼굴 표면에 만들었습니다.
+- 범고래 세 마리(7.6m, 6.55m, 4.75m)가 한 무리로 헤엄칩니다. 혹등고래는 13m와 16.6m, 흰긴수염고래는 28.4m로 설정했습니다. [NOAA 범고래](https://www.fisheries.noaa.gov/species/killer-whale) · [혹등고래](https://www.fisheries.noaa.gov/national/outreach-and-education/fun-facts-about-wonderful-whales) · [흰긴수염고래](https://www.fisheries.noaa.gov/species/blue-whale)
 - 블랙팁은 검은지느러미초상어를 기준으로 1.42~1.7m를 적용했습니다. [플로리다 자연사박물관의 종 설명](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/blacktip-reef-shark/)
 - 가상 전시에서는 메갈로돈을 16m, 리비아탄을 20m로 설정했습니다. 체형, 피부색, 무늬와 움직임에는 상상이 들어갔습니다. [메갈로돈 체형 연구](https://www.palaeo-electronica.org/content/2024/5079-megalodon-body-form) · [리비아탄 멜빌레이 화석 연구](https://museohn.unmsm.edu.pe/docs/pub_pv/Lambert_et_al_2010_giant_sperm_whale_Peru_Livyatan.pdf)
 

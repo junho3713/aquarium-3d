@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
+import {galleryFish} from './gallery-fish.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -436,6 +437,7 @@ const livURL='./assets/liv.png'
 const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
+const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -1548,7 +1550,11 @@ function giantsPass(mid,gap,dist,height,rate,shift){
   return v(R-rad*cos(u)+z*sin(u),height+.78*sin(2*a+.6)+.44*sin(.097*t+shift*3.4),-rad*sin(u)-z*cos(u))
  }
 }
+// The pod shares a cruising speed, with the two smaller animals following
+// on wider arcs. A vertical split keeps them apart through the tight turns.
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
+swimmer(orca,6.55,giantsPass(39,13.5,10.2,5.58,.126,-.81),.035)
+swimmer(orca,4.75,giantsPass(39,13.9,10.8,2.26,.126,-1.12),-.058)
 swimmer(mega,16,giantsPass(63,10.75,10.4,3.43,.081,-.91),-.057,'mega')
 swimmer(liv,20,giantsPass(107.8,10.8,10.4,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
@@ -2129,6 +2135,42 @@ swimmer(whale,13,whalePass(true),.072)
 swimmer(mola,1.32,orbit(124.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
 swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
 
+const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
+// Small pairs remain within a few body lengths of their own patch of reef.
+for(const [i,home] of [first+.5*step,19.7,44.2,68.7,97.6,122.9,151.4].entries()){
+ for(let j=0;j<(i?2:3);j++){
+  const phase=i*2.49+j*1.78,sign=i%2?-1:1
+  swimmer(clown,[.11,.092,.08][j],time=>{
+   const a=time*(.68+.035*j)+phase+.18*sin(1.77*time+phase)
+   const arc=home+.145*sin(a)+[0,-.206,.224][j]
+   const x=sign*(3.035+.104*j+.077*cos(2*a+.42))
+   return loc(arc,x,1.71+[0,.106,-.081][j]+.056*sin(1.68*a)+.015*sin(3.5*time+phase))
+  },.018*cos(phase),!i&&!j?'clown':'')
+ }
+}
+// Marlin cruise alone. Tuna hold staggered positions on the same curved
+// track, with a slight delay in the wake of the school leader.
+for(let j=0;j<3;j++){
+ const shift=j*tau/3
+ swimmer(marlin,3.11-.235*j,time=>{
+  const a=.231*time+shift
+  return loc(18+C*j/3+2.14*time+1.03*sin(a),4.96+.54*cos(.74*a+shift),
+    3.33+.53*sin(a)+.154*cos(2.24*a+.51))
+ },.04*sin(shift),j?'':'marlin')
+}
+for(let group=0;group<2;group++){
+ const formation=[[0,0,0,1.94],[1.53,1.08,.59,1.65],[2.11,-.91,-.53,1.51],
+                  [3.47,1.51,-.29,1.72],[4.12,-.15,.49,1.42]]
+ for(const [j,[behind,lane,depth,len]] of formation.entries()){
+  swimmer(tuna,len-.07*group,time=>{
+   const a=(time-behind*.59)*.204+group*PI
+   const arc=26+C*group/2-1.86*time+behind-.72*sin(a)
+   const x=5.74+lane+.49*sin(a)+.146*sin(2.2*a+j)
+   return loc(arc,x,3.23+depth+.52*cos(a+.67)+.18*sin(1.9*a+j))
+  },.05*cos(j),!j&&!group?'tuna':'')
+ }
+}
+
 // Low-cost lofted fish for the dense schools. All are drawn in one
 // instanced batch, with individual tail phase, roll and pigmentation.
 function pelagicMesh(){
@@ -2257,16 +2299,17 @@ const pose=new T.Object3D(),one=v(),two=v(),sight=v()
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
 const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
- [orca,'orca'],[mega,'mega'],[liv,'liv']])
+ [orca,'orca'],[mega,'mega'],[liv,'liv'],[marlin,'marlin'],[tuna,'tuna']])
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const pod=bySize.filter(i=>i.model===orca)
 for(const info of bySize){
  const kind=kinds.get(info.model)
  const slender=info.model===school[2]||info.model===school[3]
  info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
 }
-const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv].flatMap(([geometry])=>
+const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
 function makeRoom(g,f,out){
@@ -2348,6 +2391,7 @@ anim.push(time=>{
  let n=0
  space.begin(time)
  for(const info of bySize)if(info.o.visible)space.place(info.body,info.o)
+ if(watch?.specimen)aimAtFish(watch.specimen)
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
  camera.getWorldDirection(sight)
  for(let g of schools){
@@ -2610,10 +2654,17 @@ function scatter(h,f,time,out){
 const eye=1.58
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
+function baseZoom(){
+ // Preserve the pod's full horizontal spread on portrait screens.
+ if(watch?.specimen?.model!==orca)return 1
+ return clamp(.54,1,camera.aspect*Math.tan(camera.fov*PI/360)/.68)
+}
 function resize(){
+ const atBase=zoomGoal===baseZoom()
  camera.aspect=innerWidth/innerHeight
  camera.fov=60+max(0,1.18-camera.aspect)*24
- zoom=clamp(1,zoomLimit(),zoom);zoomGoal=clamp(1,zoomLimit(),zoomGoal)
+ zoom=clamp(baseZoom(),zoomLimit(),zoom)
+ zoomGoal=atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  camera.zoom=zoom;camera.updateProjectionMatrix()
  renderer.setPixelRatio(level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight))))
  renderer.setSize(innerWidth,innerHeight,false)
@@ -2621,7 +2672,15 @@ function resize(){
 addEventListener('resize',resize)
 function draw(){
  advanceHunts(t)
- if(watch)trackHunt()
+ if(watch?.specimen){
+  // Keep the observer inside the tunnel, following the open-water pass
+  // along the walkway. The reef close-up stays at its original window.
+  const f=watch.specimen
+  if(f.model!==clown&&f.model!==orca){
+   const p=f.route(t)
+   s=R*Math.atan2(-p.z,R-p.x)+watch.lead
+  }
+ }else if(watch)trackHunt()
  confine()
  camera.position.copy(loc(s,offset,eye))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
@@ -2635,6 +2694,9 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 바다에서는 말미잘의 촉수 사이에 몸을 숨겨요.']],
+ [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
+ [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
  [whiteShark,['백상아리','빠른 순간 가속으로 물개나 물고기에 접근해요. 등과 배의 색이 달라 위아래에서 몸을 숨기기 좋습니다.']],
  [hammer,['귀상어','넓은 머리 양끝에 눈이 있어요. 머리 아래의 감각 기관으로 모래에 숨은 먹이의 미약한 전기 신호도 감지합니다.']],
  [blacktip,['블랙팁 상어','등지느러미 끝의 검은 무늬가 특징인 검은지느러미초상어입니다. 얕은 산호초 주변에서 작은 물고기를 사냥해요.']],
@@ -2840,8 +2902,12 @@ lightMode.onchange=()=>{
  updateSound()
  lightMode.blur();dirty=true;hints()
 }
-const zoomLimit=()=>Math.tan(camera.fov*PI/360)/Math.tan(45*PI/360)
-const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer)
+function zoomLimit(){
+ const model=watch?.specimen?.model
+ const minFov=model===clown?16:model===tuna?36:45
+ return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
+}
+const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer||i.model===clown)
 let nearby=null
 $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
 function updateArea(){
@@ -2860,13 +2926,14 @@ function updateArea(){
    const value=(cosine-.85)*Math.sqrt(info.length/distance)*(info===nearby?1.18:1)
    if(value>score){score=value;best=info}
  }
+ if(watch?.specimen)best=watch.specimen
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
   $('nearby').textContent=nearby?book.get(nearby.model)[0]:''
  }
 }
 function magnify(ratio){
- zoomGoal=clamp(1,zoomLimit(),zoomGoal*ratio)
+ zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
  dirty=true;hints()
 }
 let keys=new Set(),fingers=new Map()
@@ -2991,7 +3058,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'){watch=null;showInfo(null);showHelp(false)}
  if(e.code==='Equal'||e.code==='NumpadAdd')magnify(1.22)
  if(e.code==='Minus'||e.code==='NumpadSubtract')magnify(1/1.22)
- if(e.code==='Digit0')magnify(1/zoomGoal)
+ if(e.code==='Digit0')magnify(baseZoom()/zoomGoal)
  if(e.code==='KeyG')walk(!auto)
  if(e.code==='Space')setPaused(!paused)
  if(e.code==='KeyR')reset()
@@ -3033,6 +3100,7 @@ function frame(now){
  if(abs(vz)+abs(vx)+abs(glide)>.0005)travel(vz*dt+glide*k,vx*dt)
  glide*=1-k
  }
+ zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(abs(zoomGoal-zoom)>.00001){
   zoom=lerp(zoom,zoomGoal,reduced?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
@@ -3173,11 +3241,68 @@ function trackHunt(){
  yaw=tarYaw=yaw+end* Math.atan2(sin(angle),cos(angle))
  pitch=tarPitch=lerp(pitch,clamp(-1.43,1.34,Math.asin(dir.y)-.17),end)
 }
+const podEnd=v(),podAxis=v()
+function aimAtPod(){
+ // Centre the extremes in angular space so the closest whale's head
+ // and tail count as much as the full span of a more distant animal.
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+ for(const {o,length} of pod){
+  podAxis.set(.5*length,0,0).applyQuaternion(o.quaternion)
+  for(let side=-1;side<=1;side+=2){
+   const d=podEnd.copy(o.position).addScaledVector(podAxis,side).sub(camera.position)
+   const az=Math.atan2(-d.x,-d.z),el=Math.atan2(d.y,Math.hypot(d.x,d.z))
+   left=min(left,az);right=max(right,az)
+   low=min(low,el);high=max(high,el)
+  }
+ }
+ yaw=tarYaw=(left+right)/2+s/R-.026
+ pitch=tarPitch=(low+high)/2-.17
+}
+function aimAtFish(info){
+ // Evaluate after avoidance, before the schools are culled against the view.
+ if(info.model===orca)aimAtPod()
+ else{
+  const p=info.o.position
+  const dx=p.x-camera.position.x,dz=p.z-camera.position.z
+  yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
+  pitch=tarPitch=Math.atan2(p.y-eye,Math.hypot(dx,dz))-.17
+ }
+ camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+}
+function followFish(id){
+ const model={clown,marlin,tuna}[id]
+ const small=model===clown
+ const lead=small?0:model===tuna?-.66:.18
+ let best=-Infinity
+ for(const f of individuals){
+  if(f?.model!==model)continue
+  if(small&&f.route!==landmarks.clown)continue
+  const p=f.route(t),arc=R*Math.atan2(-p.z,R-p.x)
+  // Prefer a wide view between window ribs with room in front of the nose.
+  const rib=first+step*Math.round((arc-first)/step)
+  const score=abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
+  if(score>best){
+   best=score
+   watch={specimen:f,lead}
+   s=small?first+.5*step:arc+lead
+  }
+ }
+ offset=small?1.78:camera.aspect<.92?-.8:model===tuna?1.33:.71
+ zoomGoal=small?zoomLimit():clamp(1,zoomLimit(),camera.aspect*(model===tuna?1.47:1.22))
+ dirty=true;hints()
+}
 function lookAtAnimal(id){
  watch=null
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='orca'){
+  watch={specimen:pod[0]}
+  s=first+6.5*step;offset=camera.aspect<1.28?1.64:-.48
+  zoomGoal=baseZoom()
+  dirty=true;hints();return
+ }
+ if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
@@ -3194,10 +3319,10 @@ function lookAtAnimal(id){
  s=angle*R
  if(id==='puff'||id==='mola')offset=1.74*Math.sign(gap)
  if(id==='oar')offset=-1.67
- if(['blue','whale','mega','liv','orca'].includes(id)){
+ if(['blue','whale','mega','liv'].includes(id)){
 
   s=first+(Math.floor((s-first)/step)+.5)*step
-  offset=(id==='orca'?-.38:id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
+  offset=(id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
   // Frame the projected snout and flukes, biasing towards the head on phones.
   const axis=landmarks[id](t+.05).sub(target).normalize()
   const len=largeSwimmers.find(i=>i.route===landmarks[id]).length

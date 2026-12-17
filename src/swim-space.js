@@ -69,7 +69,7 @@ function volumes(geometry,kind){
   const p=geometry.attributes.position.array,b=geometry.boundingBox
   const turtle=kind==='turtle'?geometry.attributes.tint.array:null
   const length=b.max.x-b.min.x
-  const cell=length/(kind==='ribbon'?20:kind==='ray'?15:kind==='mola'?6:11)
+  const cell=length/(kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
   const bins=new Map()
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=p[i+1],z=p[i+2]
@@ -133,10 +133,15 @@ function flap(p,q,scale,time){
 
 function poseVolumes(b,o,time){
   const kind=b.kind,scale=o.scale.x,spine=o.userData.spine
+  const stroke=o.geometry?.userData.stroke
+  const phase=stroke?time*stroke[0]*(.98+.056*sin(scale*47))+scale*194+.34*sin(time*1.36+scale):0
   for(const ball of b.balls){
     const {x,y,z}=ball.local,p=ball.offset.set(x,y,z)
     // Mirror the large excursions of the animated vertex shaders.
-    if(kind==='turtle'&&ball.local.flipper!==null)flap(p,ball.local.flipper,scale,time)
+    if(stroke&&kind!=='fish'){
+      const u=.5-x,q=max(0,u-stroke[2])
+      p.z+=stroke[1]*(q*q+.009)*sin(phase-stroke[3]*u)
+    }else if(kind==='turtle'&&ball.local.flipper!==null)flap(p,ball.local.flipper,scale,time)
     else if(kind==='ray'){
       const a=abs(z)/1.79,tail=max(0,-x)
       p.y+=.758*a*a*sin(time*1.19-2.7*a+x*.72+o.position.x*.11)+spine.z*tail*tail*.13
