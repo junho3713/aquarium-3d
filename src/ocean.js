@@ -988,7 +988,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  if(!o.visible)return
  let dp=route(t+.045).sub(route(t-.045)).normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===orca||model===liv||model===mega){
+ if(model===orca||model===liv||model===mega||model===whiteShark||model===hammer||model===blacktip||model===ray){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
@@ -999,18 +999,46 @@ const ray=[rayGeo,rayMat]
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>loc(s0+rs*cos(ph+t*f),x+rx*sin(ph+t*f),h+drift*sin(2*ph+t*f*2.7)+.062*sin(t*.78+ph))
 }
-swimmer(whiteShark,4.64,t=>{
- let m=clamp(0,1,(1.26-camera.aspect)*1.32),a=t*.084+.59
- return loc(5.91-2.78*sin(a)+1.65*cos(a)+1.7*m,-.59-5.61*sin(a)+2.03*m,5.66+.26*sin(.19*t)+1.41*m)
-},-.025,'white')
-swimmer(ray,1.04,t=>{
- let m=clamp(0,1,(1.26-camera.aspect)*1.32)
- return loc(6.36-8.7*sin(t*.073)+1.62*m,2.65+5.36*sin(t*.073)-2.45*m+1.91*(1-cos(t*.073)),5.22+.31*sin(.32*t)-m*.28)
-},.11,'ray')
-swimmer(hammer,4.14,orbit(36,0,5.52,6.4,5.63,.104,3.43,.42),.08,'hammer')
-swimmer(blacktip,1.7,orbit(133,.72,5.22,5.84,5.44,-.117,1.83),-.068,'tip')
-swimmer(ray,.82,orbit(111,1.6,4.96,6.41,4.52,.101,3.6),.02)
-swimmer(mola,1.65,orbit(31,-6.22,2.77,1.26,6.32,.073,1.48,.44),.022,'mola')
+// Use long side passes linked by higher crossings. Independent currents
+// vary the timing, radius and depth without discontinuities on pause/seek.
+const currentPhase=Math.random()*tau
+function cruise(center,reach,rate,phase,seed,white=false){
+ return t=>{
+  const pulse=white?.077*t+.28*sin(.037*t)+.12*sin(.103*t):rate*t+.37*sin(.061*t+seed)
+  const flow=eased(0,19,t)*sin(.052*t+currentPhase+seed)
+  const beat=phase+pulse+(white?.052:.21)*sin(.123*t+seed)+(white?.028:.27)*flow
+  // Stagger the three whites by a third of a cycle. Longer flank passes
+  // leave at least one visible beside the glass during a crossing.
+  const a=white?beat+.67*cos(beat):beat
+  const side=-sin(a),along=cos(a)
+  const arc=center+reach*along+.79*sin(.054*t+seed)+.29*sin(.11*t+seed*.73)+.66*flow
+  const width=5.56+.53*sin(.109*t+2.3*seed)+.23*cos(.041*t+seed)
+  let x=width*Math.tanh(1.89*side)
+  // The ruined columns stand just behind the first exterior lane.
+  const entrance=abs(R*Math.atan2(sin((arc-4)/R),cos((arc-4)/R)))
+  const ruins=eased(20,11,entrance)
+  if(x<0)x*=1-.105*ruins
+  const open=eased(.135,.754,abs(side))
+  const surface=5.63+.28*cos(t*.23+seed)
+  const drift=.41*sin(.162*t+seed)+.21*cos(.079*t+2*seed)
+  const shelf=x<0?(white?2.19:2.91)+drift+.18*flow:4.39+.68*drift
+  let y=lerp(surface,shelf,open)
+  // Stay high above the near reef at either end of the entrance gallery.
+  if(x<0)y+=open*eased(13,18,entrance)*eased(30,21,entrance)*1.38
+  return loc(arc,x,y)
+ }
+}
+const whites=[
+ cruise(-3.41,9.19,0,-.384,0,true),
+ cruise(75.43,11.46,0,-.384+tau/3,2.97,true),
+ cruise(115.8,11.19,0,-.384+2*tau/3,5.36,true)
+]
+swimmer(whiteShark,4.64,whites[0],-.025,'white')
+swimmer(ray,1.04,cruise(15.2,9.8,.085,3.42,2),.06,'ray')
+swimmer(hammer,4.14,cruise(36,9.46,.094,1.51,4.2),.04,'hammer')
+swimmer(blacktip,1.7,cruise(133,8.62,-.117,1.83,2.74),-.04,'tip')
+swimmer(ray,.82,cruise(103,7.41,.096,3.6,5),.02)
+swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
 // Keep the long bodies tangent to broad arcs as they pass the viewing bay.
 function whalePass(outer){
  const a=86.2/R
@@ -1018,7 +1046,7 @@ function whalePass(outer){
   const phase=.068*t-(outer?.81:.24)
   const radius=R+(outer?23.7:19.05)-(outer?6.6:5.35)*cos(phase)
   const along=(outer?20.5:14.7)*sin(phase)
-  const height=outer?1.76+.29*cos(phase*2):4.63+.31*sin(phase*2+.9)
+  const height=outer?1.76+.29*cos(phase*2):4.34+.71*sin(phase*2+.9)+.34*sin(.115*t)
   return v(R-radius*cos(a)+along*sin(a),height,-radius*sin(a)-along*cos(a))
  }
 }
@@ -1026,13 +1054,13 @@ swimmer(whale,16.6,whalePass(false),-.098,'whale')
 swimmer(blueWhale,28.4,t=>{
  const a=128.25/R,b=.051*t-.18
  const radius=R+22.85-6.4*cos(b), along=18.7*sin(b)
- return v(R-radius*cos(a)+along*sin(a),3.86+.42*sin(2*b+.8),-radius*sin(a)-along*cos(a))
+ return v(R-radius*cos(a)+along*sin(a),3.86+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
 },.055,'blue')
 function giantsPass(mid,gap,dist,height,rate,shift){
  return t=>{
   const u=mid/R,a=rate*t+shift
   const rad=R+gap+4.2*(1-cos(a)),z=dist*sin(a)
-  return v(R-rad*cos(u)+z*sin(u),height+.37*sin(2*a+.6),-rad*sin(u)-z*cos(u))
+  return v(R-rad*cos(u)+z*sin(u),height+.78*sin(2*a+.6)+.44*sin(.097*t+shift*3.4),-rad*sin(u)-z*cos(u))
  }
 }
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
@@ -1058,6 +1086,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let arc=(s%C+C)%C
  let lane=x<0?max(bell((arc-37)/6),bell((arc-61)/10),bell((arc-108)/6.4)):0
  let waterline=h+y+lane*(h+y>3.15?1.39:-1.47)
+ if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
  return skirtTurtles(loc(s,x,max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)),h+y)
  },.06*sin(ph))
  }
@@ -1563,18 +1592,18 @@ turtlePass(1.43,8.24,4.58,2.43,-.78,3.49,.115,1.72,.14,.098,'turtle')
 turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
 turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
-swimmer(whiteShark,4.15,orbit(72,2.8,5.65,5.09,5.4,.091,1.15,.31),-.07)
-swimmer(hammer,3.55,orbit(98,1.8,5.61,6,5.2,-.101,4.17,.34),.05)
-swimmer(blacktip,1.56,orbit(22,.63,5.19,5.64,4.32,.116,2.13,.31),.072)
+swimmer(whiteShark,4.15,whites[1],-.07)
+swimmer(hammer,3.55,cruise(92,9.86,-.101,4.17,4.29),.05)
+swimmer(blacktip,1.56,cruise(23.9,6.64,.116,2.13,7.83),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
 // humpback follows the adult on a deeper, wider path.
-swimmer(whiteShark,3.79,orbit(112.9,-2.45,5.48,5.87,6.13,.085,2.52,.38),.11)
-swimmer(hammer,3.17,orbit(151,1.93,5.5,5.02,6.22,-.117,.71,.47),-.059)
-swimmer(blacktip,1.42,orbit(60.9,.31,5.21,5.58,6.91,.128,3.61,.28),.087)
-swimmer(ray,.91,orbit(48.3,1.72,5.69,5.43,4.65,-.116,2.31,.45),-.054)
+swimmer(whiteShark,3.79,whites[2],.11)
+swimmer(hammer,3.17,cruise(144,8.41,-.107,.71,7.1),-.059)
+swimmer(blacktip,1.42,cruise(55.2,6.95,.128,3.61,3.5),.087)
+swimmer(ray,.91,cruise(46.3,6.43,-.106,2.31,6.59),-.054)
 swimmer(whale,13,whalePass(true),.072)
-swimmer(mola,1.32,orbit(124.5,-5.98,3.02,1.14,5.31,-.091,2.62,.33),-.037)
+swimmer(mola,1.32,orbit(124.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
 swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
 
 // Low-cost lofted fish for the dense schools. All are drawn in one
@@ -1737,7 +1766,8 @@ function fieldPoint(g,f,time,out){
  if(x<0&&x>-10){
    let arc=(a%C+C)%C
    let room=max(bell((arc-37)/6),bell((arc-61)/10),bell((arc-106)/9))
-   let detour=g.y0+f.y>2.9?1.48:-1.53
+   room=max(room,bell((arc-75)/6),bell(min(arc,C-arc)/6))
+   let detour=g.y0+f.y>2.61?1.51:-1.48
    y=lerp(y,clamp(.51,7.65,y+detour),room*eased(-10,-8,x))
  }
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
@@ -2126,13 +2156,38 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
+// Score the current and upcoming view of each live shark. Moving the
+// observer never resets simulation time or relocates an animal.
+function broadside(time){
+ let best=-Infinity,view
+ for(const route of whites){
+  const pos=route(time),next=route(time+1.9),heading=next.clone().sub(pos).normalize()
+  const angle=Math.atan2(-pos.z,R-pos.x),arc=R*angle
+  const gap=R-Math.hypot(pos.x-R,pos.z)
+  const panel=first+(Math.floor((arc-first)/step)+.5)*step
+  const margin=camera.aspect<.87?.56:1.14
+  const station=clamp(panel-margin,panel+margin,arc+.82*Math.sign(heading.dot(v(sin(angle),0,-cos(angle)))))
+  const side=clamp(-.92,1.28,(1.35-camera.aspect)*2.2-.54)
+  const viewer=loc(station,side,eye)
+  const line=pos.clone().sub(viewer).normalize()
+  const score=-2.35*abs(route(time+.12).sub(pos).normalize().y)-1.62*abs(heading.y)-abs(pos.y-2.05)-.87*abs(next.y-2.05)-2.7*abs(heading.dot(line))-.75*abs(gap+5.55)
+  if(score>best){
+   best=score
+   view={station,side,route,target:pos.lerp(next,clamp(.08,.36,camera.aspect*.24))}
+  }
+ }
+ return view
+}
 function lookAtAnimal(id){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
  let target
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
- else{
+ else if(id==='white'){
+  const pass=broadside(t)
+  s=pass.station;offset=pass.side;target=pass.target
+ }else{
  target=landmarks[id](t)
  let angle=Math.atan2(-target.z,R-target.x),gap=R-Math.hypot(target.x-R,target.z)
  s=angle*R
@@ -2152,7 +2207,7 @@ function lookAtAnimal(id){
   const bias=clamp(0,1,(1.55-camera.aspect)*1.1)
   target.addScaledVector(axis,lerp(center+(id==='mega'?.042:0),.389,bias)*len)
  }
- if(['white','hammer','tip','ray'].includes(id)){
+ if(['hammer','tip','ray'].includes(id)){
  offset=clamp(-1.41,1.41,gap*.6)
  if(abs(gap)<2.5)s-=1.76
  }
