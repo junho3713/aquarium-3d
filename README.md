@@ -6,10 +6,22 @@
 
 ## 조작 방법
 
+- 생물을 클릭하거나 터치하면 해당 개체의 크기와 특징을 볼 수 있습니다. Enter로 화면 가운데의 생물을 선택하고 Esc로 닫습니다.
+- 휠이나 두 손가락으로 확대와 축소가 가능합니다. 키보드에서는 +와 -를 사용하고 0으로 배율을 되돌립니다.
+- V로 자유 유영을 켜면 유리 터널 위에서 출발합니다. 위나 아래를 바라보고 전진할 수 있습니다. 다시 V를 누르면 가까운 터널 안으로 돌아갑니다. 관람 위치 선택이나 자동 산책도 터널에서 시작합니다.
+- M으로 물소리와 기포 소리를 켭니다. 혹등고래 구간에 가까워지면 고래 소리가 납니다. 브라우저에서 합성하며 처음에는 꺼져 있습니다. 물음표 버튼으로 조작법을 확인합니다.
 - 드래그로 시선을 돌리고 WASD 또는 방향키로 걸어갑니다. Q와 E로 눈높이를 바꿉니다.
 - 모바일에서는 왼쪽 패드로 이동하고 나머지 화면을 드래그해 둘러봅니다.
 - 하단의 관람 위치 메뉴에서 특정 생물이나 수중 유적으로 이동할 수 있습니다.
 - G는 자동 산책, Space는 재생과 일시 정지, R은 처음 위치, F는 전체 화면입니다. 직접 움직이면 자동 산책이 끝납니다.
+
+## 몸길이와 복원 기준
+
+터널과 생물에 같은 미터 단위를 사용합니다. 도감의 크기는 장면 속 개체가 몸을 편 상태의 길이이며 가오리는 양 날개 너비입니다. 작은 물고기는 외형이 비슷한 무리 단위로 소개합니다. 아래 수치는 종의 평균이나 최대치가 아닌 장면 속 설정입니다.
+
+- 범고래 7.6m, 혹등고래 13m와 16.6m, 흰긴수염고래 28.4m로 설정했습니다. [NOAA 범고래](https://www.fisheries.noaa.gov/species/killer-whale) · [혹등고래](https://www.fisheries.noaa.gov/national/outreach-and-education/fun-facts-about-wonderful-whales) · [흰긴수염고래](https://www.fisheries.noaa.gov/species/blue-whale)
+- 블랙팁은 검은지느러미초상어를 기준으로 1.42~1.7m를 적용했습니다. [플로리다 자연사박물관의 종 설명](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/blacktip-reef-shark/)
+- 메갈로돈 16m와 레비아탄 15.6m는 화석을 바탕으로 범위를 추정한 복원입니다. 체형, 피부색, 무늬와 움직임에는 상상이 들어갔습니다. [메갈로돈 체형 연구](https://www.palaeo-electronica.org/content/2024/5079-megalodon-body-form) · [리비아탄 멜빌레이 화석 연구](https://museohn.unmsm.edu.pe/docs/pub_pv/Lambert_et_al_2010_giant_sperm_whale_Peru_Livyatan.pdf)
 
 ## 개발
 
