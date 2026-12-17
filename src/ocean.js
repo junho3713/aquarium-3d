@@ -384,7 +384,12 @@ float arg=t*1.19-2.7*a+p.x*.72+modelMatrix[3].x*.11;
 p.y+=.758*a*a*sin(arg);
 norm.z-=sign(p.z)*norm.y*.424*(2.*a*sin(arg)-2.7*a*a*cos(arg));
 p.z+=smoothstep(.9,3.6,-p.x)*.24*cos(t*1.2+p.x);
-`)
+float trail=max(0.,-p.x);
+p.z+=spine.w*trail*trail*.15;
+p.y+=spine.z*trail*trail*.13;
+norm.x+=.30*trail*(spine.w*norm.z+spine.z*norm.y);
+`,{},{spine:{value:new T.Vector4()}})
+rayMat.vertexShader='uniform vec4 spine;\n'+rayMat.vertexShader
 
 
 const tipURL='./assets/tip.png'
@@ -412,101 +417,263 @@ const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
 const ready=Promise.all(loading)
-// Split the skin along the bite plane once, preserving the original UVs
-// and smooth normals. The two cut edges also form the roof and floor.
+// The labial folds are traced in the atlas coordinate system of each head.
+// The first station is the centre of the lower lip, well behind the rostrum.
+// At each station the cut wraps from one cheek around the chin to the other.
 function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
- const jaw={
-  white:[.351,-.024,.66,.053],hammer:[.343,-.019,.49,.036],
-  tip:[.364,-.023,.59,.044],mega:[.342,-.033,.56,.057]
+ const spec={
+  white:[.81,.045,[[144,308],[148,304],[156,300],[166,297],[180,293],[196,290],[210,287],[217,287.5],[229,292],[241,297],[254,301]]],
+  hammer:[.58,.03,[[133,760],[139,756],[154,753],[171,751],[184,752],[197,754],[213,759],[225,763]]],
+  tip:[.59,.032,[[135,474],[151,474],[170,475],[192,476],[216,480],[235,483],[253,486],[273,491],[288,495]]],
+  mega:[.79,.052,[[99,741],[107,740],[120,738],[145,734],[169,732],[184,733],[201,737],[218,744],[234,748]]]
  }[kind]
- const [hinge,level,angle,halfWidth]=jaw
- const seam=oy-level*len
- const split=u=>{
-  let {y:upper,z:lower}=profile(u)
-  return Math.acos(clamp(-1,1,1-2*(seam-upper)/max(.01,lower-upper)))/tau
+ const [angle,halfWidth,curve]=spec
+ const [start,chin]=curve[0],[end,corner]=curve.at(-1)
+ const hinge=(ox-end)/len,level=(oy-corner)/len
+ const jaw=[hinge,level,angle,halfWidth,(ox-start)/len,(oy-chin)/len,
+  {white:.031,tip:.021,hammer:.014,mega:.021}[kind]]
+ const big=kind==='mega'
+ function at(x){
+  let a=0,b=1
+  for(let k=0;k<24;k++){
+   let m=(a+b)/2
+   if(profile(m).x<x)a=m;else b=m
+  }
+  return (a+b)/2
  }
- const lip=u=>surface(u,split(u))
+ const u0=at(start),u1=at(end),first=32,last=first+48
+ const stations=[]
+ for(let i=0;i<=last+count;i++){
+  let u=i<first?u0*i/first:i<=last?lerp(u0,u1,((i-first)/(last-first))**1.65):lerp(u1,1,(i-last)/count)
+  const {x,y:top,z:base}=profile(u)
+  let bottom=base
+  // A rounded mentum gives the lower lip thickness immediately after the split.
+  const dx=x-start
+  if(dx<0)bottom+= (chin-profile(u0).z)*max(0,1+dx/38)**2
+  else if(dx<78){
+   const frac=dx/78
+   bottom=lerp(chin+sqrt(dx)*(big?6.9:kind==='tip'?5.75:4.75),base,frac*frac*(3-2*frac))
+  }
+  let j=1
+  while(j<curve.length-1&&curve[j][0]<x)j++
+  const [a,b]=curve[j-1],[c,d]=curve[j]
+  const seam=lerp(b,d,clamp(0,1,(x-a)/(c-a)))
+  const cut=i<=first?.5:lerp(Math.acos(clamp(-1,1,1-2*(seam-top)/max(.01,bottom-top)))/tau,.25,clamp(0,1,(x-end)/120))
+  stations.push({u,x,top,base,bottom,seam,cut})
+ }
+ function sample(i,a,side){
+  const {u,x,top,base,bottom,seam}=stations[i]
+  const p=surface(u,a)
+  const y=lerp(top,bottom,.5-.5*cos(a*tau))
+  const dist=abs(y-seam)
+  const rim=i<first?0:clamp(0,1,(end+4-x)/12)
+  const near=rim*max(0,1-dist/(big?22:6))
+  const bulk=big?clamp(0,1,(x-232)/225)*clamp(0,1,(1100-x)/470):0
+  p[1]=y+(y-681)*bulk*.165
+  // Keep the hand-painted crease on the rim only. Sample clear skin on either
+  // side of it so no second mouth is printed across the moving mandible.
+  p[6]=x
+  p[7]=min(base-1,y-side*near*(big?13:4.5))
+  if(big&&y>716&&x<214)p[6]+=max(0,211-x)*clamp(0,1,(y-716)/18)*.91
+  p[4]=rim*max(0,1-dist/(big?4.7:3.4))
+  return p
+ }
  const tag=side=>{parts.at(-1).userData.jaw=side}
+ const total=stations.length-1
  for(let side of [1,-1]){
-  add(count,rings,(u,b)=>{
-    let cut=split(u)
-    return surface(u,side>0?(2*b-1)*cut:cut+(1-2*cut)*b)
+  const from=side>0?0:first
+  add(total-from,rings,(u,b)=>{
+   const i=from+Math.round((total-from)*u),cut=stations[i].cut
+   return sample(i,side>0?(2*b-1)*cut:cut+(1-2*cut)*b,side)
   },false)
   tag(side)
  }
- let first=0,last=0
- for(let i=0;i<=count;i++){
-  if(split(i/count)<.5){first=i;break}
+ const underside=parts.at(-1),throat=[]
+ const lowerPos=underside.attributes.position
+ for(let i=0;i<lowerPos.count;i++){
+  const row=Math.floor(i/(total-first+1))/rings
+  const x=lowerPos.getX(i)
+  const anchor=clamp(0,1,(jaw[4]-x)/.054)
+  const widen=sin(PI*row)
+  throat.push(pow(max(0,widen),1.25)*anchor*anchor*(3-2*anchor))
  }
- for(let i=first;i<=count;i++){
-  if((ox-lip(i/count)[0])/len<hinge){last=i;break}
+ underside.userData.throat=throat
+ // Match normals along the intact skin behind both mouth corners.
+ const topN=parts.at(-2).attributes.normal,lowN=parts.at(-1).attributes.normal
+ for(let i=last;i<=total;i++)for(let side of [0,1]){
+  const a=i+side*rings*(total+1),b=i-first+(1-side)*rings*(total-first+1)
+  const q=v().fromBufferAttribute(topN,a).add(v().fromBufferAttribute(lowN,b)).normalize()
+  topN.setXYZ(a,...q);lowN.setXYZ(b,...q)
  }
- jaw.push((ox-lip(first/count)[0])/len)
+ const edge=[]
+ let distance=0
+ for(let i=first;i<=last;i++){
+  const [x,y,z]=sample(i,stations[i].cut,1),prev=edge.at(-1)
+  if(prev)distance+=Math.hypot(x-prev.x,z-prev.z)
+  edge.push({x,y,z,distance})
+ }
  for(let side of [1,-1]){
-  add(last-first,26,(u,b)=>{
-   let [x,y,z]=lip((first+(last-first)*u)/count)
-   let lateral=2*b-1
-   return [x,y-side*abs(z)*.22*(1-lateral*lateral)*sin(PI*u),z*lateral,5,u,lateral,ox,oy]
+  add(last-first,32,(u,b)=>{
+   const {x,y,z}=edge[Math.round(u*(last-first))]
+   const lateral=2*b-1
+   return [x,y-side*abs(z)*.15*(1-lateral*lateral)*sin(PI*u),z*lateral,5,u,lateral,ox,oy]
   },false)
   tag(side)
  }
- // Megalodon already has separate sculpted teeth.
- if(kind!=='mega'){
-  const edge=[]
-  let distance=0
-  for(let i=0;i<=100;i++){
-   const [x,y,z]=lip(lerp(first,last,i/100)/count)
-   if(i)distance+=Math.hypot(x-edge[i-1].x,z-edge[i-1].z)
-   edge.push({x,y,z,distance})
-  }
-  for(let side of [-1,1])for(let j=-10;j<=10;j++){
-   const a=(j+(side<0?.45:0))*.081
-   const p=edge.find(q=>q.distance>=distance*abs(a))
-   const radius=distance*.040*(1-.42*abs(a))
-   const height=radius*(1.5+.25*cos(2*j+.4*side))
-   const phi=Math.sign(a)*min(PI/2,abs(a)*3.6)
-   add(7,8,(u,b)=>{
-    let width=radius*pow(1-u,.83)
-    let w=width*cos(tau*b),d=width*.45*sin(tau*b)+radius*.95
-    return [p.x+w*sin(phi)+d*cos(phi)+.39*u*radius,p.y+side*(u*height-radius*.38),
-     Math.sign(a)*p.z+w*cos(phi)-d*sin(phi),6,u,sin(tau*b),ox,oy]
-   },false)
-   tag(side)
-  }
+ // A fleshy rim follows each lip around both sides, inside the skin.
+ for(const side of [1,-1])for(const sign of [-1,1]){
+  add(last-first,12,(u,b)=>{
+   const i=Math.round(u*(last-first)),{x,y,z}=edge[i]
+   const lo=edge[max(i-1,0)],hi=edge[min(i+1,last-first)]
+   const a=Math.atan2(hi.x-lo.x,hi.z-lo.z)
+   const r=(big?6.2:kind==='white'?5.2:3.25)*(1-.57*u*u)
+   const d=r*(.62+cos(tau*b))
+   return [x+d*cos(a),y+side*r*(.14+.78*sin(tau*b)),sign*(z-d*sin(a)),7,u,sin(tau*b),ox,oy]
+  },false)
+  tag(side)
+ }
+ // Flexible corners curl inward between the rigid upper and lower arcs.
+ for(const sign of [-1,1]){
+  add(18,24,(u,b)=>{
+   const arc=4*b*(1-b)
+   const reach=(.36-.17*pow(arc,.56))*(1-u)
+   const k=(1-reach)*(last-first),i=min(last-first-1,Math.floor(k))
+   const a=edge[i],c=edge[i+1]
+   const x=lerp(a.x,c.x,k-i),y=lerp(a.y,c.y,k-i),z=lerp(a.z,c.z,k-i)
+   const fold=arc*(.055+.035*sin(u*18.-5.*b))
+   return [x,y,sign*z*(1-fold),8,b,u,ox,oy]
+  },false)
+  tag(2)
+ }
+ // The interdental spacing follows arc length, including the bend at the tip.
+ const n=big?9:kind==='hammer'?13:11
+ for(let side of [-1,1])for(let j=-n;j<=n;j++){
+  const a=(j+(side<0?.42:0))*.86/(n+.5)
+  const s=abs(a)*distance
+  let k=1
+  while(k<edge.length-1&&edge[k].distance<s)k++
+  const p=edge[k-1],q=edge[k],t=(s-p.distance)/(q.distance-p.distance)
+  const x=lerp(p.x,q.x,t),z=lerp(p.z,q.z,t),y=lerp(p.y,q.y,t)
+  const phi=Math.atan2(q.x-p.x,q.z-p.z),sign=a<0?-1:1
+  const r=distance*(big?.46:.424)/n*(1-.46*abs(a))*(1+.068*sin(j*2.4+side))
+  const height=r*(big?(side>0?2.68:2.17):kind==='white'?2.73:2.1)*(.94+.11*cos(2*j+.4*side))
+  add(big?22:10,big?14:10,(u,b)=>{
+   const w=r*pow(1-u,big?.86:.81)*cos(tau*b)*(big?1+.042*sin(u*59.)+.14*sin(u*PI):1)
+   const inset=r*((big?1.24:1.48)+.39*sin(tau*b)*(1-u*u)+.45*u*u)
+   return [x+w*sin(phi)+inset*cos(phi),y+side*(u*height-r*.27),
+    sign*(z+w*cos(phi)-inset*sin(phi)),6,u,sin(tau*b),ox,oy]
+  },false)
+  tag(side)
  }
  return jaw
+}
+// The hinge sits at the back of the mouth. Rotate the mandible as one
+// piece, feathering the motion into the throat. The upper jaw advances
+// later in the strike and withdraws first on closing.
+function moveJaw(jaw,x,y,z,lower,open,throat=0){
+ const [hinge,level,angle,width,tip,lipY,projection]=jaw
+ const reach=tip-hinge
+ const smooth=a=>{a=clamp(0,1,a);return a*a*(3-2*a)}
+ const a=clamp(0,1,(x-hinge)/reach)
+ const joint=smooth((x-hinge)/(reach*.34))
+ const arch=clamp(0,1,abs(z)/width)
+ const flex=1-arch*arch
+ const pad=smooth((x-hinge+.068)/(.108))
+ const angleUp=width*3.50*open*pad
+ const center=hinge-.061,dx=x-center
+ const rise=dx*sin(angleUp)+y*(cos(angleUp)-1)
+ const pull=dx*(cos(angleUp)-1)-y*sin(angleUp)
+ const lip=1-smooth((y-lipY-.006)/.038)
+ const slide=projection*open*open*lip*a*(1-.97*clamp(0,1,(x-tip)/(.50-tip)))
+ const upperX=pull+slide
+ const upperY=rise+width*.24*flex*lip*a*open
+ const turn=angle*open
+ const arm=x-hinge,depth=y-level
+ const protrusion=(projection*.93+width*.33)*open
+ const rotation=arm*(cos(turn)-1)+depth*sin(turn)
+ const chinX=lerp(pull,rotation+protrusion*a,joint)
+ const chinY=lerp(rise,-arm*sin(turn)+depth*(cos(turn)-1)+width*.09*arch*arch*open,joint)
+ // Join the hyoid and gill floor to the jaw. The breastbone end
+ // stays put while the ventral skin descends in one long smooth arc.
+ const throatStart=hinge-.185
+ const neck=clamp(0,1,(x-throatStart)/(tip-throatStart))
+ const expand=neck*neck*(1.84-.84*neck)
+ const neckX=neck*(protrusion+reach*(cos(turn)-1))*.62
+ const neckY=-expand*(reach*sin(turn)+width*.036*open)
+ return [lerp(lerp(upperX,chinX,lower),neckX,throat),
+         lerp(lerp(upperY,chinY,lower),neckY,throat),z*open*(.04*a+.105*neck*throat)]
 }
 function rigShark(parts,jaw){
  for(const g of parts){
   const side=g.userData.jaw||0
-  g.setAttribute('jawSide',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(side),1))
+  const {position,tint,normal}=g.attributes
+  const travel=new Float32Array(position.count*3),arc=travel.slice()
+  // Three points determine the curved path of every vertex. The same
+  // cheek weights keep the lining, teeth and moving lips connected.
+  if(side){
+   for(let i=0;i<position.count;i++){
+    const b=side===2?tint.getY(i):side<0?1:0
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    if(x<jaw[0]-.19)continue
+    const throat=g.userData.throat?.[i]||0
+    const full=moveJaw(jaw,x,y,z,b,1,throat),mid=moveJaw(jaw,x,y,z,b,.5,throat)
+    travel.set(full,i*3)
+    for(let c=0;c<3;c++)arc[i*3+c]=4*mid[c]-2*full[c]
+   }
+  }
+  g.setAttribute('jawTravel',new T.BufferAttribute(travel,3))
+  g.setAttribute('jawArc',new T.BufferAttribute(arc,3))
+  const openNormals=normal.clone()
+  if(side){
+   const active=position.clone()
+   for(let j=0;j<travel.length;j++)active.array[j]+=travel[j]
+   g.setAttribute('position',active)
+   g.setAttribute('normal',openNormals)
+   g.computeVertexNormals()
+   g.setAttribute('position',position);g.setAttribute('normal',normal)
+   for(let i=0;i<position.count;i++)if(position.getX(i)<jaw[0]-.18)openNormals.copyAt(i,normal,i)
+  }
+  g.setAttribute('jawNormal',openNormals)
  }
  const geometry=mergeGeometries(parts)
  geometry.userData.jaw=jaw
  return geometry
 }
 const jawMotion=`
- if(jawSide!=0.){
-   float w=smoothstep(0.,.033,p.x-hinge.x);
-   float a=attack.x*hinge.z*w*(jawSide>0.?.19:-.81);
-   mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));
-   p.xy=hinge.xy+rot*(p.xy-hinge.xy);
-   norm.xy=rot*norm.xy;
- }
+ p+=(jawTravel+jawArc*(1.-attack.x))*attack.x;
+ norm=normalize(mix(norm,jawNormal,attack.x)+vec3(0.,.00001,0.));
 `
 const palateShade=`
  if(B.x>4.5){
-   if(attack.x<.026)discard;
-   float gum=smoothstep(.65,.995,abs(B.z));
-   vec3 enamel=mix(vec3(.29,.18,.14),vec3(.84,.76,.62),smoothstep(.08,.78,B.y));
-   vec3 inside=mix(vec3(.069,.033,.039),vec3(.39,.154,.128),gum);
-   col=mix(water(rd),(B.x>5.5?enamel:inside)*vec3(.76,.87,.96)*(.65+.32*top),exp(-.057*max(0.,d-2.)));
+   if(attack.x<.018)discard;
+   float gum=smoothstep(.66,.99,abs(B.z));
+   float grainLip=fb(L.xy*140.+L.z*57.);
+   float wet=.08*pow(abs(dot(reflect(rd,norm),normalize(vec3(-.5,1.,-.27)))),19.);
+   vec3 enamel=mix(vec3(.36,.208,.164),vec3(.889,.801,.66),smoothstep(.09,.65,B.y));
+   enamel*=.96+.16*grainLip+.08*abs(B.z)+.032*cos(32.*B.z);
+   float throat=smoothstep(.33,.92,B.y);
+   float rugae=.5+.5*sin(B.y*71.+3.6*cos(B.z*2.4)+2.*grainLip);
+   float folds=.70+.30*rugae;
+   vec3 tissue=mix(vec3(.32,.094,.088),vec3(.60,.274,.245),gum);
+   tissue*=mix(1.,.17,throat)*folds*(.68+.61*grainLip);
+   if(B.x>5.5)tissue=enamel;
+   if(B.x>6.5){
+    float ripple=.5+.5*cos(102.*B.y+3.*grainLip);
+    tissue=mix(vec3(.43,.151,.133),vec3(.89,.69,.585),.57-.4*B.z);
+    tissue*=.63+.54*grainLip+.18*ripple;
+   }
+   if(B.x>7.5){
+    float crease=clamp(B.z+.085*sin(B.z*22.+B.y*6.),0.,1.);
+    tissue=mix(vec3(.55,.29,.254),vec3(.135,.041,.04),smoothstep(.0,.87,crease));
+    tissue*=.63+.54*grainLip+.12*sin(B.z*28.+4.*grainLip);
+   }
+   vec3 inside=(tissue+wet)*vec3(.87,.92,.98)*(.68+.32*top);
+   col=mix(water(rd),inside,exp(-.047*max(0.,d-2.)));
  }
 `
 function jawUniforms(mat){
  mat.uniforms.attack={value:v()}
- mat.uniforms.hinge={value:v()}
- mat.vertexShader='attribute float jawSide; uniform vec3 attack,hinge;\n'+mat.vertexShader
+ mat.vertexShader='attribute vec3 jawTravel,jawArc,jawNormal; uniform vec3 attack;\n'+mat.vertexShader
  mat.fragmentShader='uniform vec3 attack;\n'+mat.fragmentShader
  return mat
 }
@@ -523,6 +690,7 @@ function coat(map,kind){
  float pigment=fb(L.xz*59.);
  float pore=n(L.xz*1100.);
  if(B.r<.5){
+   base*=1.-.71*B.g;
    float ventral=B.b;
    float joint=${map===tip?'.23':'(U.y<.5?.278:.222)'};
    float root=smoothstep(joint-.019,joint+.002,station)*(1.-smoothstep(.41,.45,station));
@@ -534,7 +702,15 @@ function coat(map,kind){
    vec3 cream=vec3(.868,.853,.811)+.089*(pigment-.5)+.053*(pore-.5);
    cream*=.935+.063*ventral+.046*(fb(L.xz*22.)-.5);
    cream*=1.-.105*root*exp(-abs(ventral-.412)*8.);
-   base=mix(base,cream,cover);
+   // At the chin and across the cephalofoil use local skin detail.
+   // A side projection otherwise stretches the lip pigment into stripes.
+   float chin=smoothstep(.343,.401,L.x)*smoothstep(.54,.93,ventral);
+   base=mix(base,cream,max(cover,.83*chin*(1.-B.g)));
+   if(B.b>1.5){
+    float value=B.b-3.;
+    float fade=smoothstep(-.15,.48,value+.23*(pigment-.5));
+    base=mix(vec3(.237,.264,.29),cream*.93,fade)*(.90+.19*pigment+.07*(pore-.5));
+   }
  }else if(B.r<1.5 && station>.565 && station<.745 && L.y<0.){
    base=mix(base,vec3(.72,.72,.712)+.07*(pigment-.5),.86);
  }else if(B.r>1.5&&B.r<2.5){
@@ -681,9 +857,8 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
  parts.at(-1).computeVertexNormals()
  }
  if(custom){
-  const mark=parts.length
-  custom(add)
-  if(jaw&&y0>500)for(const g of parts.slice(mark))g.userData.jaw=1
+  const mark=parts.length;custom(add)
+  if(jaw)for(const g of parts.slice(mark))g.userData.jaw=1
  }
  return [jaw?rigShark(parts,jaw):mergeGeometries(parts),coat(map,kind)]
 }
@@ -723,7 +898,7 @@ const hammer=specimen(twins,'shark',[883,724,1745],[
  add(44,32,(a,b)=>{
  let q=b*tau,h=1-.095*sin(PI*a)-.97*pow(a,35)
  let w=84+18*sin(PI*(a+.3))-17*a
- return [108+24*a+cos(q)*w*h,721-31*a*a+sin(q)*31*h,side*245*a,0,0,0,213+cos(q)*27,721+sin(q)*36]
+ return [108+24*a+cos(q)*w*h,721-31*a*a+sin(q)*31*h,side*245*a,0,0,3+sin(q),213+cos(q)*27,721+sin(q)*36]
  })
  add(32,22,(u,b)=>{
  let h=sin(b*PI),dx=14*cos(u*tau)*h,dy=14*sin(u*tau)*h
@@ -889,18 +1064,27 @@ function giantMaterial(kind,map,ox,oy,len){
  `:shark?`
  if(B.x<.5){
    float joint=smoothstep(488.,526.,x)*(1.-smoothstep(765.,818.,x));
-   float skinEdge=smoothstep(.41-.19*joint,.69-.23*joint,clamp((y-685.)/128.,-1.,1.)+.11*(grain-.5))*smoothstep(208.,318.,x)*(1.-smoothstep(1370.,1480.,x));
-   base=mix(base,vec3(.793,.79,.77)+.145*(grain-.51),skinEdge);
-   base*=1.-.58*B.z;
-   float mid=741.-10.*smoothstep(48.,212.,B.y)+6.*smoothstep(158.,228.,B.y);
-   float gap=(8.6-2.5*smoothstep(48.,212.,B.y))*(1.-smoothstep(117.,216.,B.y));
-   float h=abs(y-mid);
-   float arc=(1.-smoothstep(190.,222.,x))*smoothstep(698.,723.,y);
-   vec3 gum=mix(vec3(.155,.085,.07),vec3(.361,.207,.182),smoothstep(gap-5.,gap+1.,h));
-   base=mix(base,vec3(.57,.545,.517)+.16*(grain-.5),arc*(1.-smoothstep(gap+4.,gap+16.,h)));
-   gum*=.92+.16*grain+.08*cos(276.*L.z+42.*L.x);
-   base=mix(base,gum,arc*(1.-smoothstep(gap-2.,gap+2.,h)));
-   base*=.84+.3*grain;
+   // Fractured countershading, healed abrasions and a recessed dark eye.
+   float pores=fb(skinCoord*51.);
+   float mottling=.63*fb(skinCoord*24.)+.37*grain;
+   float frost=smoothstep(.50,.75,mottling);
+   float line=710.+30.*joint+8.*sin(x*.012)+54.*(mottling-.5);
+   float flank=smoothstep(line-14.,line+17.,y)*smoothstep(43.,190.,x)*(1.-smoothstep(1240.,1540.,x));
+   vec3 slate=base*vec3(.49,.565,.606)*(.72+.37*pores+.14*grain)+vec3(.056,.082,.091)*frost;
+   vec3 throat=mix(base,vec3(.71,.689,.621),.6)*(.68+.42*grain+.14*frost);
+   base=mix(slate,throat,flank);
+   vec2 socket=(pixel-vec2(138.,668.))/vec2(26.,18.);
+   base*=1.-.58*exp(-dot(socket,socket));
+   float brow=(y-655.)+.18*(x-137.);
+   base+=vec3(.094,.099,.086)*exp(-brow*brow*.059)*exp(-pow(abs(x-141.)/34.,2.));
+   float rift=y-685.+.78*(x-214.)+3.*sin(.085*x)+5.*(grain-.5);
+   float scar=(1.-smoothstep(30.,70.,abs(x-218.)))*exp(-abs(rift)*.7);
+   float nick=y-701.+.56*(x-266.)+2.3*sin(.12*x)+2.*(grain-.5);
+   scar+=.64*(1.-smoothstep(11.,35.,abs(x-263.)))*exp(-abs(nick)*.64);
+   base+=scar*vec3(.32,.282,.23);
+   base*=1.-.71*B.z;
+   base*=1.-.66*B.y;
+   base*=.78+.35*grain;
 
  }else if(B.x>1.5){
    base=mix(base,vec3(.762,.75,.74)+.11*(grain-.5),smoothstep(-.23,.36,B.z)*(1.-smoothstep(.54,.97,abs(B.y))));
@@ -943,20 +1127,20 @@ function giantMaterial(kind,map,ox,oy,len){
  col=base*vec3(.84,.97,1.035)*lum;
  col+=vec3(.52,.84,1.)*(.17*rim+sheen*${killer?'.33':'.215'}+.19*top*top)*(.29+.71*top);
  if(B.x<.5){
-  vec2 eye=(pixel-vec2(${shark?'137.,668.':killer?'216.,320.':'496.,360.'}))/vec2(${shark?'8.9,8.2':killer?'7.6,6.8':'9.6,6.7'});
+  vec2 eye=(pixel-vec2(${shark?'137.,668.':killer?'216.,320.':'496.,360.'}))/vec2(${shark?'9.75,8.55':killer?'7.6,6.8':'9.6,6.7'});
   float r=length(eye);
   vec3 lens=vec3(.011,.018,.024)+vec3(.128,.094,.065)*smoothstep(.51,.82,r);
   lens+=vec3(.36,.52,.59)*exp(-44.*dot(eye+vec2(.28,.34),eye+vec2(.28,.34)));
   col=mix(col,lens,1.-smoothstep(.77,1.15,r));
  }
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
- col=mix(water(rd),col,att)+rays(rd,d)*.53;
+ col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
  ${shark?palateShade:''}
  `,`
  float u=.5-p.x;
  float phase=t*${killer?'1.65':shark?'1.17':'.92'}+.54*sin(t*.53)+${killer?'1.3':shark?'2.7':'.7'};
  float strength=${shark?'.082':killer?'.102':'.078'}*(.74+.26*cos(.47*t));
- ${shark?jawMotion+'if(B.x>3.5&&B.x<4.5)p.y-=jawSide*.0065*B.y*attack.x;phase+=attack.z;strength*=1.+.49*attack.y;':''}
+ ${shark?jawMotion+'phase+=attack.z;strength*=1.+.49*attack.y;':''}
  float trailing=max(0.,u-.22);
  float arg=phase-u*5.5;
  float sway=strength*trailing*trailing*sin(arg);
@@ -989,37 +1173,23 @@ const orca=buildAnimal('orca',giants,901,309,1690,[
  blade(2,[[296,445,355,37,73],[327,411,370,36,119],[348,476,396,28,167],[385,522,422,23,211],[435,547,449,16,243],[494,546,467,10,257],[526,526,473,0,261]],{twist:-9})
  fluke(1484,333,267)
 })
-// The dental arc bends around the snout. At each height sample the same
-// cross-sections as the head so both rows emerge from within the lips.
-function bite(x,y){
- let u=eased(48,212,x),mid=741-10*u+6*eased(158,228,x)
- let gap=(8.6-2.5*u)*eased(216,117,x)
- return [mid,gap]
-}
-function muzzle(x,y){
- let mask=eased(205,52,x)
- return 54*mask*eased(673,733,y)+13*mask*eased(752,795,y)
-}
 const mega=buildAnimal('mega',giants,887,681,1725,[
- [27,674,674,0],[33,665,698,29],[45,658,730,49],[56,651,756,62],
- [74,645,778,71],[109,635,789,82],[145,625,797,94],[197,615,804,106],
- [265,603,812,121],[356,587,818,135],[425,579,821,142],[505,569,823,148],
- [611,562,824,150],[771,558,816,136],[915,576,800,118],[1078,597,775,92],
+ [27,674,674,0],[33,665,689,26],[45,658,700,44],[56,651,711,52],
+ [74,645,726,63],[99,637,741,86],[145,625,797,104],[197,615,804,123],
+ [265,603,812,145],[356,587,818,157],[425,579,821,164],[505,569,823,167],
+ [611,562,824,166],[771,558,816,148],[915,576,800,118],[1078,597,775,92],
  [1193,616,747,70],[1305,621,724,54],[1402,636,707,40],[1480,640,703,31],[1577,658,688,18],[1620,672,672,0]
 ],(x,y,w,c,s)=>{
- let [mid,gap]=bite(x,y),h=abs(y-mid)
- let recess=eased(gap+3,gap-3,h)*eased(221,180,x)
- let fold=bell((h-gap-1)/3)*eased(246,184,x)
- let dent=socket(x,y,137,668,9,-.1)-4*bell((x-78)/5)*bell((y-689)/7)
+ let dent=socket(x,y,137,668,11,-.1)+6*bell((x-132)/30)*bell((y-654)/6)-4*bell((x-78)/5)*bell((y-689)/7)
  let gill=0
  for(let g of [386,416,445,472,498]){
   let slit=x-g+.0021*(y-687)**2
   let scale=eased(608,643,y)*eased(789,752,y)
-  dent+=scale*(4.7*bell((slit+9)/8)-8.2*bell(slit/4.8))
+  dent+=scale*(6.4*bell((slit+9)/8)-10.2*bell(slit/4.8))
   gill+=scale*bell(slit/4)
  }
- let z=(w+dent-8*recess+2*fold)*s
- return [x+muzzle(x,y)+7*recess*eased(159,70,x),y,z,0,x,gill,x+muzzle(x,y),y]
+ let z=(w+dent)*s
+ return [x,y,z,0,0,gill,x,y]
 },(add,blade,fluke,profile,width,parts)=>{
  blade(1,[[640,964,591,51],[727,899,540,30],[801,885,477,17],[854,881,452,8],[874,874,450,0]])
  blade(1,[[1230,1362,643,19],[1292,1332,608,10],[1325,1325,599,0]])
@@ -1028,39 +1198,6 @@ const mega=buildAnimal('mega',giants,887,681,1725,[
  blade(1,[[1450,1643,676,31],[1531,1665,740,22],[1610,1701,811,15],[1691,1734,858,6],[1734,1734,870,0]])
  blade(2,[[486,679,744,44,74],[508,648,760,34,134],[578,731,786,27,240],[671,790,827,19,326],[777,843,856,8,406],[862,862,870,0,447]],{twist:-10})
  blade(2,[[1095,1190,745,21,31],[1153,1209,769,14,81],[1220,1220,793,0,139]])
- function surface(a,y){
-  let lo=0,hi=.39
-  for(let j=0;j<18;j++){
-   let u=(lo+hi)/2,{x,y:top,z:bottom}=profile(u)
-   let c=1-2*(y-top)/(bottom-top),z=width(u).x*sqrt(max(0,1-c*c))
-   if(bottom<y||Math.atan2(z,208-x)<abs(a))lo=u
-   else hi=u
-  }
-  let {x,y:top,z:bottom}=profile(hi)
-  let c=1-2*(y-top)/(bottom-top)
-  return [x+muzzle(x,y),Math.sign(a)*width(hi).x*sqrt(max(0,1-c*c)),x]
- }
- for(let row of [1,-1])for(let i=-10;i<=10;i++){
-  let a=(i+(row<0?.43:0)+.063*sin(19*i))*.12
-  let [, ,x]=surface(a,737),[mid,gap]=bite(x,737)
-  let lateral=abs(a)/1.27
-  let base=mid-row*(gap+5)
-  let tip=mid+row*gap*((row>0?.62:.13)-.47*lateral+.23*sin(i*8.3+row)+.17*cos(3.3*i))
-  let hook=(1.7+1.3*sin(5.21*i)+2.9*lateral)
-  let [bx,bz]=surface(a,base),[tx,tz]=surface(a,tip)
-  add(18,16,(u,b)=>{
-   // Broad serrated-edge silhouette and a convex enamel face, worn at the tip.
-   let r=(9.5-4.35*lateral+.63*cos(i*14.8+row))*(row<0?.82:1)
-   let flank=cos(tau*b),face=sin(tau*b)
-   let w=flank*r*pow(1-u,.79)*(1+.13*sin(5.8*u)+.029*cos(53*u))
-   let depth=face*r*.39*(1-u*u)*(1-.37*abs(flank))
-   let inset=6.5-3.6*sin(PI*u)+1.5*u*u
-   let x=lerp(bx,tx,u)+w*sin(a)+cos(a)*(inset+depth)+u*u*hook
-   let z=lerp(bz,tz,u)+w*cos(a)-sin(a)*(inset+depth)
-   return [x,lerp(base,tip,u),z,4,u,flank,144,738]
-  })
-  parts.at(-1).userData.jaw=row
- }
 })
 // The mandible, chin, cheek and melon share a continuous skin. Carve the
 // labial fold into the head, including its return across the front.
@@ -1114,7 +1251,7 @@ function glidePose(o,route,t,p,length,tilt,spine){
  const trail=p.clone().sub(route(t-half)).normalize()
  const axis=lead.clone().add(trail).normalize().lerp(velocity.normalize(),.46).normalize()
  const turn=trail.z*lead.x-trail.x*lead.z
- const bank=.215*Math.tanh(turn*1.15)+.018*sin(t*.45+length)
+ const bank=.316*Math.tanh(turn*1.43)+.018*sin(t*.45+length)
  const pitch=Math.asin(clamp(-1,1,axis.y))*.91
  o.rotation.set(tilt+bank,Math.atan2(-axis.z,axis.x),pitch,'YZX')
  if(!spine)return
@@ -1125,6 +1262,26 @@ function glidePose(o,route,t,p,length,tilt,spine){
  spine.set(.13*Math.tanh(lead.y*4),.18*Math.tanh(lead.z*4),
           -.23*Math.tanh(trail.y*4),-.34*Math.tanh(trail.z*4))
 }
+// Keep orientation on each individual, independent of its draw slot.
+// A pause must neither advance the filter nor reset its heading.
+function settlePose(state,o,time,rate,follow=0){
+ const dt=time-state.poseTime
+ if(!state.heading){state.heading=o.quaternion.clone();state.lastPos=o.position.clone()}
+ if(dt>=0&&dt<=.14){
+  const arc=state.heading.angleTo(o.quaternion)
+  const step=min(1-exp(-dt*rate*2.5),rate*dt/max(arc,.00001))
+  o.quaternion.copy(state.heading.slerp(o.quaternion,step))
+  if(follow>0){
+   o.position.lerp(state.lastPos,follow*exp(-dt*15))
+   const travel=o.position.distanceTo(state.lastPos)
+   const limit=dt*(state.chase?7.5:3.15)
+   if(travel>limit)o.position.lerp(state.lastPos,follow*(1-limit/travel))
+  }
+ }
+ state.poseTime=time
+ state.heading.copy(o.quaternion)
+ state.lastPos.copy(o.position)
+}
 function swimmer(model,size,route,tilt=0,name=''){
  let o=mesh(...model)
  // World units are metres. Measure the neutral pose before scaling.
@@ -1134,7 +1291,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  const scale=model===ray||geo.userData.naturalScale?size:size/span.x
  o.scale.setScalar(scale)
  const shark=model===whiteShark||model===hammer||model===blacktip
- if(shark)o.userData.spine=new T.Vector4()
+ if(shark||model===ray)o.userData.spine=new T.Vector4()
  const basePath=route
  const info={o,model,length:scale*(model===ray?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
  if(info.jaw){
@@ -1154,13 +1311,15 @@ function swimmer(model,size,route,tilt=0,name=''){
   glidePose(o,route,t,p,info.length,tilt,o.userData.spine)
   return
  }
- let dp=route(t+.045).sub(route(t-.045)).normalize()
+ const sample=size<1?.15:.045
+ let dp=route(t+sample).sub(route(t-sample)).normalize()
  let bank=.067*sin(.72*t+size*27)
  if(model===orca||model===liv||model===mega){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
- o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(dp.y),'YZX')
+ o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(clamp(-1,1,dp.y)),'YZX')
+ if(size<1)settlePose(info,o,t,3.55)
  })
 }
 const ray=[rayGeo,rayMat]
@@ -1182,6 +1341,11 @@ function cruise(center,reach,rate,phase,seed,white=false){
   const arc=center+reach*along+.79*sin(.054*t+seed)+.29*sin(.11*t+seed*.73)+.66*flow
   const width=5.56+.53*sin(.109*t+2.3*seed)+.23*cos(.041*t+seed)
   let x=width*side*(1.36-.38*side*side)
+  // Weave during a side pass. Fade at the end of the oval so the
+  // crossing always carries forward speed through the turn.
+  const weave=eased(.42,.92,abs(side))
+  const bend=sin(4.65*a+.41*sin(2*a+seed)+seed)
+  x+=weave*(white?.76:.88)*bend
   // The ruined columns stand just behind the first exterior lane.
   const entrance=abs(R*Math.atan2(sin((arc-4)/R),cos((arc-4)/R)))
   const ruins=eased(20,11,entrance)
@@ -1194,6 +1358,7 @@ function cruise(center,reach,rate,phase,seed,white=false){
   let y=lerp(surface,shelf,open)
   // Stay high above the near reef at either end of the entrance gallery.
   if(x<0)y+=open*eased(10,20,entrance)*eased(32,20,entrance)*1.29
+  y+=weave*.23*sin(3.1*a+seed)
   return loc(arc,x,y)
  }
 }
@@ -1234,10 +1399,27 @@ function giantsPass(mid,gap,dist,height,rate,shift){
 }
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
 swimmer(mega,16,giantsPass(65.7,10.75,11.8,3.43,.081,-.91),-.057,'mega')
-swimmer(liv,15.6,giantsPass(108,12.05,11.6,3.63,.073,-.6),-.049,'liv')
+swimmer(liv,18,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
+// One steady phase per animal. The derivative remains positive even in
+// a hover, so reversing direction always takes a rounded path.
+function reefCircuit(home,side,height,phase,slow=false){
+ const length=slow?1.34:1.78+.42*cos(phase)
+ const width=slow?.57:.73+.09*sin(phase)
+ const rate=(slow?.192:.29)*(1+.13*sin(phase*5))
+ const gap=slow?3.94:4.19
+ return time=>{
+  const beat=rate*time+phase
+  const stroke=2*beat+phase*.87
+  const a=beat+.369*sin(stroke)+.056*sin(2*stroke)+.06*sin(beat*.79+phase)
+  const s=home+length*sin(a)+.18*sin(a*.71+phase)
+  const x=side*(gap+width*sin(2*a+.18)+.11*cos(a+phase))
+  const y=height+.32*cos(a+.31)+.16*sin(2*a+phase)+.036*sin(1.27*time+phase)
+  return skirtTurtles(loc(s,x,y),height)
+ }
+}
 for(let i=0;i<11;i++){
- swimmer(puffer,range(.28,.435),orbit(4.8+C*i/11,i%2?-3.84:3.87,1.68+sin(2*i)*.631,.53,1.42,.212,2.46*i+1.57),.015,i?'':'puff')
+ swimmer(puffer,range(.28,.435),reefCircuit(4.8+C*i/11,i%2?-1:1,1.68+sin(2*i)*.54,2.46*i+1.57,true),.015,i?'':'puff')
 }
 function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let common=rnd()*6
@@ -1245,6 +1427,11 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let ph=i*2.39996+common,a=sqrt(i/count),dl=range(-.34,.34)
  let z=spread*(.9*cos(ph)*a+dl),y=spread*(.77*sin(ph)*a+.48*dl),ds=spread*(i/count-.5)*5.3
  let size=len*range(.69,1.08)
+ if((id===0||id===1||id===4||id===5)&&i%4!==3){
+  const home=s0+ds*.58
+  swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph))
+  continue
+ }
  swimmer(school[id],size,t=>{
  let local=t*.47+ph
  let s=s0+ds+speed*t+.41*sin(.43*t+common)+.113*sin(.96*t+ph)
@@ -1738,7 +1925,7 @@ function skirtTurtles(p,depth){
   if(r2>4.41)continue
   const k=clamp(0,1,(4.41-r2)/3.96)
   const side=depth<c.home?-1:1
-  const push=max(0,1.06-side*dy)
+  const push=max(0,1.06-side*dy)*(1-eased(1.25,2.14,abs(dy)))
   p.y+=side*k*k*(3-2*k)*push
  }
  return p
@@ -1876,6 +2063,18 @@ gather(74,12.36,0,5.57,-.37,.328,3.5,.81,.55,.44,true)
 schools.at(-1).crossing=true
 // Larger jacks in the outer water give the giant shark suitably sized prey.
 for(let j=0;j<10;j++)gather(13,16.34*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
+// Fixed shoals around outcrops. Wings of the formation follow the
+// same turn a fraction later, keeping the middle of the vortex open.
+for(const [home,gap,y,count] of [[7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86]]){
+ gather(count,home,gap,y,0,.322,2.18,1.15,1.02,.82)
+ const group=schools.at(-1)
+ group.whirl=true
+ group.members.forEach((f,i)=>{
+  f.angle=i*2.399963
+  f.radius=.52+.52*sqrt(rnd())
+  f.delay=.51*f.u+.32*f.x
+ })
+}
 const capacity=schools.reduce((sum,g)=>sum+g.members.length,0)
 const shoalGeometry=pelagicMesh()
 const features=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
@@ -1888,27 +2087,32 @@ fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
 const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv].flatMap(([geometry])=>
- scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),radius:clamp(.87,2.32,.31*o.scale.x)})))
+ scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
  // displacement down before the fish approach the tunnel, sand or surface.
- for(const {o,axis,radius} of obstacles){
+ for(const {o,axis,radius,predator} of obstacles){
    if(!o.visible)continue
    delta.subVectors(out,o.position)
    const len=o.scale.x
-   if(delta.lengthSq()>(len*.49+radius)**2)continue
+   if(delta.lengthSq()>(len*.65+radius)**2)continue
    const ahead=delta.dot(axis)
-   delta.addScaledVector(axis,-clamp(-len*.38,len*.49,ahead))
+   delta.addScaledVector(axis,-clamp(-len*.38,len*(predator?.65:.49),ahead))
    const sep=delta.length()
    if(sep>=radius)continue
    const w=1-sep/radius
-   let push=w*w*(3-2*w)*radius*.71
+   let push=w*w*(3-2*w)*radius*(predator?1.05:.71)
+   if(predator){
+    const split=.63*Math.tanh((delta.x*axis.z-delta.z*axis.x)*3+.51*cos(f.phase))
+    delta.x+=axis.z*split;delta.z-=axis.x*split
+   }
    delta.y+=.26*sin(f.phase)
-   delta.multiplyScalar(push/max(delta.length(),.22))
+   delta.multiplyScalar(push/sqrt(.19+delta.lengthSq()))
    if(out.y+delta.y<4.06){
      const lateral=Math.hypot(out.x+delta.x-R,out.z+delta.z)
-     if(abs(lateral-R)<3.06){delta.x=delta.z=0;delta.y=max(delta.y,0)}
+     const keep=1-(1-eased(3.06,3.74,abs(lateral-R)))*(1-eased(3.55,4.06,out.y+delta.y))
+     delta.x*=keep;delta.z*=keep;if(delta.y<0)delta.y*=keep
    }
    out.add(delta)
  }
@@ -1918,7 +2122,15 @@ function fieldPoint(g,f,time,out,raw=false){
  let phase=g.phase+.55*f.u+.34*time
  let local=.67*time+f.phase
  let x,y
- if(g.over){
+ if(g.whirl){
+  const lead=time-f.delay
+  const bend=.36*lead+.17*sin(.39*lead+g.phase)+g.phase
+  const angle=bend+f.angle+.045*sin(f.phase+.69*time)
+  const radius=f.radius+.073*sin(.59*lead+f.phase)
+  a=g.s0+2.13*radius*cos(angle)+.36*sin(bend*.78)
+  x=g.x0+1.46*radius*sin(angle)+.28*sin(.51*lead+g.phase)
+  y=g.y0+f.y*.85+.5*sin(angle+.44*sin(.21*lead))+.17*cos(phase)
+ }else if(g.over){
    let bend=g.crossing ? -.31+.124*time+.219*f.u : .139*time+.12*g.s0+.12*f.u
    x=7.9*sin(bend)+f.x+.42*sin(phase)+.12*cos(local)
    y=g.y0+f.y+.31*cos(phase)+.16*sin(local)
@@ -1934,18 +2146,22 @@ function fieldPoint(g,f,time,out,raw=false){
    y=g.y0+f.y+.23*sin(phase*.93)+.115*cos(local)+.047*sin(f.phase*3+time*1.12)
  }
  a+=.127*sin(local)+.19*sin(phase)
- if(x<0&&x>-10){
+ if(!g.whirl&&x<0&&x>-10){
    let arc=(a%C+C)%C
    let room=max(bell((arc-37)/6),bell((arc-61)/10),bell((arc-106)/9))
    room=max(room,bell((arc-75)/6),bell(min(arc,C-arc)/6))
    let detour=g.y0+f.y>2.61?1.51:-1.48
-   y=lerp(y,clamp(.51,7.65,y+detour),room*eased(-10,-8,x))
+   y=lerp(y,clamp(.51,7.65,y+detour),room*eased(-10,-8,x)*eased(0,-3.8,x))
  }
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
  if(raw)return
- if(f.chase&&preyMotion(f.chase,time,out))return
- for(const h of liveHunts)if(h.prey!==f)scatter(h,f,time,out)
+ if(f.chase){
+  makeRoom(g,f,out)
+  preyMotion(f.chase,time,out)
+  return
+ }
+ for(const h of liveHunts)scatter(h,f,time,out)
  makeRoom(g,f,out)
 }
 anim.push(time=>{
@@ -1968,12 +2184,15 @@ anim.push(time=>{
      }
      let dist2=one.distanceToSquared(camera.position)
      if(dist2>26*26||two.copy(one).sub(camera.position).dot(sight)<-.68)continue
-     fieldPoint(g,f,time+.044,two)
+     fieldPoint(g,f,time+.099,two)
      two.sub(one).normalize()
-     if(f.chase&&time+.044>=f.chase.caught)two.copy(f.chase.forward)
+     const hunt=f.chase
+     const focus=hunt?eased(-2.5,-.8,(time-hunt.hit)/hunt.tempo)*(1-eased(.35,2.7,(time-hunt.hit)/hunt.tempo)):0
+     if(hunt&&time+.10>=hunt.caught)two.copy(hunt.forward)
      pose.position.copy(one)
      pose.rotation.set(.126*sin(g.phase+f.u*.51+time*.69)+.074*sin(f.phase+time*1.72),
        Math.atan2(-two.z,two.x),Math.asin(two.y),'YZX')
+     settlePose(f,pose,time,hunt?6.4:3.85,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
      pose.updateMatrix()
@@ -2005,28 +2224,33 @@ function pursuit(h,time){
  p.y+=h.lift*eased(-1.5,.31,u)*(1-eased(.31,3.5,u))
  return p
 }
-function gape(u){return eased(-.54,-.09,u)*(1-eased(.065,.34,u))}
+function gape(u){return eased(-.66,-.11,u)*(1-eased(.075,.41,u))}
+function openAmount(model,u){
+ return model===mega?.235+.765*gape(u*.82):gape(u)
+}
 function strikeMotion(info,time){
  const h=info.hunt,attack=info.o.userData.attack
- if(!h){attack.set(0,0,0);return}
+ if(!h){attack.set(info.model===mega?.235:0,0,0);return}
  const u=(time-h.hit)/h.tempo
  const thrust=eased(-2,-.65,u)*(1-eased(.15,1.85,u))
- attack.set(gape(u),thrust,tau*eased(-1.65,1.1,u))
+ attack.set(openAmount(info.model,u),thrust,tau*eased(-1.65,1.1,u))
 }
 function mouthAt(h,time){
  const {fish}=h,route=fish.route
- const [hinge,y,angle,width,tip]=fish.jaw
+ const [hinge,y,angle,width,tip,lipY]=fish.jaw
  const o=new T.Object3D(),spine=new T.Vector4(),p=route(time)
- const scale=fish.o.scale.x,opening=gape((time-h.hit)/h.tempo)
+ const scale=fish.o.scale.x,opening=openAmount(fish.model,(time-h.hit)/h.tempo)
  if(fish.model===mega){
   const dir=route(time+.045).sub(route(time-.045)).normalize()
   const ahead=route(time+1.6).sub(p).normalize()
   const bank=clamp(-.24,.24,(dir.z*ahead.x-dir.x*ahead.z)*1.42)+.029*sin(.45*time+fish.length)
   o.rotation.set(fish.tilt+bank,Math.atan2(-dir.z,dir.x),Math.asin(dir.y),'YZX')
  }else glidePose(o,route,time,p,fish.length,fish.tilt,spine)
- const upper=angle*.19*opening,lower=-angle*.81*opening,reach=tip-hinge
- let x=hinge+reach*(cos(upper)+cos(lower))*.5
- const q=v(x,y+reach*(sin(upper)+sin(lower))*.5,0)
+ const upper=moveJaw(fish.jaw,tip,lipY,0,0,opening)
+ const lower=moveJaw(fish.jaw,tip,lipY,0,1,opening)
+ const drop=upper[1]-lower[1]
+ const x=tip+(upper[0]+lower[0])*.5
+ const q=v(x,lipY+(upper[1]+lower[1])*.5,0)
  if(fish.model!==mega){
   // Match the lateral head sway and tangent correction of the skin shader.
   const phase=time*2.42*(.92+.12*sin(44*scale))+scale*188+.37*sin(time*.99+scale*22)
@@ -2038,7 +2262,7 @@ function mouthAt(h,time){
   q.z+=spine.y*x*x
  }
  return {point:q.multiplyScalar(scale).applyQuaternion(o.quaternion).add(p),
-  rotation:o.quaternion,halfHeight:scale*reach*(sin(upper)-sin(lower))*.5,
+  rotation:o.quaternion,halfHeight:scale*drop*.5,
   halfWidth:scale*width,forward:v(1,0,0).applyQuaternion(o.quaternion)}
 }
 function escapePath(h,time,out){
@@ -2132,7 +2356,7 @@ function advanceHunts(time){
  if(time>=nextHunt){
   const sequence=[whiteShark,hammer,blacktip,mega,whiteShark,blacktip,hammer]
   beginHunt(sequence[huntIndex%sequence.length],time)
-  nextHunt=time+31+13*(.5+.5*sin(time*7.73))
+  nextHunt=time+15+5*(.5+.5*sin(time*7.73))
  }
 }
 function clearHunts(){
@@ -2167,11 +2391,11 @@ function keepOutside(out){
 function scatter(h,f,time,out){
  const u=(time-h.hit)/h.tempo
  if(u < -1.8||u>4.8)return
- const d2=out.distanceToSquared(h.aim),range=h.fish.model===mega?6.75:4.64
+ const d2=out.distanceToSquared(h.aim),range=h.fish.model===mega?7.34:5.42
  if(d2>range*range)return
  const d=sqrt(d2),lag=.17*sin(f.phase*13.1)+.09*d
  const strength=eased(-1.48+lag,-.12+lag,u)*(1-eased(.56+lag,4.6,u))
- const thrust=strength*(1-eased(.32,range,d))*(range*.48)
+ const thrust=strength*(1-eased(.32,range,d))*(range*.52)
  if(thrust<=0)return
  const flee=delta.subVectors(out,h.aim)
  const axial=flee.dot(h.forward)
@@ -2179,8 +2403,8 @@ function scatter(h,f,time,out){
  flee.y+=.55*sin(f.phase+3*f.u)
  // Nearby fish turn across the predator's approach before regrouping.
  const depth=flee.dot(h.flank)
- flee.addScaledVector(h.flank,.24*Math.tanh(depth*6))
- out.addScaledVector(flee.normalize(),thrust)
+ flee.addScaledVector(h.flank,.74*Math.tanh(depth*3.2+.16*sin(f.phase)))
+ out.addScaledVector(flee,thrust/sqrt(.28+flee.lengthSq()))
  keepOutside(out)
 }
 const eye=1.58
@@ -2215,7 +2439,7 @@ const book=new Map([
  [hammer,['귀상어','넓은 머리 양끝에 눈이 있어요. 머리 아래의 감각 기관으로 모래에 숨은 먹이의 미약한 전기 신호도 감지합니다.']],
  [blacktip,['블랙팁 상어','등지느러미 끝의 검은 무늬가 특징인 검은지느러미초상어입니다. 얕은 산호초 주변에서 작은 물고기를 사냥해요.']],
  [mega,['메갈로돈','멸종한 거대 상어입니다. 남아 있는 이빨과 척추뼈를 바탕으로 크기와 생김새를 추정합니다.','추정 복원']],
- [liv,['레비아탄','리비아탄 멜빌레이는 페루에서 화석이 발견된 고대 향유고래류입니다. 위아래 턱에 모두 큰 이빨이 있었어요.','추정 복원']],
+ [liv,['리비아탄','리비아탄 멜빌레이는 페루에서 화석이 발견된 고대 향유고래류입니다. 위아래 턱에 모두 큰 이빨이 있었어요.','가상 전시']],
  [orca,['범고래','눈처럼 보이는 흰 반점 앞쪽에 작은 눈이 있어요. 가족 무리와 소리로 연락하고 함께 사냥합니다.']],
  [whale,['혹등고래','몸길이의 약 3분의 1에 이르는 긴 가슴지느러미가 특징입니다. 수컷은 긴 노래를 반복해서 불러요.']],
  [blueWhale,['흰긴수염고래','대왕고래라고도 불립니다. 거대한 입으로 바닷물과 크릴을 삼킨 뒤 수염판으로 크릴을 걸러 먹어요.']],
@@ -2236,7 +2460,6 @@ for(let info of individuals.slice(1)){
   if(info.jaw){
    const u=o.material.uniforms
    u.attack.value.copy(o.userData.attack)
-   u.hinge.value.fromArray(info.jaw)
    o.material.uniformsNeedUpdate=true
   }
   if(o.userData.spine){
@@ -2271,7 +2494,7 @@ function showInfo(info){
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
  $('facts').textContent=desc
- $('measure').textContent=(note==='추정 복원'?'추정 복원  ·  ':'')+(note==='너비'?'양 날개 너비':'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
+ $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
 $('dismiss').onclick=()=>showInfo(null)
@@ -2511,19 +2734,25 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();fingers.clear()})
 addEventListener('resize',()=>dirty=true)
-let frames=0,measure=0,level=1
+let frames=0,measure=0,level=1,spare=0,lag=0
 function frame(now){
- const dt=clamp(.001,.075,(now-last)*.001);last=now
+ // Spread a single long frame across subsequent frames. Never catch up
+ // after a tab switch or a pause.
+ const elapsed=clamp(0,.1,(now-last)*.001);last=now
+ if(paused||document.hidden||elapsed>=.1)lag=0
+ const dt=min(.046,elapsed+min(.003,lag))
+ lag=paused||document.hidden?0:clamp(0,.07,lag+elapsed-dt)
  let advance=!paused&&!document.hidden
  if(advance){
  t+=dt;if(auto){
  s+=dt*.68;offset*=exp(-dt*2.1)
  }
- if(frames++>8)measure+=dt
+ if(frames++>8)measure+=elapsed
  if(frames===85){
  let old=level
- if(measure>2.17)level=max(.55,level*.82)
- else if(measure<1.45)level=min(1,level*1.08)
+ if(measure>1.93){level=max(.55,level*.86);spare=0}
+ else if(measure<1.34){if(++spare>=4){level=min(1,level*1.08);spare=0}}
+ else spare=0
  if(old!==level)resize()
  measure=frames=0
  }}
@@ -2615,6 +2844,34 @@ function chooseHunt(model){
  }
  return choice
 }
+// Project the sight line onto the curved tunnel. Keep the head, open
+// jaws and prey inside one glass panel for the duration of the bite.
+function clearPanel(h,station,side){
+ const at=mouthAt(h,h.hit-.41*h.tempo)
+ const samples=[h.aim,at.point,at.point.clone().addScaledVector(at.forward,-.19*h.fish.length),
+  mouthAt(h,h.hit+.27*h.tempo).point]
+ let best=Infinity,chosen=station
+ for(let k=-32;k<=32;k++){
+  const here=station+.12*k,eyePos=loc(here,side,eye)
+  let cost=abs(k)*.022
+  for(const p of samples){
+   const q=v()
+   let lo=0,hi=1
+   for(let i=0;i<11;i++){
+    const u=.5*(lo+hi)
+    q.lerpVectors(eyePos,p,u)
+    const x=R-Math.hypot(q.x-R,q.z)
+    if(x*x+(q.y-base)**2>tubeRadius*tubeRadius)hi=u
+    else lo=u
+   }
+   const arc=R*Math.atan2(-q.z,R-q.x)
+   const gap=abs(arc-first-step*Math.round((arc-first)/step))
+   cost+=max(0,1.18-gap)**2*3.3
+  }
+  if(cost<best){best=cost;chosen=here}
+ }
+ return chosen
+}
 function watchHunt(key){
  const model=predators[key]
  if(!model)return
@@ -2625,10 +2882,13 @@ function watchHunt(key){
  watch=beginHunt(model,t,shot.fish)
  if(!watch)return
  const {aim}=watch,arc=R*Math.atan2(-aim.z,R-aim.x)
- const panel=first+(Math.floor((arc-first)/step)+.5)*step
- s=clamp(panel-.95,panel+.95,arc)
+ const along=watch.forward.dot(v(sin(arc/R),0,-cos(arc/R)))
+ const station=arc+(model===mega?Math.sign(along)*5.85:0)
+ const panel=first+(Math.floor((station-first)/step)+.5)*step
+ s=clamp(panel-.95,panel+.95,station)
  const sign=Math.sign(R-Math.hypot(aim.x-R,aim.z))
  offset=sign*(camera.aspect<.87?-.98:model===blacktip?1.76:1.21)
+ s=clearPanel(watch,station,offset)
  if(camera.aspect>=.87||model===blacktip)zoomGoal=model===whiteShark?1.17:zoomLimit()
  trackHunt();setPaused(false);dirty=true;hints()
 }
@@ -2636,7 +2896,7 @@ function trackHunt(){
  const h=watch,u=(t-h.hit)/h.tempo
  if(u>2.1){watch=null;return}
  const m=mouthAt(h,t)
- const bias=clamp(.035,.19,.105*camera.aspect)
+ const bias=clamp(.035,.19,.105*camera.aspect)*(h.fish.model===mega?.7:1)
  const target=m.point.addScaledVector(m.forward,-bias*h.fish.length+.47*(1-eased(-2,0,u)))
  const dir=target.sub(loc(s,offset,eye)).normalize()
  // Bring the pan to rest as the shark coasts out of frame.
@@ -2653,7 +2913,11 @@ function lookAtAnimal(id){
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
- else if(id==='white'){
+ else if(id==='bait'){
+  s=first+5.5*step;target=loc(31.7,-6.32,3.1);offset=-.45
+ }else if(id==='reefFish'){
+  s=first+.5*step;target=loc(8.25,4.19,2.43);offset=.53
+ }else if(id==='white'){
   const pass=broadside(t)
   s=pass.station;offset=pass.side;target=pass.target
  }else{
@@ -2668,7 +2932,7 @@ function lookAtAnimal(id){
   offset=(id==='orca'?-.38:id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
   // Frame the projected snout and flukes, biasing towards the head on phones.
   const axis=landmarks[id](t+.05).sub(target).normalize()
-  const len={blue:28.4,whale:16.6,mega:16,liv:15.6,orca:7.6}[id]
+  const len={blue:28.4,whale:16.6,mega:16,liv:18,orca:7.6}[id]
   const viewer=loc(s,offset,eye)
   const nose=target.clone().addScaledVector(axis,len*.5).distanceTo(viewer)
   const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
