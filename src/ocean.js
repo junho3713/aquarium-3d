@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {loadMusic} from './music.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -2658,10 +2659,35 @@ function showInfo(info){
 $('dismiss').onclick=()=>showInfo(null)
 // Ambient bed, rising bubbles and distant harmonic calls, synthesised locally.
 let sound=null
+function updateSound(){
+ if(!sound)return
+ const {enabled,music,loading} = sound
+ const zone = $('zone').textContent
+ if(music)music(zone,lightMode.value)
+ const status=music?'Blue Arc · '+zone+' · '+lightMode.selectedOptions[0].textContent:
+   loading?'배경 음악 불러오는 중':'수중 효과음만 재생 중'
+ $('sound').title=enabled?status+' / 소리 끄기 (M)':'배경 음악과 수중 소리 켜기 (M)'
+}
+async function startMusic(){
+ const {ctx,master,water}=sound
+ sound.loading=true
+ try{
+  sound.music=await loadMusic(ctx,master)
+  water.gain.setTargetAtTime(.54,ctx.currentTime,.35)
+ }catch(error){
+  // A music download failure must not silence the local ambience.
+  console.warn('Blue Arc 음악을 불러오지 못했습니다.',error)
+ }finally{
+  sound.loading=false
+  updateSound()
+ }
+}
 async function toggleSound(){
  if(!sound){
   const ctx=new AudioContext(),master=ctx.createGain()
   master.gain.value=0;master.connect(ctx.destination)
+  const water=ctx.createGain()
+  water.connect(master)
   let bed=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
   for(let i=0;i<2;i++){
    let a=bed.getChannelData(i),brown=0
@@ -2669,17 +2695,18 @@ async function toggleSound(){
   }
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
   filter.type='lowpass';filter.frequency.value=415
-  source.buffer=bed;source.loop=true;source.connect(filter).connect(master);source.start()
+  source.buffer=bed;source.loop=true;source.connect(filter).connect(water);source.start()
   const drift=ctx.createOscillator(),amount=ctx.createGain()
   drift.frequency.value=.077;amount.gain.value=135;drift.connect(amount).connect(filter.frequency);drift.start()
-  sound={ctx,master,enabled:false,next:0,call:0}
+  sound={ctx,master,water,enabled:false,next:0,call:0,music:null,loading:false}
  }
  const {ctx,master}=sound
  await ctx.resume()
  sound.enabled=!sound.enabled
  master.gain.setTargetAtTime(sound.enabled?.68:0,ctx.currentTime,.09)
  $('sound').setAttribute('aria-pressed',sound.enabled)
- $('sound').title=sound.enabled?'소리 끄기 (M)':'소리 켜기 (M)'
+ if(sound.enabled&&!sound.music&&!sound.loading)startMusic()
+ updateSound()
  $('soundWave').setAttribute('d',sound.enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  if(!sound.enabled)setTimeout(()=>{if(!sound.enabled)ctx.suspend()},420)
  hints()
@@ -2688,7 +2715,7 @@ $('sound').onclick=()=>toggleSound().catch(()=>{$('sound').title='이 브라우�
 function ambience(){
  if(!sound?.enabled)return
  const {ctx,master}=sound,now=ctx.currentTime
- function note(start,duration,low,high,end,volume){
+ function note(start,duration,low,high,end,volume,output=master){
   let tone=ctx.createOscillator(),level=ctx.createGain()
   tone.frequency.setValueAtTime(low,start)
   tone.frequency.exponentialRampToValueAtTime(high,start+duration*.46)
@@ -2696,13 +2723,13 @@ function ambience(){
   level.gain.setValueAtTime(.00001,start)
   level.gain.linearRampToValueAtTime(volume,start+duration*.22)
   level.gain.exponentialRampToValueAtTime(.00001,start+duration)
-  tone.connect(level).connect(master);tone.start(start);tone.stop(start+duration+.03)
+  tone.connect(level).connect(output);tone.start(start);tone.stop(start+duration+.03)
  }
  if(now>sound.next){
   sound.next=now+1.4+Math.random()*4
   for(let i=0;i<4;i++){
    let f=315+Math.random()*610
-   note(now+.16*i,.115,f,1.29*f,1.34*f,.012)
+   note(now+.16*i,.115,f,1.29*f,1.34*f,.012,sound.water)
   }
  }
  if(now>sound.call){
@@ -2735,6 +2762,7 @@ const lightMode=$('lightMode')
 let targetLight=vec()
 lightMode.onchange=()=>{
  targetLight.set(Number(lightMode.value==='dusk'),Number(lightMode.value==='night'))
+ updateSound()
  lightMode.blur();dirty=true;hints()
 }
 const zoomLimit=()=>Math.tan(camera.fov*PI/360)/Math.tan(45*PI/360)
@@ -2744,7 +2772,10 @@ $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
 function updateArea(){
  const arc=(s%C+C)%C
  const name=arc<15||arc>=151?'산호 정원':arc<50?'상어 터널':arc<75?'고대 바다':arc<98?'먼바다':arc<117?'고대 바다':arc<145?'고래 해역':'산호 정원'
- if($('zone').textContent!==name)$('zone').textContent=name
+ if($('zone').textContent!==name){
+  $('zone').textContent=name
+  updateSound()
+ }
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  for(let info of highlights){
    if(!info.o.visible||!book.has(info.model))continue
