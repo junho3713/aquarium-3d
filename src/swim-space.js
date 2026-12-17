@@ -1,4 +1,4 @@
-import {Vector3} from 'three'
+import {Vector3,Quaternion} from 'three'
 
 const {floor,min,max,sqrt,abs,sin,cos}=Math
 function smooth(lo,hi,x){
@@ -94,20 +94,28 @@ function volumes(geometry,kind){
 export function bodyFor(info,kind){
   const {o}=info
   const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+.05))
-  return body(kind,balls)
+  return body(kind,balls,info.length)
 }
 function ball(local,r){
   return {local,r,offset:new Vector3(),x:0,y:0,z:0,hi:0,owner:null}
 }
-function body(kind,balls){
+let serial=0
+function body(kind,balls,length){
   const radius=balls.reduce((r,p)=>max(r,p.r),0)
+  // A small capsule for planning. Keep the full animated shape for contact.
+  const girth=kind==='fish'?radius:kind==='turtle'||kind==='mola'?length*.37:
+    kind==='ray'?length*.34:.055+length*(kind==='marlin'?.079:kind==='ribbon'?.042:.127)
   const b={kind,balls,shift:new Vector3(),drift:new Vector3(),time:-1,
+    length,girth,half:max(0,length*.48-girth*.68),position:new Vector3(),
+    cruise:new Vector3(),velocity:new Vector3(),axis:new Vector3(),bend:new Vector3(),
+    lane:new Vector3(),partner:null,next:null,avoid:new Vector3(),target:new Vector3(),
+    facing:new Quaternion(),planAt:0,phase:(serial++%5)/5,
     margin:min(.24,.023+radius*.6)}
   for(const p of balls)p.owner=b
   return b
 }
 export function smallBody(length,girth=.235){
-  return body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)))
+  return body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
 }
 
 // The front flippers sweep far above and below the shell. Use the same
@@ -200,16 +208,114 @@ export class SwimSpace {
     this.push=new Vector3();this.home=new Vector3()
     this.start=new Vector3();this.best=new Vector3()
     this.step=new Vector3()
+    this.traffic=new Array(row*10).fill(null)
+    this.occupied=[]
+    this.large=[];this.active=[]
+    this.heading=new Vector3();this.turn=new Quaternion();this.normal=new Vector3()
+    this.goal=new Vector3();this.lane=new Vector3()
   }
   begin(time){
     for(const list of this.used)list.length=0
     this.used.length=0
+    for(const i of this.occupied)this.traffic[i]=null
+    this.occupied.length=0
+    this.large.length=0
     const dt=max(0,time-(this.time??time))
+    // Seed the neighbourhood from all swimmers before placing any of them.
+    // Even the first fish in a school can see and yield to the last.
+    if(dt<.16)for(const b of this.active){
+      if(b.kind!=='fish')this.large.push(b)
+      else{
+        const p=b.position,i=cellY(p.y)*row+cellZ(p.z)*grid+cellX(p.x)
+        if(!this.traffic[i])this.occupied.push(i)
+        b.next=this.traffic[i];this.traffic[i]=b
+      }
+    }
+    this.active.length=0
     this.time=time
     this.dt=dt
     this.decay=Math.exp(-6*dt)
-    this.blend=1-Math.exp(-14*dt)
+    this.blend=1-Math.exp(-10*dt)
+    this.cruiseBlend=1-Math.exp(-12*dt)
+    this.velocityBlend=1-Math.exp(-9*dt)
+    this.targetBlend=1-Math.exp(-8*dt)
+    this.bendBlend=1-Math.exp(-5*dt)
+    this.slowBlend=1-Math.exp(-3.5*dt)
     for(const pillar of this.terrain.columns)this.insert(pillar)
+  }
+  // Larger bodies have right of way. Predict the closest approach in the
+  // other swimmer's frame, including the width of a side-on crossing.
+  encounter(b,a,p){
+    if(b===a||a.length<b.length*.46)return
+    const same=b.partner===a
+    // Once a pair commits, compare their intended paths. Using the turn
+    // itself as evidence the way is clear makes them turn back too soon.
+    const pair=a.partner===b||same
+    const dx=p.x-a.position.x+(pair?a.shift.x:0)
+    const dy=p.y-a.position.y+(pair?a.shift.y:0)
+    const dz=p.z-a.position.z+(pair?a.shift.z:0)
+    const reach=this.range+a.half+a.girth
+    if(dx*dx+dy*dy+dz*dz>reach*reach)return
+    const motion=pair?a.cruise:a.velocity
+    const vx=b.cruise.x-motion.x,vy=b.cruise.y-motion.y,vz=b.cruise.z-motion.z
+    const closing=-(dx*vx+dy*vy+dz*vz)
+    if(!same&&closing<0)return
+    const speed2=vx*vx+vy*vy+vz*vz
+    if(speed2<.0064)return
+    const speed=sqrt(speed2),x=vx/speed,y=vy/speed,z=vz/speed
+    const along=-(dx*x+dy*y+dz*z)
+    const span=b.half+a.half
+    const r=b.girth+a.girth
+    if(along<-(same?span+r*.8:0)||along>span+r+this.horizon*speed)return
+    const mx=dx+x*along,my=dy+y*along,mz=dz+z*along
+    const miss2=mx*mx+my*my+mz*mz
+    if(miss2>(r+span+.15)**2)return
+    const bv=x*b.axis.x+y*b.axis.y+z*b.axis.z
+    const av=x*a.axis.x+y*a.axis.y+z*a.axis.z
+    const side=b.half*sqrt(max(0,1-bv*bv))+a.half*sqrt(max(0,1-av*av))
+    const clearance=r+min(side,b.half+.48)+.018+min(.13,r*.19)
+    if(miss2>=clearance*clearance)return
+    const miss=sqrt(miss2)
+    const until=(along-b.half*abs(bv)-a.half*abs(av)-r)/speed
+    const weight=smooth(this.horizon,.46,until)*smooth(.13,.59,speed)
+    const give=smooth(.46,1.55,a.length/b.length)
+    const amount=min(this.limit,clearance-miss)*weight*(.27+.73*give)
+    this.pressure+=amount
+    const score=amount*(same?2.1:1)
+    if(score<=this.score)return
+    this.score=score;this.partner=a
+    const lane=this.lane
+    if(same&&miss<clearance*.8){
+      lane.copy(b.lane)
+    }else if(miss>.025){
+      lane.set(mx,my,mz).multiplyScalar(1/miss)
+    }else{
+      // Opposite relative velocities give opposite escape tangents, even
+      // for a perfectly centred head-on encounter.
+      lane.set(z,x<0?.43:-.43,-x).normalize()
+    }
+    this.goal.copy(lane).multiplyScalar(amount)
+  }
+  plan(b,p){
+    this.goal.set(0,0,0);this.score=.0001;this.partner=null;this.pressure=0
+    this.horizon=min(1.65,1.03+.38*b.length)
+    this.limit=min(1.2,.115+.73*b.length)
+    this.range=b.half+b.girth+this.horizon*(b.cruise.length()+1.8)
+    for(const a of this.large)if(a.length<=max(b.school?1.25:4.6,b.length*3.6))this.encounter(b,a,p)
+    const r=min(2.65,this.range+.42)
+    const x1=cellX(p.x+r),y1=cellY(p.y+r),z1=cellZ(p.z+r)
+    for(let y=cellY(p.y-r);y<=y1;y++)for(let z=cellZ(p.z-r);z<=z1;z++){
+      const base=y*row+z*grid
+      for(let i=base+cellX(p.x-r);i<=base+x1;i++){
+        for(let a=this.traffic[i];a;a=a.next)this.encounter(b,a,p)
+      }
+    }
+    b.partner=this.partner
+    if(b.partner){
+      b.lane.copy(this.lane)
+      const others=max(0,this.pressure-this.goal.length())
+      this.goal.multiplyScalar(1/(1+4*others))
+    }
   }
   insert(a){
     const {x,y,z}=a,r=a.r+pad
@@ -235,9 +341,11 @@ export class SwimSpace {
       const x=p.x+a.offset.x,z=p.z+a.offset.z,r=a.r
       const h=this.terrain.at(x,z)
       // Account for interpolation error and the sphere's reach on a slope.
-      bottom=max(bottom,max(this.terrain.sand+r+.1,h+.21+1.48*r)-a.offset.y)
+      const floorY=max(this.terrain.sand+r+.1,h+.21+1.48*r)-a.offset.y
+      if(floorY>bottom){bottom=floorY;this.support=a.offset}
       top=min(top,this.surface-r-a.offset.y)
     }
+    this.bottom=bottom
     p.y=min(top,max(bottom,p.y))
     return top
   }
@@ -293,6 +401,14 @@ export class SwimSpace {
       this.bounds(b,p)
       const depth=this.contact(b,p,except,margin)
       if(depth<.0001||n===13)return depth
+      // A downward separation on a slope can send a fish farther uphill
+      // on each projection. Slide along the surface instead.
+      if(p.y-this.bottom<.035&&this.push.y<0){
+        const x=p.x+this.support.x,z=p.z+this.support.z,h=this.terrain
+        const up=this.normal.set(h.at(x-.1,z)-h.at(x+.1,z),.2,h.at(x,z-.1)-h.at(x,z+.1)).normalize()
+        const into=this.push.dot(up)
+        if(into<0)this.push.addScaledVector(up,-into).normalize()
+      }
       // Only the first probe includes a soft clearance. Push gently there,
       // then verify the actual volumes against the reef and neighbours.
       if(margin){
@@ -310,7 +426,7 @@ export class SwimSpace {
     // A successful projection may eject a fish all the way through a
     // crowded pocket. Compare the nearby exits before committing to it.
     const step=max(.026,depth*.7,b.balls[0].r*.32)
-    let distance=Infinity
+    let distance=depth<.0001?p.distanceToSquared(this.start):Infinity
     for(let k=0;k<36;k++){
       const r=step*2**floor(k/6),sign=k%2?1:-1
       if(r*r>distance)break
@@ -327,33 +443,75 @@ export class SwimSpace {
     }
     p.copy(this.best)
   }
-  place(b,o,except=null){
+  place(b,o,except=null,pursuit=false){
     const p=o.position,dt=this.time-b.time
-    poseVolumes(b,o,this.time)
     this.home.copy(p)
     const continuous=dt>=0&&dt<.16
+    const moving=continuous&&dt>0
+    const steer=!pursuit&&!except&&b.length<4.6
+    b.axis.set(1,0,0).applyQuaternion(o.quaternion)
+    if(!continuous){
+      b.partner=null;b.cruise.set(0,0,0);b.velocity.set(0,0,0);b.bend.set(0,0,0)
+      b.avoid.set(0,0,0);b.target.set(0,0,0);b.planAt=this.time+b.phase*.07
+    }else if(moving){
+      const delta=this.step.subVectors(p,b.position).add(b.shift).multiplyScalar(1/dt)
+      b.cruise.lerp(delta,dt===this.dt?this.cruiseBlend:1-Math.exp(-dt*12))
+      if(steer&&this.time>=b.planAt){
+        this.plan(b,p)
+        b.target.copy(this.goal)
+        b.planAt=this.time+.075
+      }else if(!steer){
+        b.target.set(0,0,0);b.partner=null
+      }
+      b.avoid.lerp(b.target,dt===this.dt?this.targetBlend:1-Math.exp(-dt*8))
+      // Turn into the planned pass, then ease the nose back as the tail
+      // clears. Apply the rotation before building collision volumes.
+      if(steer&&(b.avoid.lengthSq()>1e-9||b.shift.lengthSq()>1e-9||b.drift.lengthSq()>1e-9)){
+        delta.subVectors(b.avoid,b.shift).multiplyScalar(.51).addScaledVector(b.drift,.64)
+        delta.addScaledVector(b.axis,-delta.dot(b.axis))
+        delta.multiplyScalar(1/max(.42,b.cruise.length()))
+        const limit=b.length<1?.52:.25
+        if(delta.lengthSq()>limit*limit)delta.setLength(limit)
+      }else delta.set(0,0,0)
+      b.bend.lerp(delta,b.length<1?this.bendBlend:this.slowBlend)
+    }
+    if(b.bend.lengthSq()>1e-7){
+      this.heading.copy(b.axis).add(b.bend).normalize()
+      o.quaternion.premultiply(this.turn.setFromUnitVectors(b.axis,this.heading))
+    }
+    if(steer&&continuous&&b.kind==='fish'){
+      const radians=3.74*dt
+      if(abs(b.facing.dot(o.quaternion))<1-radians*radians*.125)
+        o.quaternion.copy(b.facing.rotateTowards(o.quaternion,radians))
+    }
+    b.facing.copy(o.quaternion)
+    poseVolumes(b,o,this.time)
     // Critically damp the offset, preserving lateral momentum through
     // contact. Smooth the prediction, never the already-safe final pose.
-    if(continuous&&(b.shift.lengthSq()>1e-12||b.drift.lengthSq()>1e-10)){
+    if(continuous&&(b.partner||b.shift.lengthSq()>1e-12||b.drift.lengthSq()>1e-10)){
       const k=except?16:6,decay=!except&&this.dt===dt?this.decay:Math.exp(-dt*k)
-      this.step.copy(b.shift).multiplyScalar((1+k*dt)*decay-1)
+      this.step.subVectors(b.shift,b.avoid).multiplyScalar((1+k*dt)*decay-1)
         .addScaledVector(b.drift,dt*decay)
-      const limit=dt*(except?8:1.75)
+      const limit=dt*(except?8:min(1.65,.7+b.length*1.04))
       if(this.step.lengthSq()>limit*limit)this.step.setLength(limit)
       p.add(b.shift).add(this.step)
     }
     this.start.copy(p)
     const margin=continuous&&dt>0&&!except?b.margin:0
-    const blend=dt===this.dt?this.blend:margin?1-Math.exp(-dt*14):0
+    const blend=dt===this.dt?this.blend:margin?1-Math.exp(-dt*10):0
     const depth=this.separate(b,p,except,margin,blend)
-    if(depth>=.0001)this.detour(b,p,except,depth)
+    if(depth>=.0001||moving&&!except&&p.distanceToSquared(this.start)>(.009+2.25*dt)**2)
+      this.detour(b,p,except,depth)
     b.time=this.time
     if(!continuous)b.drift.set(0,0,0)
     else if(dt>0){
       b.drift.subVectors(p,this.home).sub(b.shift).multiplyScalar(1/dt)
       if(b.drift.lengthSq()>4)b.drift.setLength(2)
+      b.velocity.lerp(this.step.subVectors(p,b.position).multiplyScalar(1/dt),dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
     }
     b.shift.subVectors(p,this.home)
+    b.position.copy(p)
+    this.active.push(b)
     this.reserve(b,p)
   }
 }

@@ -1452,7 +1452,7 @@ function settlePose(state,o,time,rate,follow=0){
   if(follow>0){
    o.position.lerp(state.lastPos,follow*exp(-dt*15))
    const travel=o.position.distanceTo(state.lastPos)
-   const limit=dt*(state.chase?7.5:3.15)
+   const limit=dt*(state.chase?7.5:1.84)
    if(travel>limit)o.position.lerp(state.lastPos,follow*(1-limit/travel))
   }
  }
@@ -2353,6 +2353,10 @@ function inView(point,radius){
  testSphere.center.copy(point);testSphere.radius=radius
  return frustum.intersectsSphere(testSphere)
 }
+function viewBounds(){
+ camera.getWorldDirection(sight)
+ frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+}
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
 const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
@@ -2447,12 +2451,20 @@ function steer(g,f,time,out){
 }
 anim.push(time=>{
  let n=0
+ const target=watch?.specimen
+ if(!target)viewBounds()
  space.begin(time)
- for(const info of bySize)if(info.o.visible)space.place(info.body,info.o)
- if(watch?.specimen)aimAtFish(watch.specimen)
+ for(const info of bySize)if(info.o.visible){
+  // Keep a generous buffer for fish about to enter the window. Tracking
+  // determines the final view after placement, so include every contender.
+  if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,5)){
+   info.o.visible=false
+   continue
+  }
+  space.place(info.body,info.o,null,!!info.hunt)
+ }
+ if(target){aimAtFish(target);viewBounds()}
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
- camera.getWorldDirection(sight)
- frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
@@ -2494,11 +2506,14 @@ anim.push(time=>{
      settlePose(f,pose,time,hunt?6.4:3.85,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
-     f.body??=smallBody(f.len)
+     if(!f.body){
+       f.body=smallBody(f.len)
+       f.body.school=true
+     }
      // Only the intended prey may enter this predator's mouth during a catch.
      const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
      if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
-     space.place(f.body,pose,bite?hunt.fish.body:null)
+     space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt)
      if(!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
