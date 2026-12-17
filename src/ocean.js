@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {musicPlayer,trackFor} from './music.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -2657,11 +2658,58 @@ function showInfo(info){
 }
 $('dismiss').onclick=()=>showInfo(null)
 // Ambient bed, rising bubbles and distant harmonic calls, synthesised locally.
-let sound=null
-async function toggleSound(){
+let sound=null,choice='auto'
+const musicPanel=$('musicPanel'),musicButton=$('musicButton')
+const choices=[...musicPanel.querySelectorAll('[data-track]')]
+function showMusic(open){
+ musicPanel.hidden=!open
+ musicButton.setAttribute('aria-expanded',String(open))
+ if(open){
+  showHelp(false);showInfo(null)
+  musicPanel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ }
+ hints()
+}
+musicButton.onclick=()=>showMusic(musicPanel.hidden)
+$('closeMusic').onclick=()=>{showMusic(false);musicButton.focus()}
+document.addEventListener('pointerdown',e=>{
+ if(!musicPanel.hidden&&!musicPanel.contains(e.target)&&!musicButton.contains(e.target)&&!$('sound').contains(e.target))showMusic(false)
+})
+function mixSound(){
+ if(!sound)return
+ const {ctx,water,environment,music,playing}=sound
+ const now=ctx.currentTime
+ const withWater=choice==='water'||$('withWater').checked
+ environment.gain.setTargetAtTime(withWater?1:0,now,.08)
+ water.gain.setTargetAtTime(playing?.54:1,now,.32)
+ music.volume(Number($('musicLevel').value)/100)
+}
+function reportSound(status,playing){
+ sound.playing=playing
+ mixSound()
+ $('nowPlaying').textContent=sound.enabled?status:'소리 꺼짐'
+ $('sound').title=sound.enabled?status+' / 소리 끄기 (M)':'소리 켜기 (M)'
+}
+function updateSound(){
+ if(!sound?.enabled)return
+ sound.music.select(trackFor(choice,$('zone').textContent,lightMode.value))
+}
+for(const button of choices)button.onclick=()=>{
+ choice=button.dataset.track
+ for(const b of choices)b.setAttribute('aria-pressed',String(b===button))
+ $('musicMix').hidden=choice==='water'
+ mixSound()
+ if(sound?.enabled)updateSound()
+ else enableSound(true)
+}
+$('withWater').onchange=mixSound
+$('musicLevel').oninput=mixSound
+async function setSound(enabled){
  if(!sound){
   const ctx=new AudioContext(),master=ctx.createGain()
   master.gain.value=0;master.connect(ctx.destination)
+  const water=ctx.createGain(),environment=ctx.createGain()
+  water.connect(environment).connect(master)
   let bed=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
   for(let i=0;i<2;i++){
    let a=bed.getChannelData(i),brown=0
@@ -2669,26 +2717,39 @@ async function toggleSound(){
   }
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
   filter.type='lowpass';filter.frequency.value=415
-  source.buffer=bed;source.loop=true;source.connect(filter).connect(master);source.start()
+  source.buffer=bed;source.loop=true;source.connect(filter).connect(water);source.start()
   const drift=ctx.createOscillator(),amount=ctx.createGain()
   drift.frequency.value=.077;amount.gain.value=135;drift.connect(amount).connect(filter.frequency);drift.start()
-  sound={ctx,master,enabled:false,next:0,call:0}
+  sound={ctx,master,water,environment,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
  }
  const {ctx,master}=sound
- await ctx.resume()
- sound.enabled=!sound.enabled
- master.gain.setTargetAtTime(sound.enabled?.68:0,ctx.currentTime,.09)
- $('sound').setAttribute('aria-pressed',sound.enabled)
- $('sound').title=sound.enabled?'소리 끄기 (M)':'소리 켜기 (M)'
- $('soundWave').setAttribute('d',sound.enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
- if(!sound.enabled)setTimeout(()=>{if(!sound.enabled)ctx.suspend()},420)
+ sound.enabled=enabled
+ clearTimeout(sound.suspendTimer)
+ if(enabled){
+  await ctx.resume()
+  if(!sound.enabled)return
+  mixSound()
+  updateSound()
+ }else{
+  reportSound('',sound.playing)
+  sound.suspendTimer=setTimeout(()=>{if(!sound.enabled)ctx.suspend()},420)
+ }
+ master.gain.setTargetAtTime(enabled?.68:0,ctx.currentTime,.09)
+ $('sound').setAttribute('aria-pressed',String(enabled))
+ $('soundWave').setAttribute('d',enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  hints()
 }
-$('sound').onclick=()=>toggleSound().catch(()=>{$('sound').title='이 브라우저에서는 오디오를 재생할 수 없습니다'})
+function enableSound(enabled){
+ setSound(enabled).catch(()=>{
+  if(sound)sound.enabled=false
+  $('nowPlaying').textContent=$('sound').title='이 브라우저에서는 오디오를 재생할 수 없습니다'
+ })
+}
+$('sound').onclick=()=>enableSound(!sound?.enabled)
 function ambience(){
  if(!sound?.enabled)return
- const {ctx,master}=sound,now=ctx.currentTime
- function note(start,duration,low,high,end,volume){
+ const {ctx,environment}=sound,now=ctx.currentTime
+ function note(start,duration,low,high,end,volume,output=environment){
   let tone=ctx.createOscillator(),level=ctx.createGain()
   tone.frequency.setValueAtTime(low,start)
   tone.frequency.exponentialRampToValueAtTime(high,start+duration*.46)
@@ -2696,13 +2757,13 @@ function ambience(){
   level.gain.setValueAtTime(.00001,start)
   level.gain.linearRampToValueAtTime(volume,start+duration*.22)
   level.gain.exponentialRampToValueAtTime(.00001,start+duration)
-  tone.connect(level).connect(master);tone.start(start);tone.stop(start+duration+.03)
+  tone.connect(level).connect(output);tone.start(start);tone.stop(start+duration+.03)
  }
  if(now>sound.next){
   sound.next=now+1.4+Math.random()*4
   for(let i=0;i<4;i++){
    let f=315+Math.random()*610
-   note(now+.16*i,.115,f,1.29*f,1.34*f,.012)
+   note(now+.16*i,.115,f,1.29*f,1.34*f,.012,sound.water)
   }
  }
  if(now>sound.call){
@@ -2723,7 +2784,7 @@ let paused=false,auto=false,last=performance.now(),timer,glide=0,tarYaw=0,tarPit
 const help=$('keys')
 function showHelp(open){
  help.hidden=!open;$('help').setAttribute('aria-expanded',String(open))
- if(open)showInfo(null)
+ if(open){showMusic(false);showInfo(null)}
  hints()
 }
 $('help').onclick=()=>showHelp(help.hidden)
@@ -2735,6 +2796,7 @@ const lightMode=$('lightMode')
 let targetLight=vec()
 lightMode.onchange=()=>{
  targetLight.set(Number(lightMode.value==='dusk'),Number(lightMode.value==='night'))
+ updateSound()
  lightMode.blur();dirty=true;hints()
 }
 const zoomLimit=()=>Math.tan(camera.fov*PI/360)/Math.tan(45*PI/360)
@@ -2744,7 +2806,10 @@ $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
 function updateArea(){
  const arc=(s%C+C)%C
  const name=arc<15||arc>=151?'산호 정원':arc<50?'상어 터널':arc<75?'고대 바다':arc<98?'먼바다':arc<117?'고대 바다':arc<145?'고래 해역':'산호 정원'
- if($('zone').textContent!==name)$('zone').textContent=name
+ if($('zone').textContent!==name){
+  $('zone').textContent=name
+  updateSound()
+ }
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  for(let info of highlights){
    if(!info.o.visible||!book.has(info.model))continue
@@ -2767,7 +2832,7 @@ let keys=new Set(),fingers=new Map()
 function hints(){
  document.body.classList.remove('quiet')
  clearTimeout(timer)
- if(!paused&&help.hidden)timer=setTimeout(()=>document.body.classList.add('quiet'),4600)
+ if(!paused&&help.hidden&&musicPanel.hidden)timer=setTimeout(()=>document.body.classList.add('quiet'),4600)
 }
 function setPaused(state){
  paused=state
@@ -2866,6 +2931,8 @@ for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{
 addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
+ if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
  if(e.code==='Space'&&document.activeElement.tagName==='BUTTON')return
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','Space'].includes(e.code))e.preventDefault()
