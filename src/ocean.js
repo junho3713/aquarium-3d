@@ -198,6 +198,8 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  }
  col+=rays(rd,36.)*(1.+1.27*mood.y);
 `))
+// Shade the water surface only where opaque geometry left open water.
+sky.renderOrder=2
 
 
 // Tunnel, honed stone, stainless steel, acrylic and lighting
@@ -286,7 +288,38 @@ for(let i=0;i<panels;i++){
  stone.push(paint(geo,[.5,0,0]))
  }
 }
-mesh(mergeGeometries(stone),hard)
+// Keep the original rail, light and arch profiles. Give each stretch of
+// tunnel its own bounds so a close-up doesn't submit the whole ring.
+function buildWalkway(){
+ const sections=Array.from({length:16},()=>[])
+ for(const g of stone){
+  const pos=g.attributes.position,indices=g.index.array
+  const parts=new Map()
+  for(let i=0;i<indices.length;i+=3){
+   const k=indices[i],a=Math.atan2(-pos.getZ(k),R-pos.getX(k))
+   const sector=Math.floor((a/tau+1)*sections.length)%sections.length
+   let part=parts.get(sector)
+   if(!part){part={ids:new Map(),triangles:[]};parts.set(sector,part)}
+   for(let j=i;j<i+3;j++){
+    const vertex=indices[j]
+    if(!part.ids.has(vertex))part.ids.set(vertex,part.ids.size)
+    part.triangles.push(part.ids.get(vertex))
+   }
+  }
+  for(const [sector,{ids,triangles}] of parts){
+   const chunk=new T.BufferGeometry()
+   for(const [name,attribute] of Object.entries(g.attributes)){
+    const size=attribute.itemSize,values=new Float32Array(size*ids.size)
+    for(const [src,dst] of ids)for(let j=0;j<size;j++)values[size*dst+j]=attribute.array[size*src+j]
+    chunk.setAttribute(name,new T.BufferAttribute(values,size))
+   }
+   sections[sector].push(chunk.setIndex(triangles))
+  }
+ }
+ for(const group of sections)mesh(mergeGeometries(group),hard)
+ stone.length=0
+}
+buildWalkway()
 mesh(grid(400,76,(a,b)=>loc(a*C,2.55*cos(b*PI),base+2.55*sin(b*PI))),glass).renderOrder=5
 
 
@@ -1647,7 +1680,7 @@ const reefMat=material(`
  col=bounceLight(col,nn,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const reefParts=[],seabed=new Seabed(-1.42,R)
+const reefParts=[],reefWindows=[],seabed=new Seabed(-1.42,R)
 function rock(p,w,h,z,color,detail=3){
  let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
  let r=range(-.36,.36)
@@ -1689,7 +1722,7 @@ function branchMesh(p,size,baseColor,fan){
  let g=new T.BufferGeometry()
  for(let [name,list,k] of [['position',xyz,3],['tint',tint,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(list,k))
  g.setIndex(indices);g.computeVertexNormals();g.rotateY(range(-1.6,1.6)).translate(...p)
- reefParts.push(g.toNonIndexed())
+ reefParts.push(g)
 }
 function shelf(p,r,col){
  let phi=rnd()*6,geo=grid(29,10,(u,t)=>{
@@ -1698,7 +1731,36 @@ function shelf(p,r,col){
  return v(x*cos(k),r*(thick+a*a*.19+.04*a*sin(5*k)+.023*sin(11*k)*a+.145*cos(k)*a),x*sin(k))
  })
  geo.translate(...p)
- reefParts.push(paint(geo,(x,y,z,i)=>mul(col,i>=180?.57:i>=120?1.14:.94)).toNonIndexed())
+ reefParts.push(paint(geo,(x,y,z,i)=>mul(col,i>=180?.57:i>=120?1.14:.94)))
+}
+// One outcrop per batch, shared by the rotated copies. Keep the indexed
+// coral fans and shelves intact for rendering and for the height field.
+function reefPatch(j,side){
+ for(const part of reefParts){
+  if(!part.index){
+   const index=new Uint16Array(part.attributes.position.count)
+   for(let k=0;k<index.length;k++)index[k]=k
+   part.setIndex(new T.BufferAttribute(index,1))
+  }
+ }
+ const geo=mergeGeometries(reefParts).translate(-R,0,0)
+ reefParts.length=0
+ let deepGeo
+ for(let copy=0;copy<4;copy++){
+  const deep=side<0&&((copy===0&&j>=4)||copy===1||copy===2||(copy===3&&j<=4))
+  if(deep&&!deepGeo){
+   deepGeo=geo.clone()
+   const pos=deepGeo.attributes.position
+   for(let k=0;k<pos.count;k++)pos.setY(k,pos.getY(k)*.4-1.78)
+  }
+  const batch=mesh(deep?deepGeo:geo,reefMat)
+  batch.position.x=R;batch.rotation.y=-copy*PI/2
+  seabed.add(batch)
+  const center=loc(C*j/28+3+C*copy/4,0,0)
+  const bounds=new T.Box3().setFromBufferAttribute(batch.geometry.attributes.position).applyMatrix4(batch.matrix)
+  batch.frustumCulled=false // tighter world bounds are checked after camera tracking
+  reefWindows.push({batch,center,bounds})
+ }
 }
 const algae=[[.25,.347,.305],[.205,.331,.29],[.27,.28,.29],[.186,.24,.24],[.322,.304,.227]]
 const coralColors=[[.95,.321,.145],[.901,.54,.169],[.8,.26,.292],[.81,.686,.392],[.34,.66,.398],[.62,.3,.47]]
@@ -1710,6 +1772,7 @@ for(let j=0;j<7;j++){
  let s=start+i*1.5,ht=range(2.8,5.4)
  rock(loc(s,side*range(13.2,16.2),-.9),range(2.8,4.1),ht,3.71,pick(algae),4)
  }
+ reefPatch(j,side)
  for(let i=0;i<5;i++){
  let s=start+range(0,C/28),x=range(5.66,9.55),h=range(-.43,2.16)+.87*sin(s*.65+side),w=min(x-3.48,range(1.24,2.18))
  if(j===1&&i===0){x=6.95;h=2.32;w=2.03}
@@ -1725,24 +1788,13 @@ for(let j=0;j<7;j++){
  for(let q=0;q<range(4,10);q++)shelf(a.clone().add(v(range(-.35,.35),q*.055,range(-.35,.35))),range(.19,.54)*size,col)
  }else if(k<3)branchMesh(a,range(.69,1.32),pick(coralColors),rnd()<.5)
  }
+ reefPatch(j,side)
  }
  for(let i=0;i<18;i++){
  let p=loc(start+range(0,6),side*range(3.5,5.2),range(-2.62,-1.51))
  rock(p,.678,range(.4,.84),.61,pick(algae),2)
  }
- }
- let geo=mergeGeometries(reefParts).translate(-R,0,0);reefParts.length=0
- geo.computeBoundingSphere()
- for(let copy=0;copy<4;copy++){
- let batch=mesh(geo,reefMat);batch.position.x=R;batch.rotation.y=-copy*PI/2
- if((copy===0&&j>=4)||copy===1||copy===2||(copy===3&&j<=4)){
- let deepGeo=geo.clone(),pos=deepGeo.attributes.position
- for(let k=0;k<pos.count;k++)if(Math.hypot(pos.getX(k),pos.getZ(k))>R){pos.setY(k,pos.getY(k)*.4-1.78)}
- batch.geometry=deepGeo
- }
- seabed.add(batch)
- let center=loc(start+3+C*copy/4,0,0)
- anim.push(()=>batch.visible=center.distanceTo(camera.position)<28.)
+ reefPatch(j,side)
  }
 }
 
@@ -1757,7 +1809,7 @@ const sandMat=material(`
  col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc;
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
 `)
-mesh(paint(new T.PlaneGeometry(125,125).rotateX(-PI/2).translate(26,-1.42,0)),sandMat)
+mesh(paint(new T.PlaneGeometry(125,125).rotateX(-PI/2).translate(26,-1.42,0)),sandMat).renderOrder=1
 const relic=material(`
  vec2 uv=vec2(P.x+.81*P.z,.37*P.x+P.y);
  float a=fb(uv*2.6+fb(P.xz*3.5)),b=fb(uv*19.+P.xz*5.);
@@ -1832,7 +1884,7 @@ for(let j=0;j<9;j++) {
  if(j%3===2)branchMesh(p,.37,pick(coralColors),true)
  else for(let k=0;k<3;k++)shelf(p.clone().add(v(.07*k,.048*k,.06*k)),.18,pick(coralColors))
 }
-blocks.push(...reefParts);reefParts.length=0
+blocks.push(...reefParts.map(g=>g.toNonIndexed()));reefParts.length=0
 // The shafts are separate from the height field. Swim between the pillars
 // instead of climbing all the way to the capital when passing their bases.
 const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
@@ -2296,6 +2348,11 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
+const frustum=new T.Frustum(),clipMatrix=new T.Matrix4(),testSphere=new T.Sphere()
+function inView(point,radius){
+ testSphere.center.copy(point);testSphere.radius=radius
+ return frustum.intersectsSphere(testSphere)
+}
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
 const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
@@ -2311,12 +2368,11 @@ for(const info of bySize){
 }
 const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
-const delta=v()
+const delta=v(),localObstacles=[]
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
  // displacement down before the fish approach the tunnel, sand or surface.
- for(const {o,axis,radius,predator} of obstacles){
-   if(!o.visible)continue
+ for(const {o,axis,radius,predator} of localObstacles){
    delta.subVectors(out,o.position)
    const len=o.scale.x
    if(delta.lengthSq()>(len*.65+radius)**2)continue
@@ -2378,7 +2434,9 @@ function fieldPoint(g,f,time,out,raw=false){
  }
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
- if(raw)return
+ if(!raw)steer(g,f,time,out)
+}
+function steer(g,f,time,out){
  if(f.chase){
   makeRoom(g,f,out)
   preyMotion(f.chase,time,out)
@@ -2394,22 +2452,37 @@ anim.push(time=>{
  if(watch?.specimen)aimAtFish(watch.specimen)
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
  camera.getWorldDirection(sight)
+ frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ for(const {batch,center,bounds} of reefWindows)
+  batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
    let arc=(g.s0+g.speed*time)/R
-   let center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc)).sub(camera.position)
-   if((center.lengthSq()>35*35||center.dot(sight)<-15)&&!liveHunts.some(h=>h.group===g)){
+   const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
+   const reach=g.over?13:g.whirl?6:g.span*1.5+4
+   if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
      for(const f of g.members)f.eaten=false
      continue
    }
+   // Reject distant predators once for the whole school, before sampling
+   // the position and heading of every member.
+   localObstacles.length=0
+   for(const item of obstacles){
+    const {o,radius}=item
+    if(o.visible&&center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
+   }
    for(let f of g.members){
      if(f.chase&&time>f.chase.caught+.29*f.chase.tempo)continue
-     fieldPoint(g,f,time,one)
+     fieldPoint(g,f,time,one,true)
+     // Keep simulating just outside the window. This margin lets avoidance
+     // settle before a swimmer enters the image during a turn.
+     if(!f.chase&&!f.eaten&&!inView(one,liveHunts.length?8:5))continue
+     steer(g,f,time,one)
      if(f.eaten){
        if(one.distanceToSquared(camera.position)<26*26&&two.copy(one).sub(camera.position).dot(sight)>-1)continue
        f.eaten=false
      }
      let dist2=one.distanceToSquared(camera.position)
-     if(dist2>26*26||two.copy(one).sub(camera.position).dot(sight)<-.68)continue
+     if(dist2>26*26||!inView(one,3.3))continue
      fieldPoint(g,f,time+.099,two)
      two.sub(one).normalize()
      const hunt=f.chase
@@ -2426,14 +2499,19 @@ anim.push(time=>{
      const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
      if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
      space.place(f.body,pose,bite?hunt.fish.body:null)
+     if(!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
      features.setXYZ(n++,f.phase,f.beat,f.gold)
    }
  }
  fishCloud.count=n
- fishCloud.instanceMatrix.needsUpdate=true
- features.needsUpdate=true
+ if(n){
+  const matrices=fishCloud.instanceMatrix
+  matrices.clearUpdateRanges();matrices.addUpdateRange(0,16*n)
+  features.clearUpdateRanges();features.addUpdateRange(0,3*n)
+  matrices.needsUpdate=features.needsUpdate=true
+ }
 })
 
 // Hunts use simulation time. Pausing freezes the jaw, pursuit and school.
@@ -2666,10 +2744,11 @@ function resize(){
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  camera.zoom=zoom;camera.updateProjectionMatrix()
- renderer.setPixelRatio(level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight))))
- renderer.setSize(innerWidth,innerHeight,false)
+ const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
+ renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
 }
 addEventListener('resize',resize)
+let lightTime=-Infinity
 function draw(){
  advanceHunts(t)
  if(watch?.specimen){
@@ -2688,7 +2767,12 @@ function draw(){
  uT.value=t
  for(let f of anim)f(t)
  updateArea()
- renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
+ // The caustic map is independent of the viewer. Keep it when looking
+ // around while paused or drawing multiple times at the same timestamp.
+ if(t!==lightTime){
+  renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
+  lightTime=t
+ }
  renderer.render(scene,camera)
 }
 // A small ID render uses the same deformed vertices, alpha masks and depth
@@ -3067,28 +3151,43 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();fingers.clear()})
 addEventListener('resize',()=>dirty=true)
-let frames=0,measure=0,level=1,spare=0,lag=0
-function frame(now){
- // Spread a single long frame across subsequent frames. Never catch up
- // after a tab switch or a pause.
- const elapsed=clamp(0,.1,(now-last)*.001);last=now
- if(paused||document.hidden||elapsed>=.1)lag=0
- const dt=min(.046,elapsed+min(.003,lag))
- lag=paused||document.hidden?0:clamp(0,.07,lag+elapsed-dt)
- let advance=!paused&&!document.hidden
- if(advance){
- t+=dt;if(auto){
- s+=dt*.68;offset*=exp(-dt*2.1)
- }
- if(frames++>8)measure+=elapsed
- if(frames===85){
- let old=level
- if(measure>1.93){level=max(.55,level*.86);spare=0}
- else if(measure<1.34){if(++spare>=4){level=min(1,level*1.08);spare=0}}
- else spare=0
- if(old!==level)resize()
+let frames=0,measure=0,level=1,spare=0,pace=0,warmup=6
+function sampleLoad(elapsed){
+ // Observe real time (not simulation time). A single slow frame, including
+ // a shader warm-up, shouldn't cause another drawing-buffer allocation.
+ if(warmup>0){warmup--;return}
+ measure+=min(.06,elapsed)
+ if(++frames<15||measure<.9)return
+ const average=measure/frames
+ let next=level
+ if(average>.022){
+  next=max(.55,level*(average>.033?.81:.91))
+  spare=0
+ }else if(average<.0178&&level<1){
+  if(++spare>=10){next=min(1,level*1.065);spare=0}
+ }else spare=0
+ if(next!==level){level=next;resize();warmup=3}
  measure=frames=0
- }}
+}
+document.addEventListener('visibilitychange',()=>{
+ last=performance.now();pace=measure=frames=spare=0;warmup=6
+})
+function frame(now){
+ // Smooth alternating long/short frames without storing a backlog of time.
+ // A tab switch or a long stall must not launch the fish forward.
+ const elapsed=clamp(0,.1,(now-last)*.001);last=now
+ const advance=!paused&&!document.hidden
+ if(!advance)pace=0
+ else if(elapsed>0){
+  const step=min(.046,elapsed)
+  pace=pace?lerp(pace,step,.28):min(step,1/60)
+ }
+ const dt=advance?pace:min(elapsed,.046)
+ if(advance){
+  t+=dt
+  if(auto){s+=dt*.68;offset*=exp(-dt*2.1)}
+  sampleLoad(elapsed)
+ }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(f||r)watch=null
@@ -3262,10 +3361,19 @@ function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
  if(info.model===orca)aimAtPod()
  else{
-  const p=info.o.position
-  const dx=p.x-camera.position.x,dz=p.z-camera.position.z
+  // Track the route directly, easing only the short avoidance component.
+  // Contact should move the fish without shaking the entire background.
+  const p=info.o.position,shift=info.body.shift
+  const dt=t-watch.time
+  if(!watch.offset)watch.offset=shift.clone()
+  else if(dt>=0&&dt<.16)watch.offset.lerp(shift,1-exp(-dt*8))
+  else watch.offset.copy(shift)
+  watch.time=t
+  const dx=p.x-camera.position.x+watch.offset.x-shift.x
+  const dy=p.y-eye+watch.offset.y-shift.y
+  const dz=p.z-camera.position.z+watch.offset.z-shift.z
   yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
-  pitch=tarPitch=Math.atan2(p.y-eye,Math.hypot(dx,dz))-.17
+  pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
  }
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
 }
@@ -3362,7 +3470,11 @@ function lookAtAnimal(id){
  dirty=true;hints()
 }
 $('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.selectedIndex=0;e.target.blur()}
-setPaused(paused);resize();ready.then(()=>{
+setPaused(paused);resize()
+// Compile the programs while the skin files load, including species that
+// start outside the first view. Upload the maps before starting the clock.
+Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
+ for(const tex of textures)renderer.initTexture(tex)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true
