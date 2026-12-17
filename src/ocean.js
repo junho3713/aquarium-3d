@@ -376,6 +376,8 @@ function skin(url,w,h){
  return {tex,w,h}
 }
 const atlas=skin(atlasURL,1254,1254),tip=skin(tipURL,2172,724),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
+const turtleURL='./assets/turtle.png'
+const turtleMap=skin(turtleURL,1254,1254)
 const ready=Promise.all(loading)
 const textures=new Map()
 function coat(map,kind){
@@ -920,6 +922,106 @@ const bub=new T.Points(bubbleGeo,new T.ShaderMaterial({uniforms,transparent:true
  gl_FragColor=vec4(.53,.86,1.,l*v);}`}))
 scene.add(bub)
 
+// The atlas is measured in pixels. The shell, neck and flippers each
+// have their own curved section and their own ventral material.
+function greenTurtle(){
+ const parts=[]
+ function section(id,profile,shape,steps=46){
+  const sample=spline(profile),uv=[],data=[]
+  const geo=grid(steps,40,(u,vv)=>{
+   const a=tau*vv,up=cos(a),side=sin(a)
+   let [x,y,z,tx=x,tz=z]=shape(sample(u),up,side,u)
+   uv.push(tx/1254,(627+tz)/1254)
+   data.push(id,up,u)
+   return v((x-614)/1220,y/1220,z/1220)
+  })
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('tint',new T.Float32BufferAttribute(data,3))
+  parts.push(geo)
+ }
+ section(1,[[113,1,1],[134,67,30],[171,125,59],[248,199,102],[355,270,145],[451,317,173],[547,337,184],[643,318,178],[733,281,155],[811,230,129],[878,158,90],[918,92,49],[933,1,1]],
+ ({x,y:w,z:h},c,s,u)=>{
+  let scallop=1+.009*cos(u*76)*pow(abs(s),14)
+  let z=w*s*scallop
+  let y=(c>0?h*pow(c,.86):-.44*h*pow(-c,.62))+8-21*u+6*pow(abs(s),16)
+  return [x,y,z,523+(x-523)*.964,z*.966]
+ },78)
+ section(2,[[816,46,44],[876,98,83],[949,78,68],[988,75,68],[1044,86,82],[1101,88,87],[1154,75,77],[1200,53,60],[1239,25,33],[1247,1,1]],
+ ({x,y:w,z:h},c,s,u)=>{
+  let y=h*c+27*u-13+2.3*sin(u*136)*sin(PI*u)*max(0,1-u*1.8)
+  return [x,y,w*s,1030+(x-1030)*.953,-abs(w*s)*.875]
+ })
+ section(2,[[27,1,1],[84,15,13],[127,32,22],[174,34,31]],({x,y:w,z:h},c,s)=>[x,h*c-15,w*s,x+12,w*s*.74],15)
+ for(let sign of [-1,1]){
+  for(let front of [true,false]){
+   const profile=front?[[109,857,31],[157,871,70],[213,887,82],[282,889,86],[362,866,94],[449,826,88],[531,777,66],[590,738,32],[608,727,1]]:
+   [[51,195,26],[94,166,56],[142,147,90],[180,135,92],[222,108,72],[244,87,44],[250,82,1]]
+   section(front?3:4,profile,({x:span,y:mid,z:w},c,s,u)=>{
+    const x=mid+s*w, z=sign*span
+    const y=(front?(-22+17*sin(u*5)-26*u):(-31-21*u))+w*c*(front?.53-.26*u:.35)
+    return [x,y,z,mid+s*w*.88,-span*.98]
+   },36)
+  }
+  const oval=(x,y,z,a,b,c,col)=>ellip(parts,(x-614)/1220,y/1220,sign*z/1220,a/1220,b/1220,c/1220,col)
+  oval(1164,25,65,24,21,12,[.25,.21,.105])
+  oval(1166,26,70,19,17,11,[.04,.028,.019])
+  oval(1168,27,75,13,13,7,[.009,.013,.019])
+  oval(1172,32,81,2.8,2.8,1.7,[.94,.99,1])
+  oval(1234,42,16,4.9,4.8,4.7,[.056,.046,.02])
+ }
+ const flapping=`
+ if(B.x>2.5){
+  float side=sign(p.z),q=B.z;
+  float cycle=t*2.18+length(modelMatrix[0].xyz)*21.;
+  float stroke=.19+.81*smoothstep(-.77,.5,sin(cycle*.31));
+  float phase=cycle-.91*q;
+  float a=B.x<3.5?-.13+stroke*(.76*sin(phase)+.11*sin(phase*2.)):.14*sin(phase*.65+2.);
+  float h=side*(abs(p.z)-.116);
+  mat2 turn=mat2(cos(a),-side*sin(a),side*sin(a),cos(a));
+  p.yz=turn*vec2(p.y+.018,h)+vec2(-.018,side*.116);
+  norm.yz=turn*norm.yz;
+  if(B.x<3.5){
+   p.x+=q*q*(.06+.064*stroke*cos(phase));
+   p.y+=(p.x-.195)*q*stroke*.29*cos(phase);
+  }
+ }`
+ const mat=material(`
+ if(B.x>.96){
+  vec4 pattern=texture(turtleSkin,U);
+  vec3 base=mix(vec3(.46,.39,.19),pattern.rgb,pattern.a);
+  float grain=fb(L.xz*132.+L.y*81.);
+  vec3 ivory=vec3(.92,.849,.615)*(.76+.32*grain);
+  if(B.x<1.5){
+   float line=abs(fract((L.x+.13)*9.+.2*abs(L.z)+grain*.037)-.5);
+   float seam=min(abs(L.z+.002*sin(L.x*91.)),min(line*.1,abs(abs(L.z)-.161+.57*L.x*L.x)));
+   ivory*=.76+.24*smoothstep(.0,.005,seam);
+   col=mix(ivory,base,smoothstep(-.24,.07,B.y));
+   col+=vec3(.25,.18,.08)*(1.-smoothstep(.0,.093,abs(B.y)));
+  }else if(B.x<2.5){
+   col=mix(ivory,base,smoothstep(-.59,.29,B.y));
+   if(L.x>.417){
+    float lip=L.y+.009+.18*(L.x-.466)-.006*cos(57.*L.z);
+    col*=1.-.81*smoothstep(.424,.465,L.x)*(1.-smoothstep(.0003,.0026,abs(lip)));
+   }
+  }else{
+   col=mix(mix(ivory,base,.36),base,smoothstep(-.36,.22,B.y));
+  }
+ }
+ float ca=caustic(P,1.57);
+ col*=vec3(.78,.94,1.)*(.65+.23*top+.35*facing+(.12+.57*facing)*ca);
+ col+=vec3(.14,.41,.48)*(.17*pow(1.-abs(dot(norm,rd)),2.)+.45*pow(sat(dot(reflect(rd,norm),sun)),17.));
+ col=mist(col,rd,d)+rays(rd,d)*.59;
+ `,flapping,{},{turtleSkin:{value:turtleMap.tex}},'uniform sampler2D turtleSkin;')
+ return [mergeGeometries(parts),mat]
+}
+const turtle=greenTurtle()
+swimmer(turtle,1.38,orbit(8.24,4.19,1.84,-.52,3.34,.136,1.55,.26),.123,'turtle')
+swimmer(turtle,1.12,orbit(51,4.66,3.25,1.01,5.2,-.122,2.1,.47),-.19)
+swimmer(turtle,1.57,orbit(91,-5.3,2.71,1.17,5.43,.093,3.71,.55),.16)
+
+swimmer(whiteShark,4.15,orbit(72,2.8,5.65,5.09,5.4,.091,1.15,.31),-.07)
+swimmer(hammer,3.55,orbit(98,1.8,5.61,6,5.2,-.101,4.17,.34),.05)
+swimmer(blacktip,3.41,orbit(22,.63,4.94,5.64,4.32,.116,2.13,.31),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
 // humpback follows the adult on a deeper, wider path.
@@ -1040,7 +1142,7 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
-const obstacles=[whiteShark,hammer,blacktip,ray,whale].flatMap(([geometry])=>
+const obstacles=[whiteShark,hammer,blacktip,ray,whale,turtle].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),radius:clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
 function makeRoom(g,f,out){
@@ -1287,6 +1389,7 @@ function lookAtAnimal(id){
  if(abs(gap)<2.5)s-=1.76
  }
  if(id==='mola')eye=2.03
+ if(id==='turtle'){offset=Math.sign(gap)*1.53;eye=2.61;s-=.82}
  if(id==='hammer')s-=1.23
  let frameGap=Math.round((s-first)/step)*step+first-s
  if(abs(frameGap)<.61)s-=Math.sign(frameGap||1)*(.61-abs(frameGap))
