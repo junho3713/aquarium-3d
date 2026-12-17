@@ -380,13 +380,16 @@ const turtleURL='./assets/turtle.png'
 const faceURL='./assets/chelonia.png'
 const headMap=skin(faceURL,1254,1254)
 const turtleMap=skin(turtleURL,1254,1254)
+const blueURL='./assets/blue.png'
+const blueSkin=skin(blueURL,2172,724)
 const ready=Promise.all(loading)
 const textures=new Map()
 function coat(map,kind){
  let key=map.tex.uuid+kind
  if(textures.has(key))return textures.get(key)
- let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,whale:.89,oar:2.74}[kind]
- let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,whale:.105,oar:.086}[kind]
+ const cetacean=kind==='whale'||kind==='blue'
+ let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,blue:.66,whale:.89,oar:2.74}[kind]
+ let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,blue:.071,whale:.099,oar:.086}[kind]
  // Use local cross-section angle instead of projecting the flank photo beneath the animal.
  let underside=kind==='shark'?`
  float station=.50-L.x;
@@ -413,17 +416,26 @@ function coat(map,kind){
    vec3 web=vec3(.77,.765,.74)+.104*(pigment-.5)+.045*(pore-.5);
    base=mix(base,web,pale*.93);
  }
- `:kind==='whale'?`
+ `:cetacean?`
  if(B.r<.5){
    float station=.5-L.x;
    float throat=smoothstep(.09,.21,station)*(1.-smoothstep(.47,.636,station));
-   float weight=smoothstep(.55-.66*throat,.86-.75*throat,B.b);
+   float weight=smoothstep(.58-.24*throat,.87-.19*throat,B.b);
    weight*=smoothstep(.037,.104,station)*(1.-smoothstep(.57,.78,station));
    float span=.074+.065*sin(4.44*station+.069);
-   float ridges=cos((L.z/span+.019*sin(L.x*12.)+.015*(fb(L.xz*28.)-.5))*59.);
-   vec3 pleats=vec3(.642,.643,.628)+.143*(fb(L.xz*63.)-.5)-.158*pow(.5-.5*ridges,4.)+.071*(fb(L.xz*164.)-.5);
+   float ridges=cos((L.z/span+.021*sin(L.x*12.)+.011*(fb(L.xz*28.)-.5))*87.);
+   vec3 pleats=vec3(.575,.59,.60)+.143*(fb(L.xz*63.)-.5)-.158*pow(.5-.5*ridges,4.)+.071*(fb(L.xz*164.)-.5);
    base=mix(base,pleats,weight);
+   ${kind==='blue'?`
+   // Keep the textured flipper on the projecting fin only.
+   float root=smoothstep(.285,.33,station)*(1.-smoothstep(.387,.445,station))*smoothstep(.0,.49,B.b);
+   base=mix(base,mix(texture(pattern,vec2(U.x,.447)).rgb,pleats,.53),root);
+   `:''}
  }
+ ${kind==='blue'?`
+ if(B.r>2.5)base=texture(pattern,vec2(.51+L.z*.76,.4+.12*B.b)).rgb;
+ base=mix(base,vec3(.35,.446,.53),.095);
+ `:''}
  `:''
  let mat=material(`
  vec4 skin=texture(pattern,U);
@@ -456,7 +468,7 @@ function coat(map,kind){
  float w=pow(max(.0,u-.125),2.)+.035;
  float sw=sin(arg)*amp*w;
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
- ${kind==='whale'?'p.y+=sw;norm.x+=norm.y*grad;':'p.z+=sw;norm.x+=norm.z*grad;'}
+ ${cetacean?'p.y+=sw;norm.x+=norm.y*grad;':'p.z+=sw;norm.x+=norm.z*grad;'}
  p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':kind==='reef'?'.052':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
  ${kind==='mola'?'p.z+=B.b*.131*sin(phase-abs(p.y)*1.5);':''}
@@ -482,7 +494,7 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
  add(small?33:104,small?18:44,(u,a)=>{
  let {x,y:up,z:down}=line(u),r=width(u).x
  let y=lerp(up,down,.5-.5*cos(a*tau)),z=r*sin(a*tau)
- return [x,y,z,0,0,(kind==="shark"||kind==="whale")?-cos(a*tau):0]
+ return [x,y,z,0,0,(kind==="shark"||kind==="whale"||kind==="blue")?-cos(a*tau):0]
  })
  for(let [start,end,weight=0] of fins){
  let front=spline(start),rear=spline(end)
@@ -609,6 +621,21 @@ reefFish(949,1020,[[655,1065,1081,3],[706,1018,1105,36],[825,886,1160,57],[945,8
  [[[1112,1008],[1211,939],[1235,1019]],[[1115,1046],[1210,1110],[1235,1019]]],
  [[[[758,934],[891,821],[1062,855],[1130,988]],[[831,947],[979,894],[1091,972],[1130,988]]],[[[921,1144],[1082,1189],[1140,1104]],[[1003,1108],[1101,1025],[1140,1104]]]])
 
+// Broad rostrum, short flippers, a low dorsal fin and a notched fluke.
+const blueWhale=specimen(blueSkin,'blue',[1086,341,2172],[
+ [5,298,310,6],[23,281,328,62],[92,263,373,112],[231,242,425,133],
+ [441,222,469,147],[660,222,487,148],[877,223,490,137],[1120,224,477,126],
+ [1358,225,445,100],[1534,228,406,72],[1678,238,381,46],[1842,278,366,28],[1950,320,354,15],[2010,332,348,3]
+],[
+ [[[1532,232],[1580,220],[1627,207],[1652,206]],[[1677,241],[1640,227],[1642,214],[1652,206]]]
+],[[[[661,364,124],[735,426,136],[844,491,119],[960,519,101],[1010,528,88]],[[743,376,115],[827,427,113],[902,476,110],[958,509,96],[1010,528,88]],216,.89]],add=>{
+ for(let side of [-1,1])add(48,20,(a,b)=>{
+  let angle=tau*b,k=(1-cos(angle))*.5
+  let lead=1882+39*a+242*a*a
+  let trail=2057+80*sqrt(a)-51*a+77*a*a
+  return [lerp(lead,trail,k),337-21*a*a+16*(1-a)*sin(angle),side*311*a,3,0,cos(angle),1086+side*402*a,292+sin(angle)*32]
+ })
+})
 
 const anim=[],landmarks={}
 function swimmer(model,size,route,tilt=0,name=''){
@@ -638,7 +665,23 @@ swimmer(hammer,4.14,orbit(36,0,4.95,6.4,5.63,.104,3.43,.42),.08,'hammer')
 swimmer(blacktip,3.78,orbit(133,.72,4.76,5.84,5.44,-.117,1.83),-.068,'tip')
 swimmer(ray,.82,orbit(111,1.6,4.96,6.41,4.52,.101,3.6),.02)
 swimmer(mola,1.65,orbit(54,-5.47,2.77,1.55,6.32,.073,1.48,.44),.022,'mola')
-swimmer(whale,12.7,orbit(84,-12.86,3.93,5.32,10.91,.079,-1.17,.72),-.18,'whale')
+// Keep the long bodies tangent to broad arcs as they pass the viewing bay.
+function whalePass(outer){
+ const a=86.2/R
+ return t=>{
+  const phase=.068*t-(outer?.81:.24)
+  const radius=R+(outer?23.7:18.05)-(outer?6.6:5.35)*cos(phase)
+  const along=(outer?20.5:14.7)*sin(phase)
+  const height=outer?1.76+.29*cos(phase*2):4.63+.31*sin(phase*2+.9)
+  return v(R-radius*cos(a)+along*sin(a),height,-radius*sin(a)-along*cos(a))
+ }
+}
+swimmer(whale,19.2,whalePass(false),-.098,'whale')
+swimmer(blueWhale,28.4,t=>{
+ const a=128.25/R,b=.051*t-.18
+ const radius=R+22.85-6.4*cos(b), along=18.7*sin(b)
+ return v(R-radius*cos(a)+along*sin(a),3.86+.42*sin(2*b+.8),-radius*sin(a)-along*cos(a))
+},.055,'blue')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 for(let i=0;i<11;i++){
  swimmer(puffer,range(.59,.77),orbit(4.8+C*i/11,i%2?-3.84:3.87,1.68+sin(2*i)*.631,.53,1.42,.212,2.46*i+1.57),.015,i?'':'puff')
@@ -780,7 +823,7 @@ for(let j=0;j<7;j++){
  geo.computeBoundingSphere()
  for(let copy=0;copy<4;copy++){
  let batch=mesh(geo,reefMat);batch.position.x=R;batch.rotation.y=-copy*PI/2
- if(copy===2&&j>=3&&j<=5){
+ if((copy===1&&j>=3)||copy===2||(copy===3&&j<=4)){
  let deepGeo=geo.clone(),pos=deepGeo.attributes.position
  for(let k=0;k<pos.count;k++)if(Math.hypot(pos.getX(k),pos.getZ(k))>R){pos.setY(k,pos.getY(k)*.18-1.78)}
  batch.geometry=deepGeo
@@ -930,27 +973,53 @@ function greenTurtle(){
  const parts=[]
  function section(id,profile,shape,steps=46){
   const sample=spline(profile),uv=[],data=[]
-  const geo=grid(steps,id===2?80:48,(u,vv)=>{
+  const geo=grid(steps,id===1?128:id===2?80:48,(u,vv)=>{
    const a=tau*vv,up=cos(a),side=sin(a)
-   let [x,y,z,tx=x,tz=z]=shape(sample(u),up,side,u)
+   let [x,y,z,tx=x,tz=z,detail=u]=shape(sample(u),up,side,u)
    uv.push(tx/1254,(627+tz)/1254)
-   data.push(id,up,u)
+   data.push(id,up,detail)
    return v((x-614)/1220,y/1220,z/1220)
   })
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('tint',new T.Float32BufferAttribute(data,3))
   parts.push(geo)
  }
- // Use separate dorsal and ventral profiles. The rim overhangs the plastron.
- section(1,[[82,.1,.1],[111,48,14],[150,101,28],[236,184,61],[353,256,104],[451,296,132],[549,311,145],[660,302,141],[749,266,124],[818,213,101],[878,156,71],[916,96,48],[938,51,23],[947,.1,.1]],
+ // Trace the sutures on each half of the photographed shell in atlas space.
+ // Distance to the nearest seam controls plate height, not just shading.
+ const sutures=[
+ [[175,626],[191,573],[222,509],[267,471],[289,433],[362,380],[443,360],[505,339],[550,335],[631,342],[656,356],[708,356],[799,414],[839,474],[865,493],[892,546],[901,614]],
+ [[175,626],[190,686],[221,744],[262,785],[289,822],[377,878],[445,901],[541,929],[627,922],[666,905],[712,899],[808,811],[842,753],[867,739],[896,684],[901,614]],
+ [[191,573],[261,621],[198,692]],[[267,471],[304,510],[345,541],[310,584],[261,621],[262,642],[317,676],[345,707],[289,750],[262,785]],
+ [[345,541],[376,559],[424,571],[411,610],[414,676],[374,688],[345,707]],
+ [[443,360],[472,421],[497,504],[474,533],[424,571]],[[414,676],[475,709],[500,738],[474,839],[445,901]],
+ [[497,504],[542,536],[606,556],[594,580],[602,641],[597,686],[545,711],[500,738]],
+ [[656,356],[658,458],[676,509],[651,532],[606,556]],[[597,686],[648,705],[679,735],[668,811],[666,905]],
+ [[676,509],[779,559],[839,474]],[[779,559],[795,613],[785,679],[842,753]],[[785,679],[679,735]]
+ ].flatMap(line=>line.slice(1).map(([x,y],i)=>{
+  let [a,b]=line[i],dx=x-a,dy=y-b
+  return [a,b,dx,dy,1/(dx*dx+dy*dy)]
+ }))
+ function seamDistance(x,y){
+  let best=8100
+  for(const [a,b,dx,dy,inv] of sutures){
+   const q=clamp(0,1,((x-a)*dx+(y-b)*dy)*inv)
+   best=min(best,(x-a-q*dx)**2+(y-b-q*dy)**2)
+  }
+  return sqrt(best)
+ }
+ section(1,[[82,.1,.1],[111,48,14],[150,101,28],[236,184,61],[353,256,101],[451,296,125],[549,312,136],[660,302,134],[749,266,117],[818,213,98],[878,156,72],[916,96,48],[938,51,23],[947,.1,.1]],
  ({x,y:w,z:h},c,s,u)=>{
-  let edge=pow(abs(s),18),scallop=1+.007*cos(u*71)*edge
-  let z=w*s*scallop*(c<0?1-.125*(1-exp(c*7)):1)
-  let arch=c>0?h*pow(c,1.52):-h*(.54*pow(-c,.73)+.035*min(1,-c*12))
-  let y=arch+7-19*u+6*edge+3*cos(u*14)+1.8*cos(u*71)*edge
-  let tx=112+(x-82)*.94
-  return [x,y,z,527+(tx-527)*.966,clamp(-318,318,z*1.006)]
- },95)
+  const edge=pow(abs(s),18),scallop=1+edge*(.005*cos(u*71)+.0029*sin(u*103))
+  const z=w*s*scallop*(c<0?1-.125*(1-exp(c*7)):1)
+  const arch=c>0?h*pow(c,1.62):-h*(.54*pow(-c,.73)+.035*min(1,-c*12))
+  const tx=527+(112+(x-82)*.94-527)*.966,tz=z*1.006
+  const dist=c>0?seamDistance(tx,tz+627):90
+  const plate=6.7*(1-exp(-dist*.041))-2.5*exp(-dist*dist/49)
+  const keel=4*exp(-z*z/1760)*sin(PI*u)
+  const y=arch+7-19*u+5*edge+2*cos(u*14)+1.8*cos(u*71)*edge+
+     min(1,max(0,c)*3.5)*min(1,h/34)*(plate+keel+1.3*sin(x*.032+z*.029))
+  return [x,y,z,tx,tz,dist]
+ },155)
  // Head stations follow the outline of the side atlas from nape to beak.
  // The eyelid, orbit and nostrils are relief in the continuous head surface.
  const stations=[[-660,311,922,27],[-510,233,1064,95],[-350,293,1051,88],[-165,310,1037,72],[0,276,1064,76],[154,288,1044,84],[357,279,1028,90],[547,271,1026,93],[730,288,985,86],[842,304,965,78],[941,339,929,67],[1050,384,894,55],[1134,431,833,42],[1184,488,764,32],[1211,561,777,23],[1232,644,732,12],[1242,686,690,.2]]
@@ -981,9 +1050,9 @@ function greenTurtle(){
      x+=36*sin(PI*u)-53*u*u
      z+=72*u*u
      const thick=w*(.69-.54*min(1,u*1.24))*(1+.25*s)
-     y=-38+18*sin(u*4.1)-22*u+thick*c+(s*w)*(.3-.46*u)-6*s*s
+     y=-38+18*sin(u*4.1)-22*u+thick*c+(s*w)*(.3-.46*u)-6*s*s*min(1,w/18)
     }else{
-     y=-24-24*u+w*c*(.52-.32*u)+s*15
+     y=-24-24*u+w*c*(.52-.32*u)+s*min(15,w*.35)
      x+=43*(1-u)-12*sin(u*3)
     }
     return [x,y,z*sign,mid+s*w*.875,-span*.974]
@@ -1040,19 +1109,28 @@ function greenTurtle(){
   float line=abs(fract((L.x+.13)*9.+.2*abs(L.z)+grain*.037)-.5);
   float seam=min(abs(L.z+.002*sin(L.x*91.)),min(line*.1,abs(abs(L.z)-.161+.57*L.x*L.x)));
   ivory*=.79+.21*smoothstep(.0,.005,seam);
-  // Muted olive scutes, irregular weathering and a pale lip.
   float tone=dot(base,vec3(.35,.51,.14));
-  float moss=fb(L.xz*19.+grain*.047);
-  base=mix(base,vec3(tone*.78,tone*.89,tone*.69),.32+.33*moss);
-  base*=vec3(.92,1.03,1.)*(.82+.28*moss);
-  base=mix(base,ivory*.84,.51*(1.-smoothstep(.013,.11,abs(B.y))));
-  col=mix(ivory,base,smoothstep(-.29,-.04,B.y));
+  float moss=fb(L.xz*12.+grain*.048);
+  float patina=fb(L.xz*43.+vec2(1.72,5.3)*moss);
+  float weather=clamp(moss*.92+patina*.67-.2,.0,1.);
+  float depth=1.-smoothstep(.7,8.,B.z);
+  // Temper bright atlas seams and variegate the keratin with olive and amber.
+  float amber=smoothstep(.15,.81,tone);
+  vec3 horn=mix(vec3(.194,.156,.101),vec3(.65,.478,.276),amber);
+  vec3 olive=mix(vec3(.118,.145,.079),vec3(.44,.438,.264),amber);
+  base=mix(mix(horn,olive,weather),base,.19);
+  base=mix(base,vec3(.264,.227,.143),.69*smoothstep(.44,.73,base.b));
+  base*=.82+.34*patina+.14*grain;
+  base=mix(base,vec3(.122,.109,.071),.68*depth);
+  base=mix(base,ivory*.67,.42*(1.-smoothstep(.013,.11,abs(B.y))));
+  col=mix(ivory,base,smoothstep(-.21,-.015,B.y));
   ao=.75+.25*smoothstep(-.43,.45,B.y);
-  float relief=(tone*.29+grain*.12)*.00072;
+  float relief=(tone*.19+grain*.22+patina*.34-depth*.37)*.0013;
   vec3 dx=dFdx(P),dy=dFdy(P),r=cross(dy,norm),q=cross(norm,dx);
   float det=dot(dx,r);
   norm=normalize(norm-clamp((r*dFdx(relief)+q*dFdy(relief))*sign(det)/max(abs(det),1.e-10),vec3(-.15),vec3(.15)));
-  gloss=.14;
+  gloss=.11+.105*patina;
+  col+=vec3(.102,.138,.143)*pow(sat(dot(reflect(rd,norm),normalize(vec3(-.05,1.,.1)))),6.)*(.55+patina);
  }else if(B.x<2.5){
   vec3 cheek=texture(chelonia,U).rgb;
   float brow=smoothstep(.67,.985,B.y)*smoothstep(.30,.352,L.x)*(1.-smoothstep(.431,.481,L.x));
@@ -1125,7 +1203,7 @@ swimmer(whiteShark,3.79,orbit(112.9,-2.45,5.48,5.87,6.13,.085,2.52,.38),.11)
 swimmer(hammer,3.17,orbit(151,1.93,5.11,5.02,6.22,-.117,.71,.47),-.059)
 swimmer(blacktip,2.88,orbit(60.9,.31,4.56,5.58,6.91,.128,3.61,.28),.087)
 swimmer(ray,.91,orbit(48.3,1.72,5.69,5.43,4.65,-.116,2.31,.45),-.054)
-swimmer(whale,8.56,orbit(84,-15.64,2.12,5.63,11.44,.079,-1.78,.51),.113)
+swimmer(whale,13,whalePass(true),.072)
 swimmer(mola,1.32,orbit(124.5,-4.99,3.02,1.23,5.31,-.091,2.62,.33),-.037)
 swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
 
@@ -1238,7 +1316,7 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
-const obstacles=[whiteShark,hammer,blacktip,ray,whale].flatMap(([geometry])=>
+const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),radius:clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
 function makeRoom(g,f,out){
@@ -1480,7 +1558,21 @@ function lookAtAnimal(id){
  let angle=Math.atan2(-target.z,R-target.x),gap=R-Math.hypot(target.x-R,target.z)
  s=angle*R
  if(id==='puff'||id==='mola')offset=1.88*Math.sign(gap)
- if(id==='oar'||id==='whale')offset=-1.85
+ if(id==='oar')offset=-1.85
+ if(id==='blue'||id==='whale'){
+  eye=2.26
+  s=first+(Math.floor((s-first)/step)+.5)*step
+  offset=-.94+.9*clamp(0,1,(1.8-camera.aspect)*3.2)
+  // Frame the projected snout and flukes, biasing towards the head on phones.
+  const axis=landmarks[id](t+.05).sub(target).normalize()
+  const len=id==='blue'?28.4:19.2
+  const viewer=loc(s,offset,eye)
+  const nose=target.clone().addScaledVector(axis,len*.5).distanceTo(viewer)
+  const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
+  const center=.5*(tail-nose)/(nose+tail)
+  const bias=clamp(0,1,(1.55-camera.aspect)*1.1)
+  target.addScaledVector(axis,lerp(center,.32,bias)*len)
+ }
  if(['white','hammer','tip','ray'].includes(id)){
  eye=2.1;offset=clamp(-1.41,1.41,gap*.6)
  if(abs(gap)<2.5)s-=1.76
