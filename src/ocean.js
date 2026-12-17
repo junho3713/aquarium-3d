@@ -230,12 +230,10 @@ const hard=material(`
 const glass=material(`
  float spec=pow(1.-abs(dot(norm,rd)),3.);
  vec3 r=reflect(rd,norm);
- vec2 a=r.xz/max(.14,abs(r.y));
  float shine=pow(sat(dot(normalize(r),sun)),18.);
- float line=pow(sat(1.-abs(r.y+.28)),54.);
  float s=fb(P.xz*.8+P.y);
- col=vec3(.19,.68,.84)*(.13+s*.46)+vec3(.5,.87,1.)*(line*.36+shine);
- alpha=min(.64,.036+spec*.69+.13*shine+line*.079);
+ col=vec3(.19,.68,.84)*(.13+s*.46)+vec3(.5,.87,1.)*shine;
+ alpha=min(.64,.036+spec*.69+.13*shine);
 `,'',{transparent:true,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
 const stone=[],tubeRadius=2.55,base=.96,panels=31,step=C/panels,first=3.44
@@ -1997,7 +1995,7 @@ function ambience(){
 }
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-let paused=reduced,auto=false,last=performance.now(),timer,glide=0,tarYaw=0,tarPitch=0,dirty=true
+let paused=false,auto=false,last=performance.now(),timer,glide=0,tarYaw=0,tarPitch=0,dirty=true
 
 const help=$('keys')
 function showHelp(open){
@@ -2187,7 +2185,8 @@ function frame(now){
  }}
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
- let speed=(key('ShiftLeft')?3.8:1.97)/max(1,Math.hypot(f,r))
+ const running=key('ShiftLeft')||key('ShiftRight')
+ let speed=(running?3.8:1.97)/max(1,Math.hypot(f,r))
  if(!auto){
  let k=1-exp(-dt*14)
  vz=lerp(vz,f*speed,k);vx=lerp(vx,r*speed,k)
