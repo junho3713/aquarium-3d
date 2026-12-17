@@ -920,6 +920,205 @@ const bub=new T.Points(bubbleGeo,new T.ShaderMaterial({uniforms,transparent:true
  gl_FragColor=vec4(.53,.86,1.,l*v);}`}))
 scene.add(bub)
 
+
+// Additional large specimens keep separate cruising grounds. The smaller
+// humpback follows the adult on a deeper, wider path.
+swimmer(whiteShark,3.79,orbit(112.9,-2.45,5.48,5.87,6.13,.085,2.52,.38),.11)
+swimmer(hammer,3.17,orbit(151,1.93,5.11,5.02,6.22,-.117,.71,.47),-.059)
+swimmer(blacktip,2.88,orbit(60.9,.31,4.56,5.58,6.91,.128,3.61,.28),.087)
+swimmer(ray,.91,orbit(48.3,1.72,5.69,5.43,4.65,-.116,2.31,.45),-.054)
+swimmer(whale,8.56,orbit(84,-15.64,2.12,5.63,11.44,.079,-1.78,.51),.113)
+swimmer(mola,1.32,orbit(124.5,-4.99,3.02,1.23,5.31,-.091,2.62,.33),-.037)
+swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
+
+// Low-cost lofted fish for the dense schools. All are drawn in one
+// instanced batch, with individual tail phase, roll and pigmentation.
+function pelagicMesh(){
+ const pieces=[]
+ function strip(count,m,point){
+   let uv=[]
+   const geo=grid(count,m,(a,b)=>{
+     const p=point(a,b)
+     uv.push(p.x/1254,p.y/1254)
+     return v((936-p.x)/604,(615-p.y)/604,p.z/604)
+   })
+   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   pieces.push(geo)
+ }
+ const profile=spline([[637,631,650],[667,592,672],[724,555,696],[788,530,705],[870,510,710],[938,525,693],[1042,585,645],[1091,603,622],[1114,607,615]])
+ const width=spline([[3,0],[27,0],[47,0],[56,0],[54,0],[45,0],[22,0],[11,0],[2,0]])
+ strip(13,8,(a,b)=>{
+    let p=profile(a)
+    return v(p.x,lerp(p.y,p.z,.5-.5*cos(tau*b)),width(a).x*sin(tau*b))
+ })
+ function blade(a,b){
+    const lead=spline(a),trail=spline(b)
+    strip(4,4,(u,q)=>{
+      let p=lead(u).lerp(trail(u),.5-.5*cos(tau*q))
+      p.z=4*sin(tau*q)*(1-u)
+      return p
+    })
+ }
+ blade([[1067,604],[1143,574],[1228,501]],[[1110,619],[1164,589],[1228,501]])
+ blade([[1070,604],[1153,637],[1231,739]],[[1098,618],[1157,675],[1231,739]])
+ blade([[862,536],[969,452]],[[1037,581],[951,495],[969,452]])
+ blade([[862,689],[987,756]],[[1065,628],[974,710],[987,756]])
+ return mergeGeometries(pieces)
+}
+const schoolingMat=material(`
+ vec4 skin=texture(pattern,U);
+ if(skin.a<.15) discard;
+ float bar=smoothstep(.05,.76,cos(48.*L.x+.9*L.y+sin(19.*L.x)*.32));
+ float shoulder=smoothstep(-.14,.086,L.y)*(1.-smoothstep(.27,.38,L.x));
+ float fork=1.-smoothstep(-.355,-.248,L.x);
+ float flash=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.34,1.,.19)))),8.);
+ float light=caustic(P,2.85);
+ float variation=fract(B.x*.153);
+ float gold=B.z;
+ vec3 silver=mix(skin.rgb,vec3(dot(skin.rgb,vec3(.299,.587,.114))),.62);
+ silver*=mix(vec3(.79,.93,1.),vec3(1.,.984,.76),gold*.7+variation*.19);
+ silver*=1.-bar*shoulder*gold*.65;
+ silver=mix(silver,vec3(.96,.831,.19)*(.62+.67*skin.g),gold*fork);
+ silver+=vec3(.12,.083,.01)*gold*exp(-abs(L.y-.008)*86.);
+ col=silver*vec3(.8,.955,1.02)*(.67+.44*top+.25*facing+.12*variation+.43*light);
+ col+=vec3(.44,.72,.84)*(.54*flash+.14*pow(1.-abs(dot(norm,rd)),3.));
+ vec3 haze=water(rd);
+ vec3 transmission=exp(-vec3(.112,.081,.064)*max(0.,d-3.8));
+ col=mix(haze,col,transmission);
+ col+=vec3(.06,.126,.144)*pow(sat(dot(rd,sun)),3.);
+`,`
+ float u=.5-p.x;
+ float phase=B.x+t*B.y-u*5.62+.26*sin(t*1.7+B.x);
+ float side=max(.0,u-.13);
+ p.z+=.144*(side*side+.024)*sin(phase);
+ norm.x+=.144*norm.z*(2.*side*sin(phase)-5.62*side*side*cos(phase));
+ p=(instanceMatrix*vec4(p,1.)).xyz;
+ norm=normalize(mat3(instanceMatrix)*(norm/vec3(1.,.49+.51*B.z,.87)));
+`,{},{pattern:{value:atlas.tex}},'uniform sampler2D pattern;')
+const schools=[]
+function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
+ const group={s0,x0,y0,speed,span,depth,height,over,phase:range(0,tau),members:[]}
+ for(let i=0;i<count;i++){
+   // Stratified offsets, narrowing into a tapered school at both ends.
+   let u=((i+rnd())/count-.5)*2
+   let angle=i*2.399963+group.phase+range(-.27,.27)
+   let radius=sqrt(rnd()*(1-u*u))
+   let len=size*range(.69,1.19)
+   group.members.push({u:u*span,x:cos(angle)*radius*depth,y:sin(angle)*radius*height,
+     len,phase:range(0,tau),beat:range(5.6,8.1)*(.78+.079/len),gold:gold*range(.83,1.)})
+ }
+ schools.push(group)
+}
+for(let side of [-1,1]){
+ for(let j=0;j<16;j++){
+   let s=(j+.45)*C/16+(side>0?2.86:0)
+   gather(40,s,side*range(4.76,6.4),range(2.45,4.47),
+     pick([-1,1])*range(.52,.81),range(.245,.382),range(3.11,4.93),1.02,.79,.18)
+   gather(14,s+4.2,side*3.74,range(1.35,2.91),
+     pick([-1,1])*range(.43,.75),range(.43,.648),3.29,.59,.73,.99)
+   gather(17,s+2.19,side*3.43,range(.02,.85),
+     pick([-1,1])*range(.29,.47),range(.209,.354),2.58,.46,.48,.59)
+ }
+}
+// Deeper shoals pass behind the larger animals and curve over the tunnel.
+for(let k=0;k<12;k++){
+ gather(47,C*(k+.81)/12,0,5.23+1.57*rnd(),pick([-1,1])*range(.74,.92),
+  range(.275,.439),4.16,.69,.74,k%3?.26:.91,true)
+}
+gather(57,85,-9.81,1.26,.57,.34,5.43,1.67,.97,.69)
+gather(43,7,-4.29,1.05,-.43,.27,3.71,.6,.54,.28)
+// A long ribbon of smaller silver fish crosses the first overhead window.
+gather(74,12.36,0,5.57,-.37,.328,3.5,.81,.55,.44,true)
+schools.at(-1).crossing=true
+const capacity=schools.reduce((sum,g)=>sum+g.members.length,0)
+const shoalGeometry=pelagicMesh()
+const features=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
+features.setUsage(T.DynamicDrawUsage)
+shoalGeometry.setAttribute('tint',features)
+const fishCloud=new T.InstancedMesh(shoalGeometry,schoolingMat,capacity)
+fishCloud.frustumCulled=false
+fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
+scene.add(fishCloud)
+const pose=new T.Object3D(),one=v(),two=v(),sight=v()
+const obstacles=[whiteShark,hammer,blacktip,ray,whale].flatMap(([geometry])=>
+ scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),radius:clamp(.87,2.32,.31*o.scale.x)})))
+const delta=v()
+function makeRoom(g,f,out){
+ // Smoothly split a school to either side of a passing body. Ramp
+ // displacement down before the fish approach the tunnel, sand or surface.
+ for(const {o,axis,radius} of obstacles){
+   if(!o.visible)continue
+   delta.subVectors(out,o.position)
+   const len=o.scale.x
+   if(delta.lengthSq()>(len*.49+radius)**2)continue
+   const ahead=delta.dot(axis)
+   delta.addScaledVector(axis,-clamp(-len*.38,len*.49,ahead))
+   const sep=delta.length()
+   if(sep>=radius)continue
+   const w=1-sep/radius
+   let push=w*w*(3-2*w)*radius*.71
+   delta.y+=.26*sin(f.phase)
+   delta.multiplyScalar(push/max(delta.length(),.22))
+   if(out.y+delta.y<4.06){
+     const lateral=Math.hypot(out.x+delta.x-R,out.z+delta.z)
+     if(abs(lateral-R)<3.06){delta.x=delta.z=0;delta.y=max(delta.y,0)}
+   }
+   out.add(delta)
+ }
+}
+function fieldPoint(g,f,time,out){
+ let a=g.s0+g.speed*time+f.u
+ let phase=g.phase+.55*f.u+.34*time
+ let local=.67*time+f.phase
+ let x,y
+ if(g.over){
+   let bend=g.crossing ? -.31+.124*time+.219*f.u : .139*time+.12*g.s0+.12*f.u
+   x=7.9*sin(bend)+f.x+.42*sin(phase)+.12*cos(local)
+   y=g.y0+f.y+.31*cos(phase)+.16*sin(local)
+   a+=.42*cos(bend)
+ }else{
+   let sign=g.x0>0?1:-1
+   let wide=Math.abs(g.x0)>4.5
+   let span=wide?.83:.25
+   x=g.x0+f.x+span*cos(phase)+.092*sin(local)
+   let near=R*Math.atan2(sin((a-6)/R),cos((a-6)/R))
+   if(sign<0&&abs(near)<15)x=lerp(x,max(-4.9,x),clamp(0,1,(15-abs(near))*.25))
+   x=sign*max(3.04,abs(x))
+   y=g.y0+f.y+.23*sin(phase*.93)+.115*cos(local)+.047*sin(f.phase*3+time*1.12)
+ }
+ a+=.127*sin(local)+.19*sin(phase)
+ out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
+ makeRoom(g,f,out)
+}
+anim.push(time=>{
+ let n=0
+ for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
+ camera.getWorldDirection(sight)
+ for(let g of schools){
+   let arc=(g.s0+g.speed*time)/R
+   let center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc)).sub(camera.position)
+   if(center.lengthSq()>35*35||center.dot(sight)<-15)continue
+   for(let f of g.members){
+     fieldPoint(g,f,time,one)
+     let dist2=one.distanceToSquared(camera.position)
+     if(dist2>26*26||two.copy(one).sub(camera.position).dot(sight)<-.68)continue
+     fieldPoint(g,f,time+.044,two)
+     two.sub(one).normalize()
+     pose.position.copy(one)
+     pose.rotation.set(.126*sin(g.phase+f.u*.51+time*.69)+.074*sin(f.phase+time*1.72),
+       Math.atan2(-two.z,two.x),Math.asin(two.y),'YZX')
+     let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
+     pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
+     pose.updateMatrix()
+     fishCloud.setMatrixAt(n,pose.matrix)
+     features.setXYZ(n++,f.phase,f.beat,f.gold)
+   }
+ }
+ fishCloud.count=n
+ fishCloud.instanceMatrix.needsUpdate=true
+ features.needsUpdate=true
+})
+
 let offset=0,eye=1.54,t=0,s=0,yaw=0,pitch=0
 function resize(){
  camera.aspect=innerWidth/innerHeight
