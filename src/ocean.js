@@ -2342,23 +2342,35 @@ function pursuit(h,time){
  p.y+=h.lift*eased(-1.5,.31,u)*(1-eased(.31,3.5,u))
  return p
 }
-function gape(u){return eased(-.66,-.11,u)*(1-eased(.075,.41,u))}
-const restingGape=.05
-function openAmount(model,u){
- return model===mega?lerp(restingGape,1,gape(u*.82)):gape(u)
+// Use the same jaw pose for the mesh and the prey contact point.
+function openAmount(fish,time,phase){
+ const big=fish.model===mega
+ let cruise=0
+ if(big||fish.model===whiteShark){
+  const rhythm=time*(big?.73:.92)+fish.length*2.3
+  cruise=(big?.52:.46)+.024*sin(rhythm)+.009*sin(.47*rhythm)
+ }
+ if(phase===undefined)return cruise
+
+ // Open for the strike, snap shut, then relax back into the swimming pose.
+ const u=big?phase*.82:phase
+ if(u<.075)return lerp(cruise,1,eased(-.66,-.11,u))
+ const bite=min(.05,cruise)
+ if(u<.41)return lerp(1,bite,eased(.075,.41,u))
+ return lerp(bite,cruise,eased(.41,1.4,u))
 }
 function strikeMotion(info,time){
  const h=info.hunt,attack=info.o.userData.attack
- if(!h){attack.set(info.model===mega?restingGape:0,0,0);return}
+ if(!h){attack.set(openAmount(info,time),0,0);return}
  const u=(time-h.hit)/h.tempo
  const thrust=eased(-2,-.65,u)*(1-eased(.15,1.85,u))
- attack.set(openAmount(info.model,u),thrust,tau*eased(-1.65,1.1,u))
+ attack.set(openAmount(info,time,u),thrust,tau*eased(-1.65,1.1,u))
 }
 function mouthAt(h,time){
  const {fish}=h,route=fish.route
  const [hinge,y,angle,width,tip,lipY]=fish.jaw
  const o=new T.Object3D(),spine=new T.Vector4(),p=route(time)
- const scale=fish.o.scale.x,opening=openAmount(fish.model,(time-h.hit)/h.tempo)
+ const scale=fish.o.scale.x,opening=openAmount(fish,time,(time-h.hit)/h.tempo)
  if(fish.model===mega){
   const dir=route(time+.045).sub(route(time-.045)).normalize()
   const ahead=route(time+1.6).sub(p).normalize()
