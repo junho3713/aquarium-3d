@@ -513,20 +513,30 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
   edge.push({x,y,z,distance})
  }
  for(let side of [1,-1]){
-  add(last-first,32,(u,b)=>{
+  add(last-first,big?48:32,(u,b)=>{
    const {x,y,z}=edge[Math.round(u*(last-first))]
    const lateral=2*b-1
-   return [x,y-side*abs(z)*.15*(1-lateral*lateral)*sin(PI*u),z*lateral,5,u,lateral,ox,oy]
+   const arch=(1-lateral*lateral)*sin(PI*u)
+   const folds=big?1.85*sin(55*u+4.4*lateral*lateral)*arch:0
+   return [x,y-side*(abs(z)*.15*arch+folds),z*lateral,5,u,lateral,ox,oy]
   },false)
   tag(side)
  }
- // A fleshy rim follows each lip around both sides, inside the skin.
+ // On the fossil shark, continue the cheek surface inward to the
+ // dental plate. B.z measures the depth of the fold, not a tube angle.
  for(const side of [1,-1])for(const sign of [-1,1]){
-  add(last-first,12,(u,b)=>{
-   const i=Math.round(u*(last-first)),{x,y,z}=edge[i]
+  add(last-first,big?8:12,(u,b)=>{
+   const i=Math.round(u*(last-first)),{x,y,z,distance:s}=edge[i]
    const lo=edge[max(i-1,0)],hi=edge[min(i+1,last-first)]
-   const a=Math.atan2(hi.x-lo.x,hi.z-lo.z)
-   const r=(big?6.2:kind==='white'?5.2:3.25)*(1-.57*u*u)
+   const a=big&&i===0?0:Math.atan2(hi.x-lo.x,hi.z-lo.z)
+   if(big){
+    const taper=1-.55*u*u
+    const d=10.2*taper*b
+    const scallop=.45*cos(.38*s+.3*side)+.15*sin(.83*s)
+    const crest=sin(PI*b)*(2.35+scallop)*taper
+    return [x+d*cos(a),y+side*(crest+.74*b),sign*(z-d*sin(a)),7,u,b,ox,oy]
+   }
+   const r=(kind==='white'?5.2:3.25)*(1-.57*u*u)
    const d=r*(.62+cos(tau*b))
    return [x+d*cos(a),y+side*r*(.14+.78*sin(tau*b)),sign*(z-d*sin(a)),7,u,sin(tau*b),ox,oy]
   },false)
@@ -555,13 +565,27 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
   const p=edge[k-1],q=edge[k],t=(s-p.distance)/(q.distance-p.distance)
   const x=lerp(p.x,q.x,t),z=lerp(p.z,q.z,t),y=lerp(p.y,q.y,t)
   const phi=Math.atan2(q.x-p.x,q.z-p.z),sign=a<0?-1:1
-  const r=distance*(big?.46:.424)/n*(1-.46*abs(a))*(1+.068*sin(j*2.4+side))
-  const height=r*(big?(side>0?2.68:2.17):kind==='white'?2.73:2.1)*(.94+.11*cos(2*j+.4*side))
+  const r=distance*(big?.421:.424)/n*(1-.46*abs(a))*(1+.068*sin(j*2.4+side))
+  const height=r*(big?(side>0?2.72:2.19):kind==='white'?2.73:2.1)*(.94+.11*cos(2*j+.4*side))
+  if(big){
+   // A separate scalloped socket surrounds each crown, recessed behind
+   // the skin. Do not connect the roots with a coloured perimeter.
+   add(14,6,(a,b)=>{
+    const angle=tau*a
+    const taper=1-.14*b
+    const w=cos(angle)*r*.97*taper
+    const d=r*(1.21+.79*sin(angle)*taper)
+    const ridge=r*(.88*b-.15-.185*cos(2*angle)*b)
+    return [x+w*sin(phi)+d*cos(phi),y+side*ridge,
+     sign*(z+w*cos(phi)-d*sin(phi)),9,b,cos(angle),ox,oy]
+   },false)
+   tag(side)
+  }
   add(big?22:10,big?14:10,(u,b)=>{
-   const w=r*pow(1-u,big?.86:.81)*cos(tau*b)*(big?1+.042*sin(u*59.)+.14*sin(u*PI):1)
-   const inset=r*((big?1.24:1.48)+.39*sin(tau*b)*(1-u*u)+.45*u*u)
-   return [x+w*sin(phi)+inset*cos(phi),y+side*(u*height-r*.27),
-    sign*(z+w*cos(phi)-inset*sin(phi)),6,u,sin(tau*b),ox,oy]
+   const w=r*pow(1-u,big?.73:.81)*cos(tau*b)*(big?1+.031*sin(u*59.)+.16*sin(u*PI):1)
+   const inset=r*((big?1.23:1.48)+(big?.51:.39)*sin(tau*b)*(1-u*u)+.45*u*u)
+   return [x+w*sin(phi)+inset*cos(phi)+(big?u*u*r*(.25+.56*abs(a)):0),y+side*(u*height-r*.27),
+    sign*(z+w*cos(phi)-inset*sin(phi)),6,u,big?cos(tau*b):sin(tau*b),ox,oy]
   },false)
   tag(side)
  }
@@ -1043,6 +1067,58 @@ function socket(x,y,xc,yc,r,tilt){
  return r*(.30*bell(d*.99)+.17*bell((d-1.16)*3.45)-.26*bell(d*.56)+.10*bell((dy+1.7)*2.75)*bell(dx*.49))
 }
 
+// Megalodon has a slate-coloured jaw, a recessed dental arcade and
+// a dark palate. Tint channels identify the surface and local coordinates.
+const megaPalate=`
+ if(B.x>4.5){
+   if(attack.x<.018)discard;
+   float mottled=fb(91.*skinCoord+vec2(17.,39.));
+   float relief=.74+.29*grain+.17*mottled;
+   float shine=pow(abs(dot(reflect(rd,norm),normalize(vec3(-.39,1.,-.18)))),22.);
+   float edgeLight=.49+.35*top+.30*facing;
+   float depth=clamp(B.y,0.,1.);
+   float lateral=abs(B.z);
+   vec3 tissue;
+   if(B.x<5.5){
+    // Cross folds lose light as they recede into the pharynx.
+    // Open space recedes along the centreline. Leave the layers along
+    // the walls visible at the very back, including in a frontal view.
+    float span=clamp(lateral+.036*(mottled-.5),0.,1.);
+    float recess=depth*(1.-.49*span*span);
+    float ridge=sin(52.*depth+6.*span*span+grain*2.);
+    float arch=depth-.29*span*span+.016*mottled;
+    float rolls=.5+.5*sin(53.*arch+1.35*grain);
+    float shadow=1.-smoothstep(.45,1.045,recess);
+    float rimlight=pow(smoothstep(.18,.97,span),2.);
+    float fold=pow(rolls,2.)*(.29+.71*span);
+    tissue=vec3(.008,.011,.015)+vec3(.156,.139,.14)*shadow*(.66+.34*ridge);
+    tissue+=vec3(.23,.219,.21)*fold*(.23+.77*shadow);
+    tissue+=vec3(.126,.12,.116)*rimlight;
+    tissue=tissue*relief+.018*shine*shadow;
+   }else if(B.x<6.5){
+    // Mineral enamel with a shaded neck and fine longitudinal ridging.
+    float neck=smoothstep(.25,.63,depth+.12*B.z*B.z+.095*(grain-.5));
+    float flute=.033*cos(39.*B.z+grain*2.7)+.035*sin(8.*B.z+3.*depth);
+    float bevel=1.-smoothstep(.47,.98,lateral);
+    vec3 enamel=mix(vec3(.27,.249,.215),vec3(.90,.88,.792),neck);
+    tissue=enamel*(.49+.34*bevel+.16*grain+.13*B.z+flute)*(.74+.2*top+.29*facing);
+    tissue+=.11*shine*neck;
+   }else if(B.x<7.5){
+    // A short roll from the weathered skin to the shadow under the edge.
+    float occlusion=smoothstep(.01,.97,lateral);
+    tissue=mix(vec3(.455,.489,.474),vec3(.105,.111,.113),occlusion);
+    tissue*=relief*edgeLight*(1.-.43*smoothstep(.63,1.,depth));
+   }else if(B.x<8.5){
+    float crease=smoothstep(.0,.83,lateral+.07*sin(lateral*25.+4.*depth));
+    tissue=mix(vec3(.255,.277,.27),vec3(.046,.044,.053),crease)*relief*edgeLight;
+   }else{
+    float saddle=.16+.78*smoothstep(.0,.74,depth)*(1.-.75*lateral*lateral);
+    tissue=mix(vec3(.163,.126,.108),vec3(.51,.392,.332),saddle);
+    tissue*=relief*(.78+.24*top+.25*facing);
+   }
+   col=mix(water(rd),tissue*vec3(.83,.94,1.),exp(-.059*max(0.,d-2.)));
+ }
+`
 function giantMaterial(kind,map,ox,oy,len){
  const shark=kind==='mega',killer=kind==='orca'
  const tone=kind==='liv'?`
@@ -1072,7 +1148,13 @@ function giantMaterial(kind,map,ox,oy,len){
    float flank=smoothstep(line-14.,line+17.,y)*smoothstep(43.,190.,x)*(1.-smoothstep(1240.,1540.,x));
    vec3 slate=base*vec3(.49,.565,.606)*(.72+.37*pores+.14*grain)+vec3(.056,.082,.091)*frost;
    vec3 throat=mix(base,vec3(.71,.689,.621),.6)*(.68+.42*grain+.14*frost);
-   base=mix(slate,throat,flank);
+   float jawEdge=smoothstep(681.,710.,y+49.*(mottling-.5))*(1.-smoothstep(244.,451.,x));
+   float skintone=smoothstep(668.,710.,y+38.*(mottling-.5))*(1.-smoothstep(214.,437.,x));
+   vec3 jawSkin=mix(throat,vec3(.72,.74,.71)*(.72+.27*grain+.22*frost),.62*skintone);
+   base=mix(slate,jawSkin,max(flank,max(jawEdge*.89,skintone)));
+   float wrinkle=(y-708.)+4.*sin(.04*x)+3.*mottling;
+   float snout=smoothstep(38.,92.,x)*(1.-smoothstep(117.,175.,x));
+   base*=1.-snout*.24*(exp(-abs(wrinkle)*.71)+.7*exp(-abs(wrinkle-6.)*.62));
    vec2 socket=(pixel-vec2(138.,668.))/vec2(26.,18.);
    base*=1.-.58*exp(-dot(socket,socket));
    float brow=(y-655.)+.18*(x-137.);
@@ -1083,7 +1165,7 @@ function giantMaterial(kind,map,ox,oy,len){
    scar+=.64*(1.-smoothstep(11.,35.,abs(x-263.)))*exp(-abs(nick)*.64);
    base+=scar*vec3(.32,.282,.23);
    base*=1.-.71*B.z;
-   base*=1.-.66*B.y;
+   base*=1.-.22*B.y;
    base*=.78+.35*grain;
 
  }else if(B.x>1.5){
@@ -1109,7 +1191,7 @@ function giantMaterial(kind,map,ox,oy,len){
  vec3 base=mix(vec3(${killer?'.087':'.345'})*(.83+.32*grain),source.rgb,smoothstep(.32,.94,source.a));
  ${tone}
  // Small relief from skin luminance. Fade before the microstructure aliases.
- if(B.x>3.5){
+ if(B.x>3.5&&B.x<4.5){
    float root=B.y-.09*B.z*B.z+.08*(grain-.5);
    vec3 enamel=mix(vec3(.35,.235,.18),vec3(.77,.704,.586),smoothstep(.12,.85,root));
    base=enamel*(.81+.24*grain+.09*abs(B.z)+.018*cos(B.z*39.));
@@ -1135,7 +1217,7 @@ function giantMaterial(kind,map,ox,oy,len){
  }
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
- ${shark?palateShade:''}
+ ${shark?megaPalate:''}
  `,`
  float u=.5-p.x;
  float phase=t*${killer?'1.65':shark?'1.17':'.92'}+.54*sin(t*.53)+${killer?'1.3':shark?'2.7':'.7'};
@@ -1399,7 +1481,7 @@ function giantsPass(mid,gap,dist,height,rate,shift){
 }
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
 swimmer(mega,16,giantsPass(65.7,10.75,11.8,3.43,.081,-.91),-.057,'mega')
-swimmer(liv,18,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
+swimmer(liv,20,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
 // a hover, so reversing direction always takes a rounded path.
@@ -2932,7 +3014,17 @@ function lookAtAnimal(id){
   offset=(id==='orca'?-.38:id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
   // Frame the projected snout and flukes, biasing towards the head on phones.
   const axis=landmarks[id](t+.05).sub(target).normalize()
-  const len={blue:28.4,whale:16.6,mega:16,liv:18,orca:7.6}[id]
+  const len=largeSwimmers.find(i=>i.route===landmarks[id]).length
+  if(id==='mega'||id==='liv'){
+   // On narrow screens look squarely through the pane at the jaws.
+   // A side-on view of the 20 m body needs more viewing distance.
+   if(id==='liv')offset=clamp(.42,1.74,.55+4*(1.86-camera.aspect))
+   if(camera.aspect<1.20){
+    const head=target.clone().addScaledVector(axis,len*.405)
+    const station=R*Math.atan2(-head.z,R-head.x)
+    s=first+(Math.floor((station-first)/step)+.5)*step
+   }
+  }
   const viewer=loc(s,offset,eye)
   const nose=target.clone().addScaledVector(axis,len*.5).distanceTo(viewer)
   const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
