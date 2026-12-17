@@ -504,11 +504,31 @@ function coat(map,kind){
  float sw=sin(arg)*amp*w;
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
  ${cetacean?'p.y+=sw;norm.x+=norm.y*grad;':'p.z+=sw;norm.x+=norm.z*grad;'}
+ ${kind==='shark'?`
+ // The tail follows the previous track while the head enters the next turn.
+ // Rotate the cross sections with the tangent and compensate for arc length.
+ vec2 curve=p.x>0.?spine.xy:spine.zw;
+ vec2 slope=2.*p.x*curve;
+ float axial=p.x;
+ p.x-=dot(slope,p.yz)+axial*dot(slope,slope)/6.;
+ p.yz+=axial*axial*curve;
+ norm=normalize(vec3(norm.x-dot(slope,norm.yz),norm.yz+norm.x*slope));
+ if(B.r>1.5){
+   float reach=abs(B.g);
+   p.y+=reach*reach*(.029*spine.x+.006*cos(phase*.51+sign(B.g)*.32));
+   p.z+=.003*B.g*sin(phase*.53);
+ }
+ `:`
  p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':kind==='reef'?'.052':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
+ `}
  ${kind==='mola'?'p.z+=B.b*.131*sin(phase-abs(p.y)*1.5);':''}
  ${kind==='oar'?'p.z+=.028*sin(5.*t-u*21.)*u;p.x+=.008*sin(arg*2.);':''}
  `,{alphaToCoverage:true},{pattern:{value:map.tex}},'uniform sampler2D pattern;')
+ if(kind==='shark'){
+  mat.uniforms.spine={value:new T.Vector4()}
+  mat.vertexShader='uniform vec4 spine;\n'+mat.vertexShader
+ }
  textures.set(key,mat);return mat
 }
 // Loft cross-sections in anatomical space. Each station gives texture x,
@@ -971,6 +991,26 @@ const liv=buildAnimal('liv',livSkin,1085,337,2150,[
 })
 
 const anim=[],landmarks={},individuals=[null]
+// Use chords spanning a fraction of a body length, not an instantaneous
+// heading. Sampling the path in both directions also works on seek and pause.
+function glidePose(o,route,t,p,length,tilt,spine){
+ const velocity=route(t+.35).sub(route(t-.35)).multiplyScalar(1/.7)
+ const half=clamp(.62,3.2,length*.46/max(.3,velocity.length()))
+ const lead=route(t+half).sub(p).normalize()
+ const trail=p.clone().sub(route(t-half)).normalize()
+ const axis=lead.clone().add(trail).normalize().lerp(velocity.normalize(),.46).normalize()
+ const turn=trail.z*lead.x-trail.x*lead.z
+ const bank=.215*Math.tanh(turn*1.15)+.018*sin(t*.45+length)
+ const pitch=Math.asin(clamp(-1,1,axis.y))*.91
+ o.rotation.set(tilt+bank,Math.atan2(-axis.z,axis.x),pitch,'YZX')
+ if(!spine)return
+ const inverse=o.quaternion.clone().invert()
+ lead.applyQuaternion(inverse)
+ trail.applyQuaternion(inverse)
+ // Keep the head stable while the tail follows the previous heading.
+ spine.set(.13*Math.tanh(lead.y*4),.18*Math.tanh(lead.z*4),
+          -.23*Math.tanh(trail.y*4),-.34*Math.tanh(trail.z*4))
+}
 function swimmer(model,size,route,tilt=0,name=''){
  let o=mesh(...model)
  // World units are metres. Measure the neutral pose before scaling.
@@ -979,6 +1019,8 @@ function swimmer(model,size,route,tilt=0,name=''){
  const span=geo.boundingBox.getSize(v())
  const scale=model===ray||geo.userData.naturalScale?size:size/span.x
  o.scale.setScalar(scale)
+ const shark=model===whiteShark||model===hammer||model===blacktip
+ if(shark)o.userData.spine=new T.Vector4()
  let info={o,model,length:scale*(model===ray?span.z:span.x),route}
  o.userData.pickId=individuals.push(info)-1
  if(name)landmarks[name]=route
@@ -986,13 +1028,18 @@ function swimmer(model,size,route,tilt=0,name=''){
  let p=route(t)
  o.visible=p.distanceToSquared(camera.position)<(size>=6?44:28)**2
  if(!o.visible)return
+ o.position.copy(p)
+ if(shark||model===ray){
+  glidePose(o,route,t,p,info.length,tilt,o.userData.spine)
+  return
+ }
  let dp=route(t+.045).sub(route(t-.045)).normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===orca||model===liv||model===mega||model===whiteShark||model===hammer||model===blacktip||model===ray){
+ if(model===orca||model===liv||model===mega){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
- o.position.copy(p);o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(dp.y),'YZX')
+ o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(dp.y),'YZX')
  })
 }
 const ray=[rayGeo,rayMat]
@@ -1004,38 +1051,39 @@ function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
 const currentPhase=Math.random()*tau
 function cruise(center,reach,rate,phase,seed,white=false){
  return t=>{
-  const pulse=white?.077*t+.28*sin(.037*t)+.12*sin(.103*t):rate*t+.37*sin(.061*t+seed)
+  const pulse=white?.080*t+.16*sin(.037*t)+.056*sin(.103*t):rate*t+.24*sin(.061*t+seed)
   const flow=eased(0,19,t)*sin(.052*t+currentPhase+seed)
-  const beat=phase+pulse+(white?.052:.21)*sin(.123*t+seed)+(white?.028:.27)*flow
+  const beat=phase+pulse+(white?.037:.13)*sin(.123*t+seed)+(white?.028:.27)*flow
   // Stagger the three whites by a third of a cycle. Longer flank passes
   // leave at least one visible beside the glass during a crossing.
-  const a=white?beat+.67*cos(beat):beat
+  const a=white?beat+0.51*cos(beat):beat
   const side=-sin(a),along=cos(a)
   const arc=center+reach*along+.79*sin(.054*t+seed)+.29*sin(.11*t+seed*.73)+.66*flow
   const width=5.56+.53*sin(.109*t+2.3*seed)+.23*cos(.041*t+seed)
-  let x=width*Math.tanh(1.89*side)
+  let x=width*side*(1.36-.38*side*side)
   // The ruined columns stand just behind the first exterior lane.
   const entrance=abs(R*Math.atan2(sin((arc-4)/R),cos((arc-4)/R)))
   const ruins=eased(20,11,entrance)
-  if(x<0)x*=1-.105*ruins
-  const open=eased(.135,.754,abs(side))
-  const surface=5.63+.28*cos(t*.23+seed)
-  const drift=.41*sin(.162*t+seed)+.21*cos(.079*t+2*seed)
+  x*=1-.105*ruins*eased(0,2,-x)
+  // Ease through the whole turn so depth and forward motion change together.
+  const open=side*side*(1.55-.55*side*side)
+  const surface=5.49+.18*cos(t*.16+seed)
+  const drift=.32*sin(.118*t+seed)+.19*cos(.069*t+2*seed)
   const shelf=x<0?(white?2.19:2.91)+drift+.18*flow:4.39+.68*drift
   let y=lerp(surface,shelf,open)
   // Stay high above the near reef at either end of the entrance gallery.
-  if(x<0)y+=open*eased(13,18,entrance)*eased(30,21,entrance)*1.38
+  if(x<0)y+=open*eased(10,20,entrance)*eased(32,20,entrance)*1.29
   return loc(arc,x,y)
  }
 }
 const whites=[
- cruise(-3.41,9.19,0,-.384,0,true),
- cruise(75.43,11.46,0,-.384+tau/3,2.97,true),
- cruise(115.8,11.19,0,-.384+2*tau/3,5.36,true)
+ cruise(-4.63,10.84,0,-0.202,0,true),
+ cruise(75.43,11.46,0,-0.202+tau/3,2.97,true),
+ cruise(115.8,11.19,0,-0.202+2*tau/3,5.36,true)
 ]
 swimmer(whiteShark,4.64,whites[0],-.025,'white')
 swimmer(ray,1.04,cruise(15.2,9.8,.085,3.42,2),.06,'ray')
-swimmer(hammer,4.14,cruise(36,9.46,.094,1.51,4.2),.04,'hammer')
+swimmer(hammer,4.14,cruise(36,9.46,.094,2.42,4.2),.04,'hammer')
 swimmer(blacktip,1.7,cruise(133,8.62,-.117,1.83,2.74),-.04,'tip')
 swimmer(ray,.82,cruise(103,7.41,.096,3.6,5),.02)
 swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
@@ -1850,6 +1898,11 @@ const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true})
 for(let info of individuals.slice(1)){
  const o=info.o
  o.onBeforeRender=()=>{
+  // The main render and the ID pass must use the same individual's pose.
+  if(o.userData.spine){
+   o.material.uniforms.spine.value.copy(o.userData.spine)
+   o.material.uniformsNeedUpdate=true
+  }
   if(picking.value){o.material.uniforms.pickKey.value=o.userData.pickId;o.material.uniformsNeedUpdate=true}
  }
 }
