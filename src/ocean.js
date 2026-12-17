@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {musicPlayer,trackFor} from './music.js'
+import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -1424,6 +1425,14 @@ function settlePose(state,o,time,rate,follow=0){
  state.heading.copy(o.quaternion)
  state.lastPos.copy(o.position)
 }
+// A long body cannot pitch as steeply as its centre line turns in the bay.
+// Keep the jaw calculation on the same pitch as the rendered animal.
+function swimPitch(size,y){
+ const angle=Math.asin(clamp(-1,1,y))
+ if(size<12)return angle
+ const limit=2.45/size
+ return limit*Math.tanh(angle/limit)
+}
 function swimmer(model,size,route,tilt=0,name=''){
  let o=mesh(...model)
  // World units are metres. Measure the neutral pose before scaling.
@@ -1460,7 +1469,7 @@ function swimmer(model,size,route,tilt=0,name=''){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
- o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(clamp(-1,1,dp.y)),'YZX')
+ o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),swimPitch(size,dp.y),'YZX')
  if(size<1)settlePose(info,o,t,3.55)
  })
 }
@@ -1519,17 +1528,17 @@ swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
 function whalePass(outer){
  const a=86.2/R
  return t=>{
-  const phase=.068*t-(outer?.81:.24)
-  const radius=R+(outer?23.7:19.05)-(outer?6.6:5.35)*cos(phase)
-  const along=(outer?20.5:14.7)*sin(phase)
-  const height=outer?1.76+.29*cos(phase*2):4.34+.71*sin(phase*2+.9)+.34*sin(.115*t)
+  const phase=.068*t-(outer?3.79:.24)
+  const radius=R+(outer?27.5:19.05)-(outer?6.2:5.35)*cos(phase)
+  const along=(outer?22.4:14.2)*sin(phase)
+  const height=outer?1.49+.21*cos(phase*2):5.36+.39*sin(phase*2+.9)+.27*sin(.115*t)
   return v(R-radius*cos(a)+along*sin(a),height,-radius*sin(a)-along*cos(a))
  }
 }
 swimmer(whale,16.6,whalePass(false),-.098,'whale')
 swimmer(blueWhale,28.4,t=>{
- const a=128.25/R,b=.051*t-.18
- const radius=R+22.85-6.4*cos(b), along=18.7*sin(b)
+ const a=133.2/R,b=.051*t-.18
+ const radius=R+22.85-6.4*cos(b), along=16*sin(b)
  return v(R-radius*cos(a)+along*sin(a),3.86+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
 },.055,'blue')
 function giantsPass(mid,gap,dist,height,rate,shift){
@@ -1540,8 +1549,8 @@ function giantsPass(mid,gap,dist,height,rate,shift){
  }
 }
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
-swimmer(mega,16,giantsPass(65.7,10.75,11.8,3.43,.081,-.91),-.057,'mega')
-swimmer(liv,20,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
+swimmer(mega,16,giantsPass(63,10.75,10.4,3.43,.081,-.91),-.057,'mega')
+swimmer(liv,20,giantsPass(107.8,10.8,10.4,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
 // a hover, so reversing direction always takes a rounded path.
@@ -1632,7 +1641,7 @@ const reefMat=material(`
  col=bounceLight(col,nn,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const reefParts=[]
+const reefParts=[],seabed=new Seabed(-1.42,R)
 function rock(p,w,h,z,color,detail=3){
  let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
  let r=range(-.36,.36)
@@ -1725,6 +1734,7 @@ for(let j=0;j<7;j++){
  for(let k=0;k<pos.count;k++)if(Math.hypot(pos.getX(k),pos.getZ(k))>R){pos.setY(k,pos.getY(k)*.4-1.78)}
  batch.geometry=deepGeo
  }
+ seabed.add(batch)
  let center=loc(start+3+C*copy/4,0,0)
  anim.push(()=>batch.visible=center.distanceTo(camera.position)<28.)
  }
@@ -1754,7 +1764,7 @@ const relic=material(`
  col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const blocks=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
+const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
 function plinth(g,x,y,z,c=limestone,twist=0){
  if(!g.index)g=paint(g,c);else g=paint(g.toNonIndexed(),c)
  blocks.push(g.rotateY(twist).translate(x,y,z))
@@ -1768,6 +1778,8 @@ function pillar(x,z,h,r){
  for(let [a,b,k] of [[1.46,1.45,.19],[1.39,1.17,.14],[1.17,1.08,.24],[1.21,1.21,.076]]){
  plinth(new T.CylinderGeometry(r*b,r*a,k,24),x,y+k/2,z);y+=k
  }
+ const start=blocks.length
+ pillars.push({x,z,y,h,r})
  let count=Math.ceil(h/.91)
  for(let i=0;i<count;i++){
  let ht=h/count
@@ -1779,6 +1791,7 @@ function pillar(x,z,h,r){
  }
  slab(x,y+.11,z,2.86*r,.22,2.86*r)
  }
+ shafts.push(...blocks.splice(start))
 }
 for(let i=0;i<9;i++){
  let h=(i+1)*.186
@@ -1814,8 +1827,17 @@ for(let j=0;j<9;j++) {
  else for(let k=0;k<3;k++)shelf(p.clone().add(v(.07*k,.048*k,.06*k)),.18,pick(coralColors))
 }
 blocks.push(...reefParts);reefParts.length=0
-const forum=mesh(mergeGeometries(blocks),relic)
+// The shafts are separate from the height field. Swim between the pillars
+// instead of climbing all the way to the capital when passing their bases.
+const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
 forum.rotation.y=PI*.5;forum.position.z=-6.85
+seabed.add(forum,blocks.reduce((n,g)=>n+g.attributes.position.count,0))
+for(const {x,z,y,h,r} of pillars){
+ const p=v(x,y,z).applyMatrix4(forum.matrix)
+ seabed.column(p.x,p.z,y,y+h,r+.05)
+ if(h>3.5)seabed.column(p.x,p.z,y+h,y+h+.732,r*2.03)
+}
+seabed.bake()
 
 
 const dustGeo=new T.BufferGeometry(),dust=[]
@@ -2098,7 +2120,7 @@ swimmer(hammer,3.55,cruise(92,9.86,-.101,4.17,4.29),.05)
 swimmer(blacktip,1.56,cruise(23.9,6.64,.116,2.13,7.83),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
-// humpback follows the adult on a deeper, wider path.
+// humpback circles on a deeper, wider path out of phase with the adult.
 swimmer(whiteShark,3.79,whites[2],.11)
 swimmer(hammer,3.17,cruise(144,8.41,-.107,.71,7.1),-.059)
 swimmer(blacktip,1.42,cruise(55.2,6.95,.128,3.61,3.5),.087)
@@ -2232,6 +2254,18 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
+const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
+const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
+ [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
+ [orca,'orca'],[mega,'mega'],[liv,'liv']])
+// Reserve large bodies first so schools can split around the actual pose,
+// even when the fish come from different shoals or use different draw calls.
+const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+for(const info of bySize){
+ const kind=kinds.get(info.model)
+ const slender=info.model===school[2]||info.model===school[3]
+ info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
+}
 const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
@@ -2312,6 +2346,8 @@ function fieldPoint(g,f,time,out,raw=false){
 }
 anim.push(time=>{
  let n=0
+ space.begin(time)
+ for(const info of bySize)if(info.o.visible)space.place(info.body,info.o)
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
  camera.getWorldDirection(sight)
  for(let g of schools){
@@ -2341,6 +2377,11 @@ anim.push(time=>{
      settlePose(f,pose,time,hunt?6.4:3.85,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
+     f.body??=smallBody(f.len)
+     // Only the intended prey may enter this predator's mouth during a catch.
+     const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
+     if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
+     space.place(f.body,pose,bite?hunt.fish.body:null)
      pose.updateMatrix()
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
      features.setXYZ(n++,f.phase,f.beat,f.gold)
@@ -2403,7 +2444,7 @@ function mouthAt(h,time){
   const dir=route(time+.045).sub(route(time-.045)).normalize()
   const ahead=route(time+1.6).sub(p).normalize()
   const bank=clamp(-.24,.24,(dir.z*ahead.x-dir.x*ahead.z)*1.42)+.029*sin(.45*time+fish.length)
-  o.rotation.set(fish.tilt+bank,Math.atan2(-dir.z,dir.x),Math.asin(dir.y),'YZX')
+  o.rotation.set(fish.tilt+bank,Math.atan2(-dir.z,dir.x),swimPitch(fish.length,dir.y),'YZX')
  }else glidePose(o,route,time,p,fish.length,fish.tilt,spine)
  const upper=moveJaw(fish.jaw,tip,lipY,0,0,opening)
  const lower=moveJaw(fish.jaw,tip,lipY,0,1,opening)
@@ -3121,6 +3162,8 @@ function trackHunt(){
  const h=watch,u=(t-h.hit)/h.tempo
  if(u>2.1){watch=null;return}
  const m=mouthAt(h,t)
+ const body=h.fish.body
+ if(t>=body.time&&t-body.time<.16)m.point.add(body.shift)
  const bias=clamp(.035,.19,.105*camera.aspect)*(h.fish.model===mega?.7:1)
  const target=m.point.addScaledVector(m.forward,-bias*h.fish.length+.47*(1-eased(-2,0,u)))
  const dir=target.sub(loc(s,offset,eye)).normalize()
