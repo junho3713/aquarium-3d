@@ -82,10 +82,23 @@ float caustic(vec3 p,float lod){
  return textureLod(lightMap,q*.124+wave(q*.34)*.065+vec2(.012,.008)*t,lod).r;
 }
 float radial(vec3 p){return 26.-length(p.xz-vec2(26.,0.));}
+// Light scattered back through the tank, strongest opposite the skylight.
+float shadeSide(vec3 rd){
+ return (1.-smoothstep(-.18,.76,dot(rd,sun)))*(1.-.36*mood.x-.28*mood.y);
+}
+vec3 bounceLight(vec3 color,vec3 normal,vec3 rd){
+ float value=dot(color,vec3(.27,.60,.13));
+ float shade=1.-smoothstep(.14,.74,value);
+ float fill=sat(dot(normal,normalize(vec3(-sun.x,.54,-sun.z))));
+ float weight=shade*(.32+.31*fill+.37*shadeSide(rd));
+ return color*(1.+weight*vec3(.46,.48,.52));
+}
 vec3 water(vec3 rd){
  float h=smoothstep(-.46,.76,rd.y);
  float s=sat(dot(rd,sun));
  vec3 sea=mix(vec3(.003,.042,.099),vec3(.013,.49,.68),h)+gallery()*vec3(.005,.092,.025)*(.33+h)+vec3(.06,.29,.33)*pow(s,4.)+vec3(.48,.76,.87)*pow(s,29.);
+ float depthLight=.38+.62*smoothstep(-.38,.14,rd.y);
+ sea+=vec3(.006,.148,.237)*shadeSide(rd)*depthLight;
  sea+=mood.x*vec3(.56,.18,.071)*pow(s,3.);
  return sea+mood.y*vec3(.015,.11,.27)*pow(s,7.);
 }
@@ -112,7 +125,10 @@ vec3 rays(vec3 rd,float d){
  float k=dot(rd,sun);
  float stripe=fb(axis*vec2(24.,19.)+t*.087);
  float streak=pow(sat(stripe+.13),4.)+.23*pow(sat(.12+n(axis*92.-t*.15)),4.);
- return vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
+ // Long pools of diffuse light between the direct beams.
+ float skylight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
+ vec3 fill=vec3(.115,.24,.28)*skylight*(.21+streak);
+ return fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
  vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery());
 }
 `
@@ -173,6 +189,7 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  vec3 surf=mix(vec3(.006,.088,.19),vec3(.03,.46,.63),sat(.5+.9*sl.x+sl.y));
  surf+=smoothstep(.63,.72,c)*vec3(.195,.281,.33)+vec3(.05,.39,.44)*pow(glint,5.)+vec3(.61,.74,.79)*pow(glint,36.);
  surf+=streaks*vec3(.23,.41,.5)*(.54+glint)+vec3(.6,.81,.89)*smoothstep(.22,.52,sl.x-sl.y)*(.3+glint);
+ surf+=vec3(.008,.085,.156)*shadeSide(rd)*(1.-smoothstep(.3,.79,surf.g));
  surf=surf/(1.+.36*max(0.,surf.b-.72));
  col=mix(col,surf,smoothstep(.09,.52,rd.y)*.98);
  }
@@ -294,6 +311,7 @@ const animal=`
  col*=.77+.36*smoothstep(.17,.79,fb(P.xz*2.-t*.16));
  float sheen=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.2,1.,.21)))),9.);
  col+=vec3(.23,.46,.59)*sheen;
+ col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d)*.61;
 `
 function rayModel(){
@@ -431,7 +449,7 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
  const [start,chin]=curve[0],[end,corner]=curve.at(-1)
  const hinge=(ox-end)/len,level=(oy-corner)/len
  const jaw=[hinge,level,angle,halfWidth,(ox-start)/len,(oy-chin)/len,
-  {white:.031,tip:.021,hammer:.014,mega:.021}[kind]]
+  {white:.031,tip:.021,hammer:.014,mega:.021}[kind],kind==='mega'?.012:0]
  const big=kind==='mega'
  function at(x){
   let a=0,b=1
@@ -588,7 +606,7 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
   const widthScale=side>0?1:.76
   const taper=pow(1-.72*abs(a),1.15)
   const r=distance*(big?.40:.39)/n*widthScale*taper*(1+.068*sin(j*2.4+side))
-  const crown=big?(side>0?2.55:1.75):(kind==='white'?2.6:1.85)
+  const crown=big?(side>0?2.55:2.10):(kind==='white'?2.6:1.85)
   const height=r*crown*(.94+.11*cos(2*j+.4*side))
   const rootDepth=big?1.62:1.68
   if(big){
@@ -619,7 +637,7 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
 // piece, feathering the motion into the throat. The upper jaw advances
 // later in the strike and withdraws first on closing.
 function moveJaw(jaw,x,y,z,lower,open,throat=0){
- const [hinge,level,angle,width,tip,lipY,projection]=jaw
+ const [hinge,level,angle,width,tip,lipY,projection,setback]=jaw
  const reach=tip-hinge
  const smooth=a=>{a=clamp(0,1,a);return a*a*(3-2*a)}
  const a=clamp(0,1,(x-hinge)/reach)
@@ -639,7 +657,10 @@ function moveJaw(jaw,x,y,z,lower,open,throat=0){
  const upperY=rise+(width*.14*flex-projection*.35)*lipWeight
  const turn=angle*open
  const arm=x-hinge,depth=y-level
- const protrusion=(projection*.22+width*.06)*open
+ // The lower arcade tucks behind the upper teeth early in the opening
+ // stroke. Its hinge stays fixed and the throat follows the same motion.
+ const retraction=setback*open*(2.7-1.7*open)
+ const protrusion=(projection*.22+width*.06)*open-retraction
  const rotation=arm*(cos(turn)-1)+depth*sin(turn)
  const chinX=lerp(pull,rotation+protrusion*a,joint)
  const chinY=lerp(rise,-arm*sin(turn)+depth*(cos(turn)-1)+width*.09*arch*arch*open,joint)
@@ -815,7 +836,8 @@ function coat(map,kind){
  col+=vec3(.08,.17,.23)*(.24+.37*top);
  float dist=max(.0,d-3.);
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
-  col=col*att+water(rd)*(1.-att)+rays(rd,d)*.62;
+  col=bounceLight(col,norm,rd);
+ col=col*att+water(rd)*(1.-att)+rays(rd,d)*.62;
  ${kind==='shark'?palateShade:''}
  `,`
  float len=length(modelMatrix[0].xyz);
@@ -1252,6 +1274,7 @@ function giantMaterial(kind,map,ox,oy,len){
   col=mix(col,lens,1.-smoothstep(.77,1.15,r));
  }
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
+ col=bounceLight(col,norm,rd);
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
  ${shark?megaPalate:''}
  `,`
@@ -1605,6 +1628,7 @@ const reefMat=material(`
  col+=albedo*(.14+k)*l*1.41*oc;
  col+=vec3(.025,.093,.13)*pow(1.-abs(dot(norm,rd)),2.)*y;
  if(B.r>B.g*1.1){col+=B*vec3(.36,.28,.18)*(.43+.63*k);}
+ col=bounceLight(col,nn,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
 const reefParts=[]
@@ -1726,6 +1750,7 @@ const relic=material(`
  float ao=smoothstep(-1.61,-.81,P.y);
  col=surf*(.56+.5*a+.36*fleck)*(.39+.64*b)*(.69+.55*facing+.78*top)*(.91+1.37*l)*vec3(.66,.94,1.05)*ao;
  col+=vec3(.42,.76,.79)*(.53+l)*smoothstep(.66,.86,b*.6+fleck*.25+a*.22)*ao;
+ col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
 const blocks=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
@@ -2029,6 +2054,7 @@ function greenTurtle(){
  col+=vec3(.42,.71,.75)*gloss*pow(sat(dot(reflect(rd,norm),sun)),23.);
  col+=vec3(.08,.23,.26)*pow(1.-abs(dot(norm,rd)),3.)*(.34+skyLight*.43);
  col=mix(col,vec3(.031,.297,.381),.083);
+ col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d)*.59;
  `,flapping,{},{turtleSkin:{value:turtleMap.tex},chelonia:{value:headMap.tex}},'uniform sampler2D turtleSkin,chelonia;')
  return [mergeGeometries(parts),mat]
@@ -2131,6 +2157,7 @@ const schoolingMat=material(`
  silver+=vec3(.12,.083,.01)*gold*exp(-abs(L.y-.008)*86.);
  col=silver*vec3(.8,.955,1.02)*(.67+.44*top+.25*facing+.12*variation+.43*light);
  col+=vec3(.44,.72,.84)*(.54*flash+.14*pow(1.-abs(dot(norm,rd)),3.));
+ col=bounceLight(col,norm,rd);
  vec3 haze=water(rd);
  vec3 transmission=exp(-vec3(.112,.081,.064)*max(0.,d-3.8));
  col=mix(haze,col,transmission);
