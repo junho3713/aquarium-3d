@@ -27,8 +27,8 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.65;strok
 @media(pointer:coarse){#pad{display:block}body.quiet #pad{opacity:.37}#tips{display:none}#walk{margin-right:auto}}
 @media(pointer:fine) and (max-width:700px){#small{display:none}}
 @media(max-height:460px){#pad{bottom:76px}#small{display:none}}
-#stops{font:inherit;font-size:14px;color:var(--ink);background:#011826c2;border:1px solid #d7f2ff57;border-radius:8px;padding:0 9px;height:43px;cursor:pointer;pointer-events:auto;max-width:142px}
-#stops:focus-visible{outline:2px solid var(--accent)}
+#stops,#lightMode{font:inherit;font-size:14px;color:var(--ink);background:#011826c2;border:1px solid #d7f2ff57;border-radius:8px;padding:0 9px;height:43px;cursor:pointer;pointer-events:auto;max-width:142px}
+#lightMode:focus-visible,#stops:focus-visible{outline:2px solid var(--accent)}
 body.quiet nav:not(:focus-within) select{pointer-events:none}
 @media(max-width:830px){#tips{display:none}#stops{margin-right:auto}}
 @media(max-width:520px){nav{padding-inline:5px;gap:0}#stops{width:101px;font-size:13px;padding:0 3px}#walk{padding:0 6px;gap:4px;font-size:13px}button{min-width:44px;padding:0 7px}}
@@ -48,19 +48,19 @@ nav{gap:4px;padding-inline:max(18px,env(safe-area-inset-right));background:linea
 #facts,#keys p{margin:10px 0 0;color:#e1eff6}
 #keys b{font-size:17px}dl{display:grid;grid-template-columns:1fr auto;margin:12px 0 0;row-gap:5px}
 dd{margin:0;text-align:right;color:var(--accent)}
-#dive[aria-pressed=true],#sound[aria-pressed=true],#help[aria-expanded=true]{background:#006a805c;color:var(--accent)}
+#sound[aria-pressed=true],#help[aria-expanded=true]{background:#006a805c;color:var(--accent)}
 #stops{margin-left:auto}
 body:has(#keys:not([hidden])) nav{opacity:1}
 @media(max-width:1090px){#tips{display:none}#stops{margin-left:0;margin-right:auto}}
 @media(max-width:735px){
 nav{padding:50px 6px max(10px,env(safe-area-inset-bottom));justify-content:center;gap:0}
 nav button{padding:0 7px;min-width:44px}
-#walk,#stops{margin:0}#dive,#walk{font-size:13px;gap:4px}
+#walk,#stops{margin:0}#lightMode,#walk{font-size:13px;gap:4px}
 #small{font-size:12px;width:100%;left:0}
 }
 @media(max-width:605px){
 nav{display:grid;grid-template-columns:repeat(15,1fr);padding:38px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));row-gap:3px}
-#stops,#dive,#walk{grid-column:span 5;width:100%;max-width:none;justify-content:center}
+#stops,#lightMode,#walk{grid-column:span 5;width:100%;max-width:none;justify-content:center}
 #stops{min-width:0;font-size:13px}
 nav button{grid-column:span 3}
 #pad{bottom:calc(147px + env(safe-area-inset-bottom))}
@@ -70,27 +70,35 @@ nav button{grid-column:span 3}
 @media(pointer:coarse){#guide{top:max(16px,env(safe-area-inset-top));bottom:auto;left:auto;right:16px}}
 @media(max-height:475px){#small{display:none}#guide,#keys{top:8px;bottom:auto;max-height:calc(100dvh - 93px);padding:12px 16px;left:auto;right:12px}#pad{bottom:72px}}
 @media(max-width:605px) and (max-height:475px){#pad{bottom:108px}#guide,#keys{max-height:calc(100dvh - 124px)}}
+
+#area{position:fixed;inset:max(18px,env(safe-area-inset-top)) auto auto max(20px,env(safe-area-inset-left));padding:8px 14px;background:#001522bc;border-left:2px solid var(--accent);border-radius:0 6px 6px 0;display:flex;align-items:center;gap:12px;font-size:13px}
+#nearby{padding:0 1px 0 12px;border-radius:0;border-left:1px solid #ddefff50;color:var(--accent);height:28px;letter-spacing:0}
+#nearby::after{content:'›';font-size:18px}
+#area:has(#nearby[hidden]){min-height:44px}
+@media(max-width:605px){#area{left:12px;top:max(12px,env(safe-area-inset-top));padding-block:0}#nearby{height:44px}#lightMode{font-size:13px}}
+@media(max-width:1090px){body:has(#guide:not([hidden]),#keys:not([hidden])) #area{display:none}}
 </style>
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
+<div id="area"><span id="zone"></span><button id="nearby" hidden title="생물 도감 열기"></button></div>
 <aside id="guide" hidden aria-live="polite" aria-label="생물 도감">
 <button id="dismiss" aria-label="도감 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
 <h2 id="animal"></h2><strong id="measure"></strong><p id="facts"></p>
 </aside>
 <nav aria-label="관람 조작">
-<div id="tips"><div>WASD 이동　Q E 높이　드래그 시점　휠 줌　생물 클릭 도감</div><div>G 자동 산책　Space 재생·정지　R 처음　F 전체 화면　M 소리</div></div>
+<div id="tips"><div>WASD 산책　L 조명　드래그 시점　휠 줌　생물 클릭 도감</div><div>G 자동 산책　Space 재생·정지　R 처음　F 전체 화면　M 소리</div></div>
 <span id="small">왼쪽 패드로 이동　·　두 손가락 줌　·　생물 터치 도감</span>
 <select id="stops" aria-label="관람 위치 바로가기">
 <option value="">관람 위치</option><option value="entry">터널 입구</option><option value="ruin">수중 유적</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래</option><option value="mega">메갈로돈</option><option value="liv">레비아탄</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option></select>
-<button id="dive" aria-pressed="false" title="자유 유영 (V)"><svg viewBox="0 0 24 24"><path d="M2 9q0-3 3-3h14q3 0 3 3v4q0 3-3 3h-3l-4-4-4 4H5q-3 0-3-3zM8 19q4 3 8 0"/></svg><span>자유 유영</span></button>
+<select id="lightMode" aria-label="수족관 조명" title="조명 선택 (L)"><option value="day">주간</option><option value="dusk">노을</option><option value="night">야간</option></select>
 <button id="walk" aria-pressed="false" title="자동 산책 (G)"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-1 3 4 4 1m-7-5-2 7 5 2 1 5m-6-7-2 4-4 2"/></svg><span>자동 산책</span></button>
 <button id="sound" title="소리 켜기 (M)" aria-label="수중 소리" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path id="soundWave" d="M16 9l6 6m0-6-6 6"/></svg></button>
 <button id="pause" title="일시 정지 (Space)" aria-label="일시 정지"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg></button>
 <button id="reset" title="처음 위치 (R)" aria-label="처음 위치"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
 <button id="full" title="전체 화면 (F)" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 <button id="help" title="조작법 (?)" aria-label="조작법" aria-expanded="false" aria-controls="keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3h.01"/></svg></button>
-<div id="keys" tabindex="0" hidden><b>조작법</b><p>생물을 클릭하거나 터치하면 도감이 열립니다. 자유 유영 중에는 바라보는 방향으로 헤엄칩니다.</p>
-<dl><dt>이동 · 높이</dt><dd>WASD · Q E</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 자유 유영</dt><dd>G · V</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>소리 · 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
+<div id="keys" tabindex="0" hidden><b>조작법</b><p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
+<dl><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>소리 · 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
-<div id="loading" role="status">수중 터널을 준비하고 있습니다<progress aria-label="수중 터널 불러오기" id="loaded" value="0" max="10"></progress></div>
-<script src="./scene.js?v=explore6"></script></html>
+<div id="loading" role="status">수중 터널을 준비하고 있습니다<progress aria-label="수중 터널 불러오기" id="loaded" value="0" max="11"></progress></div>
+<script src="./scene.js?v=marine7"></script></html>
