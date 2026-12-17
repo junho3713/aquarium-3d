@@ -377,6 +377,8 @@ function skin(url,w,h){
 }
 const atlas=skin(atlasURL,1254,1254),tip=skin(tipURL,2172,724),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
 const turtleURL='./assets/turtle.png'
+const faceURL='./assets/chelonia.png'
+const headMap=skin(faceURL,1254,1254)
 const turtleMap=skin(turtleURL,1254,1254)
 const ready=Promise.all(loading)
 const textures=new Map()
@@ -653,7 +655,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let curve=t*.215+s*.25
  let x=side*(gap+z+.56*sin(curve)+.16*sin(local))
  let a=R*Math.atan2(sin((s-6)/R),cos((s-6)/R));if(x<0)x=lerp(x,max(x,-4.82),clamp(0,1,(14-abs(a))*.25))
- return loc(s,x,h+y+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph))
+ return skirtTurtles(loc(s,x,h+y+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)),h+y)
  },.06*sin(ph))
  }
 }
@@ -928,7 +930,7 @@ function greenTurtle(){
  const parts=[]
  function section(id,profile,shape,steps=46){
   const sample=spline(profile),uv=[],data=[]
-  const geo=grid(steps,40,(u,vv)=>{
+  const geo=grid(steps,id===2?80:48,(u,vv)=>{
    const a=tau*vv,up=cos(a),side=sin(a)
    let [x,y,z,tx=x,tz=z]=shape(sample(u),up,side,u)
    uv.push(tx/1254,(627+tz)/1254)
@@ -939,85 +941,179 @@ function greenTurtle(){
   geo.setAttribute('tint',new T.Float32BufferAttribute(data,3))
   parts.push(geo)
  }
- section(1,[[113,1,1],[134,67,30],[171,125,59],[248,199,102],[355,270,145],[451,317,173],[547,337,184],[643,318,178],[733,281,155],[811,230,129],[878,158,90],[918,92,49],[933,1,1]],
+ // Use separate dorsal and ventral profiles. The rim overhangs the plastron.
+ section(1,[[82,.1,.1],[111,48,14],[150,101,28],[236,184,61],[353,256,104],[451,296,132],[549,311,145],[660,302,141],[749,266,124],[818,213,101],[878,156,71],[916,96,48],[938,51,23],[947,.1,.1]],
  ({x,y:w,z:h},c,s,u)=>{
-  let scallop=1+.009*cos(u*76)*pow(abs(s),14)
-  let z=w*s*scallop
-  let y=(c>0?h*pow(c,.86):-.44*h*pow(-c,.62))+8-21*u+6*pow(abs(s),16)
-  return [x,y,z,523+(x-523)*.964,z*.966]
- },78)
- section(2,[[816,46,44],[876,98,83],[949,78,68],[988,75,68],[1044,86,82],[1101,88,87],[1154,75,77],[1200,53,60],[1239,25,33],[1247,1,1]],
- ({x,y:w,z:h},c,s,u)=>{
-  let y=h*c+27*u-13+2.3*sin(u*136)*sin(PI*u)*max(0,1-u*1.8)
-  return [x,y,w*s,1030+(x-1030)*.953,-abs(w*s)*.875]
- })
- section(2,[[27,1,1],[84,15,13],[127,32,22],[174,34,31]],({x,y:w,z:h},c,s)=>[x,h*c-15,w*s,x+12,w*s*.74],15)
+  let edge=pow(abs(s),18),scallop=1+.007*cos(u*71)*edge
+  let z=w*s*scallop*(c<0?1-.125*(1-exp(c*7)):1)
+  let arch=c>0?h*pow(c,1.52):-h*(.54*pow(-c,.73)+.035*min(1,-c*12))
+  let y=arch+7-19*u+6*edge+3*cos(u*14)+1.8*cos(u*71)*edge
+  let tx=112+(x-82)*.94
+  return [x,y,z,527+(tx-527)*.966,clamp(-318,318,z*1.006)]
+ },95)
+ // Head stations follow the outline of the side atlas from nape to beak.
+ // The eyelid, orbit and nostrils are relief in the continuous head surface.
+ const stations=[[-660,311,922,27],[-510,233,1064,95],[-350,293,1051,88],[-165,310,1037,72],[0,276,1064,76],[154,288,1044,84],[357,279,1028,90],[547,271,1026,93],[730,288,985,86],[842,304,965,78],[941,339,929,67],[1050,384,894,55],[1134,431,833,42],[1184,488,764,32],[1211,561,777,23],[1232,644,732,12],[1242,686,690,.2]]
+ const width=spline(stations.map(([x,a,b,w])=>[x,w]))
+ section(2,stations.map(([x,a,b])=>[x,a,b]),({x:tx,y:hi,z:lo},c,s,u)=>{
+  const ty=lerp(lo,hi,.5+.5*c)
+  const eyeR=Math.hypot((tx-840)/85,(ty-505-.27*(tx-840))/51)
+  const nose=Math.hypot((tx-1168)/24,(ty-527)/30)
+  const orbit=3.1*exp(-(((eyeR-1.17)*3)**2))-2.3*exp(-(((eyeR-1.69)*2.7)**2))+3.6*exp(-eyeR*eyeR)
+  const folds=(1.6*sin(tx*.12+ty*.027)+1.2*sin(tx*.054+ty*.019))*clamp(0,1,(226-tx)/240)
+  const w=width(u).y+folds+orbit-4.1*exp(-nose*nose)
+  const x=983+tx*.214
+  let y=(645-ty)*.217+folds*c+clamp(-27,15,(tx-430)*.034)
+  const sampleX=tx<0?4+abs(159*sin(tx*.009)):tx
+  return [x,y,w*s,sampleX,ty-627]
+ },126)
+ section(5,[[36,.1,.1],[89,13,11],[127,23,19],[174,32,26]],({x,y:w,z:h},c,s)=>[x,h*c-13,w*s,x+10,w*s*.74],15)
+ // Broad shoulders taper into thin, curved hydrofoils.
  for(let sign of [-1,1]){
   for(let front of [true,false]){
-   const profile=front?[[109,857,31],[157,871,70],[213,887,82],[282,889,86],[362,866,94],[449,826,88],[531,777,66],[590,738,32],[608,727,1]]:
-   [[51,195,26],[94,166,56],[142,147,90],[180,135,92],[222,108,72],[244,87,44],[250,82,1]]
+   const profile=front?[[68,823,25],[121,833,64],[168,861,82],[213,884,83],[282,889,86],[362,866,94],[449,826,88],[531,777,66],[590,738,32],[608,727,.1]]:
+   [[29,231,23],[51,195,59],[94,166,73],[142,147,90],[180,135,92],[222,108,72],[244,87,44],[250,82,.1]]
    section(front?3:4,profile,({x:span,y:mid,z:w},c,s,u)=>{
-    const x=mid+s*w, z=sign*span
-    const y=(front?(-22+17*sin(u*5)-26*u):(-31-21*u))+w*c*(front?.53-.26*u:.35)
-    return [x,y,z,mid+s*w*.88,-span*.98]
-   },36)
+    let x=mid+s*w*(front?1.12:1)
+    let z=span
+    let y
+    if(front){
+     x+=36*sin(PI*u)-53*u*u
+     z+=72*u*u
+     const thick=w*(.69-.54*min(1,u*1.24))*(1+.25*s)
+     y=-38+18*sin(u*4.1)-22*u+thick*c+(s*w)*(.3-.46*u)-6*s*s
+    }else{
+     y=-24-24*u+w*c*(.52-.32*u)+s*15
+     x+=43*(1-u)-12*sin(u*3)
+    }
+    return [x,y,z*sign,mid+s*w*.875,-span*.974]
+   },52)
   }
-  const oval=(x,y,z,a,b,c,col)=>ellip(parts,(x-614)/1220,y/1220,sign*z/1220,a/1220,b/1220,c/1220,col)
-  oval(1164,25,65,24,21,12,[.25,.21,.105])
-  oval(1166,26,70,19,17,11,[.04,.028,.019])
-  oval(1168,27,75,13,13,7,[.009,.013,.019])
-  oval(1172,32,81,2.8,2.8,1.7,[.94,.99,1])
-  oval(1234,42,16,4.9,4.8,4.7,[.056,.046,.02])
  }
  const flapping=`
- if(B.x>2.5){
+ float seed=length(modelMatrix[0].xyz)*21.;
+ float cycle=t*(1.86+.093*cos(seed))+seed;
+ float effort=.08+.92*smoothstep(-.79,.33,sin(cycle*.296+.8));
+ if(B.x>2.5&&B.x<4.5){
   float side=sign(p.z),q=B.z;
-  float cycle=t*2.18+length(modelMatrix[0].xyz)*21.;
-  float stroke=.19+.81*smoothstep(-.77,.5,sin(cycle*.31));
-  float phase=cycle-.91*q;
-  float a=B.x<3.5?-.13+stroke*(.76*sin(phase)+.11*sin(phase*2.)):.14*sin(phase*.65+2.);
-  float h=side*(abs(p.z)-.116);
-  mat2 turn=mat2(cos(a),-side*sin(a),side*sin(a),cos(a));
-  p.yz=turn*vec2(p.y+.018,h)+vec2(-.018,side*.116);
-  norm.yz=turn*norm.yz;
+  float phase=cycle+.106*side+.18*sin(cycle*.51);
   if(B.x<3.5){
-   p.x+=q*q*(.06+.064*stroke*cos(phase));
-   p.y+=(p.x-.195)*q*stroke*.29*cos(phase);
+   float w=smoothstep(.08,.52,q);
+   float a=phase-.76*q*q;
+   float twist=(-.10+.64*effort*cos(a-.42))*w;
+   float mid=.2+.06*sin(q*3.)-.155*q*q;
+   mat2 blade=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
+   p.xy=blade*(p.xy-vec2(mid,-.028))+vec2(mid,-.028);
+   norm.xy=blade*norm.xy;
+   // Starting at the tip, fold each span about the joint nearer the body.
+   for(int j=3;j>=0;j--){
+    float f=float(j)/4.;
+    float joint=.094+.385*f;
+    float lag=phase-1.26*f;
+    float bend=j==0?-.19+effort*(.87*sin(lag)+.095*sin(2.*lag)):
+      .061-effort*.26*cos(lag);
+    float delta=side*bend*smoothstep(-.036,.04,abs(p.z)-joint);
+    mat2 flap=mat2(cos(delta),-sin(delta),sin(delta),cos(delta));
+    p.yz=flap*(p.yz-vec2(-.026,side*joint))+vec2(-.026,side*joint);
+    norm.yz=flap*norm.yz;
+   }
+   float sweep=side*w*(.12+.24*effort*cos(a-.3));
+   mat2 sweepTurn=mat2(cos(sweep),sin(sweep),-sin(sweep),cos(sweep));
+   p.xz=sweepTurn*(p.xz-vec2(.194,.09*side))+vec2(.194,.09*side);
+   norm.xz=sweepTurn*norm.xz;
+  }else{
+   p.y+=q*q*(.02*sin(.51*phase+side)+.019*sin(phase-.75));
+   p.z+=q*.023*cos(.58*phase+side);
   }
+ }else if(B.x>1.5&&p.x>.18){
+  float w=smoothstep(.21,.477,p.x);
+  p.y+=w*(.018+.009*sin(.32*cycle)-effort*.006*sin(cycle-.65));
+  p.z+=w*.019*sin(.46*cycle);
  }`
  const mat=material(`
- if(B.x>.96){
-  vec4 pattern=texture(turtleSkin,U);
-  vec3 base=mix(vec3(.46,.39,.19),pattern.rgb,pattern.a);
-  float grain=fb(L.xz*132.+L.y*81.);
-  vec3 ivory=vec3(.92,.849,.615)*(.76+.32*grain);
-  if(B.x<1.5){
-   float line=abs(fract((L.x+.13)*9.+.2*abs(L.z)+grain*.037)-.5);
-   float seam=min(abs(L.z+.002*sin(L.x*91.)),min(line*.1,abs(abs(L.z)-.161+.57*L.x*L.x)));
-   ivory*=.76+.24*smoothstep(.0,.005,seam);
-   col=mix(ivory,base,smoothstep(-.24,.07,B.y));
-   col+=vec3(.25,.18,.08)*(1.-smoothstep(.0,.093,abs(B.y)));
-  }else if(B.x<2.5){
-   col=mix(ivory,base,smoothstep(-.59,.29,B.y));
-   if(L.x>.417){
-    float lip=L.y+.009+.18*(L.x-.466)-.006*cos(57.*L.z);
-    col*=1.-.81*smoothstep(.424,.465,L.x)*(1.-smoothstep(.0003,.0026,abs(lip)));
-   }
-  }else{
-   col=mix(mix(ivory,base,.36),base,smoothstep(-.36,.22,B.y));
-  }
+ vec4 pattern=texture(turtleSkin,U);
+ vec3 base=mix(vec3(.39,.34,.19),pattern.rgb,pattern.a);
+ float grain=fb(L.xz*105.+L.y*73.);
+ vec3 ivory=vec3(.88,.811,.643)*(.77+.29*grain);
+ float ao=1.,gloss=.06;
+ if(B.x<1.5){
+  float line=abs(fract((L.x+.13)*9.+.2*abs(L.z)+grain*.037)-.5);
+  float seam=min(abs(L.z+.002*sin(L.x*91.)),min(line*.1,abs(abs(L.z)-.161+.57*L.x*L.x)));
+  ivory*=.79+.21*smoothstep(.0,.005,seam);
+  // Muted olive scutes, irregular weathering and a pale lip.
+  float tone=dot(base,vec3(.35,.51,.14));
+  float moss=fb(L.xz*19.+grain*.047);
+  base=mix(base,vec3(tone*.78,tone*.89,tone*.69),.32+.33*moss);
+  base*=vec3(.92,1.03,1.)*(.82+.28*moss);
+  base=mix(base,ivory*.84,.51*(1.-smoothstep(.013,.11,abs(B.y))));
+  col=mix(ivory,base,smoothstep(-.29,-.04,B.y));
+  ao=.75+.25*smoothstep(-.43,.45,B.y);
+  float relief=(tone*.29+grain*.12)*.00072;
+  vec3 dx=dFdx(P),dy=dFdy(P),r=cross(dy,norm),q=cross(norm,dx);
+  float det=dot(dx,r);
+  norm=normalize(norm-clamp((r*dFdx(relief)+q*dFdy(relief))*sign(det)/max(abs(det),1.e-10),vec3(-.15),vec3(.15)));
+  gloss=.14;
+ }else if(B.x<2.5){
+  vec3 cheek=texture(chelonia,U).rgb;
+  float brow=smoothstep(.67,.985,B.y)*smoothstep(.30,.352,L.x)*(1.-smoothstep(.431,.481,L.x));
+  vec3 crown=texture(turtleSkin,vec2(.861+(L.x-.411)*.78,.495-abs(L.z)*.78)).rgb;
+  col=mix(cheek,crown,brow*.82);
+  ao=.58+.42*smoothstep(.22,.35,L.x);
+  vec2 socket=(U*1254.-vec2(840.,505.));
+  socket.y-=socket.x*.27;
+  gloss=.042+.53*(1.-smoothstep(.57,1.,length(socket/vec2(86.,46.))));
+ }else{
+  vec3 folded=texture(chelonia,vec2(.044+.041*sin(L.x*104.+L.y*52.),.46+.16*B.y)).rgb;
+  float edge=1.-smoothstep(.035,.39,abs(B.y));
+  float root=1.-smoothstep(.24,.45,B.z);
+  base=mix(base,folded,max(.66*edge,root));
+  base=mix(base,vec3(.39,.355,.235),.15);
+  col=mix(mix(ivory,base,.23),base,smoothstep(-.62,.38,B.y));
+  ao=.45+.55*smoothstep(.12,.46,B.z);
+  if(B.x>4.5)ao=.72;
  }
  float ca=caustic(P,1.57);
- col*=vec3(.78,.94,1.)*(.65+.23*top+.35*facing+(.12+.57*facing)*ca);
- col+=vec3(.14,.41,.48)*(.17*pow(1.-abs(dot(norm,rd)),2.)+.45*pow(sat(dot(reflect(rd,norm),sun)),17.));
+ float light=sat(dot(norm,sun));
+ float skyLight=.5+.5*norm.y;
+ col*=ao*(vec3(.287,.435,.49)+vec3(.41,.44,.38)*skyLight+.36*light+(.092+.65*light)*ca);
+ col+=vec3(.42,.71,.75)*gloss*pow(sat(dot(reflect(rd,norm),sun)),23.);
+ col+=vec3(.08,.23,.26)*pow(1.-abs(dot(norm,rd)),3.)*(.34+skyLight*.43);
+ col=mix(col,vec3(.031,.297,.381),.083);
  col=mist(col,rd,d)+rays(rd,d)*.59;
- `,flapping,{},{turtleSkin:{value:turtleMap.tex}},'uniform sampler2D turtleSkin;')
+ `,flapping,{},{turtleSkin:{value:turtleMap.tex},chelonia:{value:headMap.tex}},'uniform sampler2D turtleSkin,chelonia;')
  return [mergeGeometries(parts),mat]
 }
-const turtle=greenTurtle()
-swimmer(turtle,1.38,orbit(8.24,4.19,1.84,-.52,3.34,.136,1.55,.26),.123,'turtle')
-swimmer(turtle,1.12,orbit(51,4.66,3.25,1.01,5.2,-.122,2.1,.47),-.19)
-swimmer(turtle,1.57,orbit(91,-5.3,2.71,1.17,5.43,.093,3.71,.55),.16)
+const turtle=greenTurtle(),turtleCenters=[]
+function skirtTurtles(p,depth){
+ for(const c of turtleCenters){
+  const dy=p.y-c.y
+  if(abs(dy)>2.14||abs(p.x-c.x)>2.14)continue
+  const r2=(p.x-c.x)**2+(p.z-c.z)**2
+  if(r2>4.41)continue
+  const k=clamp(0,1,(4.41-r2)/3.96)
+  const side=depth<c.home?-1:1
+  const push=max(0,1.06-side*dy)
+  p.y+=side*k*k*(3-2*k)*push
+ }
+ return p
+}
+// Speed up slightly through the power stroke and coast between beats.
+function turtlePass(size,s,x,h,rx,rs,f,phase,drift,bank,id){
+ const seed=size*21
+ const route=t=>{
+  const stroke=t*(1.86+.093*cos(seed))+seed
+  const a=phase+f*(t-.108*sin(stroke)-.23*cos(.296*stroke+.8))
+  return loc(s+rs*cos(a),x+rx*sin(a),h+drift*sin(1.9*a+.13)+.023*sin(stroke-.68))
+ }
+ const center=v()
+ center.home=h
+ turtleCenters.push(center)
+ anim.unshift(t=>center.copy(route(t)))
+ swimmer(turtle,size,route,bank,id)
+}
+turtlePass(1.43,8.24,4.58,2.43,-.78,3.49,.115,1.72,.14,.098,'turtle')
+turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
+turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
 swimmer(whiteShark,4.15,orbit(72,2.8,5.65,5.09,5.4,.091,1.15,.31),-.07)
 swimmer(hammer,3.55,orbit(98,1.8,5.61,6,5.2,-.101,4.17,.34),.05)
@@ -1142,7 +1238,7 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
-const obstacles=[whiteShark,hammer,blacktip,ray,whale,turtle].flatMap(([geometry])=>
+const obstacles=[whiteShark,hammer,blacktip,ray,whale].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),radius:clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v()
 function makeRoom(g,f,out){
@@ -1190,6 +1286,7 @@ function fieldPoint(g,f,time,out){
  }
  a+=.127*sin(local)+.19*sin(phase)
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
+ skirtTurtles(out,g.y0+f.y)
  makeRoom(g,f,out)
 }
 anim.push(time=>{
@@ -1389,7 +1486,7 @@ function lookAtAnimal(id){
  if(abs(gap)<2.5)s-=1.76
  }
  if(id==='mola')eye=2.03
- if(id==='turtle'){offset=Math.sign(gap)*1.53;eye=2.61;s-=.82}
+ if(id==='turtle'){offset=Math.sign(gap)*1.72;eye=2.47;s-=1.09}
  if(id==='hammer')s-=1.23
  let frameGap=Math.round((s-first)/step)*step+first-s
  if(abs(frameGap)<.61)s-=Math.sign(frameGap||1)*(.61-abs(frameGap))
