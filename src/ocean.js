@@ -9,7 +9,8 @@ const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true}), scene=ne
 const {sin,cos,PI,abs,pow,sqrt,exp,max,min}=Math, tau=2*PI,V=T.Vector3, v=(...a)=>new V(...a),vec=(...a)=>new T.Vector2(...a), white=[1,1,1]
 let seed=113
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],mul=(a,f)=>a.map(x=>x*f),lerp=(a,b,t)=>a+(b-a)*t,clamp=(a,b,x)=>max(a,min(b,x))
-import {R,C,first,step,gates,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
+import {R,C,first,step,gates,gateHalf,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
+import {SquidPose,jetTime} from './squid-motion.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {ringMap} from './map.js'
@@ -104,17 +105,17 @@ vec3 bounceLight(vec3 color,vec3 normal,vec3 rd){
 vec3 water(vec3 rd){
  float h=smoothstep(-.46,.76,rd.y);
  float s=sat(dot(rd,sun));
- vec3 sea=mix(vec3(.003,.042,.099),vec3(.013,.49,.68),h)+gallery()*vec3(.005,.092,.025)*(.33+h)+vec3(.06,.29,.33)*pow(s,4.)+vec3(.48,.76,.87)*pow(s,29.);
+ vec3 sea=mix(vec3(.003,.042,.099),vec3(.012,.527,.675),h)+gallery()*vec3(.005,.092,.025)*(.33+h)+vec3(.06,.29,.33)*pow(s,4.)+vec3(.48,.76,.87)*pow(s,29.);
  float depthLight=.38+.62*smoothstep(-.38,.14,rd.y);
- sea+=vec3(.006,.148,.237)*shadeSide(rd)*depthLight;
+ sea+=vec3(.004,.131,.191)*shadeSide(rd)*depthLight;
  sea+=mood.x*vec3(.56,.18,.071)*pow(s,3.);
- vec3 deep=sea*vec3(.63,.46,.73)+vec3(.006,.004,.066)+vec3(.018,.062,.086)*h;
+ vec3 deep=sea*vec3(.61,.815,.91)+vec3(.001,.008,.032)+vec3(.007,.048,.055)*h;
  sea=mix(sea+vec3(.0,.033,.015)*h,deep,depthMix);
  return sea+mood.y*vec3(.015,.11,.27)*pow(s,7.);
 }
 vec3 mist(vec3 col,vec3 rd,float d){
  float dist=max(0.,d-2.35);
- vec3 att=exp(-vec3(.145,.079,.056)*dist);
+ vec3 att=exp(-vec3(.098,.048,.039)*dist);
  return col*att+water(rd)*(1.-att);
 }
 vec3 rays(vec3 rd,float d){
@@ -138,7 +139,7 @@ vec3 rays(vec3 rd,float d){
  // Long pools of diffuse light between the direct beams.
  float skylight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
  vec3 fill=vec3(.115,.24,.28)*skylight*(.21+streak);
- return (1.13-.74*depthMix)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
+ return (.99-.48*depthMix)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
  vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery()));
 }
 `
@@ -206,7 +207,7 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  surf+=streaks*vec3(.23,.41,.5)*(.54+glint)+vec3(.6,.81,.89)*smoothstep(.22,.52,sl.x-sl.y)*(.3+glint);
  surf+=vec3(.008,.085,.156)*shadeSide(rd)*(1.-smoothstep(.3,.79,surf.g));
  surf=surf/(1.+.36*max(0.,surf.b-.72));
- col=mix(col,surf*mix(vec3(1.),vec3(.54,.65,.85),depthMix),smoothstep(.09,.52,rd.y)*(.98-.49*depthMix));
+ col=mix(col,surf*mix(vec3(1.),vec3(.60,.85,.92),depthMix),smoothstep(.09,.52,rd.y)*(.98-.49*depthMix));
  }
  col+=rays(rd,36.)*(1.+1.27*mood.y);
 `))
@@ -262,7 +263,7 @@ const hard=material(`
  else if(B.r<1.5){
   float concrete=fb(P.xz*3.41+P.y*2.4)+grain*.36;
   float ang=atan(max(.0,h-.96),abs(x));
-  float led=exp(-19.*min(abs(ang-.29),abs(ang-1.04)));
+  float led=exp(-19.*abs(ang-.32));
   col=vec3(.091,.119,.14)*(.68+.75*concrete)+vec3(.39,.254,.131)*led;
  }else if(B.r<1.7)col=vec3(.047,.072,.09)+vec3(.13,.17,.2)*pow(1.-abs(dot(norm,rd)),3.)+grain*.038;
  else col=vec3(.4,.24,.136)*(.58+.38*top+.32*fb(P.xz*vec2(15.,2.)));
@@ -470,6 +471,7 @@ const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
 const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
+const newSkin=skin('./assets/marine-skin.png',1254,1254)
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -1559,6 +1561,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  o.scale.setScalar(scale)
  const shark=model===whiteShark||model===hammer||model===blacktip
  if(shark||model===ray)o.userData.spine=new T.Vector4()
+ if(model===squid)o.userData.jet=new SquidPose(geo)
  const basePath=route
  const info={o,model,length:scale*(model===ray?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
  if(info.jaw){
@@ -1572,12 +1575,25 @@ function swimmer(model,size,route,tilt=0,name=''){
  let p=route(t)
  if(info.jaw)strikeMotion(info,t)
  o.visible=p.distanceToSquared(camera.position)<(size>=6?44:28)**2
+ if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,5.5))o.visible=false
  if(!o.visible)return
  if(model===mega){
   megalodonPose(o,info,t,p,o.material.uniforms)
   return
  }
  o.position.copy(p)
+ if(model===moray){
+  o.rotation.set(.028,-morayHome/R-2.16,.062,'YZX')
+  return
+ }
+ if(model===squid){
+  const dir=route(t+.94).sub(route(t-.94)).normalize()
+  const ahead=route(t+2.6).sub(p).normalize()
+  const bank=.19*Math.tanh((dir.z*ahead.x-dir.x*ahead.z)*2.16)
+  o.rotation.set(bank+.048*sin(.84*t),Math.atan2(-dir.z,dir.x),swimPitch(size,dir.y),'YZX')
+  o.userData.jet.update(t,route,o.quaternion)
+  return
+ }
  if(shark||model===ray){
   glidePose(o,route,t,p,info.length,tilt,o.userData.spine)
   return
@@ -1586,7 +1602,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  const sample=size<1?.15:.045
  let dp=route(t+sample).sub(route(t-sample)).normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===orca||model===liv||model===dolphin||model===whaleShark||model===mosa||model===squid){
+ if(model===orca||model===liv||model===dolphin||model===whaleShark||model===mosa){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
@@ -1595,7 +1611,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  })
 }
 const ray=[rayGeo,rayMat]
-const {whaleShark,dolphin,mosa,squid,jelly}=wildLife({grid,paint,material,ellip,tube})
+const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({grid,paint,material,ellip,tube,atlas:newSkin.tex})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>{
   const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
@@ -2000,6 +2016,28 @@ for(const {x,z,y,h,r} of pillars){
  seabed.column(p.x,p.z,y,y+h,r+.05)
  if(h>3.5)seabed.column(p.x,p.z,y+h,y+h+.732,r*2.03)
 }
+// Build a rocky ledge around the fixed eel. Keep its opening unobstructed
+// and the same random sequence for all of the established shoals.
+const morayHome=first+4.5*step+.45
+{
+ const oldSeed=seed
+ const den=(ds,x,h)=>loc(morayHome+ds,x,h)
+ const basalt=[.145,.218,.186]
+ rock(den(.41,5.03,.19),1.04,1.96,1.23,basalt,6)
+ rock(den(.8,5.34,1.66),.77,.65,.8,algae[1],5)
+ rock(den(.19,5.57,2.42),.63,.89,.72,[.068,.106,.094],5)
+ rock(den(.91,5.15,2.86),.93,.42,.73,algae[2],6)
+ for(const side of [-1,1]){
+  const p=den(.51+side*1.05,5.04,1.33)
+  rock(p,.67,1.48,.76,algae[0],4)
+  branchMesh(den(.58+side*1.11,4.93,2.61),.47,[.78,.451,.223],true)
+  for(let i=0;i<5;i++)shelf(den(.35+side*.76,4.52,1.61+i*.071),.29-.024*i,coralColors[side+1])
+ }
+ const reef=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
+ reefParts.length=0
+ seabed.add(reef)
+ seed=oldSeed
+}
 seabed.add(bed)
 seabed.bake()
 
@@ -2027,29 +2065,87 @@ const motes=new T.Points(dustGeo,new T.ShaderMaterial({
  gl_FragColor=vec4(.74,.96,1.,light*f);}`
 }))
 scene.add(motes)
-// A few small rising bubble streams among the reef outcrops
-let bubbles=[]
-for(let i=0;i<51;i++)for(let j=0;j<55;j++)bubbles.push(...loc(5.6+i*C/51+range(-.13,.13),(i%2?1:-1)*range(4.8,5.12),range(0,10)))
-let bubbleGeo=new T.BufferGeometry()
-bubbleGeo.setAttribute('position',new T.Float32BufferAttribute(bubbles,3))
-const bub=new T.Points(bubbleGeo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- vertexShader:`
- uniform float t;varying float v;
- void main(){
- vec3 p=position;
- float k=fract(position.x*39.);
- p.y=mod(p.y+t*(.27+k*.215),10.)-1.38;
- p.xz+=.105*sin(p.y*2.6+vec2(t,t*.69)+p.xz)+vec2(.061,-.042)*p.y;
- vec4 q=modelViewMatrix*vec4(p,1.);
- gl_Position=projectionMatrix*q;
- gl_PointSize=clamp((10.+42.*k*k)/-q.z,1.,14.);
- v=(1.-smoothstep(4.,16.,-q.z))*.57;
- }`,fragmentShader:`
- varying float v;void main(){
- vec2 a=gl_PointCoord-.5;float r=length(a);
- float l=(1.-smoothstep(.38,.5,r))*(smoothstep(.16,.4,r)*.58+.8*(1.-smoothstep(.06,.23,length(a+vec2(.18)))));
- gl_FragColor=vec4(.53,.86,1.,l*v);}`}))
-scene.add(bub)
+// Irregular packets leak from cracks in the reef. Each packet shares a
+// current, while its bubbles sort by size and disperse as they rise.
+const bubbleScale={value:1}
+function reefBubbles(){
+ const positions=[],traits=[],phases=[]
+ const previousSeed=seed
+ for(const [s,side] of [[4,-1],[11,1],[20,-1],[33,1],[53,1],[68,-1],[79,1],
+   [89,1],[109,1],[118,-1],[140,1],[158,1],[176,-1],[197,1],[215,-1],
+   [226,1],[241,1],[268,-1],[277,1],[302,1]]){
+  const p=loc(s,side*(range(5.3,7.35)+expansion(s)),0)
+  p.y=clamp(-3.4,2.2,seabed.at(p.x,p.z)+.025)
+  const current=range(0,tau),life=range(38,54),delay=range(0,life)
+  for(let j=0;j<8;j++){
+   const birth=delay+life*(j+range(0,.72))/8
+   const count=Math.floor(range(3,9)),jet=range(.02,.14)
+   for(let k=0;k<count;k++){
+    const size=rnd()**2
+    positions.push(...p)
+    traits.push(size,range(0,tau),current,range(-.07,.07))
+    phases.push(birth+k*jet,life)
+   }
+  }
+ }
+ seed=previousSeed
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('traits',new T.Float32BufferAttribute(traits,4))
+ geo.setAttribute('phases',new T.Float32BufferAttribute(phases,2))
+ const bubbles=new T.Points(geo,new T.ShaderMaterial({
+  uniforms:{...uniforms,viewportScale:bubbleScale},transparent:true,depthWrite:false,
+  vertexShader:`
+  uniform float viewportScale;
+  attribute vec4 traits;
+  attribute vec2 phases;
+  uniform float t;
+  varying vec4 bubble;
+  void main(){
+   float age=mod(t-phases.x,phases.y);
+   float size=traits.x,k=traits.y,flow=traits.z;
+   float height=age*(.29+.17*size+traits.w);
+   vec3 p=position;
+   p.y+=height;
+   if(p.y>8.72||distance(p,cameraPosition)>14.){
+    gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+   }
+   float pulse=height*1.18+t*.29+flow;
+   vec2 drift=vec2(sin(flow+.54),cos(flow))*.087*height;
+   drift+=vec2(sin(pulse),cos(pulse*.74))*.18;
+   drift+=vec2(cos(k+.14*t),sin(k+.09*t))*(.048+.061*height);
+   float flutter=age*(3.3+size)+k;
+   drift+=vec2(sin(flutter),cos(.83*flutter))*.039;
+   p.xz+=drift*smoothstep(0.,.87,height);
+   vec4 view=modelViewMatrix*vec4(p,1.);
+   gl_Position=projectionMatrix*view;
+   float d=length(view.xyz);
+   float px=(7.9+19.7*size)*(1.+height*.021)/d;
+   gl_PointSize=clamp(px*projectionMatrix[1][1]*.76,1.6,10.5)*viewportScale;
+   float fade=smoothstep(.01,.38,height)*(1.-smoothstep(8.1,8.7,p.y));
+   fade*=smoothstep(0.,2.,phases.y-age)*(1.-smoothstep(5.,13.,d))*smoothstep(.45,1.7,px);
+   bubble=vec4(fade,.59+.34*sin(flutter*.7),.12*size+.044*cos(flutter),sin(pulse+k));
+  }`,
+  fragmentShader:`
+  varying vec4 bubble;
+  void main(){
+   vec2 uv=2.*gl_PointCoord-1.;
+   uv.y=uv.y*(1.+bubble.z)+uv.x*bubble.w*.13;
+   float r=length(uv);
+   float edge=1.-smoothstep(.67,.99,r);
+   float gleam=exp(-6.3*dot(uv+vec2(.27,.45),uv+vec2(.27,.45)));
+   float reflected=smoothstep(.3,.76,r)*max(0.,.86*uv.y+.38*uv.x);
+   float shine=(gleam+.61*reflected)*bubble.y;
+   // A narrow patch of dark refracted water under the highlight.
+   float shadow=smoothstep(.31,.85,r)*max(0.,.72*uv.x-.62*uv.y);
+   vec3 tint=mix(vec3(.016,.192,.245),vec3(.85,.99,1.),smoothstep(.01,.19,shine));
+   gl_FragColor=vec4(tint,bubble.x*edge*(.113+.79*shine+.21*shadow));
+  }`
+ }))
+ bubbles.frustumCulled=false
+ scene.add(bubbles)
+}
+reefBubbles()
 
 // The atlas is measured in pixels. The shell, neck and flippers each
 // have their own curved section and their own ventral material.
@@ -2315,7 +2411,9 @@ for(let i=0;i<5;i++){
  },.035*sin(i),i?'':'dolphin')
 }
 swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
-swimmer(squid,10.1,excursion(190,-1,8.17,9.2,3.26,1.91,.085,-.52),.06,'squid')
+const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
+swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
+swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
 for(let i=0;i<24;i++){
  const a=i*2.39996
  const station=i?189+sin(a)*(2.9+.35*i):188
@@ -2501,12 +2599,13 @@ function viewBounds(){
  frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
 }
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75,true)
-const kinds=new Map([[whaleShark,'whaleshark'],[dolphin,'dolphin'],[mosa,'mosa'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
+const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin'],[mosa,'mosa'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
  [orca,'orca'],[mega,'mega'],[liv,'liv'],[marlin,'marlin'],[tuna,'tuna']])
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const resident=bySize.find(info=>info.model===moray)
 const pod=bySize.filter(i=>i.model===orca)
 for(const info of bySize){
  const kind=kinds.get(info.model)
@@ -2600,9 +2699,9 @@ function steer(g,f,time,out){
 anim.push(time=>{
  let n=0
  const target=watch?.specimen
- if(!target)viewBounds()
  space.begin(time)
- for(const info of bySize)if(info.o.visible){
+ if(resident.o.visible)space.anchor(resident.body,resident.o)
+ for(const info of bySize)if(info!==resident&&info.o.visible){
   // Keep a generous buffer for fish about to enter the window. Tracking
   // determines the final view after placement, so include every contender.
   if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,5)){
@@ -2919,6 +3018,7 @@ function resize(){
  camera.zoom=zoom;camera.updateProjectionMatrix()
  const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+ bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
 }
 addEventListener('resize',resize)
 let lightTime=-Infinity
@@ -2942,6 +3042,7 @@ function draw(){
  camera.position.copy(viewerAt(s,offset))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
  sky.position.copy(camera.position)
+ if(!watch?.specimen)viewBounds()
  uT.value=t
  for(let f of anim)f(t)
  updateArea()
@@ -2959,7 +3060,8 @@ const book=new Map([
  [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
  [mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원']],
- [squid,['대왕오징어','깊은 바다의 대형 두족류예요. 여덟 개의 팔 사이로 길게 뻗은 두 가닥이 먹이를 붙잡는 촉수예요.']],
+ [moray,['곰치','바위틈에 몸을 숨겨요. 입을 열고 닫으면서 아가미로 물을 보내 숨을 쉽니다.']],
+ [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
  [jelly,['발광 해파리','우산처럼 생긴 몸을 오므려 물을 밀어내요. 이 전시에서는 푸른빛과 보랏빛으로 빛나도록 연출했어요.','우산 지름']],
  [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 바다에서는 말미잘의 촉수 사이에 몸을 숨겨요.']],
  [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
@@ -3239,7 +3341,7 @@ function setPaused(state){
  hints()
 }
 function gateSpeed(at){
- return 1-eased(3.15,6.3,Math.min(...gates.map(g=>abs(distance(at,g)))))
+ return 1-eased(gateHalf+.1,gateHalf+2,Math.min(...gates.map(g=>abs(distance(at,g)))))
 }
 function walk(state){
  trip=null
@@ -3647,6 +3749,11 @@ function lookAtAnimal(id){
  if(id==='puff'||id==='mola')offset=1.74*Math.sign(gap)
  if(id==='oar')offset=-1.67
  if(id==='jelly'){offset=1.34;zoomGoal=1.21}
+ if(id==='moray'){
+  s=morayHome-.47;offset=1.74
+  target=loc(morayHome-.47,4.24,2.36)
+  zoomGoal=zoomLimit()
+ }
  if(id==='dolphin'){
   s=first+(Math.floor((s-first)/step)+.5)*step
   offset=.8;zoomGoal=1.24
@@ -3673,7 +3780,8 @@ function lookAtAnimal(id){
   const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
   const center=.5*(tail-nose)/(nose+tail)
   const bias=clamp(0,1,(1.55-camera.aspect)*1.1)
-  target.addScaledVector(axis,lerp(center+(id==='mega'?.042:0),.389,bias)*len)
+  target.addScaledVector(axis,lerp(center+(id==='mega'?.042:id==='squid'?.069:0),id==='squid'?.248:.389,bias)*len)
+  if(id==='squid')zoomGoal=1.14
  }
  if(['hammer','tip','ray'].includes(id)){
  offset=clamp(-1.41,1.41,gap*.6)

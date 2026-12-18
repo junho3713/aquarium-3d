@@ -68,6 +68,16 @@ export class Seabed {
 const shapes=new WeakMap()
 function volumes(geometry,kind){
   if(shapes.has(geometry))return shapes.get(geometry)
+  // A soft skirt and trailing filaments don't need hundreds of separate
+  // collision boxes. Four bell lobes and a tapering core follow the pulse.
+  if(kind==='jelly'){
+    const bells=Array.from({length:4},(_,i)=>({
+      x:.241*cos(i*Math.PI/2),z:.241*sin(i*Math.PI/2),y:.052,r:.34
+    }))
+    for(const [y,r] of [[-.276,.358],[-.606,.272],[-.866,.182]])bells.push({x:0,y,z:0,r})
+    shapes.set(geometry,bells)
+    return bells
+  }
   const p=geometry.attributes.position.array,b=geometry.boundingBox
   const turtle=kind==='turtle'?geometry.attributes.tint.array:null
   const length=b.max.x-b.min.x
@@ -207,13 +217,13 @@ function poseVolumes(b,o,time){
       const u=max(0,.31-x)
       p.y+=.158*u*u*sin(time*3.37+o.position.x*.12-u*5.2)
     }else if(kind==='squid'){
-      const u=max(0,.14-x),a=time*1.89-u*13
-      p.z+=.077*u*sin(a+y*17);p.y+=.084*u*cos(a+z*15)
+      o.userData.jet.deform(p,x,y,z)
     }else if(kind==='jelly'){
-      const u=max(0,-y),a=time*2.31+o.position.z
-      p.x+=.19*u*sin(a*.79+u*4)
-      p.z+=.17*u*cos(a*.85+u*5.1)
-      p.y+=.067*sin(a+.43)+.08*max(0,y)*cos(a)
+      const u=max(0,-y),a=time*2.22+o.position.z
+      const pull=(.5+.5*sin(a-y*2.8))**2
+      p.x=x*(1.06-.255*pull)+.145*u*sin(a*.71+u*4.4)
+      p.z=z*(1.06-.255*pull)+.123*u*cos(a*.85+u*5.1)
+      p.y+=.073*sin(a+.43)+.22*max(0,y)*pull
     }else if(rolling){
       const u=.5-x
       const wave=strength*(max(0,u-.125)**2+.035)*sin(phase-u*(kind==='ribbon'?11.2:5.5)+(attack?.z||0))
@@ -365,6 +375,10 @@ export class SwimSpace {
         bin.push(a)
       }
     }
+  }
+  anchor(b,o){
+    poseVolumes(b,o,this.time)
+    this.reserve(b,o.position)
   }
   reserve(b,pos){
     for(const a of b.balls){

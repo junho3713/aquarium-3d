@@ -1,6 +1,7 @@
 // Centreline coordinates, in metres. Use the same profile for the mesh,
 // camera, instruments and the collision envelope around the glass.
 export const R=50,C=R*2*Math.PI,panels=60,step=C/panels,first=3.44
+export const gateLength=2.2,gateHalf=gateLength/2
 export const gates=[7.5,18.5,54.5].map(i=>first+i*step)
 export const halls=[23.5,47.5].map(i=>first+i*step)
 export const wrap=s=>s-C*Math.floor(s/C)
@@ -39,11 +40,11 @@ export function hall(s){
 }
 export const expansion=s=>1.42*hall(s)
 export const walkHalfWidth=s=>1.78+expansion(s)
-export const insideGate=(s,pad=0)=>gates.some(g=>Math.abs(distance(s,g))<3.05+pad)
+export const insideGate=(s,pad=0)=>gates.some(g=>Math.abs(distance(s,g))<gateHalf+pad)
 export function openStation(s,pad=1.9){
  for(const g of gates){
   const d=distance(s,g)
-  if(Math.abs(d)<3.05+pad)return s-d+(d<0?-1:1)*(3.05+pad)
+  if(Math.abs(d)<gateHalf+pad)return s-d+(d<0?-1:1)*(gateHalf+pad)
  }
  return s
 }

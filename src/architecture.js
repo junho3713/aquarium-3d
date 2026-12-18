@@ -1,4 +1,4 @@
-import {C,R,gates,halls,panels,step,first,hall,expansion,floorY,distance} from './course.js'
+import {C,R,gates,gateLength,gateHalf,halls,panels,step,first,hall,expansion,floorY,distance} from './course.js'
 
 // Floors and wall caps translate laterally. The circular roof must instead
 // grow around its spring line, with no gap where it meets the cap.
@@ -18,7 +18,7 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   for(let i=0;i<pos.count;i++){
    const x=pos.getX(i)-R,z=pos.getZ(i),s=R*Math.atan2(-z,-x)
    let dark=0
-   for(const g of gates)dark=Math.max(dark,Math.min(1,(3.6-abs(distance(s,g)))*1.35))
+   for(const g of gates)dark=Math.max(dark,Math.min(1,(gateHalf+.48-abs(distance(s,g)))*1.8))
    color.push(k,expansion(s),dark)
    floors.push(floorY(s))
   }
@@ -56,7 +56,7 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
  }
  for(let i=0;i<panels;i++){
   const s=i*step+first
-  if(hall(s)>.93||gates.some(g=>abs(distance(s,g))<3.25))continue
+  if(hall(s)>.93||gates.some(g=>abs(distance(s,g))<gateHalf+.25))continue
   rib(s,2.545,.034,.042,.5)
   rib(s-.036,2.517,.009,.009,.5)
   rib(s+.036,2.517,.009,.009,.5)
@@ -64,25 +64,25 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
  for(const s of gates){
   // Render the opaque lining just inside the glass. All frames stay
   // within the same outer clearance as the standard parapet.
-  const band=(a,b,r,k)=>solid(grid(34,Math.max(2,Math.ceil((b-a)*31)),(u,w)=>
-    vault(s+6.1*(u-.5),a+(b-a)*w,r)),k)
+  const band=(a,b,r,k)=>solid(grid(14,Math.max(2,Math.ceil((b-a)*31)),(u,w)=>
+    vault(s+gateLength*(u-.5),a+(b-a)*w,r)),k)
   band(0,PI,2.515,1.4)
   for(let i=0;i<=10;i++){
    const angle=.015+i*(PI-.03)/10
    band(angle-.005,angle+.005,2.501,1.6)
   }
-  for(const a of [.29,PI-.29,1.04,PI-1.04]){
+  for(const a of [.32,PI-.32]){
    band(a-.044,a+.044,2.496,1.6)
    band(a-.009,a+.009,2.48,1.2)
   }
-  for(const d of [-3.04,-1.54,0,1.54,3.04]){
-   const end=abs(d)>3
-   rib(s+d,2.48,end?.098:.046,end?.134:.044,1.6)
-   if(end)rib(s+d+Math.sign(d)*.115,2.473,.019,.028,1.2)
+  for(const d of [-gateHalf+.04,0,gateHalf-.04]){
+   const end=d!==0
+   rib(s+d,2.48,end?.072:.033,end?.088:.027,1.6)
+   if(end)rib(s+d+Math.sign(d)*.073,2.464,.013,.017,1.2)
   }
   for(const side of [-1,1]){
-   box(s,side*2.264,.476,.12,.95,6.1,1.4)
-   box(s,side*2.192,.19,.04,.039,6.02,1.2)
+   box(s,side*2.264,.476,.12,.95,gateLength,1.4)
+   box(s,side*2.192,.19,.04,.027,gateLength-.08,1.2)
   }
  }
  // The two oak seats in each hall sit outside the walkable strip.
