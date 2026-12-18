@@ -80,16 +80,17 @@ function volumes(geometry,kind){
   }
   const p=geometry.attributes.position.array,b=geometry.boundingBox
   const turtle=kind==='turtle'?geometry.attributes.tint.array:null
+  const fins=kind==='dolphin'?geometry.attributes.tint.array:null
   const length=b.max.x-b.min.x
   const cell=length/(kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
   const bins=new Map()
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=p[i+1],z=p[i+2]
-    const blade=turtle&&turtle[i]===3
+    const blade=(turtle&&turtle[i]===3)||(fins&&fins[i]===7)
     const id=Math.round(x/cell)+64*Math.round(y/cell)+4096*Math.round(z/cell)+(blade?1e6:0)
     let box=bins.get(id)
     if(!box){box={x,y,z,u:x,v:y,w:z,q:0,n:0};bins.set(id,box)}
-    if(blade){box.q+=turtle[i+2];box.n++}
+    if(blade){box.q+=fins?1:turtle[i+2];box.n++}
     box.x=min(box.x,x);box.y=min(box.y,y);box.z=min(box.z,z)
     box.u=max(box.u,x);box.v=max(box.v,y);box.w=max(box.w,z)
   }
@@ -214,8 +215,7 @@ function poseVolumes(b,o,time){
       const u=max(0,.33-x),wave=.151*u*u*sin(1.42*time-.16*sin(time*.57)-u*6)
       p.z+=wave;p.x+=.23*u*wave*wave
     }else if(kind==='dolphin'){
-      const u=max(0,.31-x)
-      p.y+=.158*u*u*sin(time*3.37+o.position.x*.12-u*5.2)
+      o.userData.podPose.deform(p,ball.local.flipper)
     }else if(kind==='squid'){
       o.userData.jet.deform(p,x,y,z)
     }else if(kind==='jelly'){

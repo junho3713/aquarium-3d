@@ -10,6 +10,7 @@ const {sin,cos,PI,abs,pow,sqrt,exp,max,min}=Math, tau=2*PI,V=T.Vector3, v=(...a)
 let seed=113
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],mul=(a,f)=>a.map(x=>x*f),lerp=(a,b,t)=>a+(b-a)*t,clamp=(a,b,x)=>max(a,min(b,x))
 import {R,C,first,step,gates,gateHalf,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
+import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
@@ -1561,6 +1562,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  o.scale.setScalar(scale)
  const shark=model===whiteShark||model===hammer||model===blacktip
  if(shark||model===ray)o.userData.spine=new T.Vector4()
+ if(model===dolphin)o.userData.podPose=new DolphinPose()
  if(model===squid)o.userData.jet=new SquidPose(geo)
  const basePath=route
  const info={o,model,length:scale*(model===ray?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
@@ -1599,19 +1601,30 @@ function swimmer(model,size,route,tilt=0,name=''){
   return
  }
  if(model===jelly){o.rotation.set(0,.41*sin(size*8+t*.19),.07*sin(t+size));return}
- const sample=size<1?.15:.045
- let dp=route(t+sample).sub(route(t-sample)).normalize()
+ const sample=model===dolphin?.32:size<1?.15:.045
+ let dp=route(t+sample).sub(route(t-sample))
+ const speed=model===dolphin?dp.length()/(2*sample):0
+ dp.normalize()
  let bank=.067*sin(.72*t+size*27)
  if(model===orca||model===liv||model===dolphin||model===whaleShark||model===mosa){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
  o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),swimPitch(size,dp.y),'YZX')
+ if(model===dolphin){
+  const back=route(t-.92).sub(p).normalize().applyQuaternion(o.quaternion.clone().invert())
+  const bend=-.53*Math.tanh(back.z*size/max(.9,speed)*2.55)
+  o.userData.podPose.update(t,size,speed,bend,bank)
+ }
  if(size<1)settlePose(info,o,t,3.55)
  })
 }
 const ray=[rayGeo,rayMat]
-const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({grid,paint,material,ellip,tube,atlas:newSkin.tex})
+// Restore the optional exhibit by putting its option back in the tour menu.
+const includeMosa=!!$('stops').querySelector('option[value="mosa"]')
+const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
+ grid,paint,material,ellip,tube,atlas:newSkin.tex,includeMosa
+})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>{
   const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
@@ -2390,7 +2403,6 @@ swimmer(mola,1.32,orbit(270.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
 swimmer(ribbon,4.76,orbit(158,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
 
 // Distinct currents shift each pass in depth and along the glass.
-// The pod shares its leader's stroke, with a different delay per follower.
 function excursion(home,side,gap,run,wide,depth,rate,phase){
  return time=>{
   const a=phase+rate*time+.18*sin(.055*time+phase)
@@ -2402,15 +2414,10 @@ function excursion(home,side,gap,run,wide,depth,rate,phase){
  }
 }
 swimmer(whaleShark,10.6,excursion(84,-1,9.84,8.4,4.1,1.94,.091,-.36),-.052,'whaleshark')
-for(let i=0;i<5;i++){
- const motion=excursion(68,1,6.27+i*.96,11.7,2.4,3.1+.64*cos(2.3*i),.168,-.23*i)
- swimmer(dolphin,[2.89,2.69,2.42,2.71,1.85][i],time=>{
-  const p=motion(time)
-  p.y+=.63*sin(time*.77-.83*i)
-  return p
- },.035*sin(i),i?'':'dolphin')
+for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
+ swimmer(dolphin,size,dolphinRoute(i),.035*sin(i),i?'':'dolphin')
 }
-swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
+if(mosa)swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
 const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
 swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
 swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
@@ -2599,20 +2606,22 @@ function viewBounds(){
  frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
 }
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75,true)
-const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin'],[mosa,'mosa'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
+const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
  [orca,'orca'],[mega,'mega'],[liv,'liv'],[marlin,'marlin'],[tuna,'tuna']])
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+if(mosa)kinds.set(mosa,'mosa')
 const resident=bySize.find(info=>info.model===moray)
+const dolphins=bySize.filter(i=>i.model===dolphin)
 const pod=bySize.filter(i=>i.model===orca)
 for(const info of bySize){
  const kind=kinds.get(info.model)
  const slender=info.model===school[2]||info.model===school[3]
  info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
 }
-const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
+const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].filter(Boolean).flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v(),localObstacles=[]
 function makeRoom(g,f,out){
@@ -3059,7 +3068,6 @@ function draw(){
 const book=new Map([
  [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
- [mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원']],
  [moray,['곰치','바위틈에 몸을 숨겨요. 입을 열고 닫으면서 아가미로 물을 보내 숨을 쉽니다.']],
  [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
  [jelly,['발광 해파리','우산처럼 생긴 몸을 오므려 물을 밀어내요. 이 전시에서는 푸른빛과 보랏빛으로 빛나도록 연출했어요.','우산 지름']],
@@ -3083,6 +3091,7 @@ const book=new Map([
  ...school.map((m,i)=>[m,[['나비고기류','줄무늬 나비고기류','은빛 전갱이류','노랑꼬리 전갱이류','주황빛 산호초 물고기','파란 산호초 물고기'][i],
  i<2?'납작한 몸과 뾰족한 주둥이가 산호 틈에서 먹이를 찾는 데 유리합니다.':i<4?'갈라진 꼬리지느러미로 물을 밀어 빠르게 헤엄칩니다.':'산호와 바위 사이를 오가며 먹이를 찾고 몸을 숨깁니다.']])
 ])
+if(mosa)book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
@@ -3091,6 +3100,10 @@ for(let info of individuals.slice(1)){
   if(info.jaw){
    const u=o.material.uniforms
    u.attack.value.copy(o.userData.attack)
+   o.material.uniformsNeedUpdate=true
+  }
+  if(o.userData.podPose){
+   o.material.uniforms.joints.value=o.userData.podPose.palette
    o.material.uniformsNeedUpdate=true
   }
   if(o.userData.spine){
@@ -3720,6 +3733,25 @@ function followFish(id){
  dirty=true;hints()
 }
 let windowAim=null
+// A dolphin on the far side may be almost edge-on. Choose a broadside
+// pass once, keeping the viewer in control as the pod swims past.
+function dolphinWindow(time){
+ let best=-Infinity,view
+ for(const info of dolphins){
+  const target=info.route(time)
+  const arc=R*Math.atan2(-target.z,R-target.x)
+  const panel=first+(Math.floor((arc-first)/step)+.5)*step
+  const dir=info.route(time+.32).sub(info.route(time-.32)).normalize()
+  const station=clamp(panel-1.04,panel+1.04,arc)
+  const line=target.clone().sub(viewerAt(station,1.47))
+  const score=info.length*(1-.72*abs(dir.dot(line.clone().normalize())))/line.length()
+  if(score>best){
+   best=score
+   view={info,station,target}
+  }
+ }
+ return view
+}
 function lookAtAnimal(id){
  windowAim=null;watch=null
  showHelp(false);showInfo(null);zoomGoal=1
@@ -3733,7 +3765,7 @@ function lookAtAnimal(id){
  }
  if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
- let target
+ let target,chosen
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
  else if(id==='bait'){
   s=first+5.5*step;target=loc(31.7,-6.32,3.1);offset=-.45
@@ -3755,8 +3787,12 @@ function lookAtAnimal(id){
   zoomGoal=zoomLimit()
  }
  if(id==='dolphin'){
-  s=first+(Math.floor((s-first)/step)+.5)*step
-  offset=.8;zoomGoal=1.24
+  const pass=dolphinWindow(t)
+  s=pass.station;target=pass.target;chosen=pass.info
+  offset=1.47
+  // Leave some room in front of the beak on narrow phone screens.
+  const width=2*target.distanceTo(viewerAt(s,offset))*camera.aspect*Math.tan(camera.fov*PI/360)
+  zoomGoal=clamp(1,zoomLimit(),.66*width/chosen.length)
  }
  if(['blue','whale','mega','liv','whaleshark','mosa','squid'].includes(id)){
 
@@ -3796,7 +3832,7 @@ function lookAtAnimal(id){
  
  }
  s=openStation(s)
- const specimen=bySize.find(info=>info.route===landmarks[id])
+ const specimen=chosen||bySize.find(info=>info.route===landmarks[id])
  if(specimen)windowAim={info:specimen,point:target.clone()}
  confine()
  let delta=target.clone().sub(viewerAt(s,offset))

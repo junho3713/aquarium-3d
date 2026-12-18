@@ -1,10 +1,11 @@
+import {dolphinJointCount,dolphinFlex} from './dolphins.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const {sin,cos,PI,sqrt}=Math,tau=2*PI
 // Each section is [x,centre height,vertical radius,lateral radius].
 // Fins have closed, tapered airfoil sections, with independent trailing edges.
-export function wildLife({grid,paint,material,ellip,tube,atlas}){
+export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
  const pieces=[]
  function surface(n,m,fn,tag=0){
   pieces.push(paint(grid(n,m,fn),[tag,0,0]))
@@ -105,16 +106,65 @@ export function wildLife({grid,paint,material,ellip,tube,atlas}){
   return finish('whaleshark',spotted,lateral)
  }
  const dolphin=()=>{
-  body([[.5,-.028,0,0],[.494,-.029,.01,.014],[.466,-.03,.014,.018],[.43,-.027,.019,.025],[.413,-.024,.024,.033],[.403,-.022,.029,.04],[.396,-.011,.042,.046],[.377,.001,.059,.057],[.342,.007,.072,.071],[.24,.004,.082,.082],[.122,.003,.086,.084],[-.024,.003,.075,.067],[-.135,-.004,.057,.043],[-.26,-.014,.039,.024],[-.37,-.026,.022,.014],[-.433,-.028,.012,.014],[-.461,-.029,0,0]])
-  blade([[.084,-.115,.059,.014],[.028,-.071,.097,.011],[-.034,-.078,.15,.006],[-.09,-.11,.176,.002],[-.122,-.122,.175,0]])
-  for(const d of [-1,1]){
-   blade([[.274,.167,.046,.014,-.036],[.216,.131,.097,.01,-.068],[.145,.098,.13,.007,-.112],[.084,.067,.152,.003,-.122],[.062,.062,.155,0,-.119]],d)
-   blade([[-.35,-.451,.001,.011,-.029],[-.377,-.465,.047,.01,-.031],[-.401,-.461,.101,.007,-.03],[-.449,-.484,.158,.004,-.022],[-.498,-.498,.18,0,-.018]],d)
-   tube(pieces,[[.499,-.029,d*.006],[.46,-.032,d*.019],[.414,-.029,d*.034],[.377,-.019,d*.054],[.341,-.016,d*.068]],.00135,[2,0,0])
+  // Profile the beak, melon, rib cage, narrowing peduncle and fluke root.
+  // The mouth crease runs on the same surface all the way around the beak.
+  const rows=[
+   [.5,-.032,0,0],[.498,-.032,.006,.009],[.493,-.031,.011,.016],
+   [.481,-.031,.013,.019],[.454,-.03,.015,.022],[.428,-.029,.018,.026],
+   [.415,-.027,.021,.031],[.408,-.025,.023,.035],[.404,-.021,.028,.039],
+   [.401,-.012,.038,.043],[.395,-.002,.049,.049],[.384,.005,.059,.055],
+   [.367,.009,.067,.063],[.344,.009,.072,.068],[.314,.007,.075,.073],
+   [.275,.004,.079,.078],[.215,.002,.084,.082],[.131,.001,.088,.084],
+   [.04,.002,.086,.08],[-.044,.002,.079,.071],[-.119,.001,.07,.059],
+   [-.182,-.003,.059,.047],[-.248,-.008,.047,.034],[-.308,-.011,.035,.022],
+   [-.361,-.012,.024,.014],[-.391,-.011,.018,.015],[-.414,-.01,.009,.019],
+   [-.426,-.01,0,0]]
+  const bump=x=>Math.exp(-x*x)
+  body(rows,.16,([x,y,z])=>{
+   const lip=-.032+.017*bump((x-.355)/.048)
+   const fold=bump((y-lip)/.0028)*Math.min(1,Math.max(0,(x-.335)*60))
+   const orbit=bump((x-.329)/.018)*bump((y+.007)/.012)
+   const ridge=bump((x-.332)/.022)*bump((y-.004)/.005)
+   const vent=bump((x-.298)/.014)*bump(z/.019)
+   return [x-.0015*fold,y-(y>.06?.0028*vent:0),z*(1-.096*fold-.049*orbit+.019*ridge)]
+  })
+  // A curved dorsal fin and a pair of swept, asymmetric hydrofoils.
+  blade([[.098,-.127,.061,.018],[.059,-.105,.087,.013],[.017,-.083,.108,.009],
+   [-.014,-.069,.139,.006],[-.047,-.073,.166,.004],[-.07,-.086,.176,.002],[-.087,-.087,.176,0]])
+  for(const side of [-1,1]){
+   blade([[.272,.135,.048,.009,-.027],[.256,.142,.072,.012,-.044],
+    [.216,.126,.101,.01,-.061],[.164,.103,.127,.007,-.08],
+    [.113,.074,.146,.005,-.101],[.073,.055,.153,.002,-.117],
+    [.049,.049,.154,0,-.121]],side,7)
+   // The scalloped trailing edge starts at the notch between the flukes.
+   blade([[-.36,-.431,0,.01,-.011],[-.366,-.457,.022,.012,-.012],
+    [-.377,-.458,.067,.011,-.013],[-.396,-.46,.11,.008,-.014],
+    [-.427,-.47,.154,.005,-.009],[-.473,-.487,.18,.002,-.002],
+    [-.499,-.499,.19,0,.001]],side,8)
   }
-  eyes(.314,-.004,.075,.0068,1.21)
-  ellip(pieces,.308,.084,0,.007,.0018,.011,[2,0,0])
-  return finish('dolphin',silk,vertical)
+  // The cornea sits between tapered lids which follow the cheek.
+  for(const side of [-1,1]){
+   surface(32,16,(u,v)=>{
+    const q=2*u-1,b=2*v-1,h=1-q*q
+    const y=-.007+.001*q+.0056*b*h**.76
+    const z=.067-.0018*q+.0036*h*(1-b*b)
+    return [.329+.0096*q,y,side*z]
+   },6)
+   for(const sign of [-1,1])surface(26,8,(u,v)=>{
+    const q=2*u-1,h=1-q*q,a=tau*v
+    return [.329+.0107*q,-.007+.001*q+sign*(.0062+.00135*cos(a))*h**.74,
+      side*(.0667-.0018*q+.002*sin(a)*h)]
+   })
+  }
+  // Crescent at the crown. The slight recess is in the body itself.
+  surface(24,8,(u,v)=>{
+   const z=(2*u-1)*.013,r=.0012*sin(PI*u)
+   return [.298+.0035*cos(tau*u)+r*cos(tau*v),.0796-5.9*z*z+r*sin(tau*v),z]
+  },2)
+  const model=finish('dolphin',silk,dolphinFlex)
+  model[1].uniforms.joints={value:null}
+  model[1].vertexShader='uniform mat4 joints['+dolphinJointCount+'];\n'+model[1].vertexShader
+  return model
  }
  const mosasaur=()=>{
   body([[.383,.003,0,0],[.363,.007,.035,.037],[.342,.008,.048,.05],[.301,.005,.049,.048],[.25,.003,.051,.053],[.137,0,.071,.072],[.054,0,.072,.069],[-.094,.002,.056,.048],[-.228,.003,.04,.031],[-.322,-.004,.026,.017],[-.379,-.018,.019,.012],[-.438,-.062,.011,.006],[-.488,-.098,0,0]])
@@ -207,7 +257,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas}){
   mat.forceSinglePass=true
   return [geo,mat]
  }
- return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:mosasaur(),squid:squid(),jelly:jelly(),moray:moray()}
+ return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:includeMosa?mosasaur():null,squid:squid(),jelly:jelly(),moray:moray()}
 }
 const common=`
  vec2 uv=L.xy*vec2(1.,1.3)+vec2(.01,.73)*abs(L.z);
@@ -230,17 +280,47 @@ const spotted=`
  col*=.91+.16*grain;
 `
 const silk=`
- float arch=.026*sin(L.x*9.+.7)+.009*sin(20.*L.x);
- float cape=smoothstep(-.01,.053,L.y+arch+.012*blotch);
- float band=smoothstep(-.05,-.022,L.y-.47*arch+blotch*.008);
- vec2 q=vec2(L.x,abs(L.z))+L.y*vec2(.28,.68);
- float freckle=fb(q*550.);
- col=mix(vec3(.838,.856,.809),vec3(.454,.539,.59),band);
- col=mix(col,vec3(.184,.248,.283),cape*.94);
- float mask=length((L.xy-vec2(.31,-.003))*vec2(11.,47.));
- col*=1.-.41*limb-.4*exp(-mask*mask);
- col+=.073*(grain-.5)+.08*blotch+.047*(freckle-.5);
- col+=.16*smoothstep(.115,.18,abs(L.z))*limb;
+ // Slate cape, narrow eye-to-flipper stripe and an ivory lower jaw.
+ float x=L.x,y=L.y;
+ float flank=.5+.5*cos(8.*x+.75);
+ float boundary=.017+.024*cos(8.*x+1.39)-.013*exp(-pow(abs(12.*(x-.305)),2.));
+ float cape=smoothstep(-.023,.018,y-boundary+.011*blotch);
+ float chin=smoothstep(.353,.436,x);
+ float belly=1.-smoothstep(-.058,-.021,y-.017*chin+.013*blotch+.008*flank);
+ vec3 grey=mix(vec3(.527,.586,.617),vec3(.185,.244,.29),cape);
+ col=mix(grey,vec3(.87,.867,.823),belly);
+ float eye=length((L.xy-vec2(.329,-.007))*vec2(35.,86.));
+ float stripeY=-.007+.36*(x-.329);
+ float stripeWidth=.008+.011*smoothstep(.02,.14,.33-x);
+ float band=(1.-smoothstep(.0,stripeWidth,abs(y-stripeY)))*smoothstep(.18,.239,x)*(1.-smoothstep(.33,.398,x));
+ col*=1.-.36*exp(-eye*eye)-.29*band;
+ float lip=-.032+.017*exp(-pow(abs((x-.355)/.048),2.));
+ float rimMask=smoothstep(.338,.365,x);
+ float lineWidth=.001+.0006*(1.-smoothstep(.36,.48,x));
+ float line=1.-smoothstep(.0005,lineWidth+.64*fwidth(y-lip),abs(y-lip));
+ col*=1.-rimMask*(.59*line+.12*exp(-abs(y-lip)*210.));
+ col*=1.-.25*chin*smoothstep(-.032,-.018,y);
+ col+=vec3(.097,.083,.061)*rimMask*exp(-abs(y-lip+.003)*490.);
+ col*=1.-.12*exp(-length((L.xy-vec2(.41,-.006))*vec2(119.,70.)));
+ col+=.066*exp(-abs(y-boundary+.019)*94.)*(1.-chin);
+ if(B.x>5.5&&B.x<6.5){
+  vec2 pupil=(L.xy-vec2(.329,-.007))*vec2(154.,196.);
+  float iris=smoothstep(.55,.94,length(pupil))*(1.-smoothstep(.94,1.21,length(pupil)));
+  float catchLight=exp(-38.*dot(pupil-vec2(.38,.47),pupil-vec2(.38,.47)));
+  col=vec3(.016,.026,.032)+iris*vec3(.133,.087,.046)+vec3(.53,.77,.89)*catchLight;
+ }
+ if(B.x==1.||B.x>6.5){
+  float base=B.x==1.?smoothstep(.063,.114,L.y):smoothstep(.054,.11,abs(L.z));
+  col=mix(col,vec3(.199,.262,.298)+.043*grain,base*.91);
+  if(B.x>7.5)col+=.18*smoothstep(.438,.485,-x);
+ }
+ vec2 derm=vec2(x,abs(L.z))+.52*y;
+ float spots=fb(derm*365.);
+ col+=.053*blotch+.068*(grain-.5)+.065*(spots-.5);
+ // Fine parallel rake marks, faint and local to a flank.
+ vec2 r=L.xy-vec2(.065,-.006);
+ float scars=abs(sin(387.*(r.x-.61*r.y+2.5*r.y*r.y)));
+ col+=.085*(1.-smoothstep(.02,.31,scars))*(1.-smoothstep(.006,.032,length(r)))*step(.01,L.z);
 `
 const scales=`
  vec2 q=vec2(.49-.94*L.x,.37-L.y*.96+.36*abs(L.z));
@@ -291,12 +371,6 @@ const lateral=`
  p.z+=swing;
  norm.x+=norm.z*.151*u*(2.*sin(a)-u*6.*cos(a));
  p.x+=.23*u*swing*swing;
-`
-const vertical=`
- float u=max(.0,.31-p.x);
- float a=t*3.37+modelMatrix[3].x*.12-u*5.2;
- p.y+=.158*u*u*sin(a);
- norm.x+=norm.y*.158*u*(2.*sin(a)-5.2*u*cos(a));
 `
 const reptile=`
  float u=max(.0,.31-p.x);
