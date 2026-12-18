@@ -4,6 +4,14 @@
 
 유리 터널 안에서 상어와 가오리, 열대어 떼를 만나고, 수중 유적과 먼 바다를 둘러보세요. Three.js와 WebGL 2로 구현한 가상 수족관입니다.
 
+## 관람 동선
+
+약 314m의 원형 터널을 따라 산호 정원, 상어 터널, 고대 바다, 먼바다와 고래 해역을 순서대로 만납니다. 6.1m 길이의 연결 복도 세 곳과 24m 길이의 전망 홀 두 곳이 있습니다. 고대 바다와 고래 해역에서는 반대편 창도 살펴보세요. 바닥 높이는 +0.95m에서 −2.77m까지 천천히 변하며, 수면과 눈높이 기준은 일정합니다.
+
+- 오른쪽 위 미니맵의 각 구간을 누르면 해당 구역으로 이동합니다. 금색 점은 전망 홀, 흰 화살표는 위치와 시선 방향입니다. 가운데 숫자는 입구에서부터의 거리입니다. WASD나 드래그로 이동을 중단할 수 있습니다.
+- 하단 관람 위치 메뉴에서 고래상어, 큰돌고래, 모사사우루스, 대왕오징어, 발광 해파리도 바로 만날 수 있습니다. 청새치와 참치를 추적하다 닫힌 복도에 가까워지면 마지막 유리창에서 추적을 멈춥니다.
+- 생물의 크기와 무늬는 가상 전시를 위해 정한 값입니다. 고래상어 10.6m, 큰돌고래 5마리 1.85~2.89m, 모사사우루스 14.2m, 대왕오징어 10.1m로 설정했습니다. 해파리는 우산 지름을 표시합니다.
+
 ## 조작 방법
 
 - 생물을 클릭하거나 터치하면 해당 개체의 크기와 특징을 볼 수 있습니다. Enter로 화면 가운데의 생물을 선택하고 Esc로 닫습니다.
@@ -24,7 +32,7 @@
 
 터널과 생물에 같은 미터 단위를 사용합니다. 도감의 크기는 장면 속 개체가 몸을 편 상태의 길이이며 가오리는 양 날개 너비입니다. 작은 물고기는 외형이 비슷한 무리 단위로 소개합니다. 아래 수치는 종의 평균이나 최대치가 아닌 장면 속 설정입니다.
 
-- [흰동가리](https://animaldiversity.org/accounts/Amphiprion_ocellaris/) 15마리(8~11cm), [청새치](https://www.fisheries.noaa.gov/s3/2021-07/Southwest-Region-Observer-Program-Training-Manual.pdf#page=89) 3마리(2.64~3.11m), [참다랑어](https://www.fisheries.noaa.gov/species/pacific-bluefin-tuna) 두 무리 총 10마리(1.35~1.94m)를 배치했습니다. 세 종은 AI로 만든 피부 무늬를 입체 모델에 맞춰 입히고 눈 주변의 굴곡을 얼굴 표면에 만들었습니다.
+- [흰동가리](https://animaldiversity.org/accounts/Amphiprion_ocellaris/) 23마리(8~11cm), [청새치](https://www.fisheries.noaa.gov/s3/2021-07/Southwest-Region-Observer-Program-Training-Manual.pdf#page=89) 3마리(2.64~3.11m), [참다랑어](https://www.fisheries.noaa.gov/species/pacific-bluefin-tuna) 두 무리 총 10마리(1.35~1.94m)를 배치했습니다. 세 종은 AI로 만든 피부 무늬를 입체 모델에 맞춰 입히고 눈 주변의 굴곡을 얼굴 표면에 만들었습니다.
 - 범고래 세 마리(7.6m, 6.55m, 4.75m)가 한 무리로 헤엄칩니다. 혹등고래는 13m와 16.6m, 흰긴수염고래는 28.4m로 설정했습니다. [NOAA 범고래](https://www.fisheries.noaa.gov/species/killer-whale) · [혹등고래](https://www.fisheries.noaa.gov/national/outreach-and-education/fun-facts-about-wonderful-whales) · [흰긴수염고래](https://www.fisheries.noaa.gov/species/blue-whale)
 - 블랙팁은 검은지느러미초상어를 기준으로 1.42~1.7m를 적용했습니다. [플로리다 자연사박물관의 종 설명](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/blacktip-reef-shark/)
 - 가상 전시에서는 메갈로돈을 16m, 리비아탄을 20m로 설정했습니다. 체형, 피부색, 무늬와 움직임에는 상상이 들어갔습니다. [메갈로돈 체형 연구](https://www.palaeo-electronica.org/content/2024/5079-megalodon-body-form) · [리비아탄 멜빌레이 화석 연구](https://museohn.unmsm.edu.pe/docs/pub_pv/Lambert_et_al_2010_giant_sperm_whale_Peru_Livyatan.pdf)
@@ -37,7 +45,7 @@ Node.js 환경에서 `npm install`과 `npm run build`를 차례로 실행하면 
 
 `src/swim-space.js`는 이웃 물고기의 진행 방향과 상대 속도로 두 물고기가 가장 가까워질 때의 간격을 예측합니다. 비슷한 크기끼리는 함께 비켜 가고, 크기 차가 나면 작은 쪽이 더 많이 양보합니다. 앞을 지나는 동안 피할 방향을 유지하고, 몸을 돌린 뒤 실제 충돌 영역으로 여유 공간을 다시 확인합니다. 암초 위에서는 경사를 따라 빠져나갑니다. 사냥에 성공하는 순간에는 해당 먹이가 포식자의 입으로 들어갈 수 있습니다. 충돌 영역은 실제 모양을 근사하므로 지느러미 끝이 살짝 겹칠 수 있습니다.
 
-Node.js 22.7 이상에서 `node --test tests/swim-space.mjs`로 정면 접근, 교차, 추월과 간격이 충분한 경우의 회피 동작을 확인할 수 있습니다.
+Node.js 22.7 이상에서 `node --test tests/swim-space.mjs tests/course.mjs`로 정면 접근, 교차, 추월과 간격이 충분한 경우의 회피 동작을 확인할 수 있습니다.
 
 `src/ocean.js`는 관람 시야에 들어오는 터널과 산호 구역만 그리고, 화면 가장자리 밖에도 여유를 두고 물고기의 이동을 계산합니다. 생물을 따라가는 시점에는 회피 동작을 부드럽게 반영합니다. 화면 갱신이 계속 늦어지면 내부 해상도를 낮추고, 여유가 생기면 서서히 복원합니다.
 

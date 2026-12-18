@@ -9,7 +9,11 @@ const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true}), scene=ne
 const {sin,cos,PI,abs,pow,sqrt,exp,max,min}=Math, tau=2*PI,V=T.Vector3, v=(...a)=>new V(...a),vec=(...a)=>new T.Vector2(...a), white=[1,1,1]
 let seed=113
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],mul=(a,f)=>a.map(x=>x*f),lerp=(a,b,t)=>a+(b-a)*t,clamp=(a,b,x)=>max(a,min(b,x))
-const R=26,C=R*tau,loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
+import {R,C,first,step,gates,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
+import {wildLife} from './wildlife.js'
+import {architecture} from './architecture.js'
+import {ringMap} from './map.js'
+const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
  let xyz=[],uv=[],ii=[],geo=new T.BufferGeometry()
  for(let y=0;y<=m;y++)for(let x=0;x<=n;x++){
@@ -29,7 +33,7 @@ function tex(){
  for(let i=0;i<d.length;i++)d[i]=rnd()*256
  let t=new T.DataTexture(d,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipMapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t
 }
-const map=tex(), uT={value:0}, lighting={value:vec(0,0)}, uniforms={mood:lighting,t:uT,randomMap:{value:map},lightMap:{value:null}}
+const map=tex(), uT={value:0}, lighting={value:vec(0,0)}, uniforms={mood:lighting,depthMix:{value:0},t:uT,randomMap:{value:map},lightMap:{value:null}}
 const noise=`
 uniform sampler2D randomMap,lightMap;
 uniform float t;
@@ -74,17 +78,18 @@ mesh(new T.PlaneGeometry(2,2,300,300),lens,pass).frustumCulled=false
 uniforms.lightMap.value=light.texture
 const shared=noise+`
 uniform vec2 mood;
+uniform float depthMix;
 varying vec3 P,N,L,B;
 varying vec2 U;
 // A second skylight illuminates the open-water gallery.
-float gallery(){return smoothstep(.18,.84,(cameraPosition.x-26.)/max(1.,length(cameraPosition.xz-vec2(26.,0.))));}
+float gallery(){return smoothstep(.18,.84,(cameraPosition.x-50.)/max(1.,length(cameraPosition.xz-vec2(50.,0.))));}
 vec3 keyLight(){return normalize(mix(vec3(-.53,.71,-.46),vec3(.72,.72,-.41),gallery())+vec3(.12,-.28,.2)*mood.x+vec3(.08,.38,-.17)*mood.y);}
 #define sun keyLight()
 float caustic(vec3 p,float lod){
  vec2 q=p.xz-p.y*sun.xz/sun.y;
- return textureLod(lightMap,q*.124+wave(q*.34)*.065+vec2(.012,.008)*t,lod).r;
+ return (1.14-.55*depthMix)*textureLod(lightMap,q*.124+wave(q*.34)*.065+vec2(.012,.008)*t,lod).r;
 }
-float radial(vec3 p){return 26.-length(p.xz-vec2(26.,0.));}
+float radial(vec3 p){return 50.-length(p.xz-vec2(50.,0.));}
 // Light scattered back through the tank, strongest opposite the skylight.
 float shadeSide(vec3 rd){
  return (1.-smoothstep(-.18,.76,dot(rd,sun)))*(1.-.36*mood.x-.28*mood.y);
@@ -103,6 +108,8 @@ vec3 water(vec3 rd){
  float depthLight=.38+.62*smoothstep(-.38,.14,rd.y);
  sea+=vec3(.006,.148,.237)*shadeSide(rd)*depthLight;
  sea+=mood.x*vec3(.56,.18,.071)*pow(s,3.);
+ vec3 deep=sea*vec3(.63,.46,.73)+vec3(.006,.004,.066)+vec3(.018,.062,.086)*h;
+ sea=mix(sea+vec3(.0,.033,.015)*h,deep,depthMix);
  return sea+mood.y*vec3(.015,.11,.27)*pow(s,7.);
 }
 vec3 mist(vec3 col,vec3 rd,float d){
@@ -131,8 +138,8 @@ vec3 rays(vec3 rd,float d){
  // Long pools of diffuse light between the direct beams.
  float skylight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
  vec3 fill=vec3(.115,.24,.28)*skylight*(.21+streak);
- return fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
- vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery());
+ return (1.13-.74*depthMix)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
+ vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery()));
 }
 `
 const picking={value:0}
@@ -174,6 +181,11 @@ void main(){
   vec3 sunset=col*vec3(1.15,.73,.71)+vec3(.92,.236,.048)*intensity*(.12+high);
   vec3 night=col*vec3(.23,.396,.67)*(.8+.27*high);
   night+=vec3(.08,.4,.61)*smoothstep(.52,1.11,intensity);
+  #ifdef WALKWAY
+  // Preserve warm strips when the ambient tank switches to night.
+  float lamp=step(.95,B.r)*(1.-step(1.3,B.r));
+  night=mix(night,col*vec3(.91,.82,.71),max(lamp,.44*B.z));
+  #endif
   gl_FragColor=vec4(col+(sunset-col)*mood.x+(night-col)*mood.y,alpha);
  }
 }`,...opts})}
@@ -194,7 +206,7 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  surf+=streaks*vec3(.23,.41,.5)*(.54+glint)+vec3(.6,.81,.89)*smoothstep(.22,.52,sl.x-sl.y)*(.3+glint);
  surf+=vec3(.008,.085,.156)*shadeSide(rd)*(1.-smoothstep(.3,.79,surf.g));
  surf=surf/(1.+.36*max(0.,surf.b-.72));
- col=mix(col,surf,smoothstep(.09,.52,rd.y)*.98);
+ col=mix(col,surf*mix(vec3(1.),vec3(.54,.65,.85),depthMix),smoothstep(.09,.52,rd.y)*(.98-.49*depthMix));
  }
  col+=rays(rd,36.)*(1.+1.27*mood.y);
 `))
@@ -205,9 +217,8 @@ sky.renderOrder=2
 // Tunnel, honed stone, stainless steel, acrylic and lighting
 const hard=material(`
  vec2 st=U;
- vec3 dir=normalize(P-vec3(26.,P.y,0.));
  float x=radial(P);
- float h=P.y;
+ float h=P.y-localFloor;
  vec2 q=vec2(st.x,st.y);
  float marb=fb(q*4.+fb(q*1.8)*2.);
  float grain=texture(randomMap,q*.32).r-.5;
@@ -217,14 +228,14 @@ const hard=material(`
  vec3 light=vec3(.41,.82,1.)*(l*.27+smoothstep(.51,.74,w)*.23);
  if(B.r<.1){
  float shadow=abs(fract((q.x-4.64+1.58+sin(x*.91)*.42)/5.269+.5)-.5);
- float ao=smoothstep(0.,.7,2.24-abs(x));
+ float ao=smoothstep(0.,.7,2.24+B.y-abs(x));
  float seam=min(abs(fract(q.x/1.55+.5)-.5),abs(fract((x+.75)/1.5)-.5));
  vec3 base=vec3(.27,.35,.406)*(.73+.54*marb+grain*.24);
  base*=.81+.19*smoothstep(.0,.0025,seam);
  col=(base*m+light*.84)*(.45+.55*ao);
  col+=vec3(.38,.57,.67)*pow(1.-abs(rd.y),4.)*(.5+.55*w);
  col*=.79+.21*smoothstep(.003,.046,shadow);
- col+=vec3(.61,.51,.32)*.4*exp(-pow((abs(x)-2.07)*50.,2.));
+ col+=vec3(.61,.51,.32)*.4*exp(-pow((abs(x)-2.07-B.y)*50.,2.));
  }else if(B.r<.3){
  float seam=min(abs(fract(q.x/1.48+.5)-.5),abs(fract(h*1.9)-.5));
  float streak=fb(q*vec2(8.,1.1));
@@ -246,9 +257,25 @@ const hard=material(`
  }
  col+=grain*.052;
  col+=vec3(.09,.18,.22)*smoothstep(.986,1.,abs(dot(norm,normalize(vec3(.84,.51,.15)))));
- }else col=vec3(.87,1.,1.);
+ }else if(B.r<1.1)col=mix(vec3(.87,1.,1.),vec3(1.,.814,.54),depthMix);
+ else if(B.r<1.3)col=vec3(1.,.86,.61);
+ else if(B.r<1.5){
+  float concrete=fb(P.xz*3.41+P.y*2.4)+grain*.36;
+  float ang=atan(max(.0,h-.96),abs(x));
+  float led=exp(-19.*min(abs(ang-.29),abs(ang-1.04)));
+  col=vec3(.091,.119,.14)*(.68+.75*concrete)+vec3(.39,.254,.131)*led;
+ }else if(B.r<1.7)col=vec3(.047,.072,.09)+vec3(.13,.17,.2)*pow(1.-abs(dot(norm,rd)),3.)+grain*.038;
+ else col=vec3(.4,.24,.136)*(.58+.38*top+.32*fb(P.xz*vec2(15.,2.)));
+ if(B.r<.95){
+  col*=1.-.76*B.z;
+  col+=vec3(.36,.215,.091)*(.31+.68*depthMix+.8*B.z)*exp(-3.5*abs(2.17+B.y-abs(x)))*exp(-2.2*abs(h-.19));
+  col+=vec3(.11,.082,.048)*B.z*max(0.,1.-abs(h));
+ }
  col=mix(col,vec3(.04,.185,.265),1.-exp(-.018*max(0.,d-3.)));
-`)
+ col=mix(col,water(rd)+rays(rd,31.),smoothstep(20.,39.,d));
+`,'localFloor=deckHeight;',{}, {}, 'varying float localFloor;')
+hard.defines={WALKWAY:1}
+hard.vertexShader='attribute float deckHeight; varying float localFloor;\n'+hard.vertexShader
 const glass=material(`
  float spec=pow(1.-abs(dot(norm,rd)),3.);
  vec3 r=reflect(rd,norm);
@@ -258,40 +285,12 @@ const glass=material(`
  alpha=min(.64,.036+spec*.69+.13*shine);
 `,'',{transparent:true,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
-const stone=[],tubeRadius=2.55,base=.96,panels=31,step=C/panels,first=3.44
-function strip(x0,h0,x1,h1,k){
- stone.push(paint(grid(600,1,(a,b)=>loc(a*C,lerp(x0,x1,b),lerp(h0,h1,b))),[k,0,0]))
- let g=stone.at(-1),uv=g.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*C+1.2,uv.getY(i)*Math.hypot(x1-x0,h1-h0))
-}
-strip(-2.32,0,2.32,0,0)
-function box(x,y,z,w,h,d,k,s){
- let g=new T.BoxGeometry(w,h,d).translate(x,y,z).rotateY(-s/R)
- g.translate(...loc(s,0,0));stone.push(paint(g,[k,0,0]))
-}
-for(let side of [-1,1]){
- let x=2.27*side
- strip(x,-.1,x,.92,.2);strip(x,.92,side*2.69,.92,.5)
- strip(side*2.69,.92,side*2.69,-3.8,.2)
- strip(x,.035,x-side*.018,.04,.5);strip(x,.86,x-side*.02,.876,.5)
- for(let [offset,y,r] of [[2.27,.94,.042],[2.53,.97,.032],[2.635,.965,.042],[2.26,.064,.013]]){
- stone.push(paint(grid(600,10,(a,b)=>loc(a*C,side*offset+r*cos(b*tau),y+r*sin(b*tau))),[.5,0,0]))
- }
- for(let s=-1.2;s<C-1.2;s+=4.4){
- box(x-side*.02,.29,0,.048,.17,.246,.6,s);box(x-side*.049,.29,0,.016,.103,.188,1,s)
- }
-}
-for(let i=0;i<panels;i++){
- let s=i*step+first
- for(let [rr,z,w,h] of [[2.545,0,.034,.042],[2.517,.036,.009,.009],[2.517,-.036,.009,.009]]){
- let geo=grid(90,10,(a,b)=>{let r=rr+w*cos(b*tau);return loc(s+h*sin(b*tau),r*cos(a*PI),base+r*sin(a*PI))})
- stone.push(paint(geo,[.5,0,0]))
- }
-}
+const stone=[],tubeRadius=2.55,base=.96
+architecture({T,stone,paint,grid,mesh,glass,loc})
 // Keep the original rail, light and arch profiles. Give each stretch of
 // tunnel its own bounds so a close-up doesn't submit the whole ring.
 function buildWalkway(){
- const sections=Array.from({length:16},()=>[])
+ const sections=Array.from({length:32},()=>[])
  for(const g of stone){
   const pos=g.attributes.position,indices=g.index.array
   const parts=new Map()
@@ -320,7 +319,7 @@ function buildWalkway(){
  stone.length=0
 }
 buildWalkway()
-mesh(grid(400,76,(a,b)=>loc(a*C,2.55*cos(b*PI),base+2.55*sin(b*PI))),glass).renderOrder=5
+
 
 
 // Animals are built in body space. x points towards the nose.
@@ -1583,10 +1582,11 @@ function swimmer(model,size,route,tilt=0,name=''){
   glidePose(o,route,t,p,info.length,tilt,o.userData.spine)
   return
  }
+ if(model===jelly){o.rotation.set(0,.41*sin(size*8+t*.19),.07*sin(t+size));return}
  const sample=size<1?.15:.045
  let dp=route(t+sample).sub(route(t-sample)).normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===orca||model===liv){
+ if(model===orca||model===liv||model===dolphin||model===whaleShark||model===mosa||model===squid){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
@@ -1595,8 +1595,13 @@ function swimmer(model,size,route,tilt=0,name=''){
  })
 }
 const ray=[rayGeo,rayMat]
+const {whaleShark,dolphin,mosa,squid,jelly}=wildLife({grid,paint,material,ellip,tube})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
- return t=>loc(s0+rs*cos(ph+t*f),x+rx*sin(ph+t*f),h+drift*sin(2*ph+t*f*2.7)+.062*sin(t*.78+ph))
+ return t=>{
+  const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
+  return loc(s0+(rs+.85*tide)*cos(a)+.87*sin(.09*t+ph),x+rx*sin(a)+.22*tide,
+   h+drift*sin(2*ph+t*f*2.7)+.062*sin(t*.78+ph))
+ }
 }
 // Use long side passes linked by higher crossings. Independent currents
 // vary the timing, radius and depth without discontinuities on pause/seek.
@@ -1610,7 +1615,7 @@ function cruise(center,reach,rate,phase,seed,white=false){
   // leave at least one visible beside the glass during a crossing.
   const a=white?beat+0.51*cos(beat):beat
   const side=-sin(a),along=cos(a)
-  const arc=center+reach*along+.79*sin(.054*t+seed)+.29*sin(.11*t+seed*.73)+.66*flow
+  const arc=center+(reach+1.23*flow)*along+1.34*sin(.054*t+seed)+.29*sin(.11*t+seed*.73)+1.68*flow
   const width=5.56+.53*sin(.109*t+2.3*seed)+.23*cos(.041*t+seed)
   let x=width*side*(1.36-.38*side*side)
   // Weave during a side pass. Fade at the end of the oval so the
@@ -1636,56 +1641,57 @@ function cruise(center,reach,rate,phase,seed,white=false){
 }
 const whites=[
  cruise(-4.63,10.84,0,-0.202,0,true),
- cruise(75.43,11.46,0,-0.202+tau/3,2.97,true),
- cruise(115.8,11.19,0,-0.202+2*tau/3,5.36,true)
+ cruise(77.43,11.46,0,-0.202+tau/3,2.97,true),
+ cruise(152.8,11.19,0,-0.202+2*tau/3,5.36,true)
 ]
 swimmer(whiteShark,4.64,whites[0],-.025,'white')
 swimmer(ray,1.04,cruise(15.2,9.8,.085,3.42,2),.06,'ray')
-swimmer(hammer,4.14,cruise(36,9.46,.094,2.42,4.2),.04,'hammer')
-swimmer(blacktip,1.7,cruise(133,8.62,-.117,1.83,2.74),-.04,'tip')
-swimmer(ray,.82,cruise(103,7.41,.096,3.6,5),.02)
+swimmer(hammer,4.14,cruise(57,8.7,.094,2.42,4.2),.04,'hammer')
+swimmer(blacktip,1.7,cruise(272,8.62,-.117,1.83,2.74),-.04,'tip')
+swimmer(ray,.82,cruise(185,7.41,.096,3.6,5),.02)
 swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
 // Keep the long bodies tangent to broad arcs as they pass the viewing bay.
 function whalePass(outer){
- const a=86.2/R
+ const a=252.2/R
  return t=>{
-  const phase=.068*t-(outer?3.79:.24)
+  const phase=.068*t-(outer?3.79:.24)+.18*sin(.042*t)
   const radius=R+(outer?27.5:19.05)-(outer?6.2:5.35)*cos(phase)
   const along=(outer?22.4:14.2)*sin(phase)
-  const height=outer?1.49+.21*cos(phase*2):5.36+.39*sin(phase*2+.9)+.27*sin(.115*t)
+  const height=outer?1.29+.21*cos(phase*2):3.18+.39*sin(phase*2+.9)+.27*sin(.115*t)
   return v(R-radius*cos(a)+along*sin(a),height,-radius*sin(a)-along*cos(a))
  }
 }
 swimmer(whale,16.6,whalePass(false),-.098,'whale')
 swimmer(blueWhale,28.4,t=>{
- const a=133.2/R,b=.051*t-.18
- const radius=R+22.85-6.4*cos(b), along=16*sin(b)
- return v(R-radius*cos(a)+along*sin(a),3.86+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
+ const a=252.2/R,b=.051*t-.18+.074*sin(.085*t)
+ const radius=R-22.85+5.05*cos(b), along=14*sin(b)+1.12*sin(.081*t)
+ return v(R-radius*cos(a)+along*sin(a),2.45+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
 },.055,'blue')
 function giantsPass(mid,gap,dist,height,rate,shift){
  return t=>{
   const u=mid/R,a=rate*t+shift
-  const rad=R+gap+4.2*(1-cos(a)),z=dist*sin(a)
+  const rad=R+gap+Math.sign(gap)*(4.2*(1-cos(a))+.46*sin(.081*t+shift))
+  const z=dist*sin(a)+.89*sin(.059*t+mid)
   return v(R-rad*cos(u)+z*sin(u),height+.78*sin(2*a+.6)+.44*sin(.097*t+shift*3.4),-rad*sin(u)-z*cos(u))
  }
 }
 // The pod shares a cruising speed, with the two smaller animals following
 // on wider arcs. A vertical split keeps them apart through the tight turns.
-swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
-swimmer(orca,6.55,giantsPass(39,13.5,10.2,5.58,.126,-.81),.035)
-swimmer(orca,4.75,giantsPass(39,13.9,10.8,2.26,.126,-1.12),-.058)
+swimmer(orca,7.6,giantsPass(64,8.9,9.5,3.56,.126,-.32),-.11,'orca')
+swimmer(orca,6.55,giantsPass(64,13.5,10.2,5.58,.126,-.81),.035)
+swimmer(orca,4.75,giantsPass(64,13.9,10.8,2.26,.126,-1.12),-.058)
 // Ease through the bends of a broad circuit, with room for a 16 m body.
 function megaPass(time){
- const heading=63/R
+ const heading=halls[0]/R
  const a=.108*time-.65+.054*sin(.31*time-.4)-.08*sin(.216*time-1.3)
  const radius=R+10.45+7.9*(1-cos(a))+.44*sin(2*a+.7)
- const along=13.2*sin(a)
- const depth=3.66+.72*sin(2*a+.6)+.34*sin(.087*time-2.4)
+ const along=(13.2+1.27*sin(.049*time))*sin(a)+1.56*sin(.027*time)
+ const depth=1.47+.72*sin(2*a+.6)+.34*sin(.087*time-2.4)
  return v(R-radius*cos(heading)+along*sin(heading),depth,-radius*sin(heading)-along*cos(heading))
 }
 swimmer(mega,16,megaPass,-.032,'mega')
-swimmer(liv,20,giantsPass(107.8,10.8,10.4,3.63,.073,-.6),-.049,'liv')
-swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
+swimmer(liv,20,giantsPass(halls[0],-15.7,10.4,1.98,.073,-.6),-.049,'liv')
+swimmer(ribbon,6.15,orbit(207,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
 // a hover, so reversing direction always takes a rounded path.
 function reefCircuit(home,side,height,phase,slow=false){
@@ -1725,7 +1731,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let a=R*Math.atan2(sin((s-6)/R),cos((s-6)/R));if(x<0)x=lerp(x,max(x,-4.82),clamp(0,1,(14-abs(a))*.25))
  // Leave a clear sightline through the foreground shoals at the ancient sea windows.
  let arc=(s%C+C)%C
- let lane=x<0?max(bell((arc-37)/6),bell((arc-61)/10),bell((arc-108)/6.4)):0
+ let lane=x<0?max(bell((arc-64)/6),bell((arc-halls[0])/10),bell((arc-halls[1])/9)):0
  let waterline=h+y+lane*(h+y>3.15?1.39:-1.47)
  if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
  return skirtTurtles(loc(s,x,max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)),h+y)
@@ -1738,9 +1744,9 @@ shoal(1,6,1,8.5,2.55,4.22,-.46,.475,.89)
 shoal(3,42,1,14.3,4.37,6.1,-.83,.54,1.76)
 shoal(4,7,1,3.98,1.53,4.52,.32,.325,.71)
 shoal(5,7,-1,14,1.58,4.13,-.37,.46,.74)
-for(let j=0;j<49;j++){
+for(let j=0;j<85;j++){
  let id=pick([0,1,2,2,3,3,4,5]),fast=id===3||id===2
- shoal(id,fast?19:7,j%2?-1:1,19+j*2.7,fast?range(2.74,5.58):range(1.18,3.05),fast?range(5.48,8.65):4.18,pick([-1,1])*range(.43,.79),fast?range(.39,.79):range(.28,.5),fast?1.53:.81)
+ shoal(id,fast?19:7,j%2?-1:1,19+j*3.38,fast?range(2.74,5.58):range(1.18,3.05),fast?range(5.48,8.65):4.18,pick([-1,1])*range(.43,.79),fast?range(.39,.79):range(.28,.5),fast?1.53:.81)
 }
 
 
@@ -1775,7 +1781,7 @@ const reefMat=material(`
  col=bounceLight(col,nn,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const reefParts=[],reefWindows=[],seabed=new Seabed(-1.42,R)
+const reefParts=[],reefWindows=[],seabed=new Seabed(-4.6,R)
 function rock(p,w,h,z,color,detail=3){
  let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
  let r=range(-.36,.36)
@@ -1841,17 +1847,19 @@ function reefPatch(j,side){
  const geo=mergeGeometries(reefParts).translate(-R,0,0)
  reefParts.length=0
  let deepGeo
- for(let copy=0;copy<4;copy++){
-  const deep=side<0&&((copy===0&&j>=4)||copy===1||copy===2||(copy===3&&j<=4))
+ for(let copy=0;copy<8;copy++){
+  const s=C*(j+7*copy+.5)/56
+  const deep=(side<0&&s>48&&s<282)||Math.abs(s-halls[0])<24||Math.abs(s-halls[1])<26
   if(deep&&!deepGeo){
    deepGeo=geo.clone()
    const pos=deepGeo.attributes.position
    for(let k=0;k<pos.count;k++)pos.setY(k,pos.getY(k)*.4-1.78)
   }
   const batch=mesh(deep?deepGeo:geo,reefMat)
-  batch.position.x=R;batch.rotation.y=-copy*PI/2
+  batch.position.x=R;batch.rotation.y=-copy*PI/4
+  batch.position.y=Math.min(0,floorY(s))*.95
   seabed.add(batch)
-  const center=loc(C*j/28+3+C*copy/4,0,0)
+  const center=loc(s,0,0)
   const bounds=new T.Box3().setFromBufferAttribute(batch.geometry.attributes.position).applyMatrix4(batch.matrix)
   batch.frustumCulled=false // tighter world bounds are checked after camera tracking
   reefWindows.push({batch,center,bounds})
@@ -1860,7 +1868,7 @@ function reefPatch(j,side){
 const algae=[[.25,.347,.305],[.205,.331,.29],[.27,.28,.29],[.186,.24,.24],[.322,.304,.227]]
 const coralColors=[[.95,.321,.145],[.901,.54,.169],[.8,.26,.292],[.81,.686,.392],[.34,.66,.398],[.62,.3,.47]]
 for(let j=0;j<7;j++){
- let start=C*j/28
+ let start=C*j/56
  for(let side of [-1,1]){
  if(side<0 && (j<=2||j===6))continue
  for(let i=0;i<4;i++){
@@ -1869,7 +1877,7 @@ for(let j=0;j<7;j++){
  }
  reefPatch(j,side)
  for(let i=0;i<5;i++){
- let s=start+range(0,C/28),x=range(5.66,9.55),h=range(-.43,2.16)+.87*sin(s*.65+side),w=min(x-3.48,range(1.24,2.18))
+ let s=start+range(0,C/56),x=range(5.66,9.55),h=range(-.43,2.16)+.87*sin(s*.65+side),w=min(x-3.48,range(1.24,2.18))
  if(j===1&&i===0){x=6.95;h=2.32;w=2.03}
  let p=loc(s,x*side,(h-3.8)*.5)
  rock(p,w,(h+3.8)*.5,w*.87,pick(algae),5)
@@ -1904,7 +1912,9 @@ const sandMat=material(`
  col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc;
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
 `)
-mesh(paint(new T.PlaneGeometry(125,125).rotateX(-PI/2).translate(26,-1.42,0)),sandMat).renderOrder=1
+const bottom=grid(600,10,(u,w)=>loc(C*u,R-w*119,min(-1.42,floorY(u*C)-1.68)))
+const bed=mesh(paint(bottom),sandMat)
+bed.renderOrder=1
 const relic=material(`
  vec2 uv=vec2(P.x+.81*P.z,.37*P.x+P.y);
  float a=fb(uv*2.6+fb(P.xz*3.5)),b=fb(uv*19.+P.xz*5.);
@@ -1990,11 +2000,12 @@ for(const {x,z,y,h,r} of pillars){
  seabed.column(p.x,p.z,y,y+h,r+.05)
  if(h>3.5)seabed.column(p.x,p.z,y+h,y+h+.732,r*2.03)
 }
+seabed.add(bed)
 seabed.bake()
 
 
 const dustGeo=new T.BufferGeometry(),dust=[]
-for(let i=0;i<14800;i++){
+for(let i=0;i<26400;i++){
  let a=range(0,C),y=range(-2.3,8.8),x=range(-15,15)
  if(abs(x)<3 && y<4.2)continue
  dust.push(...loc(a,x,y))
@@ -2018,7 +2029,7 @@ const motes=new T.Points(dustGeo,new T.ShaderMaterial({
 scene.add(motes)
 // A few small rising bubble streams among the reef outcrops
 let bubbles=[]
-for(let i=0;i<28;i++)for(let j=0;j<55;j++)bubbles.push(...loc(5.6+i*C/28+range(-.13,.13),(i%2?1:-1)*range(4.8,5.12),range(0,10)))
+for(let i=0;i<51;i++)for(let j=0;j<55;j++)bubbles.push(...loc(5.6+i*C/51+range(-.13,.13),(i%2?1:-1)*range(4.8,5.12),range(0,10)))
 let bubbleGeo=new T.BufferGeometry()
 bubbleGeo.setAttribute('position',new T.Float32BufferAttribute(bubbles,3))
 const bub=new T.Points(bubbleGeo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -2269,29 +2280,62 @@ turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
 turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
 swimmer(whiteShark,4.15,whites[1],-.07)
-swimmer(hammer,3.55,cruise(92,9.86,-.101,4.17,4.29),.05)
+swimmer(hammer,3.55,cruise(206,9.86,-.101,4.17,4.29),.05)
 swimmer(blacktip,1.56,cruise(23.9,6.64,.116,2.13,7.83),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
 // humpback circles on a deeper, wider path out of phase with the adult.
 swimmer(whiteShark,3.79,whites[2],.11)
-swimmer(hammer,3.17,cruise(144,8.41,-.107,.71,7.1),-.059)
-swimmer(blacktip,1.42,cruise(55.2,6.95,.128,3.61,3.5),.087)
-swimmer(ray,.91,cruise(46.3,6.43,-.106,2.31,6.59),-.054)
+swimmer(hammer,3.17,cruise(244,8.41,-.107,.71,7.1),-.059)
+swimmer(blacktip,1.42,cruise(81.2,6.95,.128,3.61,3.5),.087)
+swimmer(ray,.91,cruise(165.3,6.43,-.106,2.31,6.59),-.054)
 swimmer(whale,13,whalePass(true),.072)
-swimmer(mola,1.32,orbit(124.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
-swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
+swimmer(mola,1.32,orbit(270.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
+swimmer(ribbon,4.76,orbit(158,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
+
+// Distinct currents shift each pass in depth and along the glass.
+// The pod shares its leader's stroke, with a different delay per follower.
+function excursion(home,side,gap,run,wide,depth,rate,phase){
+ return time=>{
+  const a=phase+rate*time+.18*sin(.055*time+phase)
+  const drift=sin(.039*time+home)
+  const arc=home+(run+.94*drift)*sin(a)+1.17*sin(.071*time+home)
+  const x=side*(gap+wide*(1-cos(a))+.67*sin(.081*time+.4*home))
+  const h=depth+.72*sin(1.87*a+phase)+.36*sin(.135*time+home)
+  return loc(arc,x,h)
+ }
+}
+swimmer(whaleShark,10.6,excursion(84,-1,9.84,8.4,4.1,1.94,.091,-.36),-.052,'whaleshark')
+for(let i=0;i<5;i++){
+ const motion=excursion(68,1,6.27+i*.96,11.7,2.4,3.1+.64*cos(2.3*i),.168,-.23*i)
+ swimmer(dolphin,[2.89,2.69,2.42,2.71,1.85][i],time=>{
+  const p=motion(time)
+  p.y+=.63*sin(time*.77-.83*i)
+  return p
+ },.035*sin(i),i?'':'dolphin')
+}
+swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
+swimmer(squid,10.1,excursion(190,-1,8.17,9.2,3.26,1.91,.085,-.52),.06,'squid')
+for(let i=0;i<24;i++){
+ const a=i*2.39996
+ const station=i?189+sin(a)*(2.9+.35*i):188
+ const offset=i?6.95+cos(a)*2.15:5.31
+ const y=i?2.29+2.4*sin(8.73*i):1.39
+ swimmer(jelly,i?.47+.29*cos(13.1*i):1.07,time=>
+  loc(station+.48*sin(.31*time+a),offset+.37*sin(.29*time+i),
+      y+.5*cos(time*.48+i)+.086*sin(time*2.31+a)),0,i?'':'jelly')
+}
 
 const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
 // Small pairs remain within a few body lengths of their own patch of reef.
-for(const [i,home] of [first+.5*step,19.7,44.2,68.7,97.6,122.9,151.4].entries()){
+for(const [i,home] of [first+.5*step,19.7,52.2,68.7,88.6,112.9,151.4,194,235,276,301].entries()){
  for(let j=0;j<(i?2:3);j++){
   const phase=i*2.49+j*1.78,sign=i%2?-1:1
   swimmer(clown,[.11,.092,.08][j],time=>{
    const a=time*(.68+.035*j)+phase+.18*sin(1.77*time+phase)
    const arc=home+.145*sin(a)+[0,-.206,.224][j]
-   const x=sign*(3.035+.104*j+.077*cos(2*a+.42))
-   return loc(arc,x,1.71+[0,.106,-.081][j]+.056*sin(1.68*a)+.015*sin(3.5*time+phase))
+   const x=sign*(3.125+expansion(arc)+.104*j+.077*cos(2*a+.42))
+   return loc(arc,x,floorY(arc)+1.71+[0,.106,-.081][j]+.056*sin(1.68*a)+.015*sin(3.5*time+phase))
   },.018*cos(phase),!i&&!j?'clown':'')
  }
 }
@@ -2398,8 +2442,8 @@ function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
  schools.push(group)
 }
 for(let side of [-1,1]){
- for(let j=0;j<16;j++){
-   let s=(j+.45)*C/16+(side>0?2.86:0)
+ for(let j=0;j<30;j++){
+   let s=(j+.45)*C/30+(side>0?2.86:0)
    gather(40,s,side*range(4.76,6.4),range(2.45,4.47),
      pick([-1,1])*range(.52,.81),range(.245,.382),range(3.11,4.93),1.02,.79,.18)
    gather(14,s+4.2,side*3.74,range(1.35,2.91),
@@ -2409,8 +2453,8 @@ for(let side of [-1,1]){
  }
 }
 // Deeper shoals pass behind the larger animals and curve over the tunnel.
-for(let k=0;k<12;k++){
- gather(47,C*(k+.81)/12,0,5.23+1.57*rnd(),pick([-1,1])*range(.74,.92),
+for(let k=0;k<23;k++){
+ gather(47,C*(k+.81)/23,0,5.23+1.57*rnd(),pick([-1,1])*range(.74,.92),
   range(.275,.439),4.16,.69,.74,k%3?.26:.91,true)
 }
 gather(57,85,-9.81,1.26,.57,.34,5.43,1.67,.97,.69)
@@ -2419,13 +2463,13 @@ gather(43,7,-4.29,1.05,-.43,.27,3.71,.6,.54,.28)
 gather(74,12.36,0,5.57,-.37,.328,3.5,.81,.55,.44,true)
 schools.at(-1).crossing=true
 // Larger jacks in the outer water give the giant shark suitably sized prey.
-for(let j=0;j<10;j++)gather(13,16.34*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
+for(let j=0;j<20;j++)gather(13,C/20*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
 // Fixed shoals around outcrops. Wings of the formation follow the
 // same turn a fraction later, keeping the middle of the vortex open.
 for(const [home,gap,y,count,size=.322] of [
  [7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
  // Keep a local shoal within the megalodon's wider outer turn.
- [63,-20.5,3.36,24,.66]
+ [halls[0],-20.5,1.5,32,.66],[halls[0]-11,-12,1.8,24,.59],[halls[0]+11,-12,1.65,24,.57]
 ]){
  gather(count,home,gap,y,0,size,2.18,1.15,1.02,.82)
  const group=schools.at(-1)
@@ -2456,8 +2500,8 @@ function viewBounds(){
  camera.getWorldDirection(sight)
  frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
 }
-const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
-const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
+const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75,true)
+const kinds=new Map([[whaleShark,'whaleshark'],[dolphin,'dolphin'],[mosa,'mosa'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
  [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
  [orca,'orca'],[mega,'mega'],[liv,'liv'],[marlin,'marlin'],[tuna,'tuna']])
 // Reserve large bodies first so schools can split around the actual pose,
@@ -2469,7 +2513,7 @@ for(const info of bySize){
  const slender=info.model===school[2]||info.model===school[3]
  info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
 }
-const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
+const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
 const delta=v(),localObstacles=[]
 function makeRoom(g,f,out){
@@ -2493,7 +2537,8 @@ function makeRoom(g,f,out){
    delta.multiplyScalar(push/sqrt(.19+delta.lengthSq()))
    if(out.y+delta.y<4.06){
      const lateral=Math.hypot(out.x+delta.x-R,out.z+delta.z)
-     const keep=1-(1-eased(3.06,3.74,abs(lateral-R)))*(1-eased(3.55,4.06,out.y+delta.y))
+     const station=R*Math.atan2(-out.z,R-out.x),extra=expansion(station)
+     const keep=1-(1-eased(3.06,3.74,abs(lateral-R)-extra))*(1-eased(3.55,4.06,out.y+delta.y-floorY(station)-extra))
      delta.x*=keep;delta.z*=keep;if(delta.y<0)delta.y*=keep
    }
    out.add(delta)
@@ -2528,13 +2573,17 @@ function fieldPoint(g,f,time,out,raw=false){
    y=g.y0+f.y+.23*sin(phase*.93)+.115*cos(local)+.047*sin(f.phase*3+time*1.12)
  }
  a+=.127*sin(local)+.19*sin(phase)
- if(!g.whirl&&x<0&&x>-10){
+ if(!g.whirl&&abs(x)<10){
    let arc=(a%C+C)%C
-   let room=max(bell((arc-37)/6),bell((arc-61)/10),bell((arc-106)/9))
+   let room=max(bell((arc-64)/6),bell((arc-halls[0])/10),bell((arc-halls[1])/9))
    room=max(room,bell((arc-75)/6),bell(min(arc,C-arc)/6))
    let detour=g.y0+f.y>2.61?1.51:-1.48
-   y=lerp(y,clamp(.51,7.65,y+detour),room*eased(-10,-8,x)*eased(0,-3.8,x))
+   y=lerp(y,clamp(.51,7.65,y+detour),room*eased(10,8,abs(x))*eased(0,3.8,abs(x)))
  }
+ if(!g.over){
+  x+=Math.sign(x)*expansion(a)*eased(9,3,abs(x))
+  y+=floorY(a)*.66
+ }else y+=max(0,floorY(a))*.82
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
  if(!raw)steer(g,f,time,out)
@@ -2563,6 +2612,16 @@ anim.push(time=>{
   space.place(info.body,info.o,null,!!info.hunt)
  }
  if(target){aimAtFish(target);viewBounds()}
+ if(windowAim){
+  // Aim once after the seabed and other bodies have displaced the animal.
+  // Let it swim through the window rather than steering the visitor.
+  const {info,point}=windowAim
+  const d=point.add(info.body.shift).sub(camera.position)
+  yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
+  pitch=tarPitch=clamp(-1.43,1.34,Math.atan2(d.y,Math.hypot(d.x,d.z))-.17)
+  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+  windowAim=null;viewBounds()
+ }
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
@@ -2815,12 +2874,13 @@ function preyMotion(h,time,out){
 }
 function keepOutside(out){
  const radius=Math.hypot(out.x-R,out.z)
- const edge=R-radius
- if(abs(edge)<3.07&&out.y<4.07){
+ const edge=R-radius,s=R*Math.atan2(-out.z,R-out.x)
+ const clearance=3.07+expansion(s)
+ if(abs(edge)<clearance&&out.y<clearance+1+floorY(s)){
   // Follow the round roof when a fish turns back over the glass.
-  out.y=max(out.y,.94+sqrt(max(0,3.07**2-edge**2)))
+  out.y=max(out.y,floorY(s)+.96+sqrt(max(0,clearance**2-edge**2)))
  }
- out.y=clamp(.28,8.82,out.y)
+ out.y=clamp(min(.28,.28+floorY(s)),8.62,out.y)
 }
 function scatter(h,f,time,out){
  const u=(time-h.hit)/h.tempo
@@ -2842,6 +2902,7 @@ function scatter(h,f,time,out){
  keepOutside(out)
 }
 const eye=1.58
+const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
@@ -2869,11 +2930,16 @@ function draw(){
   const f=watch.specimen
   if(f.model!==clown&&f.model!==orca){
    const p=f.route(t)
-   s=R*Math.atan2(-p.z,R-p.x)+watch.lead
+   const at=R*Math.atan2(-p.z,R-p.x)+watch.lead
+   // Stop tracking at the last unobstructed pane before a closed arch.
+   // Resume by selecting a visible individual in another section.
+   if(insideGate(at,1.6))watch=null
+   else s=at
   }
  }else if(watch)trackHunt()
  confine()
- camera.position.copy(loc(s,offset,eye))
+ uniforms.depthMix.value=depth01(s)
+ camera.position.copy(viewerAt(s,offset))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
  sky.position.copy(camera.position)
  uT.value=t
@@ -2890,6 +2956,11 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
+ [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
+ [mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원']],
+ [squid,['대왕오징어','깊은 바다의 대형 두족류예요. 여덟 개의 팔 사이로 길게 뻗은 두 가닥이 먹이를 붙잡는 촉수예요.']],
+ [jelly,['발광 해파리','우산처럼 생긴 몸을 오므려 물을 밀어내요. 이 전시에서는 푸른빛과 보랏빛으로 빛나도록 연출했어요.','우산 지름']],
  [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 바다에서는 말미잘의 촉수 사이에 몸을 숨겨요.']],
  [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
  [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
@@ -2930,7 +3001,7 @@ for(let info of individuals.slice(1)){
 function identify(x,y){
  const cam=camera.clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
- const skip=scene.children.filter(o=>o.visible&&(o.material?.transparent||!o.material?.uniforms?.picking))
+ const skip=scene.children.filter(o=>o.visible&&((o.material?.transparent&&o.material!==jelly[1])||!o.material?.uniforms?.picking))
  const prev=renderer.getRenderTarget()
  try{
   skip.forEach(o=>o.visible=false);picking.value=1
@@ -2952,7 +3023,7 @@ function showInfo(info){
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
  $('facts').textContent=desc
- $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
+ $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':note==='우산 지름'?note:'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
 $('dismiss').onclick=()=>showInfo(null)
@@ -3066,7 +3137,7 @@ function ambience(){
   }
  }
  if(now>sound.call){
-  let near=clamp(0,1,1-camera.position.distanceTo(loc(86.2,-3,2))/23)
+  let near=clamp(0,1,1-camera.position.distanceTo(loc(252.2,-3,2))/23)
   if(near>.08){
    for(let h=1;h<=3;h++){
     note(now,4.85,112*h,183*h,81*h,.069*near/(h*h))
@@ -3089,7 +3160,8 @@ function showHelp(open){
 $('help').onclick=()=>showHelp(help.hidden)
 function confine(){
  // Keep a shoulder clearance from the rail even on the outside of a turn.
- offset=clamp(-1.78,1.78,offset)
+ const width=walkHalfWidth(s)
+ offset=clamp(-width,width,offset)
 }
 const lightMode=$('lightMode')
 let targetLight=vec()
@@ -3106,9 +3178,29 @@ function zoomLimit(){
 const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer||i.model===clown)
 let nearby=null
 $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
+let trip=null
+const updateMap=ringMap($('course'),target=>{
+ walk(false);watch=null;showHelp(false);showInfo(null);showMusic(false)
+ const ds=distance(target,s)
+ const angle=yaw-s/R,exit=halls.includes(target)?PI/2:0
+ trip={from:s,ds,angle,turn:Math.atan2(sin(exit-target/R-angle),cos(exit-target/R-angle)),
+       height:pitch,side:offset,time:0,duration:reduced?0:.55+Math.sqrt(abs(ds))*.215}
+ zoomGoal=1;glide=vx=vz=0;dirty=true;hints()
+})
+function transit(dt){
+ if(!trip)return
+ const m=trip
+ m.time+=dt
+ const u=m.duration?eased(0,m.duration,m.time):1
+ s=m.from+m.ds*u;offset=m.side*(1-u)
+ yaw=tarYaw=m.angle+m.turn*u+s/R
+ pitch=tarPitch=m.height*(1-u)
+ if(u>=1)trip=null
+ dirty=true
+}
 function updateArea(){
- const arc=(s%C+C)%C
- const name=arc<15||arc>=151?'산호 정원':arc<50?'상어 터널':arc<75?'고대 바다':arc<98?'먼바다':arc<117?'고대 바다':arc<145?'고래 해역':'산호 정원'
+ const name=zones[zoneIndex(s)].name
+ updateMap(s,yaw)
  if($('zone').textContent!==name){
   $('zone').textContent=name
   updateSound()
@@ -3123,6 +3215,7 @@ function updateArea(){
    if(value>score){score=value;best=info}
  }
  if(watch?.specimen)best=watch.specimen
+ if(insideGate(s))best=null
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
   $('nearby').textContent=nearby?book.get(nearby.model)[0]:''
@@ -3145,7 +3238,11 @@ function setPaused(state){
  $('pause').querySelector('path').setAttribute('d',state?'M7 5v14l11-7z':'M8 5v14M16 5v14')
  hints()
 }
+function gateSpeed(at){
+ return 1-eased(3.15,6.3,Math.min(...gates.map(g=>abs(distance(at,g)))))
+}
 function walk(state){
+ trip=null
  if(state)watch=null
  auto=state;$('walk').setAttribute('aria-pressed',state)
  $('walk').querySelector('span').textContent=state?'산책 중지':'자동 산책'
@@ -3157,6 +3254,7 @@ function walk(state){
  hints()
 }
 function reset(){
+ trip=null
  clearHunts()
  showInfo(null);showHelp(false);zoomGoal=1
  walk(false);s=t=glide=vx=vz=offset=yaw=pitch=tarYaw=tarPitch=0;dirty=true
@@ -3174,7 +3272,7 @@ if(!$('full').hidden){
  })
 }
 let vx=0,vz=0,stickX=0,stickZ=0,joining=false,contact=null
-function move(ds){watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
+function move(ds){trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
 const pad=$('pad')
 function dragPad(e){
  if(e.pointerId!==contact)return
@@ -3220,7 +3318,7 @@ canvas.onpointermove=e=>{
  if(Math.hypot(e.clientX-old.x0,e.clientY-old.y0)>5)old.moved=true
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
- else if(old.moved){watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
+ else if(old.moved){trip=null;watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
 }
 canvas.onlostpointercapture=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 canvas.onpointerup=e=>{
@@ -3251,7 +3349,10 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyL'){lightMode.selectedIndex=(lightMode.selectedIndex+1)%3;lightMode.onchange()}
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='Slash')showHelp(help.hidden)
- if(e.code==='Escape'){watch=null;showInfo(null);showHelp(false)}
+ if(e.code==='Escape'){
+  if(trip&&insideGate(s,.5)){s=openStation(s);dirty=true}
+  trip=null;watch=null;showInfo(null);showHelp(false)
+ }
  if(e.code==='Equal'||e.code==='NumpadAdd')magnify(1.22)
  if(e.code==='Minus'||e.code==='NumpadSubtract')magnify(1/1.22)
  if(e.code==='Digit0')magnify(baseZoom()/zoomGoal)
@@ -3297,12 +3398,13 @@ function frame(now){
  const dt=advance?pace:min(elapsed,.046)
  if(advance){
   t+=dt
-  if(auto){s+=dt*.68;offset*=exp(-dt*2.1)}
+  if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
   sampleLoad(elapsed)
  }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
- if(f||r)watch=null
+ if(f||r){watch=null;trip=null}
+ transit(dt)
  const running=key('ShiftLeft')||key('ShiftRight')
  let speed=(running?3.8:1.97)/max(1,Math.hypot(f,r))
  if(!auto){
@@ -3320,9 +3422,11 @@ function frame(now){
  lighting.value.lerp(targetLight,reduced?1:1-exp(-dt*5));dirty=true
  }
  ambience()
- let k=reduced?1:1-exp(-dt*(auto&&joining?2.4:15))
+ let k=reduced?1:1-exp(-dt*(auto&&joining?1.45:15))
  if(advance||dirty||abs(tarYaw-yaw)+abs(tarPitch-pitch)>.00005){
- yaw+=(tarYaw-yaw)*k;pitch+=(tarPitch-pitch)*k
+ const turn=(tarYaw-yaw)*k
+ yaw+=auto&&joining&&!reduced?clamp(-dt*.87,dt*.87,turn):turn
+ pitch+=(tarPitch-pitch)*k
  draw();dirty=false
  }
  requestAnimationFrame(frame)
@@ -3339,9 +3443,9 @@ function broadside(time){
   const margin=camera.aspect<.87?.56:1.14
   const station=clamp(panel-margin,panel+margin,arc+.82*Math.sign(heading.dot(v(sin(angle),0,-cos(angle)))))
   const side=clamp(-.92,1.28,(1.35-camera.aspect)*2.2-.54)
-  const viewer=loc(station,side,eye)
+  const viewer=viewerAt(station,side)
   const line=pos.clone().sub(viewer).normalize()
-  const score=-2.35*abs(route(time+.12).sub(pos).normalize().y)-1.62*abs(heading.y)-abs(pos.y-2.05)-.87*abs(next.y-2.05)-2.7*abs(heading.dot(line))-.75*abs(gap+5.55)
+  const score=(insideGate(station,2.4)?-100:0)-2.35*abs(route(time+.12).sub(pos).normalize().y)-1.62*abs(heading.y)-abs(pos.y-2.05)-.87*abs(next.y-2.05)-2.7*abs(heading.dot(line))-.75*abs(gap+5.55)
   if(score>best){
    best=score
    view={station,side,route,target:pos.lerp(next,clamp(.08,.36,camera.aspect*.24))}
@@ -3368,8 +3472,9 @@ function chooseHunt(model){
    const aim=p.clone().addScaledVector(dir,fish.length*.455)
    const gap=R-Math.hypot(aim.x-R,aim.z)
    const arc=R*Math.atan2(-aim.z,R-aim.x)
+   if(insideGate(arc,3.2))continue
    const center=first+(Math.floor((arc-first)/step)+.5)*step
-   const viewer=loc(clamp(center-.95,center+.95,arc),Math.sign(gap)*1.2,eye)
+   const viewer=viewerAt(clamp(center-.95,center+.95,arc),Math.sign(gap)*1.2)
    const line=aim.clone().sub(viewer),distance=line.length()
    line.normalize()
    let score=abs(gap+(big?11.5:5.25))*.65+abs(aim.y-2.5)+4*abs(dir.y)+5*abs(dir.dot(line))+.035*skip
@@ -3397,7 +3502,8 @@ function clearPanel(h,station,side){
   mouthAt(h,h.hit+.27*h.tempo).point]
  let best=Infinity,chosen=station
  for(let k=-32;k<=32;k++){
-  const here=station+.12*k,eyePos=loc(here,side,eye)
+  const here=station+.12*k,eyePos=viewerAt(here,side)
+  if(insideGate(here,1.5))continue
   let cost=abs(k)*.022
   for(const p of samples){
    const q=v()
@@ -3405,8 +3511,8 @@ function clearPanel(h,station,side){
    for(let i=0;i<11;i++){
     const u=.5*(lo+hi)
     q.lerpVectors(eyePos,p,u)
-    const x=R-Math.hypot(q.x-R,q.z)
-    if(x*x+(q.y-base)**2>tubeRadius*tubeRadius)hi=u
+    const x=R-Math.hypot(q.x-R,q.z),at=R*Math.atan2(-q.z,R-q.x)
+    if(x*x+(q.y-base-floorY(at))**2>(tubeRadius+expansion(at))**2)hi=u
     else lo=u
    }
    const arc=R*Math.atan2(-q.z,R-q.x)
@@ -3433,7 +3539,7 @@ function watchHunt(key){
  s=clamp(panel-.95,panel+.95,station)
  const sign=Math.sign(R-Math.hypot(aim.x-R,aim.z))
  offset=sign*(camera.aspect<.87?-.98:model===blacktip?1.76:1.21)
- s=clearPanel(watch,station,offset)
+ s=openStation(clearPanel(watch,openStation(station),offset))
  if(camera.aspect>=.87||model===blacktip)zoomGoal=model===whiteShark?1.17:zoomLimit()
  trackHunt();setPaused(false);dirty=true;hints()
 }
@@ -3445,7 +3551,7 @@ function trackHunt(){
  if(t>=body.time&&t-body.time<.16)m.point.add(body.shift)
  const bias=clamp(.035,.19,.105*camera.aspect)*(h.fish.model===mega?.7:1)
  const target=m.point.addScaledVector(m.forward,-bias*h.fish.length+.47*(1-eased(-2,0,u)))
- const dir=target.sub(loc(s,offset,eye)).normalize()
+ const dir=target.sub(viewerAt(s,offset)).normalize()
  // Bring the pan to rest as the shark coasts out of frame.
  const end=1-eased(1.24,2.1,u)
  const angle=Math.atan2(-dir.x,-dir.z)+s/R-.026-yaw
@@ -3482,7 +3588,7 @@ function aimAtFish(info){
   else watch.offset.copy(shift)
   watch.time=t
   const dx=p.x-camera.position.x+watch.offset.x-shift.x
-  const dy=p.y-eye+watch.offset.y-shift.y
+  const dy=p.y-camera.position.y+watch.offset.y-shift.y
   const dz=p.z-camera.position.z+watch.offset.z-shift.z
   yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
   pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
@@ -3500,25 +3606,26 @@ function followFish(id){
   const p=f.route(t),arc=R*Math.atan2(-p.z,R-p.x)
   // Prefer a wide view between window ribs with room in front of the nose.
   const rib=first+step*Math.round((arc-first)/step)
-  const score=abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
+  const score=(insideGate(arc+lead,3.35)?-100:0)+abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
   if(score>best){
    best=score
    watch={specimen:f,lead}
-   s=small?first+.5*step:arc+lead
+   s=small?first+.5*step:openStation(arc+lead)
   }
  }
  offset=small?1.78:camera.aspect<.92?-.8:model===tuna?1.33:.71
  zoomGoal=small?zoomLimit():clamp(1,zoomLimit(),camera.aspect*(model===tuna?1.47:1.22))
  dirty=true;hints()
 }
+let windowAim=null
 function lookAtAnimal(id){
- watch=null
+ windowAim=null;watch=null
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
  if(id==='orca'){
   watch={specimen:pod[0]}
-  s=first+6.5*step;offset=camera.aspect<1.28?1.64:-.48
+  s=first+11.5*step;offset=camera.aspect<1.28?1.64:-.48
   zoomGoal=baseZoom()
   dirty=true;hints();return
  }
@@ -3539,7 +3646,12 @@ function lookAtAnimal(id){
  s=angle*R
  if(id==='puff'||id==='mola')offset=1.74*Math.sign(gap)
  if(id==='oar')offset=-1.67
- if(['blue','whale','mega','liv'].includes(id)){
+ if(id==='jelly'){offset=1.34;zoomGoal=1.21}
+ if(id==='dolphin'){
+  s=first+(Math.floor((s-first)/step)+.5)*step
+  offset=.8;zoomGoal=1.24
+ }
+ if(['blue','whale','mega','liv','whaleshark','mosa','squid'].includes(id)){
 
   s=first+(Math.floor((s-first)/step)+.5)*step
   offset=(id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
@@ -3556,7 +3668,7 @@ function lookAtAnimal(id){
     s=first+(Math.floor((station-first)/step)+.5)*step
    }
   }
-  const viewer=loc(s,offset,eye)
+  const viewer=viewerAt(s,offset)
   const nose=target.clone().addScaledVector(axis,len*.5).distanceTo(viewer)
   const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
   const center=.5*(tail-nose)/(nose+tail)
@@ -3575,8 +3687,11 @@ function lookAtAnimal(id){
  if(abs(frameGap)<.61)s-=Math.sign(frameGap||1)*(.61-abs(frameGap))
  
  }
+ s=openStation(s)
+ const specimen=bySize.find(info=>info.route===landmarks[id])
+ if(specimen)windowAim={info:specimen,point:target.clone()}
  confine()
- let delta=target.clone().sub(loc(s,offset,eye))
+ let delta=target.clone().sub(viewerAt(s,offset))
  yaw=tarYaw=Math.atan2(-delta.x,-delta.z)+s/R-.026
  pitch=tarPitch=clamp(-1.43,1.34,Math.asin(delta.y/delta.length())-.17)
  dirty=true;hints()

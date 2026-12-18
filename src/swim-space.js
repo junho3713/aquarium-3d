@@ -1,3 +1,4 @@
+import {floorY,expansion} from './course.js'
 import {Vector3,Quaternion} from 'three'
 
 const {floor,min,max,sqrt,abs,sin,cos}=Math
@@ -8,7 +9,7 @@ function smooth(lo,hi,x){
 
 // Rasterize the actual transformed triangles once. Each cell contains an
 // upper bound, including thin branches, rock overhangs and the ruin steps.
-const resolution=4, width=512, origin=width/2
+const resolution=4, width=832, origin=width/2
 export class Seabed {
   constructor(sand,center){
     this.sand=sand
@@ -199,6 +200,20 @@ function poseVolumes(b,o,time){
       const a=abs(z)/1.79,tail=max(0,-x)
       p.y+=.758*a*a*sin(time*1.19-2.7*a+x*.72+o.position.x*.11)+spine.z*tail*tail*.13
       p.z+=spine.w*tail*tail*.15+.24*smooth(.9,3.6,tail)*cos(time*1.2+x)
+    }else if(kind==='whaleshark'||kind==='mosa'){
+      const u=max(0,.33-x),wave=.151*u*u*sin(1.42*time-.16*sin(time*.57)-u*6)
+      p.z+=wave;p.x+=.23*u*wave*wave
+    }else if(kind==='dolphin'){
+      const u=max(0,.31-x)
+      p.y+=.158*u*u*sin(time*3.37+o.position.x*.12-u*5.2)
+    }else if(kind==='squid'){
+      const u=max(0,.14-x),a=time*1.89-u*13
+      p.z+=.077*u*sin(a+y*17);p.y+=.084*u*cos(a+z*15)
+    }else if(kind==='jelly'){
+      const u=max(0,-y),a=time*2.31+o.position.z
+      p.x+=.19*u*sin(a*.79+u*4)
+      p.z+=.17*u*cos(a*.85+u*5.1)
+      p.y+=.067*sin(a+.43)+.08*max(0,y)*cos(a)
     }else if(rolling){
       const u=.5-x
       const wave=strength*(max(0,u-.125)**2+.035)*sin(phase-u*(kind==='ribbon'?11.2:5.5)+(attack?.z||0))
@@ -220,16 +235,17 @@ function poseVolumes(b,o,time){
 
 // One local grid shared by individual swimmers and every instanced shoal.
 // Expand cells by the maximum small-fish radius so most probes use one bin.
-const pad=.32,grid=72,row=grid*grid
-const cellX=x=>floor((x-26)/2)+36,cellZ=z=>floor(z/2)+36,cellY=y=>floor(y/2)+3
+const pad=.32,grid=112,row=grid*grid
+const cellX=x=>floor((x-50)/2)+56,cellZ=z=>floor(z/2)+56,cellY=y=>floor(y/2)+5
 export class SwimSpace {
-  constructor(terrain,radius,base,wall,surface){
+  constructor(terrain,radius,base,wall,surface,profile=false){
+    this.profile=profile
     this.terrain=terrain;this.radius=radius;this.base=base;this.wall=wall;this.surface=surface
-    this.bins=new Array(row*10).fill(null);this.used=[]
+    this.bins=new Array(row*12).fill(null);this.used=[]
     this.push=new Vector3();this.home=new Vector3()
     this.start=new Vector3();this.best=new Vector3()
     this.step=new Vector3()
-    this.traffic=new Array(row*10).fill(null)
+    this.traffic=new Array(row*12).fill(null)
     this.occupied=[]
     this.large=[];this.active=[]
     this.heading=new Vector3();this.turn=new Quaternion();this.normal=new Vector3()
@@ -376,8 +392,12 @@ export class SwimSpace {
     // The glass is a half-torus above vertical stone walls.
     for(const a of b.balls){
       const x=p.x+a.offset.x-this.radius,z=p.z+a.offset.z
-      const d=sqrt(x*x+z*z),side=d-this.radius,v=max(0,p.y+a.offset.y-this.base)
-      const need=this.wall+a.r
+      const d=sqrt(x*x+z*z),side=d-this.radius
+      if(abs(side)>this.wall+a.r*1.1+1.5)continue
+      const s=this.profile?this.radius*Math.atan2(-z,-x):0
+      const v=max(0,p.y+a.offset.y-this.base-(this.profile?floorY(s):0))
+      // Include the slope of the arch and a margin for animated fin tips.
+      const need=this.wall+a.r+(this.profile?expansion(s)+.085*a.r+.055:0)
       if(side*side+v*v>=need*need)continue
       const up=sqrt(need*need-side*side)-v
       if(v>abs(side)*.65&&p.y+up<=top)p.y+=up
