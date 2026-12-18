@@ -1167,6 +1167,38 @@ const megaPalate=`
    col=mix(water(rd),tissue*vec3(.83,.94,1.),exp(-.059*max(0.,d-2.)));
  }
 `
+// Uniformly spaced points run from the pectoral girdle to the tail.
+// Rigid cross sections keep their thickness as the centreline curves.
+const backSegments=24, shoulderX=.25, linkLength=(shoulderX+.5)/backSegments
+const megaSwim=`
+ uniform vec3 backPoint[${backSegments+1}];
+ uniform vec3 backAxis[${backSegments+1}];
+ uniform vec2 finTrim;
+`
+const megaBend=`
+ ${jawMotion}
+ float span=abs(B.y);
+ float station=p.x;
+ if(B.x>1.5 && B.x<2.5 && p.x>-.17){
+   // The paired fins trim the turn from their roots at the shoulder.
+   float trim=span*span*(.016*sin(t*.83-span)+.041*sign(B.y)*finTrim.y);
+   p.y+=trim;
+   p.x-=span*span*(.008*finTrim.x+.005*cos(t*1.57-.5*span));
+   norm.z-=sign(B.y)*trim*6.*norm.y;
+   station=mix(p.x,max(.18,p.x),smoothstep(.08,.75,span));
+ }
+ if(station<${shoulderX}){
+   float index=clamp((${shoulderX}-station)/${linkLength},0.,${backSegments}.);
+   int i=min(${backSegments-1},int(index));
+   float f=index-float(i);
+   vec3 centre=mix(backPoint[i],backPoint[i+1],f);
+   vec3 forward=normalize(mix(backAxis[i],backAxis[i+1],f));
+   vec3 side=normalize(cross(forward,vec3(0.,1.,0.)));
+   mat3 frame=mat3(forward,cross(side,forward),side);
+   p=centre+frame*vec3(p.x-station,p.y,p.z);
+   norm=frame*norm;
+ }
+`
 function giantMaterial(kind,map,ox,oy,len){
  const shark=kind==='mega',killer=kind==='orca'
  const tone=kind==='liv'?`
@@ -1234,7 +1266,7 @@ function giantMaterial(kind,map,ox,oy,len){
   base*=1.-.68*B.z;
  }else if(B.x>2.5)base=vec3(.092,.103,.123)*(.83+.32*grain);
  `
- return material(`
+ const mat=material(`
  vec2 pixel=U*vec2(${map.w}.,${map.h}.);
  float x=pixel.x,y=pixel.y;
  vec4 source=texture(pattern,U);
@@ -1277,11 +1309,10 @@ function giantMaterial(kind,map,ox,oy,len){
  col=bounceLight(col,norm,rd);
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
  ${shark?megaPalate:''}
- `,`
+ `,shark?megaBend:`
  float u=.5-p.x;
- float phase=t*${killer?'1.65':shark?'1.17':'.92'}+.54*sin(t*.53)+${killer?'1.3':shark?'2.7':'.7'};
- float strength=${shark?'.082':killer?'.102':'.078'}*(.74+.26*cos(.47*t));
- ${shark?jawMotion+'phase+=attack.z;strength*=1.+.49*attack.y;':''}
+ float phase=t*${killer?'1.65':'.92'}+.54*sin(t*.53)+${killer?'1.3':'.7'};
+ float strength=${killer?'.102':'.078'}*(.74+.26*cos(.47*t));
  float trailing=max(0.,u-.22);
  float arg=phase-u*5.5;
  float sway=strength*trailing*trailing*sin(arg);
@@ -1289,15 +1320,21 @@ function giantMaterial(kind,map,ox,oy,len){
  float span=abs(B.y);
  if(B.x>1.5&&B.x<2.5){
    float roll=.68*sin(.67*phase+sign(B.y)*.46)+.32*sin(phase-1.3*span);
-   p.y+=span*span*roll*${shark?'.012':'.027'};
+   p.y+=span*span*roll*.027;
    p.x+=.009*span*span*cos(phase-.4);
-   norm.z-=sign(B.y)*span*roll*${shark?'.075':'.22'}*norm.y;
+   norm.z-=sign(B.y)*span*roll*.22*norm.y;
  }
- ${shark?`p.z+=sway;p.x+=.14*trailing*slope*slope;norm.x+=norm.z*slope;`:`
  p.y+=sway;p.x+=.14*trailing*slope*slope;norm.x+=norm.y*slope;
  if(B.x>2.5)p.y+=.016*span*span*sin(arg-.8);
- p.z+=.009*trailing*sin(.54*phase-4.*u);`}
+ p.z+=.009*trailing*sin(.54*phase-4.*u);
  `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;')
+ if(shark){
+  mat.vertexShader=megaSwim+mat.vertexShader
+  mat.uniforms.backPoint={value:Array.from({length:backSegments+1},(_,i)=>v(shoulderX-linkLength*i,0,0))}
+  mat.uniforms.backAxis={value:Array.from({length:backSegments+1},()=>v(1,0,0))}
+  mat.uniforms.finTrim={value:vec(0,0)}
+ }
+ return mat
 }
 const orca=buildAnimal('orca',giants,901,309,1690,[
  [56,324,324,0],[60,309,340,26],[72,288,359,48],[98,265,376,69],
@@ -1423,6 +1460,51 @@ function settlePose(state,o,time,rate,follow=0){
  state.heading.copy(o.quaternion)
  state.lastPos.copy(o.position)
 }
+// The shoulders steer first. Evaluate from simulation time so seeking to a
+// hunt and replaying a paused frame give exactly the same moving bite point.
+function megalodonPose(o,fish,time,now,skin){
+ const {route,length,tilt,hunt}=fish
+ const u=hunt?(time-hunt.hit)/hunt.tempo:-5
+ const ahead=route(time+1.65)
+ const behind=route(time-1.65)
+ // Endpoints of the steering chord can enter a hunt before the shark
+ // or still be in it afterwards. Ease them onto the cruising path.
+ if(hunt&&u< -3.25)ahead.lerp(fish.basePath(time+1.65),1-eased(-4.65,-3.25,u))
+ if(hunt&&u>12.6)behind.lerp(fish.basePath(time-1.65),eased(12.6,14,u))
+ ahead.sub(now).normalize()
+ behind.sub(now).negate().normalize()
+ const forward=behind.clone().lerp(ahead,.5).normalize()
+ const turn=behind.z*ahead.x-behind.x*ahead.z
+ const bank=-.31*Math.tanh(1.52*turn)
+ const phase=time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+tau*eased(-1.65,1.1,u)
+ const yaw=Math.atan2(-forward.z,forward.x)+.43*turn+.035*sin(phase)
+ const pitch=clamp(-.195,.195,.78*forward.y+.12*ahead.y)+.012*sin(.75*time)
+ o.rotation.set(tilt+bank+.024*sin(phase-.8),yaw,pitch,'YZX')
+ // Pivot around the chest instead of sweeping the snout around the midpoint.
+ const head=v(1,0,0).applyQuaternion(o.quaternion)
+ o.position.copy(now).addScaledVector(forward.sub(head),.19*length)
+ if(!skin)return
+
+ // Sample the previous course, in the head's frame, for the trailing body.
+ // The cruising track remains continuous after the pursuit is retired.
+ const past=fish.basePath(time).sub(fish.basePath(time-5.6)).normalize()
+ past.applyQuaternion(o.quaternion.clone().invert())
+ const bend=.97*Math.tanh(Math.atan2(past.z,past.x)*1.2)
+ const rise=.19*Math.tanh(past.y*4.1)
+ const drive=o.userData.attack.y
+ const power=.81+.16*cos(.53*time-.4)+.09*sin(.31*time)+.33*drive
+ const points=skin.backPoint.value,axes=skin.backAxis.value
+ skin.finTrim.value.set(drive,bank)
+ for(let i=1;i<=backSegments;i++){
+  const q=i/backSegments
+  const wave=(.1*q+.49*q*q)*power*sin(phase-5.4*q)
+  const heading=bend*q+wave
+  const slope=rise*q+.018*q*sin(phase-3.2*q)
+  axes[i].set(cos(heading)*cos(slope),sin(slope),sin(heading)*cos(slope))
+  // Integrate along the tangent with a fixed distance between joints.
+  points[i].addVectors(axes[i-1],axes[i]).setLength(-linkLength).add(points[i-1])
+ }
+}
 function swimmer(model,size,route,tilt=0,name=''){
  let o=mesh(...model)
  // World units are metres. Measure the neutral pose before scaling.
@@ -1447,6 +1529,10 @@ function swimmer(model,size,route,tilt=0,name=''){
  if(info.jaw)strikeMotion(info,t)
  o.visible=p.distanceToSquared(camera.position)<(size>=6?44:28)**2
  if(!o.visible)return
+ if(model===mega){
+  megalodonPose(o,info,t,p,o.material.uniforms)
+  return
+ }
  o.position.copy(p)
  if(shark||model===ray){
   glidePose(o,route,t,p,info.length,tilt,o.userData.spine)
@@ -1455,7 +1541,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  const sample=size<1?.15:.045
  let dp=route(t+sample).sub(route(t-sample)).normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===orca||model===liv||model===mega){
+ if(model===orca||model===liv){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
@@ -1539,7 +1625,16 @@ function giantsPass(mid,gap,dist,height,rate,shift){
  }
 }
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
-swimmer(mega,16,giantsPass(65.7,10.75,11.8,3.43,.081,-.91),-.057,'mega')
+// Ease through the bends of a broad circuit, with room for a 16 m body.
+function megaPass(time){
+ const heading=65.7/R
+ const a=.108*time-.65+.054*sin(.31*time-.4)-.08*sin(.216*time-1.3)
+ const radius=R+10.45+7.9*(1-cos(a))+.44*sin(2*a+.7)
+ const along=13.2*sin(a)
+ const depth=3.66+.72*sin(2*a+.6)+.34*sin(.087*time-2.4)
+ return v(R-radius*cos(heading)+along*sin(heading),depth,-radius*sin(heading)-along*cos(heading))
+}
+swimmer(mega,16,megaPass,-.032,'mega')
 swimmer(liv,20,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
@@ -2210,8 +2305,12 @@ schools.at(-1).crossing=true
 for(let j=0;j<10;j++)gather(13,16.34*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
 // Fixed shoals around outcrops. Wings of the formation follow the
 // same turn a fraction later, keeping the middle of the vortex open.
-for(const [home,gap,y,count] of [[7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86]]){
- gather(count,home,gap,y,0,.322,2.18,1.15,1.02,.82)
+for(const [home,gap,y,count,size=.322] of [
+ [7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
+ // Keep a local shoal within the megalodon's wider outer turn.
+ [65.7,-20.5,3.36,24,.66]
+]){
+ gather(count,home,gap,y,0,size,2.18,1.15,1.02,.82)
  const group=schools.at(-1)
  group.whirl=true
  group.members.forEach((f,i)=>{
@@ -2399,10 +2498,8 @@ function mouthAt(h,time){
  const o=new T.Object3D(),spine=new T.Vector4(),p=route(time)
  const scale=fish.o.scale.x,opening=openAmount(fish,time,(time-h.hit)/h.tempo)
  if(fish.model===mega){
-  const dir=route(time+.045).sub(route(time-.045)).normalize()
-  const ahead=route(time+1.6).sub(p).normalize()
-  const bank=clamp(-.24,.24,(dir.z*ahead.x-dir.x*ahead.z)*1.42)+.029*sin(.45*time+fish.length)
-  o.rotation.set(fish.tilt+bank,Math.atan2(-dir.z,dir.x),Math.asin(dir.y),'YZX')
+  megalodonPose(o,fish,time,p)
+  p.copy(o.position)
  }else glidePose(o,route,time,p,fish.length,fish.tilt,spine)
  const upper=moveJaw(fish.jaw,tip,lipY,0,0,opening)
  const lower=moveJaw(fish.jaw,tip,lipY,0,1,opening)
