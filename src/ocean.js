@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {musicPlayer,trackFor} from './music.js'
+import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
+import {galleryFish} from './gallery-fish.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -195,6 +198,8 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  }
  col+=rays(rd,36.)*(1.+1.27*mood.y);
 `))
+// Shade the water surface only where opaque geometry left open water.
+sky.renderOrder=2
 
 
 // Tunnel, honed stone, stainless steel, acrylic and lighting
@@ -283,7 +288,38 @@ for(let i=0;i<panels;i++){
  stone.push(paint(geo,[.5,0,0]))
  }
 }
-mesh(mergeGeometries(stone),hard)
+// Keep the original rail, light and arch profiles. Give each stretch of
+// tunnel its own bounds so a close-up doesn't submit the whole ring.
+function buildWalkway(){
+ const sections=Array.from({length:16},()=>[])
+ for(const g of stone){
+  const pos=g.attributes.position,indices=g.index.array
+  const parts=new Map()
+  for(let i=0;i<indices.length;i+=3){
+   const k=indices[i],a=Math.atan2(-pos.getZ(k),R-pos.getX(k))
+   const sector=Math.floor((a/tau+1)*sections.length)%sections.length
+   let part=parts.get(sector)
+   if(!part){part={ids:new Map(),triangles:[]};parts.set(sector,part)}
+   for(let j=i;j<i+3;j++){
+    const vertex=indices[j]
+    if(!part.ids.has(vertex))part.ids.set(vertex,part.ids.size)
+    part.triangles.push(part.ids.get(vertex))
+   }
+  }
+  for(const [sector,{ids,triangles}] of parts){
+   const chunk=new T.BufferGeometry()
+   for(const [name,attribute] of Object.entries(g.attributes)){
+    const size=attribute.itemSize,values=new Float32Array(size*ids.size)
+    for(const [src,dst] of ids)for(let j=0;j<size;j++)values[size*dst+j]=attribute.array[size*src+j]
+    chunk.setAttribute(name,new T.BufferAttribute(values,size))
+   }
+   sections[sector].push(chunk.setIndex(triangles))
+  }
+ }
+ for(const group of sections)mesh(mergeGeometries(group),hard)
+ stone.length=0
+}
+buildWalkway()
 mesh(grid(400,76,(a,b)=>loc(a*C,2.55*cos(b*PI),base+2.55*sin(b*PI))),glass).renderOrder=5
 
 
@@ -434,6 +470,7 @@ const livURL='./assets/liv.png'
 const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
+const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -1452,7 +1489,7 @@ function settlePose(state,o,time,rate,follow=0){
   if(follow>0){
    o.position.lerp(state.lastPos,follow*exp(-dt*15))
    const travel=o.position.distanceTo(state.lastPos)
-   const limit=dt*(state.chase?7.5:3.15)
+   const limit=dt*(state.chase?7.5:1.84)
    if(travel>limit)o.position.lerp(state.lastPos,follow*(1-limit/travel))
   }
  }
@@ -1478,7 +1515,7 @@ function megalodonPose(o,fish,time,now,skin){
  const bank=-.31*Math.tanh(1.52*turn)
  const phase=time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+tau*eased(-1.65,1.1,u)
  const yaw=Math.atan2(-forward.z,forward.x)+.43*turn+.035*sin(phase)
- const pitch=clamp(-.195,.195,.78*forward.y+.12*ahead.y)+.012*sin(.75*time)
+ const pitch=swimPitch(length,.78*forward.y+.12*ahead.y+.012*sin(.75*time))
  o.rotation.set(tilt+bank+.024*sin(phase-.8),yaw,pitch,'YZX')
  // Pivot around the chest instead of sweeping the snout around the midpoint.
  const head=v(1,0,0).applyQuaternion(o.quaternion)
@@ -1504,6 +1541,14 @@ function megalodonPose(o,fish,time,now,skin){
   // Integrate along the tangent with a fixed distance between joints.
   points[i].addVectors(axes[i-1],axes[i]).setLength(-linkLength).add(points[i-1])
  }
+}
+// A long body cannot pitch as steeply as its centre line turns in the bay.
+// Keep the jaw calculation on the same pitch as the rendered animal.
+function swimPitch(size,y){
+ const angle=Math.asin(clamp(-1,1,y))
+ if(size<12)return angle
+ const limit=2.45/size
+ return limit*Math.tanh(angle/limit)
 }
 function swimmer(model,size,route,tilt=0,name=''){
  let o=mesh(...model)
@@ -1545,7 +1590,7 @@ function swimmer(model,size,route,tilt=0,name=''){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
- o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),Math.asin(clamp(-1,1,dp.y)),'YZX')
+ o.rotation.set(tilt+bank,Math.atan2(-dp.z,dp.x),swimPitch(size,dp.y),'YZX')
  if(size<1)settlePose(info,o,t,3.55)
  })
 }
@@ -1604,17 +1649,17 @@ swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
 function whalePass(outer){
  const a=86.2/R
  return t=>{
-  const phase=.068*t-(outer?.81:.24)
-  const radius=R+(outer?23.7:19.05)-(outer?6.6:5.35)*cos(phase)
-  const along=(outer?20.5:14.7)*sin(phase)
-  const height=outer?1.76+.29*cos(phase*2):4.34+.71*sin(phase*2+.9)+.34*sin(.115*t)
+  const phase=.068*t-(outer?3.79:.24)
+  const radius=R+(outer?27.5:19.05)-(outer?6.2:5.35)*cos(phase)
+  const along=(outer?22.4:14.2)*sin(phase)
+  const height=outer?1.49+.21*cos(phase*2):5.36+.39*sin(phase*2+.9)+.27*sin(.115*t)
   return v(R-radius*cos(a)+along*sin(a),height,-radius*sin(a)-along*cos(a))
  }
 }
 swimmer(whale,16.6,whalePass(false),-.098,'whale')
 swimmer(blueWhale,28.4,t=>{
- const a=128.25/R,b=.051*t-.18
- const radius=R+22.85-6.4*cos(b), along=18.7*sin(b)
+ const a=133.2/R,b=.051*t-.18
+ const radius=R+22.85-6.4*cos(b), along=16*sin(b)
  return v(R-radius*cos(a)+along*sin(a),3.86+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
 },.055,'blue')
 function giantsPass(mid,gap,dist,height,rate,shift){
@@ -1624,10 +1669,14 @@ function giantsPass(mid,gap,dist,height,rate,shift){
   return v(R-rad*cos(u)+z*sin(u),height+.78*sin(2*a+.6)+.44*sin(.097*t+shift*3.4),-rad*sin(u)-z*cos(u))
  }
 }
+// The pod shares a cruising speed, with the two smaller animals following
+// on wider arcs. A vertical split keeps them apart through the tight turns.
 swimmer(orca,7.6,giantsPass(39,8.9,9.5,3.56,.126,-.32),-.11,'orca')
+swimmer(orca,6.55,giantsPass(39,13.5,10.2,5.58,.126,-.81),.035)
+swimmer(orca,4.75,giantsPass(39,13.9,10.8,2.26,.126,-1.12),-.058)
 // Ease through the bends of a broad circuit, with room for a 16 m body.
 function megaPass(time){
- const heading=65.7/R
+ const heading=63/R
  const a=.108*time-.65+.054*sin(.31*time-.4)-.08*sin(.216*time-1.3)
  const radius=R+10.45+7.9*(1-cos(a))+.44*sin(2*a+.7)
  const along=13.2*sin(a)
@@ -1635,7 +1684,7 @@ function megaPass(time){
  return v(R-radius*cos(heading)+along*sin(heading),depth,-radius*sin(heading)-along*cos(heading))
 }
 swimmer(mega,16,megaPass,-.032,'mega')
-swimmer(liv,20,giantsPass(108,10.8,11.6,3.63,.073,-.6),-.049,'liv')
+swimmer(liv,20,giantsPass(107.8,10.8,10.4,3.63,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(83,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
 // a hover, so reversing direction always takes a rounded path.
@@ -1726,7 +1775,7 @@ const reefMat=material(`
  col=bounceLight(col,nn,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const reefParts=[]
+const reefParts=[],reefWindows=[],seabed=new Seabed(-1.42,R)
 function rock(p,w,h,z,color,detail=3){
  let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
  let r=range(-.36,.36)
@@ -1768,7 +1817,7 @@ function branchMesh(p,size,baseColor,fan){
  let g=new T.BufferGeometry()
  for(let [name,list,k] of [['position',xyz,3],['tint',tint,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(list,k))
  g.setIndex(indices);g.computeVertexNormals();g.rotateY(range(-1.6,1.6)).translate(...p)
- reefParts.push(g.toNonIndexed())
+ reefParts.push(g)
 }
 function shelf(p,r,col){
  let phi=rnd()*6,geo=grid(29,10,(u,t)=>{
@@ -1777,7 +1826,36 @@ function shelf(p,r,col){
  return v(x*cos(k),r*(thick+a*a*.19+.04*a*sin(5*k)+.023*sin(11*k)*a+.145*cos(k)*a),x*sin(k))
  })
  geo.translate(...p)
- reefParts.push(paint(geo,(x,y,z,i)=>mul(col,i>=180?.57:i>=120?1.14:.94)).toNonIndexed())
+ reefParts.push(paint(geo,(x,y,z,i)=>mul(col,i>=180?.57:i>=120?1.14:.94)))
+}
+// One outcrop per batch, shared by the rotated copies. Keep the indexed
+// coral fans and shelves intact for rendering and for the height field.
+function reefPatch(j,side){
+ for(const part of reefParts){
+  if(!part.index){
+   const index=new Uint16Array(part.attributes.position.count)
+   for(let k=0;k<index.length;k++)index[k]=k
+   part.setIndex(new T.BufferAttribute(index,1))
+  }
+ }
+ const geo=mergeGeometries(reefParts).translate(-R,0,0)
+ reefParts.length=0
+ let deepGeo
+ for(let copy=0;copy<4;copy++){
+  const deep=side<0&&((copy===0&&j>=4)||copy===1||copy===2||(copy===3&&j<=4))
+  if(deep&&!deepGeo){
+   deepGeo=geo.clone()
+   const pos=deepGeo.attributes.position
+   for(let k=0;k<pos.count;k++)pos.setY(k,pos.getY(k)*.4-1.78)
+  }
+  const batch=mesh(deep?deepGeo:geo,reefMat)
+  batch.position.x=R;batch.rotation.y=-copy*PI/2
+  seabed.add(batch)
+  const center=loc(C*j/28+3+C*copy/4,0,0)
+  const bounds=new T.Box3().setFromBufferAttribute(batch.geometry.attributes.position).applyMatrix4(batch.matrix)
+  batch.frustumCulled=false // tighter world bounds are checked after camera tracking
+  reefWindows.push({batch,center,bounds})
+ }
 }
 const algae=[[.25,.347,.305],[.205,.331,.29],[.27,.28,.29],[.186,.24,.24],[.322,.304,.227]]
 const coralColors=[[.95,.321,.145],[.901,.54,.169],[.8,.26,.292],[.81,.686,.392],[.34,.66,.398],[.62,.3,.47]]
@@ -1789,6 +1867,7 @@ for(let j=0;j<7;j++){
  let s=start+i*1.5,ht=range(2.8,5.4)
  rock(loc(s,side*range(13.2,16.2),-.9),range(2.8,4.1),ht,3.71,pick(algae),4)
  }
+ reefPatch(j,side)
  for(let i=0;i<5;i++){
  let s=start+range(0,C/28),x=range(5.66,9.55),h=range(-.43,2.16)+.87*sin(s*.65+side),w=min(x-3.48,range(1.24,2.18))
  if(j===1&&i===0){x=6.95;h=2.32;w=2.03}
@@ -1804,23 +1883,13 @@ for(let j=0;j<7;j++){
  for(let q=0;q<range(4,10);q++)shelf(a.clone().add(v(range(-.35,.35),q*.055,range(-.35,.35))),range(.19,.54)*size,col)
  }else if(k<3)branchMesh(a,range(.69,1.32),pick(coralColors),rnd()<.5)
  }
+ reefPatch(j,side)
  }
  for(let i=0;i<18;i++){
  let p=loc(start+range(0,6),side*range(3.5,5.2),range(-2.62,-1.51))
  rock(p,.678,range(.4,.84),.61,pick(algae),2)
  }
- }
- let geo=mergeGeometries(reefParts).translate(-R,0,0);reefParts.length=0
- geo.computeBoundingSphere()
- for(let copy=0;copy<4;copy++){
- let batch=mesh(geo,reefMat);batch.position.x=R;batch.rotation.y=-copy*PI/2
- if((copy===0&&j>=4)||copy===1||copy===2||(copy===3&&j<=4)){
- let deepGeo=geo.clone(),pos=deepGeo.attributes.position
- for(let k=0;k<pos.count;k++)if(Math.hypot(pos.getX(k),pos.getZ(k))>R){pos.setY(k,pos.getY(k)*.4-1.78)}
- batch.geometry=deepGeo
- }
- let center=loc(start+3+C*copy/4,0,0)
- anim.push(()=>batch.visible=center.distanceTo(camera.position)<28.)
+ reefPatch(j,side)
  }
 }
 
@@ -1835,7 +1904,7 @@ const sandMat=material(`
  col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc;
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
 `)
-mesh(paint(new T.PlaneGeometry(125,125).rotateX(-PI/2).translate(26,-1.42,0)),sandMat)
+mesh(paint(new T.PlaneGeometry(125,125).rotateX(-PI/2).translate(26,-1.42,0)),sandMat).renderOrder=1
 const relic=material(`
  vec2 uv=vec2(P.x+.81*P.z,.37*P.x+P.y);
  float a=fb(uv*2.6+fb(P.xz*3.5)),b=fb(uv*19.+P.xz*5.);
@@ -1848,7 +1917,7 @@ const relic=material(`
  col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d);
 `)
-const blocks=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
+const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
 function plinth(g,x,y,z,c=limestone,twist=0){
  if(!g.index)g=paint(g,c);else g=paint(g.toNonIndexed(),c)
  blocks.push(g.rotateY(twist).translate(x,y,z))
@@ -1862,6 +1931,8 @@ function pillar(x,z,h,r){
  for(let [a,b,k] of [[1.46,1.45,.19],[1.39,1.17,.14],[1.17,1.08,.24],[1.21,1.21,.076]]){
  plinth(new T.CylinderGeometry(r*b,r*a,k,24),x,y+k/2,z);y+=k
  }
+ const start=blocks.length
+ pillars.push({x,z,y,h,r})
  let count=Math.ceil(h/.91)
  for(let i=0;i<count;i++){
  let ht=h/count
@@ -1873,6 +1944,7 @@ function pillar(x,z,h,r){
  }
  slab(x,y+.11,z,2.86*r,.22,2.86*r)
  }
+ shafts.push(...blocks.splice(start))
 }
 for(let i=0;i<9;i++){
  let h=(i+1)*.186
@@ -1907,9 +1979,18 @@ for(let j=0;j<9;j++) {
  if(j%3===2)branchMesh(p,.37,pick(coralColors),true)
  else for(let k=0;k<3;k++)shelf(p.clone().add(v(.07*k,.048*k,.06*k)),.18,pick(coralColors))
 }
-blocks.push(...reefParts);reefParts.length=0
-const forum=mesh(mergeGeometries(blocks),relic)
+blocks.push(...reefParts.map(g=>g.toNonIndexed()));reefParts.length=0
+// The shafts are separate from the height field. Swim between the pillars
+// instead of climbing all the way to the capital when passing their bases.
+const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
 forum.rotation.y=PI*.5;forum.position.z=-6.85
+seabed.add(forum,blocks.reduce((n,g)=>n+g.attributes.position.count,0))
+for(const {x,z,y,h,r} of pillars){
+ const p=v(x,y,z).applyMatrix4(forum.matrix)
+ seabed.column(p.x,p.z,y,y+h,r+.05)
+ if(h>3.5)seabed.column(p.x,p.z,y+h,y+h+.732,r*2.03)
+}
+seabed.bake()
 
 
 const dustGeo=new T.BufferGeometry(),dust=[]
@@ -2192,7 +2273,7 @@ swimmer(hammer,3.55,cruise(92,9.86,-.101,4.17,4.29),.05)
 swimmer(blacktip,1.56,cruise(23.9,6.64,.116,2.13,7.83),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
-// humpback follows the adult on a deeper, wider path.
+// humpback circles on a deeper, wider path out of phase with the adult.
 swimmer(whiteShark,3.79,whites[2],.11)
 swimmer(hammer,3.17,cruise(144,8.41,-.107,.71,7.1),-.059)
 swimmer(blacktip,1.42,cruise(55.2,6.95,.128,3.61,3.5),.087)
@@ -2200,6 +2281,42 @@ swimmer(ray,.91,cruise(46.3,6.43,-.106,2.31,6.59),-.054)
 swimmer(whale,13,whalePass(true),.072)
 swimmer(mola,1.32,orbit(124.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
 swimmer(ribbon,4.76,orbit(75,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
+
+const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
+// Small pairs remain within a few body lengths of their own patch of reef.
+for(const [i,home] of [first+.5*step,19.7,44.2,68.7,97.6,122.9,151.4].entries()){
+ for(let j=0;j<(i?2:3);j++){
+  const phase=i*2.49+j*1.78,sign=i%2?-1:1
+  swimmer(clown,[.11,.092,.08][j],time=>{
+   const a=time*(.68+.035*j)+phase+.18*sin(1.77*time+phase)
+   const arc=home+.145*sin(a)+[0,-.206,.224][j]
+   const x=sign*(3.035+.104*j+.077*cos(2*a+.42))
+   return loc(arc,x,1.71+[0,.106,-.081][j]+.056*sin(1.68*a)+.015*sin(3.5*time+phase))
+  },.018*cos(phase),!i&&!j?'clown':'')
+ }
+}
+// Marlin cruise alone. Tuna hold staggered positions on the same curved
+// track, with a slight delay in the wake of the school leader.
+for(let j=0;j<3;j++){
+ const shift=j*tau/3
+ swimmer(marlin,3.11-.235*j,time=>{
+  const a=.231*time+shift
+  return loc(18+C*j/3+2.14*time+1.03*sin(a),4.96+.54*cos(.74*a+shift),
+    3.33+.53*sin(a)+.154*cos(2.24*a+.51))
+ },.04*sin(shift),j?'':'marlin')
+}
+for(let group=0;group<2;group++){
+ const formation=[[0,0,0,1.94],[1.53,1.08,.59,1.65],[2.11,-.91,-.53,1.51],
+                  [3.47,1.51,-.29,1.72],[4.12,-.15,.49,1.42]]
+ for(const [j,[behind,lane,depth,len]] of formation.entries()){
+  swimmer(tuna,len-.07*group,time=>{
+   const a=(time-behind*.59)*.204+group*PI
+   const arc=26+C*group/2-1.86*time+behind-.72*sin(a)
+   const x=5.74+lane+.49*sin(a)+.146*sin(2.2*a+j)
+   return loc(arc,x,3.23+depth+.52*cos(a+.67)+.18*sin(1.9*a+j))
+  },.05*cos(j),!j&&!group?'tuna':'')
+ }
+}
 
 // Low-cost lofted fish for the dense schools. All are drawn in one
 // instanced batch, with individual tail phase, roll and pigmentation.
@@ -2308,7 +2425,7 @@ for(let j=0;j<10;j++)gather(13,16.34*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5
 for(const [home,gap,y,count,size=.322] of [
  [7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
  // Keep a local shoal within the megalodon's wider outer turn.
- [65.7,-20.5,3.36,24,.66]
+ [63,-20.5,3.36,24,.66]
 ]){
  gather(count,home,gap,y,0,size,2.18,1.15,1.02,.82)
  const group=schools.at(-1)
@@ -2330,14 +2447,35 @@ fishCloud.frustumCulled=false
 fishCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(fishCloud)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
-const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv].flatMap(([geometry])=>
+const frustum=new T.Frustum(),clipMatrix=new T.Matrix4(),testSphere=new T.Sphere()
+function inView(point,radius){
+ testSphere.center.copy(point);testSphere.radius=radius
+ return frustum.intersectsSphere(testSphere)
+}
+function viewBounds(){
+ camera.getWorldDirection(sight)
+ frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+}
+const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75)
+const kinds=new Map([[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],
+ [ribbon,'ribbon'],[turtle,'turtle'],[mola,'mola'],[blueWhale,'blue'],[whale,'whale'],
+ [orca,'orca'],[mega,'mega'],[liv,'liv'],[marlin,'marlin'],[tuna,'tuna']])
+// Reserve large bodies first so schools can split around the actual pose,
+// even when the fish come from different shoals or use different draw calls.
+const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const pod=bySize.filter(i=>i.model===orca)
+for(const info of bySize){
+ const kind=kinds.get(info.model)
+ const slender=info.model===school[2]||info.model===school[3]
+ info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
+}
+const obstacles=[whiteShark,hammer,blacktip,ray,whale,blueWhale,orca,mega,liv,marlin,tuna].flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>({o,axis:v(),predator:!!o.userData.attack,radius:o.userData.attack?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)})))
-const delta=v()
+const delta=v(),localObstacles=[]
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
  // displacement down before the fish approach the tunnel, sand or surface.
- for(const {o,axis,radius,predator} of obstacles){
-   if(!o.visible)continue
+ for(const {o,axis,radius,predator} of localObstacles){
    delta.subVectors(out,o.position)
    const len=o.scale.x
    if(delta.lengthSq()>(len*.65+radius)**2)continue
@@ -2399,7 +2537,9 @@ function fieldPoint(g,f,time,out,raw=false){
  }
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
- if(raw)return
+ if(!raw)steer(g,f,time,out)
+}
+function steer(g,f,time,out){
  if(f.chase){
   makeRoom(g,f,out)
   preyMotion(f.chase,time,out)
@@ -2410,24 +2550,50 @@ function fieldPoint(g,f,time,out,raw=false){
 }
 anim.push(time=>{
  let n=0
+ const target=watch?.specimen
+ if(!target)viewBounds()
+ space.begin(time)
+ for(const info of bySize)if(info.o.visible){
+  // Keep a generous buffer for fish about to enter the window. Tracking
+  // determines the final view after placement, so include every contender.
+  if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,5)){
+   info.o.visible=false
+   continue
+  }
+  space.place(info.body,info.o,null,!!info.hunt)
+ }
+ if(target){aimAtFish(target);viewBounds()}
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
- camera.getWorldDirection(sight)
+ for(const {batch,center,bounds} of reefWindows)
+  batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
    let arc=(g.s0+g.speed*time)/R
-   let center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc)).sub(camera.position)
-   if((center.lengthSq()>35*35||center.dot(sight)<-15)&&!liveHunts.some(h=>h.group===g)){
+   const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
+   const reach=g.over?13:g.whirl?6:g.span*1.5+4
+   if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
      for(const f of g.members)f.eaten=false
      continue
    }
+   // Reject distant predators once for the whole school, before sampling
+   // the position and heading of every member.
+   localObstacles.length=0
+   for(const item of obstacles){
+    const {o,radius}=item
+    if(o.visible&&center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
+   }
    for(let f of g.members){
      if(f.chase&&time>f.chase.caught+.29*f.chase.tempo)continue
-     fieldPoint(g,f,time,one)
+     fieldPoint(g,f,time,one,true)
+     // Keep simulating just outside the window. This margin lets avoidance
+     // settle before a swimmer enters the image during a turn.
+     if(!f.chase&&!f.eaten&&!inView(one,liveHunts.length?8:5))continue
+     steer(g,f,time,one)
      if(f.eaten){
        if(one.distanceToSquared(camera.position)<26*26&&two.copy(one).sub(camera.position).dot(sight)>-1)continue
        f.eaten=false
      }
      let dist2=one.distanceToSquared(camera.position)
-     if(dist2>26*26||two.copy(one).sub(camera.position).dot(sight)<-.68)continue
+     if(dist2>26*26||!inView(one,3.3))continue
      fieldPoint(g,f,time+.099,two)
      two.sub(one).normalize()
      const hunt=f.chase
@@ -2439,14 +2605,27 @@ anim.push(time=>{
      settlePose(f,pose,time,hunt?6.4:3.85,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
+     if(!f.body){
+       f.body=smallBody(f.len)
+       f.body.school=true
+     }
+     // Only the intended prey may enter this predator's mouth during a catch.
+     const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
+     if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
+     space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt)
+     if(!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
      features.setXYZ(n++,f.phase,f.beat,f.gold)
    }
  }
  fishCloud.count=n
- fishCloud.instanceMatrix.needsUpdate=true
- features.needsUpdate=true
+ if(n){
+  const matrices=fishCloud.instanceMatrix
+  matrices.clearUpdateRanges();matrices.addUpdateRange(0,16*n)
+  features.clearUpdateRanges();features.addUpdateRange(0,3*n)
+  matrices.needsUpdate=features.needsUpdate=true
+ }
 })
 
 // Hunts use simulation time. Pausing freezes the jaw, pursuit and school.
@@ -2665,18 +2844,34 @@ function scatter(h,f,time,out){
 const eye=1.58
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
+function baseZoom(){
+ // Preserve the pod's full horizontal spread on portrait screens.
+ if(watch?.specimen?.model!==orca)return 1
+ return clamp(.54,1,camera.aspect*Math.tan(camera.fov*PI/360)/.68)
+}
 function resize(){
+ const atBase=zoomGoal===baseZoom()
  camera.aspect=innerWidth/innerHeight
  camera.fov=60+max(0,1.18-camera.aspect)*24
- zoom=clamp(1,zoomLimit(),zoom);zoomGoal=clamp(1,zoomLimit(),zoomGoal)
+ zoom=clamp(baseZoom(),zoomLimit(),zoom)
+ zoomGoal=atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  camera.zoom=zoom;camera.updateProjectionMatrix()
- renderer.setPixelRatio(level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight))))
- renderer.setSize(innerWidth,innerHeight,false)
+ const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
+ renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
 }
 addEventListener('resize',resize)
+let lightTime=-Infinity
 function draw(){
  advanceHunts(t)
- if(watch)trackHunt()
+ if(watch?.specimen){
+  // Keep the observer inside the tunnel, following the open-water pass
+  // along the walkway. The reef close-up stays at its original window.
+  const f=watch.specimen
+  if(f.model!==clown&&f.model!==orca){
+   const p=f.route(t)
+   s=R*Math.atan2(-p.z,R-p.x)+watch.lead
+  }
+ }else if(watch)trackHunt()
  confine()
  camera.position.copy(loc(s,offset,eye))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
@@ -2684,12 +2879,20 @@ function draw(){
  uT.value=t
  for(let f of anim)f(t)
  updateArea()
- renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
+ // The caustic map is independent of the viewer. Keep it when looking
+ // around while paused or drawing multiple times at the same timestamp.
+ if(t!==lightTime){
+  renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
+  lightTime=t
+ }
  renderer.render(scene,camera)
 }
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 바다에서는 말미잘의 촉수 사이에 몸을 숨겨요.']],
+ [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
+ [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
  [whiteShark,['백상아리','빠른 순간 가속으로 물개나 물고기에 접근해요. 등과 배의 색이 달라 위아래에서 몸을 숨기기 좋습니다.']],
  [hammer,['귀상어','넓은 머리 양끝에 눈이 있어요. 머리 아래의 감각 기관으로 모래에 숨은 먹이의 미약한 전기 신호도 감지합니다.']],
  [blacktip,['블랙팁 상어','등지느러미 끝의 검은 무늬가 특징인 검은지느러미초상어입니다. 얕은 산호초 주변에서 작은 물고기를 사냥해요.']],
@@ -2754,11 +2957,58 @@ function showInfo(info){
 }
 $('dismiss').onclick=()=>showInfo(null)
 // Ambient bed, rising bubbles and distant harmonic calls, synthesised locally.
-let sound=null
-async function toggleSound(){
+let sound=null,choice='auto'
+const musicPanel=$('musicPanel'),musicButton=$('musicButton')
+const choices=[...musicPanel.querySelectorAll('[data-track]')]
+function showMusic(open){
+ musicPanel.hidden=!open
+ musicButton.setAttribute('aria-expanded',String(open))
+ if(open){
+  showHelp(false);showInfo(null)
+  musicPanel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ }
+ hints()
+}
+musicButton.onclick=()=>showMusic(musicPanel.hidden)
+$('closeMusic').onclick=()=>{showMusic(false);musicButton.focus()}
+document.addEventListener('pointerdown',e=>{
+ if(!musicPanel.hidden&&!musicPanel.contains(e.target)&&!musicButton.contains(e.target)&&!$('sound').contains(e.target))showMusic(false)
+})
+function mixSound(){
+ if(!sound)return
+ const {ctx,water,environment,music,playing}=sound
+ const now=ctx.currentTime
+ const withWater=choice==='water'||$('withWater').checked
+ environment.gain.setTargetAtTime(withWater?1:0,now,.08)
+ water.gain.setTargetAtTime(playing?.54:1,now,.32)
+ music.volume(Number($('musicLevel').value)/100)
+}
+function reportSound(status,playing){
+ sound.playing=playing
+ mixSound()
+ $('nowPlaying').textContent=sound.enabled?status:'소리 꺼짐'
+ $('sound').title=sound.enabled?status+' / 소리 끄기 (M)':'소리 켜기 (M)'
+}
+function updateSound(){
+ if(!sound?.enabled)return
+ sound.music.select(trackFor(choice,$('zone').textContent,lightMode.value))
+}
+for(const button of choices)button.onclick=()=>{
+ choice=button.dataset.track
+ for(const b of choices)b.setAttribute('aria-pressed',String(b===button))
+ $('musicMix').hidden=choice==='water'
+ mixSound()
+ if(sound?.enabled)updateSound()
+ else enableSound(true)
+}
+$('withWater').onchange=mixSound
+$('musicLevel').oninput=mixSound
+async function setSound(enabled){
  if(!sound){
   const ctx=new AudioContext(),master=ctx.createGain()
   master.gain.value=0;master.connect(ctx.destination)
+  const water=ctx.createGain(),environment=ctx.createGain()
+  water.connect(environment).connect(master)
   let bed=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
   for(let i=0;i<2;i++){
    let a=bed.getChannelData(i),brown=0
@@ -2766,26 +3016,39 @@ async function toggleSound(){
   }
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
   filter.type='lowpass';filter.frequency.value=415
-  source.buffer=bed;source.loop=true;source.connect(filter).connect(master);source.start()
+  source.buffer=bed;source.loop=true;source.connect(filter).connect(water);source.start()
   const drift=ctx.createOscillator(),amount=ctx.createGain()
   drift.frequency.value=.077;amount.gain.value=135;drift.connect(amount).connect(filter.frequency);drift.start()
-  sound={ctx,master,enabled:false,next:0,call:0}
+  sound={ctx,master,water,environment,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
  }
  const {ctx,master}=sound
- await ctx.resume()
- sound.enabled=!sound.enabled
- master.gain.setTargetAtTime(sound.enabled?.68:0,ctx.currentTime,.09)
- $('sound').setAttribute('aria-pressed',sound.enabled)
- $('sound').title=sound.enabled?'소리 끄기 (M)':'소리 켜기 (M)'
- $('soundWave').setAttribute('d',sound.enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
- if(!sound.enabled)setTimeout(()=>{if(!sound.enabled)ctx.suspend()},420)
+ sound.enabled=enabled
+ clearTimeout(sound.suspendTimer)
+ if(enabled){
+  await ctx.resume()
+  if(!sound.enabled)return
+  mixSound()
+  updateSound()
+ }else{
+  reportSound('',sound.playing)
+  sound.suspendTimer=setTimeout(()=>{if(!sound.enabled)ctx.suspend()},420)
+ }
+ master.gain.setTargetAtTime(enabled?.68:0,ctx.currentTime,.09)
+ $('sound').setAttribute('aria-pressed',String(enabled))
+ $('soundWave').setAttribute('d',enabled?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  hints()
 }
-$('sound').onclick=()=>toggleSound().catch(()=>{$('sound').title='이 브라우저에서는 오디오를 재생할 수 없습니다'})
+function enableSound(enabled){
+ setSound(enabled).catch(()=>{
+  if(sound)sound.enabled=false
+  $('nowPlaying').textContent=$('sound').title='이 브라우저에서는 오디오를 재생할 수 없습니다'
+ })
+}
+$('sound').onclick=()=>enableSound(!sound?.enabled)
 function ambience(){
  if(!sound?.enabled)return
- const {ctx,master}=sound,now=ctx.currentTime
- function note(start,duration,low,high,end,volume){
+ const {ctx,environment}=sound,now=ctx.currentTime
+ function note(start,duration,low,high,end,volume,output=environment){
   let tone=ctx.createOscillator(),level=ctx.createGain()
   tone.frequency.setValueAtTime(low,start)
   tone.frequency.exponentialRampToValueAtTime(high,start+duration*.46)
@@ -2793,13 +3056,13 @@ function ambience(){
   level.gain.setValueAtTime(.00001,start)
   level.gain.linearRampToValueAtTime(volume,start+duration*.22)
   level.gain.exponentialRampToValueAtTime(.00001,start+duration)
-  tone.connect(level).connect(master);tone.start(start);tone.stop(start+duration+.03)
+  tone.connect(level).connect(output);tone.start(start);tone.stop(start+duration+.03)
  }
  if(now>sound.next){
   sound.next=now+1.4+Math.random()*4
   for(let i=0;i<4;i++){
    let f=315+Math.random()*610
-   note(now+.16*i,.115,f,1.29*f,1.34*f,.012)
+   note(now+.16*i,.115,f,1.29*f,1.34*f,.012,sound.water)
   }
  }
  if(now>sound.call){
@@ -2820,7 +3083,7 @@ let paused=false,auto=false,last=performance.now(),timer,glide=0,tarYaw=0,tarPit
 const help=$('keys')
 function showHelp(open){
  help.hidden=!open;$('help').setAttribute('aria-expanded',String(open))
- if(open)showInfo(null)
+ if(open){showMusic(false);showInfo(null)}
  hints()
 }
 $('help').onclick=()=>showHelp(help.hidden)
@@ -2832,16 +3095,24 @@ const lightMode=$('lightMode')
 let targetLight=vec()
 lightMode.onchange=()=>{
  targetLight.set(Number(lightMode.value==='dusk'),Number(lightMode.value==='night'))
+ updateSound()
  lightMode.blur();dirty=true;hints()
 }
-const zoomLimit=()=>Math.tan(camera.fov*PI/360)/Math.tan(45*PI/360)
-const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer)
+function zoomLimit(){
+ const model=watch?.specimen?.model
+ const minFov=model===clown?16:model===tuna?36:45
+ return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
+}
+const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer||i.model===clown)
 let nearby=null
 $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
 function updateArea(){
  const arc=(s%C+C)%C
  const name=arc<15||arc>=151?'산호 정원':arc<50?'상어 터널':arc<75?'고대 바다':arc<98?'먼바다':arc<117?'고대 바다':arc<145?'고래 해역':'산호 정원'
- if($('zone').textContent!==name)$('zone').textContent=name
+ if($('zone').textContent!==name){
+  $('zone').textContent=name
+  updateSound()
+ }
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  for(let info of highlights){
    if(!info.o.visible||!book.has(info.model))continue
@@ -2851,20 +3122,21 @@ function updateArea(){
    const value=(cosine-.85)*Math.sqrt(info.length/distance)*(info===nearby?1.18:1)
    if(value>score){score=value;best=info}
  }
+ if(watch?.specimen)best=watch.specimen
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
   $('nearby').textContent=nearby?book.get(nearby.model)[0]:''
  }
 }
 function magnify(ratio){
- zoomGoal=clamp(1,zoomLimit(),zoomGoal*ratio)
+ zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
  dirty=true;hints()
 }
 let keys=new Set(),fingers=new Map()
 function hints(){
  document.body.classList.remove('quiet')
  clearTimeout(timer)
- if(!paused&&help.hidden)timer=setTimeout(()=>document.body.classList.add('quiet'),4600)
+ if(!paused&&help.hidden&&musicPanel.hidden)timer=setTimeout(()=>document.body.classList.add('quiet'),4600)
 }
 function setPaused(state){
  paused=state
@@ -2963,6 +3235,8 @@ for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{
 addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
+ if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
  if(e.code==='Space'&&document.activeElement.tagName==='BUTTON')return
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','Space'].includes(e.code))e.preventDefault()
@@ -2980,7 +3254,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'){watch=null;showInfo(null);showHelp(false)}
  if(e.code==='Equal'||e.code==='NumpadAdd')magnify(1.22)
  if(e.code==='Minus'||e.code==='NumpadSubtract')magnify(1/1.22)
- if(e.code==='Digit0')magnify(1/zoomGoal)
+ if(e.code==='Digit0')magnify(baseZoom()/zoomGoal)
  if(e.code==='KeyG')walk(!auto)
  if(e.code==='Space')setPaused(!paused)
  if(e.code==='KeyR')reset()
@@ -2989,28 +3263,43 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();fingers.clear()})
 addEventListener('resize',()=>dirty=true)
-let frames=0,measure=0,level=1,spare=0,lag=0
-function frame(now){
- // Spread a single long frame across subsequent frames. Never catch up
- // after a tab switch or a pause.
- const elapsed=clamp(0,.1,(now-last)*.001);last=now
- if(paused||document.hidden||elapsed>=.1)lag=0
- const dt=min(.046,elapsed+min(.003,lag))
- lag=paused||document.hidden?0:clamp(0,.07,lag+elapsed-dt)
- let advance=!paused&&!document.hidden
- if(advance){
- t+=dt;if(auto){
- s+=dt*.68;offset*=exp(-dt*2.1)
- }
- if(frames++>8)measure+=elapsed
- if(frames===85){
- let old=level
- if(measure>1.93){level=max(.55,level*.86);spare=0}
- else if(measure<1.34){if(++spare>=4){level=min(1,level*1.08);spare=0}}
- else spare=0
- if(old!==level)resize()
+let frames=0,measure=0,level=1,spare=0,pace=0,warmup=6
+function sampleLoad(elapsed){
+ // Observe real time (not simulation time). A single slow frame, including
+ // a shader warm-up, shouldn't cause another drawing-buffer allocation.
+ if(warmup>0){warmup--;return}
+ measure+=min(.06,elapsed)
+ if(++frames<15||measure<.9)return
+ const average=measure/frames
+ let next=level
+ if(average>.022){
+  next=max(.55,level*(average>.033?.81:.91))
+  spare=0
+ }else if(average<.0178&&level<1){
+  if(++spare>=10){next=min(1,level*1.065);spare=0}
+ }else spare=0
+ if(next!==level){level=next;resize();warmup=3}
  measure=frames=0
- }}
+}
+document.addEventListener('visibilitychange',()=>{
+ last=performance.now();pace=measure=frames=spare=0;warmup=6
+})
+function frame(now){
+ // Smooth alternating long/short frames without storing a backlog of time.
+ // A tab switch or a long stall must not launch the fish forward.
+ const elapsed=clamp(0,.1,(now-last)*.001);last=now
+ const advance=!paused&&!document.hidden
+ if(!advance)pace=0
+ else if(elapsed>0){
+  const step=min(.046,elapsed)
+  pace=pace?lerp(pace,step,.28):min(step,1/60)
+ }
+ const dt=advance?pace:min(elapsed,.046)
+ if(advance){
+  t+=dt
+  if(auto){s+=dt*.68;offset*=exp(-dt*2.1)}
+  sampleLoad(elapsed)
+ }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(f||r)watch=null
@@ -3022,6 +3311,7 @@ function frame(now){
  if(abs(vz)+abs(vx)+abs(glide)>.0005)travel(vz*dt+glide*k,vx*dt)
  glide*=1-k
  }
+ zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(abs(zoomGoal-zoom)>.00001){
   zoom=lerp(zoom,zoomGoal,reduced?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
@@ -3151,6 +3441,8 @@ function trackHunt(){
  const h=watch,u=(t-h.hit)/h.tempo
  if(u>2.1){watch=null;return}
  const m=mouthAt(h,t)
+ const body=h.fish.body
+ if(t>=body.time&&t-body.time<.16)m.point.add(body.shift)
  const bias=clamp(.035,.19,.105*camera.aspect)*(h.fish.model===mega?.7:1)
  const target=m.point.addScaledVector(m.forward,-bias*h.fish.length+.47*(1-eased(-2,0,u)))
  const dir=target.sub(loc(s,offset,eye)).normalize()
@@ -3160,11 +3452,77 @@ function trackHunt(){
  yaw=tarYaw=yaw+end* Math.atan2(sin(angle),cos(angle))
  pitch=tarPitch=lerp(pitch,clamp(-1.43,1.34,Math.asin(dir.y)-.17),end)
 }
+const podEnd=v(),podAxis=v()
+function aimAtPod(){
+ // Centre the extremes in angular space so the closest whale's head
+ // and tail count as much as the full span of a more distant animal.
+ let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity
+ for(const {o,length} of pod){
+  podAxis.set(.5*length,0,0).applyQuaternion(o.quaternion)
+  for(let side=-1;side<=1;side+=2){
+   const d=podEnd.copy(o.position).addScaledVector(podAxis,side).sub(camera.position)
+   const az=Math.atan2(-d.x,-d.z),el=Math.atan2(d.y,Math.hypot(d.x,d.z))
+   left=min(left,az);right=max(right,az)
+   low=min(low,el);high=max(high,el)
+  }
+ }
+ yaw=tarYaw=(left+right)/2+s/R-.026
+ pitch=tarPitch=(low+high)/2-.17
+}
+function aimAtFish(info){
+ // Evaluate after avoidance, before the schools are culled against the view.
+ if(info.model===orca)aimAtPod()
+ else{
+  // Track the route directly, easing only the short avoidance component.
+  // Contact should move the fish without shaking the entire background.
+  const p=info.o.position,shift=info.body.shift
+  const dt=t-watch.time
+  if(!watch.offset)watch.offset=shift.clone()
+  else if(dt>=0&&dt<.16)watch.offset.lerp(shift,1-exp(-dt*8))
+  else watch.offset.copy(shift)
+  watch.time=t
+  const dx=p.x-camera.position.x+watch.offset.x-shift.x
+  const dy=p.y-eye+watch.offset.y-shift.y
+  const dz=p.z-camera.position.z+watch.offset.z-shift.z
+  yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
+  pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
+ }
+ camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+}
+function followFish(id){
+ const model={clown,marlin,tuna}[id]
+ const small=model===clown
+ const lead=small?0:model===tuna?-.66:.18
+ let best=-Infinity
+ for(const f of individuals){
+  if(f?.model!==model)continue
+  if(small&&f.route!==landmarks.clown)continue
+  const p=f.route(t),arc=R*Math.atan2(-p.z,R-p.x)
+  // Prefer a wide view between window ribs with room in front of the nose.
+  const rib=first+step*Math.round((arc-first)/step)
+  const score=abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
+  if(score>best){
+   best=score
+   watch={specimen:f,lead}
+   s=small?first+.5*step:arc+lead
+  }
+ }
+ offset=small?1.78:camera.aspect<.92?-.8:model===tuna?1.33:.71
+ zoomGoal=small?zoomLimit():clamp(1,zoomLimit(),camera.aspect*(model===tuna?1.47:1.22))
+ dirty=true;hints()
+}
 function lookAtAnimal(id){
  watch=null
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='orca'){
+  watch={specimen:pod[0]}
+  s=first+6.5*step;offset=camera.aspect<1.28?1.64:-.48
+  zoomGoal=baseZoom()
+  dirty=true;hints();return
+ }
+ if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
@@ -3181,10 +3539,10 @@ function lookAtAnimal(id){
  s=angle*R
  if(id==='puff'||id==='mola')offset=1.74*Math.sign(gap)
  if(id==='oar')offset=-1.67
- if(['blue','whale','mega','liv','orca'].includes(id)){
+ if(['blue','whale','mega','liv'].includes(id)){
 
   s=first+(Math.floor((s-first)/step)+.5)*step
-  offset=(id==='orca'?-.38:id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
+  offset=(id==='mega'?-.23:.09)+.8*clamp(0,1,(1.8-camera.aspect)*3.2)
   // Frame the projected snout and flukes, biasing towards the head on phones.
   const axis=landmarks[id](t+.05).sub(target).normalize()
   const len=largeSwimmers.find(i=>i.route===landmarks[id]).length
@@ -3224,7 +3582,11 @@ function lookAtAnimal(id){
  dirty=true;hints()
 }
 $('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.selectedIndex=0;e.target.blur()}
-setPaused(paused);resize();ready.then(()=>{
+setPaused(paused);resize()
+// Compile the programs while the skin files load, including species that
+// start outside the first view. Upload the maps before starting the clock.
+Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
+ for(const tex of textures)renderer.initTexture(tex)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true
