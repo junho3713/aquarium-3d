@@ -28,7 +28,8 @@ export class Seabed {
     const h=this.heights,index=mesh.geometry.index?.array
     // Reef patches share vertices. The forum is a triangle list.
     for(let i=0;i<count;i+=3){
-      const top=index?max(a[3*index[i]+1],a[3*index[i+1]+1],a[3*index[i+2]+1]):max(a[3*i+1],a[3*i+4],a[3*i+7])
+      // Patches rotate around Y and sit at different gallery elevations.
+      const top=m[13]+(index?max(a[3*index[i]+1],a[3*index[i+1]+1],a[3*index[i+2]+1]):max(a[3*i+1],a[3*i+4],a[3*i+7]))
       if(top<=this.sand)continue
       let x0=width,x1=0,z0=width,z1=0
       for(let k=i;k<i+3;k++){
@@ -82,7 +83,7 @@ function volumes(geometry,kind){
   const turtle=kind==='turtle'?geometry.attributes.tint.array:null
   const fins=kind==='dolphin'?geometry.attributes.tint.array:null
   const length=b.max.x-b.min.x
-  const cell=length/(kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
+  const cell=length/(kind==='blue'||kind==='liv'?21:kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
   const bins=new Map()
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=p[i+1],z=p[i+2]
@@ -121,7 +122,8 @@ function body(kind,balls,length){
     length,girth,half:max(0,length*.48-girth*.68),position:new Vector3(),
     cruise:new Vector3(),velocity:new Vector3(),axis:new Vector3(),bend:new Vector3(),
     lane:new Vector3(),partner:null,next:null,avoid:new Vector3(),target:new Vector3(),
-    facing:new Quaternion(),planAt:0,phase:(serial++%5)/5,
+    yaw:0,pitch:0,roll:0,yawRate:0,pitchRate:0,stroke:new Vector3(0,1,0),
+    planAt:0,phase:(serial++%5)/5,
     margin:min(.24,.023+radius*.6)}
   for(const p of balls)p.owner=b
   return b
@@ -184,6 +186,11 @@ function poseVolumes(b,o,time){
     const {x,y,z,w}=o.quaternion
     const u=1-2*(y*y+z*z),v=2*(x*y+w*z),q=2*(x*z-w*y)
     for(const a of b.balls)a.offset.set(u*a.local.x,v*a.local.x,q*a.local.x)
+    // The rear probe follows the sustained bend of the tail root.
+    const tail=b.balls[0].offset,flex=b.stroke.z*.38*.38*b.length
+    tail.x+=flex*2*(x*z+w*y)
+    tail.y+=flex*2*(y*z-w*x)
+    tail.z+=flex*(1-2*(x*x+y*y))
     return
   }
   // Time, amplitude and the turn of the spine are shared across a body.
@@ -253,6 +260,7 @@ export class SwimSpace {
     this.terrain=terrain;this.radius=radius;this.base=base;this.wall=wall;this.surface=surface
     this.bins=new Array(row*12).fill(null);this.used=[]
     this.push=new Vector3();this.home=new Vector3()
+    this.escape=new Vector3()
     this.start=new Vector3();this.best=new Vector3()
     this.step=new Vector3()
     this.traffic=new Array(row*12).fill(null)
@@ -282,12 +290,15 @@ export class SwimSpace {
     this.time=time
     this.dt=dt
     this.decay=Math.exp(-6*dt)
-    this.blend=1-Math.exp(-10*dt)
+    // Separation is part of next frame's velocity. Apply a soft contact
+    // as an acceleration, not a fixed shove repeated every frame.
+    this.blend=1-Math.exp(-110*dt*dt)
     this.cruiseBlend=1-Math.exp(-12*dt)
     this.velocityBlend=1-Math.exp(-9*dt)
     this.targetBlend=1-Math.exp(-8*dt)
     this.bendBlend=1-Math.exp(-5*dt)
     this.slowBlend=1-Math.exp(-3.5*dt)
+    this.turnBlend=1-Math.exp(-16*dt)
     for(const pillar of this.terrain.columns)this.insert(pillar)
   }
   // Larger bodies have right of way. Predict the closest approach in the
@@ -425,7 +436,9 @@ export class SwimSpace {
     if(p.x!==startX||p.z!==startZ)this.altitude(b,p)
   }
   contact(b,p,except,margin=0){
-    let depth=0
+    let depth=0,pressure=0
+    const soft=margin>0&&b.kind==='fish'
+    if(soft)this.escape.set(0,0,0)
     for(const a of b.balls){
       const radius=a.r+margin
       const x=p.x+a.offset.x,y=p.y+a.offset.y,z=p.z+a.offset.z,r=max(0,radius-pad)
@@ -438,15 +451,30 @@ export class SwimSpace {
           for(let n=0;n<bin.length;n++){
             const other=bin[n]
             if(other.owner===except)continue
-            const dx=x-other.x,dy=y-min(other.hi,max(other.y,y)),dz=z-other.z,limit=radius+other.r-depth
+            const dx=x-other.x,dy=y-min(other.hi,max(other.y,y)),dz=z-other.z,limit=radius+other.r-(soft?0:depth)
             const d2=dx*dx+dy*dy+dz*dz
             if(limit<=0||d2>=limit*limit)continue
-            const d=sqrt(d2)
-            depth=radius+other.r-d
+            const d=sqrt(d2),penetration=radius+other.r-d
+            if(soft&&d>1e-7){
+              const weight=penetration*penetration
+              this.escape.x+=dx*weight/d;this.escape.y+=dy*weight/d;this.escape.z+=dz*weight/d
+              pressure+=weight
+            }
+            if(penetration<=depth)continue
+            depth=penetration
             if(d<1e-7)this.push.set(0,1,0)
             else this.push.set(dx/d,dy/d,dz/d)
           }
         }
+      }
+    }
+    // A closing gap pushes from both sides. Follow the shared tangent
+    // before getting wedged. The hard pass still checks every probe.
+    if(soft&&pressure>0&&depth<margin){
+      const size=this.escape.length()
+      if(size>.025*pressure&&size<.76*pressure){
+        const squeeze=smooth(.76,.18,size/pressure)
+        this.push.addScaledVector(this.escape,2.15*squeeze/size)
       }
     }
     return depth
@@ -467,11 +495,11 @@ export class SwimSpace {
       // Only the first probe includes a soft clearance. Push gently there,
       // then verify the actual volumes against the reef and neighbours.
       if(margin){
-        p.addScaledVector(this.push,max(depth-margin+.001,min(depth,margin)*blend))
+        p.addScaledVector(this.push,max(depth-margin+.0006,min(depth,margin)*blend))
         margin=0
         continue
       }
-      p.addScaledVector(this.push,depth+.006)
+      p.addScaledVector(this.push,depth+.0006)
     }
   }
   // A fish can get pinned between two neighbours or against the glass.
@@ -498,13 +526,67 @@ export class SwimSpace {
     }
     p.copy(this.best)
   }
+  // Steer the nose along the actual track. Look a little way into the
+  // intended step, but let the last safe velocity carry the fish through
+  // short-lived changes of contact normal or a near standstill.
+  swim(b,o,dt,continuous){
+    if(!continuous){
+      b.yaw=Math.atan2(-b.axis.z,b.axis.x)
+      b.pitch=Math.asin(max(-1,min(1,b.axis.y)))
+      b.roll=o.rotation.x
+      b.yawRate=b.pitchRate=0
+      b.stroke.set(0,1,0)
+    }else if(dt>0){
+      const p=o.position,velocity=b.velocity
+      const intended=this.step.subVectors(p,b.position).multiplyScalar(1/dt)
+      const burst=min(2.18,1.06+2.25*b.length)
+      if(intended.lengthSq()>burst*burst)intended.setLength(burst)
+      if(b.started){
+        const change=this.heading.subVectors(intended,velocity)
+        const limit=.17+.17*velocity.length()+2.6*dt
+        if(change.lengthSq()>limit*limit){
+          intended.copy(velocity).add(change.setLength(limit))
+        }
+      }
+      const dir=this.heading.copy(intended).lerp(velocity,.3)
+      const speed=dir.length(),h=sqrt(dir.x*dir.x+dir.z*dir.z)
+      const response=dt===this.dt?this.turnBlend:1-Math.exp(-16*dt)
+      const turn=max(0,min(1,(h-.012)/min(.18,b.length*.47)))
+      const dx=cos(b.yaw),dz=-sin(b.yaw)
+      const angle=Math.atan2(dz*dir.x-dx*dir.z,dx*dir.x+dz*dir.z)
+      const yaw=2.38*Math.tanh(angle*4.36)*turn
+      const pitch=.72*Math.tanh(Math.atan2(dir.y,h)/.72)
+      b.yawRate+=max(-13*dt,min(13*dt,(yaw-b.yawRate)*response))
+      const climb=1.54*Math.tanh((pitch-b.pitch)*6.53)*smooth(.01,.1,speed)
+      b.pitchRate+=max(-11*dt,min(11*dt,(climb-b.pitchRate)*response))
+      b.yaw+=dt*b.yawRate
+      b.pitch+=dt*b.pitchRate
+      const effort=min(1.35,speed/max(.16,b.length*1.85)+.21*abs(b.yawRate))
+      const blend=dt===this.dt?this.bendBlend:1-Math.exp(-5*dt)
+      b.roll+=(.55*o.rotation.x-.108*b.yawRate-b.roll)*blend
+      // Lose forward speed in a tight turn instead of sliding the centre
+      // sideways while the nose is still facing the old direction.
+      const forward=intended.dot(b.axis)
+      const lateral=dir.copy(intended).addScaledVector(b.axis,-forward)
+      const slip=.055+.15*b.length+.35*max(0,forward)
+      if(lateral.lengthSq()>slip*slip)lateral.setLength(slip)
+      p.copy(b.position).addScaledVector(b.axis,max(0,forward)*dt).addScaledVector(lateral,dt)
+      // Phase is integrated, so faster strokes never skip a tail beat.
+      b.stroke.y+=((.57+.48*effort)-b.stroke.y)*blend
+      b.stroke.x+=dt*(b.stroke.y-1)*6
+      b.stroke.z+=(-.135*b.yawRate-b.stroke.z)*blend
+    }
+    o.rotation.set(b.roll,b.yaw,b.pitch,'YZX')
+    b.axis.set(1,0,0).applyQuaternion(o.quaternion)
+  }
   place(b,o,except=null,pursuit=false){
     const p=o.position,dt=this.time-b.time
     this.home.copy(p)
     const continuous=dt>=0&&dt<.16
     const moving=continuous&&dt>0
     const steer=!pursuit&&!except&&b.length<4.6
-    b.axis.set(1,0,0).applyQuaternion(o.quaternion)
+    const free=steer&&b.kind==='fish'
+    if(!free||!continuous||!b.free)b.axis.set(1,0,0).applyQuaternion(o.quaternion)
     if(!continuous){
       b.partner=null;b.cruise.set(0,0,0);b.velocity.set(0,0,0);b.bend.set(0,0,0)
       b.avoid.set(0,0,0);b.target.set(0,0,0);b.planAt=this.time+b.phase*.07
@@ -521,7 +603,7 @@ export class SwimSpace {
       b.avoid.lerp(b.target,dt===this.dt?this.targetBlend:1-Math.exp(-dt*8))
       // Turn into the planned pass, then ease the nose back as the tail
       // clears. Apply the rotation before building collision volumes.
-      if(steer&&(b.avoid.lengthSq()>1e-9||b.shift.lengthSq()>1e-9||b.drift.lengthSq()>1e-9)){
+      if(steer&&!free&&(b.avoid.lengthSq()>1e-9||b.shift.lengthSq()>1e-9||b.drift.lengthSq()>1e-9)){
         delta.subVectors(b.avoid,b.shift).multiplyScalar(.51).addScaledVector(b.drift,.64)
         delta.addScaledVector(b.axis,-delta.dot(b.axis))
         delta.multiplyScalar(1/max(.42,b.cruise.length()))
@@ -534,13 +616,6 @@ export class SwimSpace {
       this.heading.copy(b.axis).add(b.bend).normalize()
       o.quaternion.premultiply(this.turn.setFromUnitVectors(b.axis,this.heading))
     }
-    if(steer&&continuous&&b.kind==='fish'){
-      const radians=3.74*dt
-      if(abs(b.facing.dot(o.quaternion))<1-radians*radians*.125)
-        o.quaternion.copy(b.facing.rotateTowards(o.quaternion,radians))
-    }
-    b.facing.copy(o.quaternion)
-    poseVolumes(b,o,this.time)
     // Critically damp the offset, preserving lateral momentum through
     // contact. Smooth the prediction, never the already-safe final pose.
     if(continuous&&(b.partner||b.shift.lengthSq()>1e-12||b.drift.lengthSq()>1e-10)){
@@ -551,18 +626,22 @@ export class SwimSpace {
       if(this.step.lengthSq()>limit*limit)this.step.setLength(limit)
       p.add(b.shift).add(this.step)
     }
+    if(free)this.swim(b,o,dt,continuous&&b.free)
+    b.free=free
+    poseVolumes(b,o,this.time)
     this.start.copy(p)
     const margin=continuous&&dt>0&&!except?b.margin:0
-    const blend=dt===this.dt?this.blend:margin?1-Math.exp(-dt*10):0
+    const blend=dt===this.dt?this.blend:margin?1-Math.exp(-110*dt*dt):0
     const depth=this.separate(b,p,except,margin,blend)
     if(depth>=.0001||moving&&!except&&p.distanceToSquared(this.start)>(.009+2.25*dt)**2)
       this.detour(b,p,except,depth)
     b.time=this.time
-    if(!continuous)b.drift.set(0,0,0)
+    if(!continuous){b.drift.set(0,0,0);b.started=false}
     else if(dt>0){
       b.drift.subVectors(p,this.home).sub(b.shift).multiplyScalar(1/dt)
       if(b.drift.lengthSq()>4)b.drift.setLength(2)
-      b.velocity.lerp(this.step.subVectors(p,b.position).multiplyScalar(1/dt),dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
+      b.velocity.lerp(this.step.subVectors(p,b.position).multiplyScalar(1/dt),!b.started?1:dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
+      b.started=true
     }
     b.shift.subVectors(p,this.home)
     b.position.copy(p)

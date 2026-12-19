@@ -146,8 +146,13 @@ vec3 rays(vec3 rd,float d){
 `
 const picking={value:0}
 function material(body,deform='',opts={},extra={},decl=""){
-return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,pickKey:{value:0}},side:T.DoubleSide,vertexShader:`
+return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,pickKey:{value:0},stroke:{value:v(0,1,0)}},side:T.DoubleSide,vertexShader:`
 attribute vec3 tint;
+#ifdef USE_INSTANCING
+attribute vec3 stroke;
+#else
+uniform vec3 stroke;
+#endif
 uniform float pickKey;
 flat varying float objectKey;
 uniform float t;
@@ -884,11 +889,17 @@ function coat(map,kind){
  float u=.5-p.x;
  float arg=phase-u*${kind==='oar'?'11.2':'5.5'};
  float amp=${amplitude.toFixed(3)};
+ ${kind==='reef'||kind==='puff'?'arg+=stroke.x; amp*=stroke.y;':''}
  ${kind==='shark'?'arg+=attack.z; amp*=1.+attack.y*.63;':''}
  float w=pow(max(.0,u-.125),2.)+.035;
  float sw=sin(arg)*amp*w;
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
  ${cetacean?'p.y+=sw;norm.x+=norm.y*grad;':'p.z+=sw;norm.x+=norm.z*grad;'}
+ ${kind==='reef'||kind==='puff'?`
+ float trail=min(0.,p.x);
+ p.z+=stroke.z*trail*trail;
+ norm.x-=2.*stroke.z*trail*norm.z;
+ `:''}
  ${kind==='shark'?`
  ${jawMotion}
  // The tail follows the previous track while the head enters the next turn.
@@ -1479,15 +1490,17 @@ function glidePose(o,route,t,p,length,tilt,spine){
  spine.set(.13*Math.tanh(lead.y*4),.18*Math.tanh(lead.z*4),
           -.23*Math.tanh(trail.y*4),-.34*Math.tanh(trail.z*4))
 }
-// Keep orientation on each individual, independent of its draw slot.
-// A pause must neither advance the filter nor reset its heading.
-function settlePose(state,o,time,rate,follow=0){
+// Track each individual's uncorrected position independently of its draw
+// slot. Only the prey needs a scripted heading during the strike.
+function settlePose(state,o,time,follow){
  const dt=time-state.poseTime
- if(!state.heading){state.heading=o.quaternion.clone();state.lastPos=o.position.clone()}
+ if(!state.lastPos)state.lastPos=o.position.clone()
  if(dt>=0&&dt<=.14){
-  const arc=state.heading.angleTo(o.quaternion)
-  const step=min(1-exp(-dt*rate*2.5),rate*dt/max(arc,.00001))
-  o.quaternion.copy(state.heading.slerp(o.quaternion,step))
+  if(state.chase&&state.heading){
+   const arc=state.heading.angleTo(o.quaternion)
+   const step=min(1-exp(-dt*16),6.4*dt/max(arc,.00001))
+   o.quaternion.copy(state.heading.slerp(o.quaternion,step))
+  }
   if(follow>0){
    o.position.lerp(state.lastPos,follow*exp(-dt*15))
    const travel=o.position.distanceTo(state.lastPos)
@@ -1496,7 +1509,6 @@ function settlePose(state,o,time,rate,follow=0){
   }
  }
  state.poseTime=time
- state.heading.copy(o.quaternion)
  state.lastPos.copy(o.position)
 }
 // The shoulders steer first. Evaluate from simulation time so seeking to a
@@ -1616,7 +1628,6 @@ function swimmer(model,size,route,tilt=0,name=''){
   const bend=-.53*Math.tanh(back.z*size/max(.9,speed)*2.55)
   o.userData.podPose.update(t,size,speed,bend,bank)
  }
- if(size<1)settlePose(info,o,t,3.55)
  })
 }
 const ray=[rayGeo,rayMat]
@@ -1692,9 +1703,9 @@ function whalePass(outer){
 }
 swimmer(whale,16.6,whalePass(false),-.098,'whale')
 swimmer(blueWhale,28.4,t=>{
- const a=252.2/R,b=.051*t-.18+.074*sin(.085*t)
- const radius=R-22.85+5.05*cos(b), along=14*sin(b)+1.12*sin(.081*t)
- return v(R-radius*cos(a)+along*sin(a),2.45+.72*sin(2*b+.8)+.22*sin(.121*t),-radius*sin(a)-along*cos(a))
+ const a=249.6/R,b=.051*t-.18+.074*sin(.085*t)
+ const radius=R-23.55+5.05*cos(b), along=11.95*sin(b)+.91*sin(.081*t)
+ return v(R-radius*cos(a)+along*sin(a),3.81+.28*sin(2*b+.8)+.12*sin(.121*t),-radius*sin(a)-along*cos(a))
 },.055,'blue')
 function giantsPass(mid,gap,dist,height,rate,shift){
  return t=>{
@@ -1707,8 +1718,8 @@ function giantsPass(mid,gap,dist,height,rate,shift){
 // The pod shares a cruising speed, with the two smaller animals following
 // on wider arcs. A vertical split keeps them apart through the tight turns.
 swimmer(orca,7.6,giantsPass(64,8.9,9.5,3.56,.126,-.32),-.11,'orca')
-swimmer(orca,6.55,giantsPass(64,13.5,10.2,5.58,.126,-.81),.035)
-swimmer(orca,4.75,giantsPass(64,13.9,10.8,2.26,.126,-1.12),-.058)
+swimmer(orca,6.55,giantsPass(64,14.2,10.2,5.58,.126,-.81),.035)
+swimmer(orca,4.75,giantsPass(64,17,10.8,2.19,.126,-.48),-.058)
 // Ease through the bends of a broad circuit, with room for a 16 m body.
 function megaPass(time){
  const heading=halls[0]/R
@@ -1719,7 +1730,7 @@ function megaPass(time){
  return v(R-radius*cos(heading)+along*sin(heading),depth,-radius*sin(heading)-along*cos(heading))
 }
 swimmer(mega,16,megaPass,-.032,'mega')
-swimmer(liv,20,giantsPass(halls[0],-15.7,10.4,1.98,.073,-.6),-.049,'liv')
+swimmer(liv,20,giantsPass(halls[0],-15.7,10.4,3.26,.073,-.6),-.049,'liv')
 swimmer(ribbon,6.15,orbit(207,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
 // a hover, so reversing direction always takes a rounded path.
@@ -1865,7 +1876,7 @@ function shelf(p,r,col){
 }
 // One outcrop per batch, shared by the rotated copies. Keep the indexed
 // coral fans and shelves intact for rendering and for the height field.
-function reefPatch(j,side){
+function reefPatch(j,side,ridge=false){
  for(const part of reefParts){
   if(!part.index){
    const index=new Uint16Array(part.attributes.position.count)
@@ -1878,7 +1889,9 @@ function reefPatch(j,side){
  let deepGeo
  for(let copy=0;copy<8;copy++){
   const s=C*(j+7*copy+.5)/56
-  const deep=(side<0&&s>48&&s<282)||Math.abs(s-halls[0])<24||Math.abs(s-halls[1])<26
+  // Leave a deep channel beyond the foreground reef for the long flukes.
+  const channel=ridge&&side>0&&(abs(s-halls[0])<37||abs(s-halls[1])<51)
+  const deep=channel||(side<0&&s>48&&s<282)||Math.abs(s-halls[0])<24||Math.abs(s-halls[1])<26
   if(deep&&!deepGeo){
    deepGeo=geo.clone()
    const pos=deepGeo.attributes.position
@@ -1904,7 +1917,7 @@ for(let j=0;j<7;j++){
  let s=start+i*1.5,ht=range(2.8,5.4)
  rock(loc(s,side*range(13.2,16.2),-.9),range(2.8,4.1),ht,3.71,pick(algae),4)
  }
- reefPatch(j,side)
+ reefPatch(j,side,true)
  for(let i=0;i<5;i++){
  let s=start+range(0,C/56),x=range(5.66,9.55),h=range(-.43,2.16)+.87*sin(s*.65+side),w=min(x-3.48,range(1.24,2.18))
  if(j===1&&i===0){x=6.95;h=2.32;w=2.03}
@@ -2437,10 +2450,11 @@ for(const [i,home] of [first+.5*step,19.7,52.2,68.7,88.6,112.9,151.4,194,235,276
  for(let j=0;j<(i?2:3);j++){
   const phase=i*2.49+j*1.78,sign=i%2?-1:1
   swimmer(clown,[.11,.092,.08][j],time=>{
-   const a=time*(.68+.035*j)+phase+.18*sin(1.77*time+phase)
-   const arc=home+.145*sin(a)+[0,-.206,.224][j]
-   const x=sign*(3.125+expansion(arc)+.104*j+.077*cos(2*a+.42))
-   return loc(arc,x,floorY(arc)+1.71+[0,.106,-.081][j]+.056*sin(1.68*a)+.015*sin(3.5*time+phase))
+   // A continuous loop keeps the nose moving through each end of a pass.
+   const a=time*(.68+.035*j)+phase+.16*sin(1.26*time+phase)
+   const arc=home+.147*sin(a)+[0,-.284,.28][j]
+   const x=sign*(3.155+expansion(arc)+.116*j+.116*cos(a))
+   return loc(arc,x,floorY(arc)+1.71+[0,.141,-.113][j]+.038*sin(a+.51)+.009*sin(2.33*time+phase))
   },.018*cos(phase),!i&&!j?'clown':'')
  }
 }
@@ -2525,10 +2539,11 @@ const schoolingMat=material(`
  col+=vec3(.06,.126,.144)*pow(sat(dot(rd,sun)),3.);
 `,`
  float u=.5-p.x;
- float phase=B.x+t*B.y-u*5.62+.26*sin(t*1.7+B.x);
+ float phase=B.x+t*B.y-u*5.62+.26*sin(t*1.7+B.x)+stroke.x;
  float side=max(.0,u-.13);
- p.z+=.144*(side*side+.024)*sin(phase);
- norm.x+=.144*norm.z*(2.*side*sin(phase)-5.62*side*side*cos(phase));
+ float trail=min(0.,p.x);
+ p.z+=.144*stroke.y*(side*side+.024)*sin(phase)+stroke.z*trail*trail;
+ norm.x+=norm.z*(.144*stroke.y*(2.*side*sin(phase)-5.62*(side*side+.024)*cos(phase))-2.*stroke.z*trail);
  p=(instanceMatrix*vec4(p,1.)).xyz;
  norm=normalize(mat3(instanceMatrix)*(norm/vec3(1.,.49+.51*B.z,.87)));
 `,{},{pattern:{value:atlas.tex}},'uniform sampler2D pattern;')
@@ -2580,9 +2595,24 @@ for(const [home,gap,y,count,size=.322] of [
  const group=schools.at(-1)
  group.whirl=true
  group.members.forEach((f,i)=>{
-  f.angle=i*2.399963
-  f.radius=.52+.52*sqrt(rnd())
-  f.delay=.51*f.u+.32*f.x
+  // Distribute neighbours around the ring as well as across its section.
+  // Keep adjacent paths apart even on the short axis of the turn.
+  const seed=rnd()
+  let best=-1
+  for(let k=0;k<16;k++){
+   const angle=i*2.399963+k*2.09+seed*.11
+   const radial=.81+.33*sin(k*1.72+f.phase)
+   const level=.88*cos(k*2.43+f.phase)
+   let clearance=Infinity
+   for(let j=0;j<i;j++){
+    const other=group.members[j]
+    const along=2*radial*other.radius*(1-cos(angle-other.angle))
+    const cross=2.13*(radial-other.radius)**2+(level-other.y)**2
+    clearance=min(clearance,(along+cross*2)/(f.len+other.len)**2)
+   }
+   if(clearance>best){best=clearance;f.angle=angle;f.radius=radial;f.y=level}
+  }
+  f.delay=.12*f.u+.1*f.x
  })
 }
 const capacity=schools.reduce((sum,g)=>sum+g.members.length,0)
@@ -2590,6 +2620,9 @@ const shoalGeometry=pelagicMesh()
 const features=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
 features.setUsage(T.DynamicDrawUsage)
 shoalGeometry.setAttribute('tint',features)
+const strokes=new T.InstancedBufferAttribute(new Float32Array(3*capacity),3)
+strokes.setUsage(T.DynamicDrawUsage)
+shoalGeometry.setAttribute('stroke',strokes)
 const crowdLengths=new Float32Array(capacity)
 const fishCloud=new T.InstancedMesh(shoalGeometry,schoolingMat,capacity)
 fishCloud.frustumCulled=false
@@ -2660,11 +2693,11 @@ function fieldPoint(g,f,time,out,raw=false){
  if(g.whirl){
   const lead=time-f.delay
   const bend=.36*lead+.17*sin(.39*lead+g.phase)+g.phase
-  const angle=bend+f.angle+.045*sin(f.phase+.69*time)
-  const radius=f.radius+.073*sin(.59*lead+f.phase)
-  a=g.s0+2.13*radius*cos(angle)+.36*sin(bend*.78)
-  x=g.x0+1.46*radius*sin(angle)+.28*sin(.51*lead+g.phase)
-  y=g.y0+f.y*.85+.5*sin(angle+.44*sin(.21*lead))+.17*cos(phase)
+  const angle=bend+f.angle+.36*f.delay+.032*sin(f.phase+.69*time)
+  const radius=f.radius+.052*sin(.59*lead+f.phase)
+  a=g.s0+2.18*radius*cos(angle)+.36*sin(bend*.78)
+  x=g.x0+1.57*radius*sin(angle)+.28*sin(.51*lead+g.phase)
+  y=g.y0+f.y+.42*sin(angle+.44*sin(.21*lead))+.085*cos(phase)
  }else if(g.over){
    let bend=g.crossing ? -.31+.124*time+.219*f.u : .139*time+.12*g.s0+.12*f.u
    x=7.9*sin(bend)+f.x+.42*sin(phase)+.12*cos(local)
@@ -2676,11 +2709,11 @@ function fieldPoint(g,f,time,out,raw=false){
    let span=wide?.83:.25
    x=g.x0+f.x+span*cos(phase)+.092*sin(local)
    let near=R*Math.atan2(sin((a-6)/R),cos((a-6)/R))
-   if(sign<0&&abs(near)<15)x=lerp(x,max(-4.9,x),clamp(0,1,(15-abs(near))*.25))
+   if(sign<0&&abs(near)<16)x=lerp(x,-4.76+1.5*Math.tanh((x+4.76)*.54),eased(16,10,abs(near)))
    x=sign*max(3.04,abs(x))
    y=g.y0+f.y+.23*sin(phase*.93)+.115*cos(local)+.047*sin(f.phase*3+time*1.12)
  }
- a+=.127*sin(local)+.19*sin(phase)
+ a+=(g.whirl?.046:.107)*sin(local)+.19*sin(phase)
  if(!g.whirl&&abs(x)<10){
    let arc=(a%C+C)%C
    let room=max(bell((arc-64)/6),bell((arc-halls[0])/10),bell((arc-halls[1])/9))
@@ -2761,15 +2794,19 @@ anim.push(time=>{
      }
      let dist2=one.distanceToSquared(camera.position)
      if(dist2>26*26||!inView(one,3.3))continue
-     fieldPoint(g,f,time+.099,two)
-     two.sub(one).normalize()
      const hunt=f.chase
      const focus=hunt?eased(-2.5,-.8,(time-hunt.hit)/hunt.tempo)*(1-eased(.35,2.7,(time-hunt.hit)/hunt.tempo)):0
-     if(hunt&&time+.10>=hunt.caught)two.copy(hunt.forward)
      pose.position.copy(one)
-     pose.rotation.set(.126*sin(g.phase+f.u*.51+time*.69)+.074*sin(f.phase+time*1.72),
-       Math.atan2(-two.z,two.x),Math.asin(two.y),'YZX')
-     settlePose(f,pose,time,hunt?6.4:3.85,1-focus)
+     const roll=.126*sin(g.phase+f.u*.51+time*.69)+.074*sin(f.phase+time*1.72)
+     // Free swimmers turn from their safe displacement. Only sample the
+     // route twice to initialise a new track or to line up a strike.
+     if(hunt||!f.body?.free||time<f.body.time||time-f.body.time>=.16){
+       fieldPoint(g,f,time+.099,two)
+       two.sub(one).normalize()
+       if(hunt&&time+.10>=hunt.caught)two.copy(hunt.forward)
+       pose.rotation.set(roll,Math.atan2(-two.z,two.x),Math.asin(clamp(-1,1,two.y)),'YZX')
+     }else pose.rotation.set(roll,0,0,'YZX')
+     settlePose(f,pose,time,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
      if(!f.body){
@@ -2780,9 +2817,13 @@ anim.push(time=>{
      const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
      if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
      space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt)
+     if(!f.heading)f.heading=pose.quaternion.clone()
+     else f.heading.copy(pose.quaternion)
      if(!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
+     const stroke=f.body.stroke
+     strokes.setXYZ(n,stroke.x,stroke.y,stroke.z)
      features.setXYZ(n++,f.phase,f.beat,f.gold)
    }
  }
@@ -2791,7 +2832,8 @@ anim.push(time=>{
   const matrices=fishCloud.instanceMatrix
   matrices.clearUpdateRanges();matrices.addUpdateRange(0,16*n)
   features.clearUpdateRanges();features.addUpdateRange(0,3*n)
-  matrices.needsUpdate=features.needsUpdate=true
+  strokes.clearUpdateRanges();strokes.addUpdateRange(0,3*n)
+  matrices.needsUpdate=features.needsUpdate=strokes.needsUpdate=true
  }
 })
 
@@ -3097,6 +3139,10 @@ for(let info of individuals.slice(1)){
  const o=info.o
  o.onBeforeRender=()=>{
   // The main render and the ID pass must use the same individual's pose.
+  if(info.body.kind==='fish'){
+   o.material.uniforms.stroke.value.copy(info.body.stroke)
+   o.material.uniformsNeedUpdate=true
+  }
   if(info.jaw){
    const u=o.material.uniforms
    u.attack.value.copy(o.userData.attack)

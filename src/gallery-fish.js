@@ -142,14 +142,15 @@ function swim(stroke,clown){
  const [rate,amp,hinge,lag]=stroke
  return `
  float scale=length(modelMatrix[0].xyz);
- float cycle=t*${rate}*(.98+.056*sin(scale*47.))+scale*194.+.34*sin(t*1.36+scale);
+ float cycle=t*${rate}*(.98+.056*sin(scale*47.))+scale*194.+.34*sin(t*1.36+scale)+stroke.x;
  float along=.5-p.x;
  float q=max(0.,along-${hinge});
  float arg=cycle-${lag}*along;
  float flex=${amp}*(q*q+.009);
  float slope=${amp}*2.*q*sin(arg)-${lag}*flex*cos(arg);
- p.z+=flex*sin(arg);
- norm.x+=slope*norm.z;
+ float trail=min(0.,p.x);
+ p.z+=stroke.y*flex*sin(arg)+stroke.z*trail*trail;
+ norm.x+=norm.z*(slope*stroke.y-2.*stroke.z*trail);
  if(B.x>1.5 && B.x<2.5){
   float pulse=sin(cycle*${clown?'.71':'.36'}-1.3*B.y+sign(L.z)*.21);
   p.z+=sign(L.z)*B.y*B.y*pulse*${clown?'.045':'.013'};
