@@ -93,3 +93,41 @@ test('lowering the reef also lowers its collision surface',()=>{
  bed.bake()
  assert.ok(Math.abs(bed.at(50,0)+1.25)<1e-5)
 })
+
+// Two dense, opposing schools. Place one entire school first to expose
+// one-sided corrections that can eject a member of the second school.
+for(const hz of [30,60,120])test('64 fish pass through a narrow shoal at '+hz+' Hz',()=>{
+ const sea=new SwimSpace({columns:[],sand:-2,at:()=>-2},26,.96,2.735,8.75)
+ const school=[]
+ for(const sign of [-1,1])for(let row=0;row<4;row++)for(let j=0;j<8;j++){
+  const phase=school.length*2.39996
+  const b=smallBody(.34+.035*Math.sin(phase*2))
+  b.school=true
+  school.push({b,sign,row,phase,y:(j%2-.5)*.305,z:(Math.floor(j/2)-1.5)*.305,
+    mesh:new Object3D(),last:new Vector3(),velocity:new Vector3()})
+ }
+ const step=new Vector3()
+ let peak=0
+ for(let frame=0;frame<=9*hz;frame++){
+  const time=frame/hz
+  sea.begin(time)
+  for(const {b,sign,row,phase,y,z,mesh,last,velocity} of school){
+   mesh.position.set(-8+sign*(.75*time-2-.56*row),3+y+.028*Math.cos(phase+time),
+     z+.065*Math.sin(phase+.54*time)+sign*.028)
+   mesh.rotation.set(0,sign<0?Math.PI:0,0,'YZX')
+   sea.place(b,mesh)
+   step.subVectors(mesh.position,last).multiplyScalar(hz)
+   if(frame>1)peak=Math.max(peak,step.distanceTo(velocity))
+   velocity.copy(step)
+   last.copy(mesh.position)
+  }
+  for(let i=0;i<school.length;i++)for(let j=0;j<i;j++){
+   const a=school[i].b,b=school[j].b
+   if(a.position.distanceToSquared(b.position)>1)continue
+   for(const p of a.balls)for(const q of b.balls)
+    assert.ok((p.x-q.x)**2+(p.y-q.y)**2+(p.z-q.z)**2>=(p.r+q.r-.00011)**2,'bodies overlap')
+  }
+ }
+ assert.ok(peak<.6,'velocity jumped by '+peak+' m/s')
+ for(const {b} of school)assert.ok(b.shift.length()<.12,'stranded away from the school')
+})

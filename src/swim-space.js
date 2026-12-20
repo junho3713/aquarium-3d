@@ -106,11 +106,11 @@ function volumes(geometry,kind){
 
 export function bodyFor(info,kind){
   const {o}=info
-  const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+.05))
+  const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+.05,true))
   return body(kind,balls,info.length)
 }
-function ball(local,r){
-  return {local,r,offset:new Vector3(),x:0,y:0,z:0,hi:0,owner:null}
+function ball(local,r,articulated=false){
+  return {local,r,offset:new Vector3(),x:0,y:0,z:0,hi:0,articulated,vx:0,vy:0,vz:0,owner:null}
 }
 let serial=0
 function body(kind,balls,length){
@@ -129,7 +129,12 @@ function body(kind,balls,length){
   return b
 }
 export function smallBody(length,girth=.235){
-  return body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
+  const b=body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
+  b.crowd=new Vector3()
+  b.travel=new Vector3()
+  b.wake=new Vector3()
+  b.reach=.39*length+b.girth
+  return b
 }
 
 // The front flippers sweep far above and below the shell. Use the same
@@ -276,12 +281,17 @@ export class SwimSpace {
     this.occupied.length=0
     this.large.length=0
     const dt=max(0,time-(this.time??time))
+    this.roomBlend=1-Math.exp(-22*dt)
+    this.reach=0
     // Seed the neighbourhood from all swimmers before placing any of them.
     // Even the first fish in a school can see and yield to the last.
     if(dt<.16)for(const b of this.active){
       if(b.kind!=='fish')this.large.push(b)
       else{
         const p=b.position,i=cellY(p.y)*row+cellZ(p.z)*grid+cellX(p.x)
+        b.crowd.set(0,0,0)
+        if(dt>0&&b.free)this.shareSpace(b)
+        this.reach=max(this.reach,b.reach)
         if(!this.traffic[i])this.occupied.push(i)
         b.next=this.traffic[i];this.traffic[i]=b
       }
@@ -300,6 +310,42 @@ export class SwimSpace {
     this.slowBlend=1-Math.exp(-3.5*dt)
     this.turnBlend=1-Math.exp(-16*dt)
     for(const pillar of this.terrain.columns)this.insert(pillar)
+  }
+  // Visit each nearby pair once while building the previous-pose grid.
+  // Both members yield before either has reserved the narrow gap.
+  shareSpace(b){
+    const p=b.position,r=b.reach+this.reach+.32
+    const x0=cellX(p.x-r),x1=cellX(p.x+r),y1=cellY(p.y+r),z1=cellZ(p.z+r)
+    for(let y=cellY(p.y-r);y<=y1;y++)for(let z=cellZ(p.z-r);z<=z1;z++){
+      const base=y*row+z*grid
+      for(let i=base+x0;i<=base+x1;i++)for(let a=this.traffic[i];a;a=a.next){
+        if(!a.free||p.distanceToSquared(a.position)>(a.reach+b.reach+.32)**2)continue
+        this.sharePair(b,a)
+      }
+    }
+  }
+  sharePair(b,a){
+    const vx=b.travel.x-a.travel.x,vy=b.travel.y-a.travel.y,vz=b.travel.z-a.travel.z
+    const margin=min(.126,.036+.31*(a.girth+b.girth))
+    let need=0,nx=0,ny=0,nz=0
+    for(const u of b.balls)for(const v of a.balls){
+      const x=u.x-v.x,y=u.y-v.y,z=u.z-v.z
+      const d2=x*x+y*y+z*z,limit=u.r+v.r
+      if(d2>(limit+.32)**2||d2<1e-12)continue
+      const d=sqrt(d2),gap=d-limit
+      const closing=-(vx*x+vy*y+vz*z)/d
+      // Limit how fast the gap can close. Use just the most restrictive
+      // pair of probes, so head, body and tail never triple the response.
+      const correction=(closing+7*(margin-gap))*smooth(.32,margin,gap)
+      if(correction<=need)continue
+      need=correction;nx=x/d;ny=y/d;nz=z/d
+    }
+    if(need<=0)return
+    const share=a.length/(a.length+b.length)
+    const amount=min(1.6,need)*this.roomBlend
+    const left=amount*share,right=amount-left
+    b.crowd.x+=nx*left;b.crowd.y+=ny*left;b.crowd.z+=nz*left
+    a.crowd.x-=nx*right;a.crowd.y-=ny*right;a.crowd.z-=nz*right
   }
   // Larger bodies have right of way. Predict the closest approach in the
   // other swimmer's frame, including the width of a side-on crossing.
@@ -376,7 +422,9 @@ export class SwimSpace {
     }
   }
   insert(a){
-    const {x,y,z}=a,r=a.r+pad
+    // Extend only the moving obstacles' bins for the early warning.
+    // Ordinary school members still query a single cell in most cases.
+    const {x,y,z}=a,r=a.r+pad+(a.articulated ? .21 : 0)
     const x1=cellX(x+r),z1=cellZ(z+r),y1=cellY(a.hi+r)
     for(let j=cellY(y-r);j<=y1;j++)for(let k=cellZ(z-r);k<=z1;k++){
       const base=j*row+k*grid
@@ -392,7 +440,13 @@ export class SwimSpace {
     this.reserve(b,o.position)
   }
   reserve(b,pos){
+    const rate=b.kind!=='fish'&&b.started&&this.dt>0?1/this.dt:0
     for(const a of b.balls){
+      if(rate){
+        a.vx=(pos.x+a.offset.x-a.x)*rate
+        a.vy=(pos.y+a.offset.y-a.y)*rate
+        a.vz=(pos.z+a.offset.z-a.z)*rate
+      }else if(b.kind!=='fish')a.vx=a.vy=a.vz=0
       a.x=pos.x+a.offset.x;a.hi=a.y=pos.y+a.offset.y;a.z=pos.z+a.offset.z
       this.insert(a)
     }
@@ -436,9 +490,9 @@ export class SwimSpace {
     if(p.x!==startX||p.z!==startZ)this.altitude(b,p)
   }
   contact(b,p,except,margin=0){
-    let depth=0,pressure=0
+    let depth=0,pressure=0,sweep=0
     const soft=margin>0&&b.kind==='fish'
-    if(soft)this.escape.set(0,0,0)
+    if(soft){this.escape.set(0,0,0);b.wake.set(0,0,0)}
     for(const a of b.balls){
       const radius=a.r+margin
       const x=p.x+a.offset.x,y=p.y+a.offset.y,z=p.z+a.offset.z,r=max(0,radius-pad)
@@ -453,6 +507,17 @@ export class SwimSpace {
             if(other.owner===except)continue
             const dx=x-other.x,dy=y-min(other.hi,max(other.y,y)),dz=z-other.z,limit=radius+other.r-(soft?0:depth)
             const d2=dx*dx+dy*dy+dz*dz
+            // A ray's wing or a shark's tail may be moving much faster
+            // than its centre. Start yielding before it reaches the shoal.
+            if(soft&&other.articulated&&d2<(a.r+other.r+.25)**2&&d2>1e-10){
+              const d=sqrt(d2),gap=d-a.r-other.r
+              const approach=((other.vx-b.travel.x)*dx+(other.vy-b.travel.y)*dy+(other.vz-b.travel.z)*dz)/d
+              const need=(approach+6*(.16-gap))*smooth(.25,.1,gap)
+              if(need>sweep){
+                sweep=need
+                b.wake.set(dx,dy,dz).multiplyScalar(min(1.6,need)*this.roomBlend/d)
+              }
+            }
             if(limit<=0||d2>=limit*limit)continue
             const d=sqrt(d2),penetration=radius+other.r-d
             if(soft&&d>1e-7){
@@ -548,6 +613,11 @@ export class SwimSpace {
           intended.copy(velocity).add(change.setLength(limit))
         }
       }
+      // Several neighbours can all need the same adjustment at once.
+      b.crowd.add(b.wake)
+      if(b.crowd.lengthSq()>.24**2)b.crowd.setLength(.24)
+      intended.add(b.crowd)
+      b.crowd.set(0,0,0)
       const dir=this.heading.copy(intended).lerp(velocity,.3)
       const speed=dir.length(),h=sqrt(dir.x*dir.x+dir.z*dir.z)
       const response=dt===this.dt?this.turnBlend:1-Math.exp(-16*dt)
@@ -636,11 +706,14 @@ export class SwimSpace {
     if(depth>=.0001||moving&&!except&&p.distanceToSquared(this.start)>(.009+2.25*dt)**2)
       this.detour(b,p,except,depth)
     b.time=this.time
-    if(!continuous){b.drift.set(0,0,0);b.started=false}
-    else if(dt>0){
+    if(!continuous){
+      b.drift.set(0,0,0);b.started=false
+      if(b.travel){b.travel.set(0,0,0);b.wake.set(0,0,0)}
+    }else if(dt>0){
       b.drift.subVectors(p,this.home).sub(b.shift).multiplyScalar(1/dt)
       if(b.drift.lengthSq()>4)b.drift.setLength(2)
       b.velocity.lerp(this.step.subVectors(p,b.position).multiplyScalar(1/dt),!b.started?1:dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
+      if(b.travel)b.travel.copy(this.step)
       b.started=true
     }
     b.shift.subVectors(p,this.home)

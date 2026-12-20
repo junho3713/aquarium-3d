@@ -2584,10 +2584,11 @@ gather(74,12.36,0,5.57,-.37,.328,3.5,.81,.55,.44,true)
 schools.at(-1).crossing=true
 // Larger jacks in the outer water give the giant shark suitably sized prey.
 for(let j=0;j<20;j++)gather(13,C/20*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
+const jackShelf=31.7
 // Fixed shoals around outcrops. Wings of the formation follow the
 // same turn a fraction later, keeping the middle of the vortex open.
 for(const [home,gap,y,count,size=.322] of [
- [7.8,-5.78,3.94,75],[31.7,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
+ [7.8,-5.78,3.94,75],[jackShelf,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
  // Keep a local shoal within the megalodon's wider outer turn.
  [halls[0],-20.5,1.5,32,.66],[halls[0]-11,-12,1.8,24,.59],[halls[0]+11,-12,1.65,24,.57]
 ]){
@@ -2698,6 +2699,9 @@ function fieldPoint(g,f,time,out,raw=false){
   a=g.s0+2.18*radius*cos(angle)+.36*sin(bend*.78)
   x=g.x0+1.57*radius*sin(angle)+.28*sin(.51*lead+g.phase)
   y=g.y0+f.y+.42*sin(angle+.44*sin(.21*lead))+.085*cos(phase)
+  // One side of the jack school's circuit passes over a high coral shelf.
+  // Raise the whole formation together so the bottom row keeps its lane.
+  if(g.s0===jackShelf)y+=1.65*eased(-2.6,.5,a-g.s0)
  }else if(g.over){
    let bend=g.crossing ? -.31+.124*time+.219*f.u : .139*time+.12*g.s0+.12*f.u
    x=7.9*sin(bend)+f.x+.42*sin(phase)+.12*cos(local)
@@ -3814,7 +3818,7 @@ function lookAtAnimal(id){
  let target,chosen
  if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
  else if(id==='bait'){
-  s=first+5.5*step;target=loc(31.7,-6.32,3.1);offset=-.45
+  s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45
  }else if(id==='reefFish'){
   s=first+.5*step;target=loc(8.25,4.19,2.43);offset=.53
  }else if(id==='white'){
