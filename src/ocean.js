@@ -3866,8 +3866,9 @@ function lookAtAnimal(id){
   clearHunts()
   t=3.53
   nextHunt=t+15
-  s=playWindow
-  offset=camera.aspect<.87?.18:1.65
+  // Look diagonally through the pane, clear of the near reef patrol.
+  s=playWindow-1.36
+  offset=camera.aspect<.87?.3:1.6
   watch={specimen:playFish,play:true}
   watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/.352))
   setPaused(false);dirty=true;hints();return
