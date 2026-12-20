@@ -131,3 +131,23 @@ for(const hz of [30,60,120])test('64 fish pass through a narrow shoal at '+hz+' 
  assert.ok(peak<.6,'velocity jumped by '+peak+' m/s')
  for(const {b} of school)assert.ok(b.shift.length()<.12,'stranded away from the school')
 })
+
+test('climbs before the leading probe meets a reef slope',()=>{
+ const terrain={columns:[],sand:-2,at:x=>Math.min(2.4,1.35+Math.max(0,x+8.4)*.85)}
+ const sea=new SwimSpace(terrain,26,.96,2.735,8.75)
+ const b=smallBody(.43),mesh=new Object3D()
+ let previous,peak=0,early=false
+ for(let i=0;i<220;i++){
+  const t=i/40
+  sea.begin(t)
+  mesh.position.set(-10+t,2,0)
+  sea.place(b,mesh)
+  const gap=Math.min(...b.balls.map(p=>p.y-terrain.at(p.x)-.21-1.48*p.r))
+  assert.ok(gap>-.00001)
+  if(gap>.03&&b.travel.y>.12)early=true
+  if(previous)peak=Math.max(peak,b.travel.distanceTo(previous))
+  if(i)previous=b.travel.clone()
+ }
+ assert.ok(early,'waited until hitting the slope')
+ assert.ok(peak<.6,'vertical velocity jumped by '+peak+' m/s')
+})

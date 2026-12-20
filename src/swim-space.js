@@ -85,20 +85,28 @@ function volumes(geometry,kind){
   const length=b.max.x-b.min.x
   const cell=length/(kind==='blue'||kind==='liv'?21:kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
   const bins=new Map()
+  // Use the distance to the rounded tip instead of a box diagonal. A
+  // loose box here would move the puffer before the two animals meet.
+  const nose={x:.479,y:-.031,z:0,r:0,beak:true,flipper:null}
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=p[i+1],z=p[i+2]
     const blade=(turtle&&turtle[i]===3)||(fins&&fins[i]===7)
-    const id=Math.round(x/cell)+64*Math.round(y/cell)+4096*Math.round(z/cell)+(blade?1e6:0)
+    if(fins&&x>.469){
+      nose.r=max(nose.r,Math.hypot(x-nose.x,y-nose.y,z))
+      continue
+    }
+    const id=fins&&x>.405?2e6+floor((x-.405)*60):Math.round(x/cell)+64*Math.round(y/cell)+4096*Math.round(z/cell)+(blade?1e6:0)
     let box=bins.get(id)
     if(!box){box={x,y,z,u:x,v:y,w:z,q:0,n:0};bins.set(id,box)}
     if(blade){box.q+=fins?1:turtle[i+2];box.n++}
     box.x=min(box.x,x);box.y=min(box.y,y);box.z=min(box.z,z)
     box.u=max(box.u,x);box.v=max(box.v,y);box.w=max(box.w,z)
   }
-  const spheres=[]
+  const spheres=nose.r?[nose]:[]
   for(const {x,y,z,u,v,w,q,n} of bins.values()){
-    const r=.5*Math.hypot(u-x,v-y,w-z)+length*.012
-    spheres.push({x:(x+u)/2,y:(y+v)/2,z:(z+w)/2,r,flipper:n?q/n:null})
+    const beak=kind==='dolphin'&&x>.405
+    const r=.5*Math.hypot(u-x,v-y,w-z)+length*(beak ? .001 : .012)
+    spheres.push({x:(x+u)/2,y:(y+v)/2,z:(z+w)/2,r,beak,flipper:n?q/n:null})
   }
   shapes.set(geometry,spheres)
   return spheres
@@ -106,7 +114,7 @@ function volumes(geometry,kind){
 
 export function bodyFor(info,kind){
   const {o}=info
-  const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+.05,true))
+  const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+(part.beak ? .002 : .05),true))
   return body(kind,balls,info.length)
 }
 function ball(local,r,articulated=false){
@@ -266,7 +274,7 @@ export class SwimSpace {
     this.bins=new Array(row*12).fill(null);this.used=[]
     this.push=new Vector3();this.home=new Vector3()
     this.escape=new Vector3()
-    this.start=new Vector3();this.best=new Vector3()
+    this.coast=new Vector3();this.start=new Vector3();this.best=new Vector3()
     this.step=new Vector3()
     this.traffic=new Array(row*12).fill(null)
     this.occupied=[]
@@ -424,7 +432,7 @@ export class SwimSpace {
   insert(a){
     // Extend only the moving obstacles' bins for the early warning.
     // Ordinary school members still query a single cell in most cases.
-    const {x,y,z}=a,r=a.r+pad+(a.articulated ? .21 : 0)
+    const {x,y,z}=a,r=a.r+pad+(a.articulated ? .30 : 0)
     const x1=cellX(x+r),z1=cellZ(z+r),y1=cellY(a.hi+r)
     for(let j=cellY(y-r);j<=y1;j++)for(let k=cellZ(z-r);k<=z1;k++){
       const base=j*row+k*grid
@@ -509,10 +517,10 @@ export class SwimSpace {
             const d2=dx*dx+dy*dy+dz*dz
             // A ray's wing or a shark's tail may be moving much faster
             // than its centre. Start yielding before it reaches the shoal.
-            if(soft&&other.articulated&&d2<(a.r+other.r+.25)**2&&d2>1e-10){
+            if(soft&&other.articulated&&d2<(a.r+other.r+.34)**2&&d2>1e-10){
               const d=sqrt(d2),gap=d-a.r-other.r
               const approach=((other.vx-b.travel.x)*dx+(other.vy-b.travel.y)*dy+(other.vz-b.travel.z)*dz)/d
-              const need=(approach+6*(.16-gap))*smooth(.25,.1,gap)
+              const need=(approach+5*(.21-gap))*smooth(.34,.14,gap)
               if(need>sweep){
                 sweep=need
                 b.wake.set(dx,dy,dz).multiplyScalar(min(1.6,need)*this.roomBlend/d)
@@ -614,8 +622,9 @@ export class SwimSpace {
         }
       }
       // Several neighbours can all need the same adjustment at once.
+      const give=min(1,2.3*b.wake.length()+1.15*b.crowd.length())
       b.crowd.add(b.wake)
-      if(b.crowd.lengthSq()>.24**2)b.crowd.setLength(.24)
+      if(b.crowd.lengthSq()>.32**2)b.crowd.setLength(.32)
       intended.add(b.crowd)
       b.crowd.set(0,0,0)
       const dir=this.heading.copy(intended).lerp(velocity,.3)
@@ -638,9 +647,21 @@ export class SwimSpace {
       // sideways while the nose is still facing the old direction.
       const forward=intended.dot(b.axis)
       const lateral=dir.copy(intended).addScaledVector(b.axis,-forward)
-      const slip=.055+.15*b.length+.35*max(0,forward)
+      const slip=.055+.15*b.length+.35*max(0,forward)+.69*give
       if(lateral.lengthSq()>slip*slip)lateral.setLength(slip)
       p.copy(b.position).addScaledVector(b.axis,max(0,forward)*dt).addScaledVector(lateral,dt)
+      // Look ahead along the current track before reaching the hard reef
+      // envelope. Anticipate the slope even while the nose is turning.
+      if(b.started&&b.clearance<.5){
+        const look=.19
+        const x=p.x+look*b.travel.x,z=p.z+look*b.travel.z
+        let rise=0
+        for(const a of b.balls){
+          const h=this.terrain.at(x+a.offset.x,z+a.offset.z)+.21+1.48*a.r
+          rise=max(rise,h-p.y-a.offset.y)
+        }
+        if(rise>0)p.y+=min(.92,rise/look)*dt
+      }
       // Phase is integrated, so faster strokes never skip a tail beat.
       b.stroke.y+=((.57+.48*effort)-b.stroke.y)*blend
       b.stroke.x+=dt*(b.stroke.y-1)*6
@@ -705,6 +726,21 @@ export class SwimSpace {
     const depth=this.separate(b,p,except,margin,blend)
     if(depth>=.0001||moving&&!except&&p.distanceToSquared(this.start)>(.009+2.25*dt)**2)
       this.detour(b,p,except,depth)
+    if(free&&moving&&b.started){
+      // Carry momentum through a change of contact normal. Accept a
+      // gentler step only if it too clears every neighbour and the reef.
+      const coast=this.coast.copy(b.position).addScaledVector(b.travel,dt)
+      const diff=p.distanceToSquared(coast),limit=dt*min(.34,.075+6*dt)
+      if(diff>limit*limit){
+        const bottom=this.bottom
+        this.best.copy(p)
+        p.lerp(coast,1-limit/sqrt(diff))
+        if(this.separate(b,p,except)>=.0001||p.distanceToSquared(coast)>diff){
+          p.copy(this.best);this.bottom=bottom
+        }
+      }
+    }
+    b.clearance=p.y-this.bottom
     b.time=this.time
     if(!continuous){
       b.drift.set(0,0,0);b.started=false
