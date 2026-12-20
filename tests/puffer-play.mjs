@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Object3D,Vector3} from 'three'
-import {inflation,playfulRoute,posePuffer,pufferRoute} from '../src/puffer-play.js'
+import {Float32BufferAttribute,Object3D,SphereGeometry,Vector3} from 'three'
+import {inflation,playfulRoute,posePuffer,pufferRoute,pufferSkin} from '../src/puffer-play.js'
 import {dolphinRoute} from '../src/dolphins.js'
 
 test('the calf leaves the pod smoothly and rejoins its original lane',()=>{
@@ -48,4 +48,36 @@ for(const hz of [30,60,120])test('two gentle taps while inflated at '+hz+' Hz',(
  assert.ok(peak<.6,'jumped by '+peak+' m/s')
  assert.equal(inflation(3),0)
  assert.equal(inflation(12),0)
+})
+
+test('spines rise from the skin and disappear on deflation without changing other puffers',()=>{
+ const g=new SphereGeometry(.17,36,24).scale(2.36,1,1).translate(.078,0,0)
+ const n=g.attributes.position.count
+ g.setAttribute('tint',new Float32BufferAttribute(new Float32Array(n*3),3))
+ const rest=g.attributes.position.array.slice()
+ const {geometry,update}=pufferSkin(g)
+ const {position,tint}=geometry.attributes
+ assert.ok(position.count>n)
+ const point=new Vector3()
+ const sample=()=>{
+  let tips=0
+  for(let i=n;i<position.count;i++){
+   point.fromBufferAttribute(position,i)
+   point.x-=.078
+   assert.ok(Number.isFinite(point.lengthSq()))
+   if(tint.getY(i)===1&&point.length()>.45)tips++
+  }
+  return tips
+ }
+ assert.equal(sample(),0)
+ update(1)
+ assert.ok(sample()>100)
+ const full=position.array.slice()
+ update(.5)
+ update(1)
+ assert.deepEqual(position.array,full)
+ update(0)
+ assert.equal(sample(),0)
+ assert.deepEqual(position.array.slice(0,n*3),rest)
+ assert.deepEqual(g.attributes.position.array,rest)
 })

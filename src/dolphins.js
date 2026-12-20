@@ -39,7 +39,9 @@ export class DolphinPose {
   const seed=size*8.3
   const phase=(3.76+.21*cos(seed))*time+.48*sin(.88*time+seed)+seed
   const coast=ease(.21+.96*cos(.83*time+seed))
-  const effort=(.72+.25*ease((speed-1)/1.35))*(1-.71*coast)
+  // A slow approach uses the pectoral fins for trim and smaller tail strokes.
+  const trim=1-ease((speed-.34)/.91)
+  const effort=(.69+.24*ease((speed-1)/1.35)-.31*trim)*(1-.67*coast)
   let x=shoulder,y=0,z=0
   for(let j=0;j<joints;j++){
    const u=Math.min(1,j*dx/.61),tail=ease((j*dx-.548)/.145)
@@ -61,7 +63,7 @@ export class DolphinPose {
   }
   for(let i=0;i<2;i++){
    const side=i?1:-1
-   const roll=side*(.17*coast+.084*sin(.93*time+seed)-.035)+bank*.86
+   const roll=side*(.13*coast+.065*sin(.93*time+seed)-.039-.16*trim)+bank*.77
    const fin=this.palette[joints+i].makeRotationX(roll)
    const y=-.036,z=side*.067
    fin.setPosition(0,y-y*cos(roll)+z*sin(roll),z-y*sin(roll)-z*cos(roll))

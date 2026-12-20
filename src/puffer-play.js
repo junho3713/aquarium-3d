@@ -1,4 +1,5 @@
-import {Vector3} from 'three'
+import {BufferGeometry,Float32BufferAttribute,Ray,Triangle,Vector3} from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {first,step,R} from './course.js'
 import {dolphinRoute} from './dolphins.js'
 
@@ -84,7 +85,7 @@ export function posePuffer(o,time){
 // Build a second skin from the same vertices and UVs. The belly rounds
 // out, the fin roots ride the surface and the tail keeps beating freely.
 export function pufferSkin(source){
- const shape=source.clone(),g=source.clone()
+ const shape=source.clone()
  const {position:p,tint}=shape.attributes
  const point=new Vector3()
  for(let i=0;i<p.count;i++){
@@ -100,16 +101,90 @@ export function pufferSkin(source){
   p.setXYZ(i,...point)
  }
  shape.computeVertexNormals()
+ const {spikes,lift}=spineMesh(source,shape)
+ const g=mergeGeometries([source,spikes])
+ lift(g,0)
  g.computeBoundingSphere()
  g.boundingSphere.radius=.75
  let previous=0
  return {geometry:g,update(amount){
   if(amount===previous)return
   previous=amount
+  lift(g,amount)
   for(const name of ['position','normal']){
    const attr=g.attributes[name],a=source.attributes[name].array,b=shape.attributes[name].array
    for(let i=0;i<a.length;i++)attr.array[i]=a[i]+(b[i]-a[i])*amount
    attr.needsUpdate=true
   }
  }}
+}
+// Find roots on the inflated triangles, then carry the same barycentric
+// coordinates back to the resting skin. Each spine stays attached as the
+// flank expands. The face, tail stalk and fin hinges remain clear.
+function spineMesh(source,shape){
+ const center=new Vector3(.078,0,0),direction=new Vector3(),triangle=new Triangle()
+ const ray=new Ray(center,direction),hit=new Vector3(),weights=new Vector3()
+ const {position:full,tint}=shape.attributes,{position:rest,uv}=source.attributes
+ const idx=shape.index.array,roots=[],indices=[],tags=[],coords=[]
+ const sides=7,stations=4
+ for(let i=0;i<268;i++){
+  const x=1-2*(i+.5)/268,r=Math.sqrt(1-x*x),angle=i*2.399963+.064*sin(i*17)
+  direction.set(x,cos(angle)*r,sin(angle)*r)
+  if(x>.54||x<-.69)continue
+  if(x>-.38&&x<.34&&Math.abs(direction.y)<.34)continue
+  if(x<-.24&&Math.abs(direction.z)<.18)continue
+  for(let j=0;j<idx.length;j+=3){
+   const a=idx[j],b=idx[j+1],c=idx[j+2]
+   if(tint.getX(a)!==0)break
+   triangle.setFromAttributeAndIndices(full,a,b,c)
+   if(!ray.intersectTriangle(triangle.a,triangle.b,triangle.c,false,hit))continue
+   triangle.getBarycoord(hit,weights)
+   const base=triangle.setFromAttributeAndIndices(rest,a,b,c)
+   const start=base.a.multiplyScalar(weights.x).addScaledVector(base.b,weights.y).addScaledVector(base.c,weights.z)
+   const lean=new Vector3(-1,0,0).addScaledVector(direction,x).normalize()
+   const side=new Vector3().crossVectors(direction,lean)
+   const tone=.5+.5*sin(73.4*i)
+   const length=(.081+.032*tone)*(.73+.27*ease(.54,.2,x))
+   const n=tags.length/3
+   roots.push({start,end:hit.clone(),axis:direction.clone(),lean,side,length,tone})
+   for(let row=0;row<stations;row++)for(let k=0;k<sides;k++){
+    tags.push(3,row/(stations-1),tone)
+    coords.push(uv.getX(a),uv.getY(a))
+    if(!row)continue
+    const u=n+(row-1)*sides+k,v=n+(row-1)*sides+(k+1)%sides
+    indices.push(u,v,u+sides,v,v+sides,u+sides)
+   }
+   break
+  }
+ }
+ const spikes=new BufferGeometry()
+ spikes.setIndex(indices)
+ spikes.setAttribute('tint',new Float32BufferAttribute(tags,3))
+ spikes.setAttribute('uv',new Float32BufferAttribute(coords,2))
+ for(const key of ['position','normal'])spikes.setAttribute(key,new Float32BufferAttribute(new Float32Array(tags.length),3))
+ const root=new Vector3(),arm=new Vector3(),across=new Vector3(),edge=new Vector3()
+ const base=rest.count
+ const rings=[[0,.018],[.19,.014],[.64,.006],[1,0]]
+ const radial=Array.from({length:sides},(_,k)=>[cos(k*2*PI/sides),sin(k*2*PI/sides)])
+ function lift(geometry,amount){
+  const {position,normal}=geometry.attributes
+  let i=base
+  for(const {start,end,axis,lean,side,length,tone} of roots){
+   const up=ease(.13+.14*tone,.91+.09*tone,amount)
+   root.lerpVectors(start,end,amount).addScaledVector(axis,-.009-.012*(1-up))
+   const angle=1.41-1.28*up
+   arm.copy(axis).multiplyScalar(cos(angle)).addScaledVector(lean,sin(angle))
+   across.crossVectors(side,arm)
+   for(const [span,radius] of rings){
+    const reach=span*length*up,width=radius*up
+    for(const [c,s] of radial){
+     edge.copy(across).multiplyScalar(c).addScaledVector(side,s)
+     position.setXYZ(i,root.x+arm.x*reach+edge.x*width,root.y+arm.y*reach+edge.y*width,root.z+arm.z*reach+edge.z*width)
+     edge.addScaledVector(arm,.18).normalize()
+     normal.setXYZ(i++,edge.x,edge.y,edge.z)
+    }
+   }
+  }
+ }
+ return {spikes,lift}
 }

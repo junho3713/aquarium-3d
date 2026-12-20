@@ -12,7 +12,9 @@
 - 하단 관람 위치 메뉴에서 곰치, 고래상어, 큰돌고래, 대왕오징어, 발광 해파리도 바로 만날 수 있습니다. 청새치와 참치를 추적하다 닫힌 복도에 가까워지면 마지막 유리창에서 추적을 멈춥니다.
 - 산호 정원에서 [곰치](https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/california-moray)가 입을 여닫으며 숨 쉬는 모습을 살펴보세요. 바위틈에서 올라오는 작은 기포는 크기와 물살에 따라 서로 다른 속도로 흩어집니다.
 - [대왕오징어](https://ocean.si.edu/ocean-life/invertebrates/giant-squid)의 눈은 머리 양옆에 있습니다. [오징어의 분사 유영 연구](https://www.journals.uchicago.edu/doi/10.1086/691070)를 참고해 머리를 당기고 외투막을 수축했다가 펴도록 표현했습니다. 수축 폭과 주기는 가상 전시용으로 조정했습니다.
-- 관람 위치에서 **[돌고래와 복어 놀이](https://junho3713.github.io/aquarium-3d/?view=play)**를 선택하면 작은 큰돌고래가 부푼 복어를 두 번 살짝 건드리는 장면이 시작됩니다. 복어가 물결에 흔들리며 떠오르는 동안 돌고래는 아래로 돌아 무리에 합류합니다. 약 1분마다 상어 터널 69m 부근에서도 볼 수 있는 가상 연출입니다. 메뉴로 재생하면 장면 시간이 돌아가고 진행 중인 사냥은 초기화됩니다.
+- 관람 위치에서 **[돌고래와 복어 놀이](https://junho3713.github.io/aquarium-3d/?view=play)**를 선택하면 작은 큰돌고래가 부푼 복어를 두 번 살짝 건드리는 장면이 시작됩니다. 복어는 [가시복류](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/porcupinefish/)의 모습을 참고해 부풀 때 가시가 서도록 연출했습니다. 복어가 물결에 흔들리며 떠오르는 동안 돌고래는 아래로 돌아 무리에 합류합니다. 약 1분마다 상어 터널 69m 부근에서도 볼 수 있는 가상 연출입니다. 메뉴로 재생하면 장면 시간이 돌아가고 진행 중인 사냥은 초기화됩니다.
+- [가오리](https://junho3713.github.io/aquarium-3d/?view=ray) 관람 시점은 산호 정원을 함께 도는 두 마리를 따라갑니다. 가오리 8마리는 여러 구역을 오가고, [흰동가리](https://junho3713.github.io/aquarium-3d/?view=clown)는 15곳의 산호 근처에서 헤엄칩니다.
+- [참치](https://junho3713.github.io/aquarium-3d/?view=tuna) 두 무리는 산호의 높이를 미리 반영한 경로를 따라갑니다. 작은 물고기가 참치 앞에서 먼저 비켜 가고 관람 시점은 연결 복도에 가까워질 때 천천히 멈춥니다.
 - **큰돌고래**를 선택하면 다섯 마리 중 옆모습이 잘 보이는 개체를 향해 시선을 맞춥니다. 두 줄로 헤엄치다가 암초 앞에서 솟아오를 때 등허리와 꼬리, 가슴지느러미의 움직임을 살펴보세요. 몸의 윤곽은 [미국 해양대기청의 돌고래 자료](https://www.fisheries.noaa.gov/feature-story/it-dolphin-or-porpoise)를 참고했습니다.
 - 생물의 크기와 무늬는 가상 전시를 위해 정한 값입니다. 곰치 1.92m, 고래상어 10.6m, 큰돌고래 5마리 1.85~2.89m, 대왕오징어 10.1m로 설정했습니다. 해파리는 우산 지름을 표시합니다.
 
@@ -36,7 +38,7 @@
 
 터널과 생물에 같은 미터 단위를 사용합니다. 도감의 크기는 장면 속 개체가 몸을 편 상태의 길이이며 가오리는 양 날개 너비입니다. 작은 물고기는 외형이 비슷한 무리 단위로 소개합니다. 아래 수치는 종의 평균이나 최대치가 아닌 장면 속 설정입니다.
 
-- [흰동가리](https://animaldiversity.org/accounts/Amphiprion_ocellaris/) 23마리(8~11cm), [청새치](https://www.fisheries.noaa.gov/s3/2021-07/Southwest-Region-Observer-Program-Training-Manual.pdf#page=89) 3마리(2.64~3.11m), [참다랑어](https://www.fisheries.noaa.gov/species/pacific-bluefin-tuna) 두 무리 총 10마리(1.35~1.94m)를 배치했습니다. 세 종은 AI로 만든 피부 무늬를 입체 모델에 맞춰 입히고 눈 주변의 굴곡을 얼굴 표면에 만들었습니다.
+- [흰동가리](https://animaldiversity.org/accounts/Amphiprion_ocellaris/) 43마리(8~11cm), [청새치](https://www.fisheries.noaa.gov/s3/2021-07/Southwest-Region-Observer-Program-Training-Manual.pdf#page=89) 3마리(2.64~3.11m), [참다랑어](https://www.fisheries.noaa.gov/species/pacific-bluefin-tuna) 두 무리 총 10마리(1.35~1.94m)를 배치했습니다. 세 종은 AI로 만든 피부 무늬를 입체 모델에 맞춰 입히고 눈 주변의 굴곡을 얼굴 표면에 만들었습니다.
 - 범고래 세 마리(7.6m, 6.55m, 4.75m)가 한 무리로 헤엄칩니다. 혹등고래는 13m와 16.6m, 흰긴수염고래는 28.4m로 설정했습니다. [NOAA 범고래](https://www.fisheries.noaa.gov/species/killer-whale) · [혹등고래](https://www.fisheries.noaa.gov/national/outreach-and-education/fun-facts-about-wonderful-whales) · [흰긴수염고래](https://www.fisheries.noaa.gov/species/blue-whale)
 - 블랙팁은 검은지느러미초상어를 기준으로 1.42~1.7m를 적용했습니다. [플로리다 자연사박물관의 종 설명](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/blacktip-reef-shark/)
 - 가상 전시에서는 메갈로돈을 16m, 리비아탄을 20m로 설정했습니다. 체형, 피부색, 무늬와 움직임에는 상상이 들어갔습니다. [메갈로돈 체형 연구](https://www.palaeo-electronica.org/content/2024/5079-megalodon-body-form) · [리비아탄 멜빌레이 화석 연구](https://museohn.unmsm.edu.pe/docs/pub_pv/Lambert_et_al_2010_giant_sperm_whale_Peru_Livyatan.pdf)
@@ -53,7 +55,7 @@ Node.js 환경에서 `npm install`과 `npm run build`를 차례로 실행하면 
 
 물고기가 몰리면 직전 프레임의 위치와 속도로 가까운 두 마리의 머리·몸통·꼬리 사이 간격이 얼마나 빨리 줄어드는지 계산합니다. 두 마리가 크기에 따라 움직임을 나누고, 여러 이웃을 동시에 피할 때는 속도 변화에 상한을 둡니다. 가오리의 날개와 상어의 꼬리도 부위별 움직임을 살펴 미리 비켜 갑니다. 전갱이 떼는 높은 산호를 지날 때 무리 전체가 함께 올라갑니다.
 
-Node.js 22.7 이상에서 `node --test tests/swim-space.mjs tests/course.mjs tests/squid-motion.mjs tests/dolphins.mjs tests/puffer-play.mjs`로 정면 접근, 교차, 추월, 회전과 일시 정지, 지형 높이, 대왕오징어의 분사 동작, 돌고래 무리의 간격과 관절 동작, 복어가 부풀었을 때 두 번의 접촉과 무리 복귀를 확인할 수 있습니다. 밀집 유영 테스트는 32마리씩 두 무리가 정면으로 지나갈 때 충돌 영역이 겹치는지, 속도가 갑자기 바뀌는지, 무리에 다시 합류하는지 초당 30·60·120회로 나눠 확인합니다.
+Node.js 22.7 이상에서 `node --test tests/swim-space.mjs tests/course.mjs tests/squid-motion.mjs tests/dolphins.mjs tests/puffer-play.mjs tests/tuna.mjs`로 정면 접근, 교차, 추월, 회전과 일시 정지, 지형 높이, 대왕오징어의 분사 동작, 돌고래 무리의 간격과 관절 동작, 복어가 부풀었을 때 두 번의 접촉과 무리 복귀를 확인할 수 있습니다. 밀집 유영 테스트는 32마리씩 두 무리가 정면으로 지나갈 때 충돌 영역이 겹치는지, 속도가 갑자기 바뀌는지, 무리에 다시 합류하는지 초당 30·60·120회로 나눠 확인합니다.
 
 `src/ocean.js`는 관람 시야에 들어오는 터널과 산호 구역만 그리고, 화면 가장자리 밖에도 여유를 두고 물고기의 이동을 계산합니다. 생물을 따라가는 시점에는 회피 동작을 부드럽게 반영합니다. 화면 갱신이 계속 늦어지면 내부 해상도를 낮추고, 여유가 생기면 서서히 복원합니다.
 
