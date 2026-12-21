@@ -1,4 +1,4 @@
-import {Vector3,Quaternion,Euler} from 'three'
+import {Vector3,Vector4,Float32BufferAttribute,Quaternion,Euler} from 'three'
 import {R,halls} from './course.js'
 
 const {PI,sin,cos,min,max,hypot,atan2,tanh,floor}=Math
@@ -108,6 +108,42 @@ export function sharkRoute(home,length,rate,phase,seed,current,white=false){
  }
 }
 
+// Only the shoulder blades steer. Keep the socket fixed, flexing the thin
+// outer part of each blade more than the root. Collision probes use the
+// same weights as the vertex shader, even on the long humpback flippers.
+export function preparePectorals(geometry,kind){
+ const {position,tint,pectoral}=geometry.attributes
+ if(pectoral)return
+ const weights=new Float32Array(position.count)
+ for(let i=0;i<weights.length;i++){
+  const x=position.getX(i),z=Math.abs(position.getZ(i))
+  const blade=kind==='whaleshark'?tint.getX(i)===1&&x>0&&z>.05:
+    tint.getX(i)===2&&x>-.085
+  if(!blade)continue
+  const reach=kind==='whaleshark'?(z-.054)/.168:Math.abs(tint.getY(i))
+  const w=min(1,max(0,reach*3))
+  weights[i]=w*w*(3-2*w)*(.69+.31*reach)*min(1,max(0,(x+.085)/.06))
+ }
+ geometry.setAttribute('pectoral',new Float32BufferAttribute(weights,1))
+}
+
+// An analytic oscillator can be sampled at any time, including by the
+// bite predictor. Use the same effort cycle to modulate beat and travel
+// of the tail. The forward motion carries on through the quiet part.
+function stroke(out,t,length,shark,bank,pitch,drive){
+ const seed=length*2.73
+ const period=shark?6.35+.39*length:8.9+.51*length
+ const cycle=tau*t/period+seed+.31*sin(t*.174+seed)
+ const effort=.5+.5*tanh(2.4*(cos(cycle)+.26))
+ const low=shark?.36:.19
+ const power=low+(1-low)*effort
+ const sweep=(shark?.058:.094)*sin(cycle*1.67+.6)+.24*pitch-.072*drive
+ const turn=(shark?.47:.41)*bank
+ const tip=shark?.027:.045
+ out.set(.58*sin(cycle),power+(1-power)*drive,
+   sweep-turn+tip*sin(cycle*2.35),sweep+turn+tip*sin(cycle*2.09+1.1))
+}
+
 // Cross-sections are rigid. Integrating unit tangents from the centre out
 // avoids shortening the trunk or sweeping a rigid tail across the turn.
 const segments=24,mid=segments/2,shoulder=6
@@ -125,7 +161,7 @@ export class CoursePose {
   this.along=vector()
   this.side=vector()
   this.up=vector()
-  this.fin=0
+  this.motion=new Vector4(0,1,0,0)
  }
  update(o,route,time,tilt,clock=time,drive=0,beat=0){
   const {length:L,kind,points,axes,samples}=this
@@ -147,13 +183,13 @@ export class CoursePose {
   const turn=back.x*front.z-back.z*front.x
   const bank=(shark?.31:.47)*tanh(1.64*turn)
   const trim=tilt+bank+.016*sin(.55*time+L)
-  this.fin=bank
   const yaw=atan2(-front.z,front.x)
   const pitch=atan2(front.y,hypot(front.x,front.z))
+  stroke(this.motion,time,L,shark,bank,pitch,drive)
   o.rotation.copy(this.rotation.set(trim,yaw,pitch,'YZX'))
   this.local.copy(o.quaternion).invert()
-  const phase=time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+beat
-  const power=.81+.16*cos(.53*time-.4)+.09*sin(.31*time)+.33*drive
+  const phase=time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+beat+this.motion.x
+  const power=(.93+.1*cos(.53*time-.4)+.33*drive)*this.motion.y
   for(let i=0;i<=segments;i++){
    const axis=axes[i]
    // The skull is one piece. Blend the neck into the trailing trunk.
@@ -177,6 +213,12 @@ export class CoursePose {
    }
   }
  }
+ trimFin(p,weight){
+  const sign=Math.sign(p.z),a=weight*(sign<0?this.motion.z:this.motion.w)
+  const y=p.y+.031,z=Math.abs(p.z)-.062
+  p.y=y*cos(a)+z*sin(a)-.031
+  p.z=sign*(z*cos(a)-y*sin(a)+.062)
+ }
  // Same basis and interpolation as the shader, for collision and biting.
  deform(p){
   const {along,side,up,points,axes}=this
@@ -192,8 +234,22 @@ export class CoursePose {
 
 export const courseUniforms=`
  #ifdef COURSE_POSE
+  uniform vec4 swimMotion;
+  attribute float pectoral;
   uniform vec3 pathPoint[${segments+1}];
   uniform vec3 pathAxis[${segments+1}];
+ #endif
+`
+export const trimPectorals=`
+ #ifdef COURSE_POSE
+  if(pectoral>0.){
+   float flank=sign(p.z);
+   float angle=flank*pectoral*(flank<0.?swimMotion.z:swimMotion.w);
+   mat2 hinge=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
+   vec2 socket=vec2(-.031,.062*flank);
+   p.yz=socket+hinge*(p.yz-socket);
+   norm.yz=hinge*norm.yz;
+  }
  #endif
 `
 export const followCourse=`

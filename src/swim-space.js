@@ -81,6 +81,7 @@ function volumes(geometry,kind){
   }
   const p=geometry.attributes.position.array,b=geometry.boundingBox
   const turtle=kind==='turtle'?geometry.attributes.tint.array:null
+  const trim=geometry.attributes.pectoral?.array
   const fins=kind==='dolphin'?geometry.attributes.tint.array:null
   const length=b.max.x-b.min.x
   const cell=length/(kind==='blue'||kind==='liv'?21:kind==='ribbon'?20:kind==='ray'||kind==='marlin'?15:kind==='mola'?6:11)
@@ -90,7 +91,7 @@ function volumes(geometry,kind){
   const nose={x:.479,y:-.031,z:0,r:0,beak:true,flipper:null}
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=p[i+1],z=p[i+2]
-    const blade=(turtle&&turtle[i]===3)||(fins&&fins[i]===7)
+    const blade=(trim&&trim[i/3]>0)||(turtle&&turtle[i]===3)||(fins&&fins[i]===7)
     if(fins&&x>.469){
       nose.r=max(nose.r,Math.hypot(x-nose.x,y-nose.y,z))
       continue
@@ -98,7 +99,7 @@ function volumes(geometry,kind){
     const id=fins&&x>.405?2e6+floor((x-.405)*60):Math.round(x/cell)+64*Math.round(y/cell)+4096*Math.round(z/cell)+(blade?1e6:0)
     let box=bins.get(id)
     if(!box){box={x,y,z,u:x,v:y,w:z,q:0,n:0};bins.set(id,box)}
-    if(blade){box.q+=fins?1:turtle[i+2];box.n++}
+    if(blade){box.q+=trim?trim[i/3]:fins?1:turtle[i+2];box.n++}
     box.x=min(box.x,x);box.y=min(box.y,y);box.z=min(box.z,z)
     box.u=max(box.u,x);box.v=max(box.v,y);box.w=max(box.w,z)
   }
@@ -195,10 +196,16 @@ function poseVolumes(b,o,time){
     phase=time*rate*(.92+.12*sin(44*scale))+scale*188+.37*sin(.99*time+scale*22)
   }else if(orca||kind==='liv'){
     phase=time*(orca?1.65:.92)+.54*sin(.53*time)+(orca?1.3:.7)
-    strength=(orca?.102:.078)*(.74+.26*cos(.47*time))
+    strength=(orca?.102:.078)*(.94+.06*cos(.47*time))
+  }
+  const course=o.userData.course
+  if(course){
+    phase+=course.motion.x
+    strength*=course.motion.y
   }
   for(const ball of b.balls){
     const {x,y,z}=ball.local,p=ball.offset.set(x,y,z)
+    if(course&&ball.local.flipper!==null)course.trimFin(p,ball.local.flipper)
     // Mirror the large excursions of the animated vertex shaders.
     if(stroke){
       const u=.5-x,q=max(0,u-stroke[2])
@@ -209,7 +216,8 @@ function poseVolumes(b,o,time){
       p.y+=.758*a*a*sin(time*1.19-2.7*a+x*.72+o.position.x*.11)+spine.z*tail*tail*.13
       p.z+=spine.w*tail*tail*.15+.24*smooth(.9,3.6,tail)*cos(time*1.2+x)
     }else if(kind==='whaleshark'||kind==='mosa'){
-      const u=max(0,.33-x),wave=.151*u*u*sin(1.42*time-.16*sin(time*.57)-u*6)
+      const u=max(0,.33-x),power=course?course.motion.y:1
+      const wave=.151*power*u*u*sin(1.42*time-.16*sin(time*.57)+phase-u*6)
       p.z+=wave;p.x+=.23*u*wave*wave
     }else if(kind==='dolphin'){
       o.userData.podPose.deform(p,ball.local.flipper)
@@ -229,9 +237,13 @@ function poseVolumes(b,o,time){
       else p.y+=wave
     }else if(orca||kind==='liv'){
       const u=.5-x
-      p.y+=strength*max(0,u-.22)**2*sin(phase-u*5.5)
+      const aft=max(0,u-.22),angle=phase-u*5.5
+      const slope=strength*aft*(2*sin(angle)-5.5*aft*cos(angle))
+      p.y+=strength*aft*aft*sin(angle)
+      p.x+=.14*aft*slope*slope
+      p.z+=.009*(course?course.motion.y:1)*aft*sin(.54*phase-4*u)
     }
-    if(o.userData.course)o.userData.course.deform(p)
+    if(course)course.deform(p)
     p.multiplyScalar(scale)
     p.applyQuaternion(o.quaternion)
   }

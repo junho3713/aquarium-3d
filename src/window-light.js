@@ -1,0 +1,84 @@
+import {Camera,MathUtils,Mesh,Scene,ShaderMaterial,DoubleSide,Vector3,WebGLRenderTarget,LinearMipmapLinearFilter} from 'three'
+
+// A small patch of the tank in light space, following the walking camera.
+// R stores coverage, G stores height times coverage. Filtering both keeps
+// the height test valid even along a thin, partially covered flipper.
+const half=15,resolution=512,texel=2*half/resolution
+export const waterShadow=`
+ uniform vec3 sun;
+ uniform vec3 lightPatch;
+ uniform sampler2D silhouettes;
+ float passingShade(vec3 p){
+  if(lightPatch.z==0.)return 0.;
+  vec2 offset=p.xz-p.y*sun.xz/sun.y-lightPatch.xy;
+  float rim=smoothstep(${half-4}.,${half-1}.,max(abs(offset.x),abs(offset.y)));
+  if(rim>=1.)return 0.;
+  vec2 uv=.5+offset/${2*half}.;
+  vec2 occ=mix(textureLod(silhouettes,uv,1.31).rg,textureLod(silhouettes,uv,2.84).rg,.47);
+  float gap=occ.g*20./max(.002,occ.r)-8.-p.y;
+  return occ.r*smoothstep(.03,.75,gap)*(1.-rim)*(1.-.29*mood.x-.68*mood.y);
+ }
+`
+
+export function windowLight(){
+ const patch=new Vector3(),sun=new Vector3()
+ const target=new WebGLRenderTarget(resolution,resolution,{
+  generateMipmaps:true,minFilter:LinearMipmapLinearFilter
+ })
+ const uniforms={sun:{value:sun},lightPatch:{value:patch},silhouettes:{value:target.texture}}
+ const scene=new Scene(),camera=new Camera(),casters=[],shaders=new Map()
+ function add(source){
+  const original=source.material
+  if(!shaders.has(original)){
+   // Share the rig and vertex program with the display and picking passes.
+   // The mask fragment program never samples the tank or its own target.
+   shaders.set(original,new ShaderMaterial({
+    vertexShader:original.vertexShader,defines:original.defines,uniforms:original.uniforms,
+    fragmentShader:`varying vec3 P;
+     void main(){gl_FragColor=vec4(1.,(P.y+8.)*.05,0.,1.);}`,
+    side:DoubleSide
+   }))
+  }
+  const proxy=new Mesh(source.geometry,shaders.get(original))
+  proxy.frustumCulled=false
+  proxy.matrixAutoUpdate=false
+  proxy.onBeforeRender=()=>{
+   source.onBeforeRender()
+   proxy.material.uniformsNeedUpdate=true
+  }
+  scene.add(proxy)
+  casters.push({source,proxy})
+ }
+ function render(renderer,eye,mood){
+  // Same two skylights for caustics, shading, and the cast silhouettes.
+  const gallery=MathUtils.smoothstep((eye.x-50)/Math.max(1,Math.hypot(eye.x-50,eye.z)),.18,.84)
+  sun.set(-.53+1.25*gallery+.12*mood.x+.08*mood.y,
+   .71+.01*gallery-.28*mood.x+.38*mood.y,-.46+.05*gallery+.2*mood.x-.17*mood.y).normalize()
+  const dx=sun.x/sun.y,dz=sun.z/sun.y
+  // Anchor the coarser mip levels to the same world grid when walking.
+  const snap=texel*8
+  patch.set(Math.round((eye.x-eye.y*dx)/snap)*snap,Math.round((eye.z-eye.y*dz)/snap)*snap,0)
+  for(const {source,proxy} of casters){
+   const p=source.position
+   const bound=half+source.scale.x*.78
+   proxy.visible=source.visible&&Math.abs(p.x-dx*p.y-patch.x)<bound&&Math.abs(p.z-dz*p.y-patch.y)<bound
+   if(!proxy.visible)continue
+   source.updateMatrix()
+   proxy.matrix.copy(source.matrix)
+   proxy.matrixWorldNeedsUpdate=true
+   patch.z=1
+  }
+  if(!patch.z)return
+  // Parallel projection along the light, with the highest surface nearest.
+  camera.projectionMatrix.set(
+   1/half,-dx/half,0,-patch.x/half,
+   0,-dz/half,1/half,-patch.y/half,
+   0,-.08,0,0,
+   0,0,0,1)
+  const prev=renderer.getRenderTarget()
+  renderer.setRenderTarget(target)
+  renderer.render(scene,camera)
+  renderer.setRenderTarget(prev)
+ }
+ return {uniforms,add,render}
+}

@@ -12,12 +12,13 @@ const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(
 import {R,C,first,step,gates,gateHalf,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
 import {inflation,playView,playWindow,playfulRoute,pufferRoute,posePuffer,pufferSkin} from './puffer-play.js'
 import {tunaCourse,tunaWindow} from './tuna.js'
-import {largeRoutes,sharkRoute,CoursePose,courseUniforms,followCourse} from './large-swim.js'
+import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
 import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
+import {windowLight,waterShadow} from './window-light.js'
 import {ringMap} from './map.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
@@ -39,7 +40,8 @@ function tex(){
  for(let i=0;i<d.length;i++)d[i]=rnd()*256
  let t=new T.DataTexture(d,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;t.minFilter=T.LinearMipMapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;return t
 }
-const map=tex(), uT={value:0}, lighting={value:vec(0,0)}, uniforms={mood:lighting,depthMix:{value:0},t:uT,randomMap:{value:map},lightMap:{value:null}}
+const skylight=windowLight()
+const map=tex(), uT={value:0}, lighting={value:vec(0,0)}, uniforms={...skylight.uniforms,mood:lighting,depthMix:{value:0},t:uT,randomMap:{value:map},lightMap:{value:null}}
 const noise=`
 uniform sampler2D randomMap,lightMap;
 uniform float t;
@@ -89,8 +91,7 @@ varying vec3 P,N,L,B;
 varying vec2 U;
 // A second skylight illuminates the open-water gallery.
 float gallery(){return smoothstep(.18,.84,(cameraPosition.x-50.)/max(1.,length(cameraPosition.xz-vec2(50.,0.))));}
-vec3 keyLight(){return normalize(mix(vec3(-.53,.71,-.46),vec3(.72,.72,-.41),gallery())+vec3(.12,-.28,.2)*mood.x+vec3(.08,.38,-.17)*mood.y);}
-#define sun keyLight()
+${waterShadow}
 float caustic(vec3 p,float lod){
  vec2 q=p.xz-p.y*sun.xz/sun.y;
  return (1.14-.55*depthMix)*textureLod(lightMap,q*.124+wave(q*.34)*.065+vec2(.012,.008)*t,lod).r;
@@ -149,7 +150,7 @@ vec3 rays(vec3 rd,float d){
 }
 `
 const picking={value:0}
-function material(body,deform='',opts={},extra={},decl=""){
+function material(body,deform='',opts={},extra={},decl="",vertexDecl=""){
 return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,pickKey:{value:0},stroke:{value:v(0,1,0)}},side:T.DoubleSide,vertexShader:`
 ${courseUniforms}
 attribute vec3 tint;
@@ -161,6 +162,7 @@ uniform vec3 stroke;
 uniform float pickKey;
 flat varying float objectKey;
 uniform float t;
+${vertexDecl}
 varying vec3 P,N,L,B;
 varying vec2 U;
 void main(){
@@ -169,6 +171,7 @@ void main(){
  objectKey=4096.+float(gl_InstanceID);
  #endif
  U=uv;B=tint;vec3 p=position;L=p;vec3 norm=normal;
+ ${trimPectorals}
  ${deform}
  ${followCourse}
  P=(modelMatrix*vec4(p,1.)).xyz;
@@ -235,7 +238,8 @@ const hard=material(`
  vec2 q=vec2(st.x,st.y);
  float marb=fb(q*4.+fb(q*1.8)*2.);
  float grain=texture(randomMap,q*.32).r-.5;
- float l=caustic(P,2.45);
+ float shade=passingShade(P)*(1.-B.z);
+ float l=caustic(P,2.45)*(1.-.94*shade);
  float w=fb((P.xz-sun.xz*P.y)*1.06+t*.12);
  float m=.37+.92*w+.47*l;
  vec3 light=vec3(.41,.82,1.)*(l*.27+smoothstep(.51,.74,w)*.23);
@@ -248,6 +252,7 @@ const hard=material(`
  col=(base*m+light*.84)*(.45+.55*ao);
  col+=vec3(.38,.57,.67)*pow(1.-abs(rd.y),4.)*(.5+.55*w);
  col*=.79+.21*smoothstep(.003,.046,shadow);
+ col*=1.-vec3(.53,.47,.405)*shade;
  col+=vec3(.61,.51,.32)*.4*exp(-pow((abs(x)-2.07-B.y)*50.,2.));
  }else if(B.r<.3){
  float seam=min(abs(fract(q.x/1.48+.5)-.5),abs(fract(h*1.9)-.5));
@@ -256,6 +261,7 @@ const hard=material(`
  col=(rock+light*.15)*(.62+.47*m+.35*facing);
  col*=.61+.39*smoothstep(0.,.004,seam);
  col*=.43+.57*smoothstep(0.,.19,h)*smoothstep(.0,.125,.96-h);
+ col*=1.-.34*shade;
  float bulb=length(vec2(mod(q.x+2.2,4.4)-2.2,h-.29));
  col+=vec3(.76,.87,.86)*.35*exp(-bulb*6.);
  }else if(B.r<.9){
@@ -269,6 +275,7 @@ const hard=material(`
  col+=vec3(.42,.7,.91)*pow(sat(1.-abs(border-.21)),18.)*(.4+.4*w);
  }
  col+=grain*.052;
+ col*=1.-.29*shade;
  col+=vec3(.09,.18,.22)*smoothstep(.986,1.,abs(dot(norm,normalize(vec3(.84,.51,.15)))));
  }else if(B.r<1.1)col=mix(vec3(.87,1.,1.),vec3(1.,.814,.54),depthMix);
  else if(B.r<1.3)col=vec3(1.,.86,.61);
@@ -761,6 +768,20 @@ function rigShark(parts,jaw){
  return geometry
 }
 const jawMotion=`
+ // The gill basket expands behind the rigid cheek. Carry the skin on
+ // both sides of the seam together and leave the mouth rig untouched.
+ if(B.x<.5&&L.x>.15&&L.x<.35){
+  float throat=smoothstep(.15,.236,L.x)*(1.-smoothstep(.28,.35,L.x));
+  throat*=1.-smoothstep(.026,.067,abs(L.y));
+  float size=length(modelMatrix[0].xyz);
+  float breath=t*(1.97+1.8/(1.+size))+size*5.3+L.x*8.;
+  float pump=.5+.5*sin(breath+.21*sin(.57*breath));
+  p.z+=L.z*throat*(.032*pump+.024*attack.y);
+  p.y+=min(0.,L.y)*throat*.022*pump;
+  #ifdef GILL_FOLDS
+   B.z*=.87+.26*pump;
+  #endif
+ }
  p+=(jawTravel+jawArc*(1.-attack.x))*attack.x;
  norm=normalize(mix(norm,jawNormal,attack.x)+vec3(0.,.00001,0.));
 `
@@ -904,6 +925,9 @@ function coat(map,kind){
  float amp=${amplitude.toFixed(3)};
  ${kind==='reef'||kind==='puff'?'arg+=stroke.x; amp*=stroke.y;':''}
  ${kind==='shark'?'arg+=attack.z; amp*=1.+attack.y*.63;':''}
+ #ifdef COURSE_POSE
+ arg+=swimMotion.x; amp*=swimMotion.y;
+ #endif
  float w=pow(max(.0,u-.125),2.)+.035;
  float sw=sin(arg)*amp*w;
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
@@ -913,14 +937,7 @@ function coat(map,kind){
  p.z+=stroke.z*trail*trail;
  norm.x-=2.*stroke.z*trail*norm.z;
  `:''}
- ${kind==='shark'?`
- ${jawMotion}
- if(B.r>1.5&&B.r<2.5){
-   float reach=abs(B.g);
-   p.y+=reach*reach*(.006*cos(phase*.51+sign(B.g)*.32));
-   p.z+=.003*B.g*sin(phase*.53);
- }
- `:`
+ ${kind==='shark'?jawMotion:cetacean?'':`
  ${kind==='puff'?'if(B.r<2.5){':''}
  p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':kind==='reef'?'.052':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
@@ -1227,20 +1244,6 @@ const megaPalate=`
    col=mix(water(rd),tissue*vec3(.83,.94,1.),exp(-.059*max(0.,d-2.)));
  }
 `
-const megaSwim=`
- uniform vec2 finTrim;
-`
-const megaBend=`
- ${jawMotion}
- float span=abs(B.y);
- if(B.x>1.5 && B.x<2.5 && p.x>-.17){
-   // The paired fins trim the turn from their roots at the shoulder.
-   float trim=span*span*(.016*sin(t*.83-span)+.041*sign(B.y)*finTrim.y);
-   p.y+=trim;
-   p.x-=span*span*(.008*finTrim.x+.005*cos(t*1.57-.5*span));
-   norm.z-=sign(B.y)*trim*6.*norm.y;
- }
-`
 function giantMaterial(kind,map,ox,oy,len){
  const shark=kind==='mega',killer=kind==='orca'
  const tone=kind==='liv'?`
@@ -1362,29 +1365,20 @@ function giantMaterial(kind,map,ox,oy,len){
  col=bounceLight(col,norm,rd);
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
  ${shark?megaPalate:''}
- `,shark?megaBend:`
+ `,shark?jawMotion:`
  float u=.5-p.x;
  float phase=t*${killer?'1.65':'.92'}+.54*sin(t*.53)+${killer?'1.3':'.7'};
- float strength=${killer?'.102':'.078'}*(.74+.26*cos(.47*t));
+ float strength=${killer?'.102':'.078'}*(.94+.06*cos(.47*t))*swimMotion.y;
+ phase+=swimMotion.x;
  float trailing=max(0.,u-.22);
  float arg=phase-u*5.5;
  float sway=strength*trailing*trailing*sin(arg);
  float slope=strength*trailing*(2.*sin(arg)-5.5*trailing*cos(arg));
  float span=abs(B.y);
- if(B.x>1.5&&B.x<2.5){
-   float roll=.68*sin(.67*phase+sign(B.y)*.46)+.32*sin(phase-1.3*span);
-   p.y+=span*span*roll*.027;
-   p.x+=.009*span*span*cos(phase-.4);
-   norm.z-=sign(B.y)*span*roll*.22*norm.y;
- }
  p.y+=sway;p.x+=.14*trailing*slope*slope;norm.x+=norm.y*slope;
- if(B.x>2.5)p.y+=.016*span*span*sin(arg-.8);
- p.z+=.009*trailing*sin(.54*phase-4.*u);
+ if(B.x>2.5)p.y+=.016*swimMotion.y*span*span*sin(arg-.8);
+ p.z+=.009*swimMotion.y*trailing*sin(.54*phase-4.*u);
  `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;')
- if(shark){
-  mat.vertexShader=megaSwim+mat.vertexShader
-  mat.uniforms.finTrim={value:vec(0,0)}
- }
  return mat
 }
 const orca=buildAnimal('orca',giants,901,309,1690,[
@@ -1550,7 +1544,10 @@ function swimmer(model,size,route,tilt=0,name=''){
   const kind=model===mega?'mega':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
   const pose=o.userData.course=new CoursePose(info.length,kind)
   if(shark||model===mega)info.jawPose=new CoursePose(info.length,kind)
+  if(model===mega)o.material.defines.GILL_FOLDS=1
+  preparePectorals(geo,kind)
   o.material.defines.COURSE_POSE=1
+  o.material.uniforms.swimMotion={value:pose.motion}
   o.material.uniforms.pathPoint={value:pose.points}
   o.material.uniforms.pathAxis={value:pose.axes}
  }
@@ -1765,6 +1762,11 @@ for(let j=0;j<85;j++){
 
 
 // Reef shelves, branching staghorn colonies, plating corals and fans
+const reefCurrent=`
+ float surge(vec3 world){
+  return .71*sin(.79*t+.68*world.z-.36*world.x)+.29*sin(1.29*t+.96*world.x+world.y);
+ }
+`
 const reefMat=material(`
  vec2 uv=P.xz+P.y*vec2(.36,.75);
  vec2 uvB=vec2(P.x+P.z*.54,P.y);
@@ -1782,7 +1784,8 @@ const reefMat=material(`
  vec3 nn=normalize(norm+rough*.38-clamp(relief,vec3(-.36),vec3(.36)));
  float y=sat(nn.y);
  float oc=.47+.53*smoothstep(-2.2,2.1,P.y);
- float l=caustic(P,1.8);
+ float passing=passingShade(P);
+ float l=caustic(P,1.8)*(1.-.91*passing);
  float k=sat(dot(nn,sun));
  float moss=smoothstep(.75,1.02,a+.25*y);
  vec3 albedo=mix(B,B*vec3(1.02,1.24,.76)+vec3(.03,.042,0.),moss);
@@ -1792,9 +1795,21 @@ const reefMat=material(`
  col+=albedo*(.14+k)*l*1.41*oc;
  col+=vec3(.025,.093,.13)*pow(1.-abs(dot(norm,rd)),2.)*y;
  if(B.r>B.g*1.1){col+=B*vec3(.36,.28,.18)*(.43+.63*k);}
- col=bounceLight(col,nn,rd);
+ col=bounceLight(col,nn,rd)*(1.-.32*passing);
  col=mist(col,rd,d)+rays(rd,d);
-`)
+`,`
+ if(uv.x<-.5){
+  // The root stays planted. Every branch sharing a joint receives the
+  // same displacement. Rocks and calcified shelves never sway.
+  float reach=uv.y;
+  vec3 world=(modelMatrix*vec4(p,1.)).xyz;
+  float flow=surge(world);
+  vec3 current=vec3(.047*flow,0.,.024*flow+.012*sin(t+world.x));
+  vec3 local=current*mat3(modelMatrix);
+  p+=reach*reach*local;
+  norm.y-=2.*reach*dot(norm,local);
+ }
+`,{}, {},'',reefCurrent)
 const reefParts=[],reefWindows=[],seabed=new Seabed(-4.6,R)
 function rock(p,w,h,z,color,detail=3){
  let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
@@ -1822,7 +1837,7 @@ function branchMesh(p,size,baseColor,fan){
  for(let i=0;i<5;i++){
  let angle=tau*i/5,r=width*(j?.69:1)
  xyz.push(...(j?b:a).clone().addScaledVector(right,r*cos(angle)).addScaledVector(fwd,r*sin(angle)))
- tint.push(...col);uv.push(0,0)
+ tint.push(...col);uv.push(fan?-1:0,fan?(j?b.y:a.y):0)
  if(j){let k=base+i,l=base+(i+1)%5;indices.push(k,l,l+5,l+5,k+5,k)}
  }}
  if(n>0){
@@ -1929,11 +1944,12 @@ for(let j=0;j<7;j++){
 
 const sandMat=material(`
  vec2 p=P.xz;
- float n1=fb(p*.73),l=caustic(P,1.87);
+ float passing=passingShade(P);
+ float n1=fb(p*.73),l=caustic(P,1.87)*(1.-.91*passing);
  float ripple=sin(p.x*16.+n1*12.+fb(p*1.6)*2.);
  float oc=smoothstep(2.51,4.5,abs(radial(P)));
  float grain=texture(randomMap,p*.31).r;
- col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc;
+ col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc*(1.-.29*passing);
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
 `)
 const bottom=grid(600,10,(u,w)=>loc(C*u,R-w*119,min(-1.42,floorY(u*C)-1.68)))
@@ -1943,12 +1959,13 @@ const relic=material(`
  vec2 uv=vec2(P.x+.81*P.z,.37*P.x+P.y);
  float a=fb(uv*2.6+fb(P.xz*3.5)),b=fb(uv*19.+P.xz*5.);
  float fleck=texture(randomMap,uv*.54).r;
- float l=caustic(P,1.6),moss=smoothstep(.41,.71,a+.25*b-.14*fleck+.08*top);
+ float passing=passingShade(P);
+ float l=caustic(P,1.6)*(1.-.91*passing),moss=smoothstep(.41,.71,a+.25*b-.14*fleck+.08*top);
  vec3 surf=mix(B,vec3(.21,.385,.268),.63*moss);
  float ao=smoothstep(-1.61,-.81,P.y);
  col=surf*(.56+.5*a+.36*fleck)*(.39+.64*b)*(.69+.55*facing+.78*top)*(.91+1.37*l)*vec3(.66,.94,1.05)*ao;
  col+=vec3(.42,.76,.79)*(.53+l)*smoothstep(.66,.86,b*.6+fleck*.25+a*.22)*ao;
- col=bounceLight(col,norm,rd);
+ col=bounceLight(col,norm,rd)*(1.-.3*passing);
  col=mist(col,rd,d)+rays(rd,d);
 `)
 const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
@@ -2094,14 +2111,19 @@ dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
 const motes=new T.Points(dustGeo,new T.ShaderMaterial({
  uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:`uniform float t;
+ uniform vec2 mood;
+ ${waterShadow}
+ ${reefCurrent}
  varying float light;
  void main(){
- vec3 p=position+.144*sin(t*.42+position.zyx);
+ float drift=surge(position);
+ vec3 p=position+.095*sin(t*.42+position.zyx)+vec3(.147,0.,.082)*drift;
  vec4 q=modelViewMatrix*vec4(p,1.);
  float k=fract(48.31*position.x);
  gl_PointSize=clamp((6.+19.*k*k)/-q.z,1.,4.5);
  gl_Position=projectionMatrix*q;
  light=(.06+.44*pow(k,4.))*(1.-smoothstep(3.,19.,-q.z))*(.57+.43*sin(t*1.6+p.y*11.));
+ light*=1.-.75*passingShade(p);
  }`,fragmentShader:`varying float light;
  void main(){float f=1.-smoothstep(.04,.51,length(gl_PointCoord-.5));
  gl_FragColor=vec4(.74,.96,1.,light*f);}`
@@ -2966,7 +2988,8 @@ function mouthAt(h,time){
   const phase=time*2.42*(.92+.12*sin(44*scale))+scale*188+.37*sin(time*.99+scale*22)
   const u=(time-h.hit)/h.tempo,beat=tau*eased(-1.65,1.1,u)
   const force=eased(-2,-.65,u)*(1-eased(.15,1.85,u))
-  q.z=.104*.035*(1+force*.63)*sin(phase-(.5-tip)*5.5+beat)
+  const motion=fish.jawPose.motion
+  q.z=.104*.035*motion.y*(1+force*.63)*sin(phase+motion.x-(.5-tip)*5.5+beat)
  }
  fish.jawPose.deform(q)
  return {point:q.multiplyScalar(scale).applyQuaternion(o.quaternion).add(p),
@@ -3182,6 +3205,7 @@ function draw(){
   renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
   lightTime=t
  }
+ skylight.render(renderer,camera.position,lighting.value)
  renderer.render(scene,camera)
 }
 // A small ID render uses the same deformed vertices, alpha masks and depth
@@ -3219,8 +3243,9 @@ if(mosa)book.set(mosa,['모사사우루스','백악기 바다에 살았던 해�
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
+ if(o.userData.course||info.model===ray||info.model===turtle||info.model===dolphin)skylight.add(o)
  o.onBeforeRender=()=>{
-  // The main render and the ID pass must use the same individual's pose.
+  // The main, shadow and ID passes share the same individual's pose.
   if(info.body.kind==='fish'){
    o.material.uniforms.stroke.value.copy(info.body.stroke)
    o.material.uniformsNeedUpdate=true
@@ -3238,7 +3263,7 @@ for(let info of individuals.slice(1)){
    const u=o.material.uniforms,pose=o.userData.course
    u.pathPoint.value=pose.points
    u.pathAxis.value=pose.axes
-   if(u.finTrim)u.finTrim.value.set(o.userData.attack.y,pose.fin)
+   u.swimMotion.value=pose.motion
    o.material.uniformsNeedUpdate=true
   }
   if(o.userData.spine){

@@ -397,9 +397,10 @@ const dolphinLight=`
 const lateral=`
  float u=max(.0,.33-p.x);
  float a=t*1.42-.16*sin(t*.57)-u*6.;
- float swing=.151*u*u*sin(a);
+ a+=swimMotion.x;
+ float swing=.151*swimMotion.y*u*u*sin(a);
  p.z+=swing;
- norm.x+=norm.z*.151*u*(2.*sin(a)-u*6.*cos(a));
+ norm.x+=norm.z*.151*swimMotion.y*u*(2.*sin(a)-u*6.*cos(a));
  p.x+=.23*u*swing*swing;
 `
 const reptile=`
