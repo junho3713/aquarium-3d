@@ -3177,7 +3177,7 @@ function draw(){
   if(watch.rays){
    const mid=gardenRay(t).lerp(rayCompanion.route(t),.5)
    s=R*Math.atan2(-mid.z,R-mid.x)-4.45
-  }else if(!watch.reef&&!watch.play&&f.model!==orca){
+  }else if(!watch.reef&&!watch.play&&f.model!==orca&&f.model!==dolphin){
    const p=f.route(t)
    const at=R*Math.atan2(-p.z,R-p.x)+watch.lead
    // Stop tracking at the last unobstructed pane before a closed arch.
@@ -3883,9 +3883,16 @@ function aimAtFish(info){
   else if(dt>=0&&dt<.16)watch.offset.lerp(shift,1-exp(-dt*8))
   else watch.offset.copy(shift)
   watch.time=t
-  const dx=p.x-camera.position.x+watch.offset.x-shift.x
-  const dy=p.y-camera.position.y+watch.offset.y-shift.y
-  const dz=p.z-camera.position.z+watch.offset.z-shift.z
+  const delta=watch.offset
+  let focus=sight.copy(p).sub(shift)
+  if(info.model===dolphin){
+   // Stay at the selected pane. Look a little ahead of the body, then
+   // smoothly stop panning as the dolphin swims out of the window.
+   const elapsed=t-watch.start,age=clamp(0,3,elapsed),easeOut=max(0,age-2)
+   focus=info.route(watch.start+age+.14-.5*easeOut*easeOut)
+   if(elapsed>=3)watch=null
+  }
+  const {x:dx,y:dy,z:dz}=focus.add(delta).sub(camera.position)
   yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
   pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
  }
@@ -3919,17 +3926,43 @@ let windowAim=null
 // pass once, keeping the viewer in control as the pod swims past.
 function dolphinWindow(time){
  let best=-Infinity,view
+ const span=2*camera.aspect*Math.tan(camera.fov*PI/360)
+ // Test the actual line of sight. A distant dolphin can line up exactly
+ // with the nearer shark or orca on the other side of the same pane.
+ const blockers=largeSwimmers.filter(f=>f.length>3).map(f=>{
+  const p=f.route(time),axis=f.route(time+.3).sub(f.route(time-.3)).normalize()
+  return {p,axis,half:.4*f.length,r:.115*f.length+.2}
+ })
  for(const info of dolphins){
   const target=info.route(time)
-  const arc=R*Math.atan2(-target.z,R-target.x)
+  const angle=Math.atan2(-target.z,R-target.x),arc=R*angle
   const panel=first+(Math.floor((arc-first)/step)+.5)*step
   const dir=info.route(time+.32).sub(info.route(time-.32)).normalize()
-  const station=clamp(panel-1.04,panel+1.04,arc)
-  const line=target.clone().sub(viewerAt(station,1.47))
-  const score=info.length*(1-.72*abs(dir.dot(line.clone().normalize())))/line.length()
+  const lead=dir.dot(v(sin(angle),0,-cos(angle)))
+  const station=clamp(panel-1.04,panel+1.04,arc+1.12*lead)
+  // Step back on portrait screens to fit the flukes inside the frame.
+  const near=target.distanceTo(viewerAt(station,1.1))
+  const side=clamp(-1.72,1.1,1.1-max(0,info.length/(.65*span)-near))
+  const eye=viewerAt(station,side),line=target.clone().sub(eye)
+  const distance=line.length()
+  line.normalize()
+  let score=info.length*(1-.66*abs(dir.dot(line)))/distance
+  for(const {p,axis,half,r} of blockers){
+   if(p.distanceTo(eye)>distance+half+r)continue
+   for(const k of [-1,-.5,0,.5,1]){
+    const d=p.clone().addScaledVector(axis,k*half).sub(eye)
+    const along=d.dot(line)
+    if(along>0&&along<distance&&d.addScaledVector(line,-along).length()<r){
+     score*=.25
+     break
+    }
+   }
+  }
   if(score>best){
    best=score
-   view={info,station,target}
+   const zoom=clamp(1,zoomLimit(),.55*span*distance/info.length)
+   target.addScaledVector(dir,info.length*.065)
+   view={info,station,target,side,zoom}
   }
  }
  return view
@@ -3992,10 +4025,8 @@ function lookAtAnimal(id){
  if(id==='dolphin'){
   const pass=dolphinWindow(t)
   s=pass.station;target=pass.target;chosen=pass.info
-  offset=1.47
-  // Leave some room in front of the beak on narrow phone screens.
-  const width=2*target.distanceTo(viewerAt(s,offset))*camera.aspect*Math.tan(camera.fov*PI/360)
-  zoomGoal=clamp(1,zoomLimit(),.66*width/chosen.length)
+  offset=pass.side;zoomGoal=pass.zoom
+  if(!reduced)watch={specimen:chosen,start:t,time:t}
  }
  if(['blue','whale','mega','liv','whaleshark','mosa','squid'].includes(id)){
 
@@ -4041,7 +4072,7 @@ function lookAtAnimal(id){
  }
  s=openStation(s)
  const specimen=chosen||bySize.find(info=>info.route===landmarks[id])
- if(specimen)windowAim={info:specimen,point:target.clone()}
+ if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
  confine()
  let delta=target.clone().sub(viewerAt(s,offset))
  yaw=tarYaw=Math.atan2(-delta.x,-delta.z)+s/R-.026
@@ -4055,7 +4086,7 @@ setPaused(paused);resize()
 Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
  const view=new URLSearchParams(location.search).get('view')
- if(['play','ray','clown','tuna','octopus','moray','white','tip','hammer','mega','liv','whale','blue','orca','whaleshark'].includes(view))lookAtAnimal(view)
+ if(['play','dolphin','ray','clown','tuna','octopus','moray','white','tip','hammer','mega','liv','whale','blue','orca','whaleshark'].includes(view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true

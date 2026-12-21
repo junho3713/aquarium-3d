@@ -3,21 +3,29 @@ import {R} from './course.js'
 
 const {sin,cos}=Math
 const heading=68/R, c=cos(heading), s=sin(heading)
-const delays=[0,.212,.62,1.025,1.27]
+// Send the second pair roughly half a circuit later. The calf keeps its
+// rendezvous with the puffer and can rejoin the first pair after the dive.
+const delays=[.07,.4,3.15,3.68,1.27]
 
 // Two staggered lanes follow the same banked turn. Keep the fore/aft
 // spacing as the pod rounds the ends, where parallel ellipses would cross.
 export function dolphinRoute(index){
  const lag=delays[index],lane=index%2?-1.23:1.12
  return time=>{
-  const phase=.207*time+.108*sin(.19*time)+.042*sin(.49*time-.76*index)-lag
+  const beat=.207*time+.108*sin(.19*time)+.042*sin(.49*time-.76*index)-lag
+  // Coast past the window, then pick up speed on the high return leg.
+  const phase=beat-.24*sin(beat)-.06*sin(2*beat)
   const u=sin(phase),w=cos(phase)
   // Widen the shoulders of the turn so the pod keeps moving across it.
   const width=lane+.14*sin(.34*time-index)
   const along=(8.57+width)*u+.71*sin(.094*time)
-  const radial=R-12.86+(4.37+width)*w*(1+.47*u*u)+.28*sin(.15*time+.62)
-  // Start the climb before reaching the high reef on the return leg.
-  const height=6.2-1.04*w-.13*lane*w+.14*sin(2*phase+.36)+
+  // Leave the middle of the pane free for the calf and puffer. The
+  // front rank dips low while the second swims above and behind it.
+  const approach=ease(.1+.99*w)
+  const radial=R-9.57+(4.37+width)*w*(1+.47*u*u)+.28*sin(.15*time+.62)+
+    approach*(lane>0?.13:-.62)
+  const dip=(lane>0?3.04:1.96)*approach
+  const height=6.2-dip-1.04*w-.13*lane*w+.14*sin(2*phase+.36)+
     .22*sin(.67*time-1.13*index)+.14*sin(.201*time+.73*index)
   return new Vector3(R-radial*c+along*s,height,-radial*s-along*c)
  }

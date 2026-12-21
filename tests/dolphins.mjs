@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
+import {R,floorY,expansion} from '../src/course.js'
 import {DolphinPose,dolphinJointCount,dolphinRoute} from '../src/dolphins.js'
 
 test('the five dolphins keep moving and have room through both turns',()=>{
@@ -15,9 +16,33 @@ test('the five dolphins keep moving and have room through both turns',()=>{
    if(velocity[i])assert.ok(velocity[i].distanceTo(v)<1.8*dt)
    velocity[i]=v
    for(let k=0;k<i;k++)assert.ok(p.distanceTo(points[k])>2.2)
-   assert.ok(p.y>4.5&&p.y<7.96)
+   const arc=R*Math.atan2(-p.z,R-p.x)
+   const side=R-Math.hypot(p.x-R,p.z)
+   const above=p.y-floorY(arc)-.96
+   assert.ok(p.y<7.96&&above>0)
+   assert.ok(Math.hypot(side,above)-2.55-expansion(arc)>1.1)
   }
   last=points
+ }
+})
+
+test('both pairs take turns gliding low along the side window',()=>{
+ const leaders=[dolphinRoute(0),dolphinRoute(2)]
+ for(let lap=0;lap<8;lap++){
+  for(const route of leaders){
+   let dwell=0
+   for(let j=0;j<600;j++){
+    const t=lap*30+j/20,p=route(t)
+    const arc=R*Math.atan2(-p.z,R-p.x)
+    const side=R-Math.hypot(p.x-R,p.z)
+    const above=p.y-floorY(arc)-.96
+    if(Math.hypot(side,above)-2.55<2.6&&Math.abs(arc-68)<6){
+     assert.ok(route(t+.1).distanceTo(p)<.22)
+     dwell+=.05
+    }
+   }
+   assert.ok(dwell>3.5,'brief or missing window pass')
+  }
  }
 })
 
