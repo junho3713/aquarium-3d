@@ -169,31 +169,8 @@ function flap(p,q,scale,time){
   p.z=.09*side+dx*sin(sweep)+dz*cos(sweep)
 }
 
-// Follow the very same centreline as the rendered shark, including the
-// tail on the inside of a turn. Reuse the frame vectors across probes.
-const forward=new Vector3(),side=new Vector3(),up=new Vector3()
-function megalodonVolumes(b,o){
-  const {backPoint,backAxis}=o.material.uniforms
-  const points=backPoint.value,axes=backAxis.value
-  const shoulder=points[0].x,step=points[0].distanceTo(points[1])
-  for(const ball of b.balls){
-    const {x,y,z}=ball.local
-    const p=ball.offset.set(x,y,z)
-    if(x<shoulder){
-      const k=min(points.length-1,(shoulder-x)/step)
-      const i=min(points.length-2,floor(k)),f=k-i
-      forward.lerpVectors(axes[i],axes[i+1],f).normalize()
-      side.set(-forward.z,0,forward.x).normalize()
-      up.crossVectors(side,forward)
-      p.lerpVectors(points[i],points[i+1],f).addScaledVector(up,y).addScaledVector(side,z)
-    }
-    p.multiplyScalar(o.scale.x).applyQuaternion(o.quaternion)
-  }
-}
-
 function poseVolumes(b,o,time){
   const kind=b.kind,scale=o.scale.x,spine=o.userData.spine
-  if(kind==='mega')return megalodonVolumes(b,o)
   if(kind==='fish'){
     // The three probes lie on the same axis. Rotate it once per fish.
     const {x,y,z,w}=o.quaternion
@@ -247,17 +224,14 @@ function poseVolumes(b,o,time){
     }else if(rolling){
       const u=.5-x
       const wave=strength*(max(0,u-.125)**2+.035)*sin(phase-u*(kind==='ribbon'?11.2:5.5)+(attack?.z||0))
-      if(attack){
-        const cy=x>0?spine.x:spine.z,cz=x>0?spine.y:spine.w
-        p.x-=2*x*(cy*y+cz*(z+wave))+4*x*x*x*(cy*cy+cz*cz)/6
-        p.y+=x*x*cy
-        p.z+=wave+x*x*cz
-      }else if(kind==='ribbon')p.z+=wave+.028*sin(5*time-u*21)*u
+      if(attack)p.z+=wave
+      else if(kind==='ribbon')p.z+=wave+.028*sin(5*time-u*21)*u
       else p.y+=wave
     }else if(orca||kind==='liv'){
       const u=.5-x
       p.y+=strength*max(0,u-.22)**2*sin(phase-u*5.5)
     }
+    if(o.userData.course)o.userData.course.deform(p)
     p.multiplyScalar(scale)
     p.applyQuaternion(o.quaternion)
   }
@@ -698,7 +672,7 @@ export class SwimSpace {
         delta.subVectors(b.avoid,b.shift).multiplyScalar(.51).addScaledVector(b.drift,.64)
         delta.addScaledVector(b.axis,-delta.dot(b.axis))
         delta.multiplyScalar(1/max(.42,b.cruise.length()))
-        const limit=b.length<1?.52:.25
+        const limit=o.userData.course?.098:b.length<1?.52:.25
         if(delta.lengthSq()>limit*limit)delta.setLength(limit)
       }else delta.set(0,0,0)
       b.bend.lerp(delta,b.length<1?this.bendBlend:this.slowBlend)
