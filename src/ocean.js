@@ -14,6 +14,7 @@ import {inflation,playView,playWindow,playfulRoute,pufferRoute,posePuffer,puffer
 import {tunaCourse,tunaWindow} from './tuna.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
+import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {ringMap} from './map.js'
@@ -1682,6 +1683,7 @@ const includeMosa=!!$('stops').querySelector('option[value="mosa"]')
 const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
  grid,paint,material,ellip,tube,atlas:newSkin.tex,includeMosa
 })
+const {octopus,anemone,cleaner}=reefLife({grid,paint,material,ellip,tube})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>{
   const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
@@ -2103,9 +2105,14 @@ blocks.push(...reefParts.map(g=>g.toNonIndexed()));reefParts.length=0
 const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
 forum.rotation.y=PI*.5;forum.position.z=-6.85
 seabed.add(forum,blocks.reduce((n,g)=>n+g.attributes.position.count,0))
+let octopusPerch
 for(const {x,z,y,h,r} of pillars){
  const p=v(x,y,z).applyMatrix4(forum.matrix)
  seabed.column(p.x,p.z,y,y+h,r+.05)
+ if(x===6.86){
+  octopusPerch=p.clone().setY(y+h)
+  seabed.column(p.x,p.z,y+h-.26,y+h+.03,.78)
+ }
  if(h>3.5)seabed.column(p.x,p.z,y+h,y+h+.732,r*2.03)
 }
 // Build a rocky ledge around the fixed eel. Keep its opening unobstructed
@@ -2122,14 +2129,43 @@ const morayHome=first+4.5*step+.45
  for(const side of [-1,1]){
   const p=den(.51+side*1.05,5.04,1.33)
   rock(p,.67,1.48,.76,algae[0],4)
-  branchMesh(den(.58+side*1.11,4.93,2.61),.47,[.78,.451,.223],true)
-  for(let i=0;i<5;i++)shelf(den(.35+side*.76,4.52,1.61+i*.071),.29-.024*i,coralColors[side+1])
+  const base=den(.56+side*1.09,5.02,2.51)
+  branchMesh(base,.47,[.78,.451,.223],true)
+  for(let i=0;i<5;i++){
+   const ledge=den(.35+side*.76+.087*sin(2*i),4.56+.044*cos(3*i),1.61+i*.071)
+   shelf(ledge,.254+.04*sin(4*i)-.01*i,coralColors[side+1])
+  }
+  rock(base.clone().add(v(0,-.092,0)),.215,.165,.232,algae[1],3)
+  rock(den(.35+side*.76,4.73,1.69),.29,.41,.29,algae[0],3)
  }
  const reef=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
  reefParts.length=0
  seabed.add(reef)
  seed=oldSeed
 }
+const patches=[first+.5*step,19.7,52.2,68.7,88.6,112.9,151.4,194,235,276,301,.83,33,135,258]
+// Reserve the ledges as solid rock, but leave the swaying tentacles
+// permeable. A height-field cell would push the residents above the tips.
+const nests=patches.map((home,i)=>{
+ const side=i%2?-1:1
+ const center=loc(home,side*(3.32+expansion(home)),floorY(home)+1.403)
+ const oldSeed=seed
+ const {x,y,z}=center
+ const h=(y+4.66)*.5
+ rock(v(x,y-h-.14,z),.424,h,.415,algae[i%5],4)
+ rock(v(x,y-.24,z),.48,.30,.476,algae[(i+2)%5],4)
+ for(let j=0;j<8;j++){
+  const a=j*2.4,r=.29+.047*sin(j*2.17)
+  shelf(v(x+r*cos(a),y-.197-.22*(j%3),z+r*sin(a)),.13+.048*sin(j),coralColors[(i+j)%6])
+ }
+ rock(v(x,y-.062,z),.338,.084,.34,algae[(i+1)%5],3)
+ const ledge=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
+ reefParts.length=0
+ seed=oldSeed
+ // Collision columns have hemispherical caps. Keep their summit at the root.
+ seabed.column(x,z,Math.min(y-1,-3),y-.455,.48)
+ return {center,side,ledge}
+})
 seabed.add(bed)
 seabed.bake()
 
@@ -2463,7 +2499,7 @@ function turtlePass(size,s,x,h,rx,rs,f,phase,drift,bank,id){
  anim.unshift(t=>center.copy(route(t)))
  swimmer(turtle,size,route,bank,id)
 }
-turtlePass(1.43,8.24,4.58,2.43,-.78,3.49,.115,1.72,.14,.098,'turtle')
+turtlePass(1.43,8.24,4.93,2.57,-.78,3.49,.115,1.72,.14,.098,'turtle')
 turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
 turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
@@ -2499,7 +2535,7 @@ for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
 if(mosa)swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
 const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
 swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
-swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
+const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
 for(let i=0;i<24;i++){
  const a=i*2.39996
  const station=i?189+sin(a)*(2.9+.35*i):188
@@ -2512,20 +2548,36 @@ for(let i=0;i<24;i++){
 
 const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
 // Layer the fish at each reef patch so they can turn independently.
-const patches=[first+.5*step,19.7,52.2,68.7,88.6,112.9,151.4,194,235,276,301,.83,33,135,258]
 const neighbors=[[.11,0,0,0],[.092,-.284,.116,.141],[.08,.28,.232,-.113],
  [.086,-.144,.304,-.196],[.098,.164,.354,.199]]
 for(const [i,home] of patches.entries()){
+ const {center,side,ledge}=nests[i]
  const count=i===0?5:i<11?3:2
+ const hidden=new Float32Array(count)
+ let lastVisit=-Infinity
+ anim.push(time=>{
+  const dist=center.distanceToSquared(camera.position)
+  ledge.visible=dist<28**2
+  if(dist>13**2)return
+  let nearest=Infinity
+  for(const animal of visitors){
+   if(!animal.o.visible)continue
+   const d=center.distanceToSquared(animal.o.position)
+   if(d<36)nearest=min(nearest,sqrt(d)-min(.86,animal.length*.11))
+  }
+  for(let j=0;j<count;j++)hidden[j]=shelter(hidden[j],nearest,time-lastVisit,j)
+  lastVisit=time
+ })
  for(let j=0;j<count;j++){
-  const phase=i*2.49+j*1.78,sign=i%2?-1:1
+  const phase=i*2.49+j*1.78
   const [size,along,lane,depth]=neighbors[j]
   swimmer(clown,size,time=>{
-   // A continuous loop keeps the nose moving through each end of a pass.
    const a=time*(.68+.035*j)+phase+.16*sin(1.26*time+phase)
-   const arc=home+.147*sin(a)+along
-   const x=sign*(3.155+expansion(arc)+lane+.116*cos(a))
-   return loc(arc,x,floorY(arc)+1.71+depth+.038*sin(a+.51)+.009*sin(2.33*time+phase))
+   const hide=hidden[j],roam=1-.76*hide
+   const arc=home+(.147*roam*sin(a)+along*(1-.46*hide))
+   const x=side*(3.32+expansion(home)+(lane-.165)*(1-.37*hide)+.116*roam*cos(a))
+   const y=lerp(.36+depth*.48,.159+j*.01,hide)
+   return loc(arc,x,center.y+y+roam*(.038*sin(a+.51)+.009*sin(2.33*time+phase)))
   },.018*cos(phase),!i&&!j?'clown':'')
  }
 }
@@ -2714,7 +2766,30 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 if(mosa)kinds.set(mosa,'mosa')
-const resident=bySize.find(info=>info.model===moray)
+const visitors=bySize.filter(i=>i.length>1&&i!==resident)
+// Stationary reef residents and the cleaner are picked like swimmers.
+// They share the reserved rock or eel volume and never enter the steering solver.
+function onReef(model,length,point,id,range){
+ const o=mesh(...model),route=()=>point.clone()
+ const info={model,o,route,length,body:{kind:'reef',shift:v()}}
+ o.position.copy(point)
+ o.userData.pickId=individuals.push(info)-1
+ if(id)landmarks[id]=route
+ anim.push(()=>{o.visible=point.distanceToSquared(camera.position)<range*range})
+ return info
+}
+const octo=onReef(octopus,1.64,octopusPerch,'octopus',23)
+octo.o.rotation.y=1.96
+const shrimp=onReef(cleaner,.14,landmarks.moray(),null,12)
+anim.push(time=>{
+ if(!resident.o.visible)return
+ resident.o.material.uniforms.stroke.value.x=cleaning(time).open
+ if(shrimp.o.visible)cleanerPose(shrimp.o,resident.o,time)
+})
+for(const nest of nests){
+ const host=onReef(anemone,.72,nest.center,null,13)
+ host.o.rotation.y=nest.side*PI*.5
+}
 const dolphins=bySize.filter(i=>i.model===dolphin)
 const calf=dolphins.at(-1)
 const pod=bySize.filter(i=>i.model===orca)
@@ -3141,12 +3216,19 @@ function baseZoom(){
  if(watch?.specimen?.model!==orca)return 1
  return clamp(.54,1,camera.aspect*Math.tan(camera.fov*PI/360)/.68)
 }
+function reefZoom(){
+ const model=watch.specimen.model,den=model===moray
+ const tan=Math.tan(camera.fov*PI/360)
+ if(model===clown)return clamp(1,zoomLimit(),tan*min(2.81,camera.aspect/.333))
+ const span=watch.reef.distanceTo(viewerAt(s,offset))*2*tan
+ return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
+}
 function resize(){
  const atBase=zoomGoal===baseZoom()
  camera.aspect=innerWidth/innerHeight
  camera.fov=60+max(0,1.18-camera.aspect)*24
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
- zoomGoal=atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
+ zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  camera.zoom=zoom;camera.updateProjectionMatrix()
  const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -3163,7 +3245,7 @@ function draw(){
   if(watch.rays){
    const mid=gardenRay(t).lerp(rayCompanion.route(t),.5)
    s=R*Math.atan2(-mid.z,R-mid.x)-4.45
-  }else if(!watch.play&&f.model!==clown&&f.model!==orca){
+  }else if(!watch.reef&&!watch.play&&f.model!==orca){
    const p=f.route(t)
    const at=R*Math.atan2(-p.z,R-p.x)+watch.lead
    // Stop tracking at the last unobstructed pane before a closed arch.
@@ -3198,10 +3280,13 @@ function draw(){
 const book=new Map([
  [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
- [moray,['곰치','바위틈에 몸을 숨겨요. 입을 열고 닫으면서 아가미로 물을 보내 숨을 쉽니다.']],
+ [moray,['곰치','코끝에 한 쌍 솟은 작은 관으로 물이 들어오면 냄새를 맡아요. 청소새우가 입가를 살피는 동안에는 입을 벌린 채 기다립니다.']],
+ [cleaner,['청소새우','긴 흰 더듬이를 흔들며 곰치에게 다가가요. 입이 벌어지면 작은 집게로 입가를 청소하고 바위로 돌아갑니다.']],
+ [octopus,['대왕문어','수중 유적의 기둥을 감싼 여덟 팔을 찾아보세요. 피부색이 바뀌며 돌에 묻혀 있던 무늬와 두 줄로 난 빨판이 드러나요.','팔 길이']],
+ [anemone,['말미잘','바위에 몸을 붙이고 물결에 따라 촉수를 흔들어요. 큰 물고기가 지나가면 흰동가리가 촉수 사이로 숨어듭니다.','지름']],
  [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
  [jelly,['발광 해파리','우산처럼 생긴 몸을 오므려 물을 밀어내요. 이 전시에서는 푸른빛과 보랏빛으로 빛나도록 연출했어요.','우산 지름']],
- [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 바다에서는 말미잘의 촉수 사이에 몸을 숨겨요.']],
+ [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 큰 생물이 다가오면 말미잘에 숨었다가 한 마리씩 다시 나와요.']],
  [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
  [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
  [whiteShark,['백상아리','빠른 순간 가속으로 물개나 물고기에 접근해요. 등과 배의 색이 달라 위아래에서 몸을 숨기기 좋습니다.']],
@@ -3272,7 +3357,7 @@ function showInfo(info){
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
  $('facts').textContent=desc
- $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':note==='우산 지름'?note:'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
+ $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
 $('dismiss').onclick=()=>showInfo(null)
@@ -3421,7 +3506,7 @@ lightMode.onchange=()=>{
 }
 function zoomLimit(){
  const model=watch?.specimen?.model
- const minFov=model===clown?16:model===puffer?19:model===tuna?30:45
+ const minFov=model===clown?16:watch?.reef?14:model===puffer?19:model===tuna?30:45
  return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
 }
 const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer||i.model===clown)
@@ -3826,7 +3911,11 @@ function aimAtPod(){
 }
 function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
- if(watch.rays){
+ if(watch.reef){
+  const d=sight.subVectors(watch.reef,camera.position)
+  yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
+  pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
+ }else if(watch.rays){
   const mid=rayLeader.o.position.clone().lerp(rayCompanion.o.position,.5)
   const d=mid.sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
@@ -3871,11 +3960,12 @@ function followFish(id){
   if(score>best){
    best=score
    watch={specimen:f,lead}
+   if(small)watch.reef=nests[0].center.clone().add(v(0,.245,0))
    s=small?first+.5*step:openStation(arc+lead)
   }
  }
  offset=small?1.78:camera.aspect<.92?-.8:model===tuna?1.33:.71
- zoomGoal=small?min(zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.48,camera.aspect/.431)):clamp(1,zoomLimit(),camera.aspect*(model===tuna?1.64:1.22))
+ zoomGoal=small?reefZoom():clamp(1,zoomLimit(),camera.aspect*(model===tuna?1.64:1.22))
  dirty=true;hints()
 }
 let windowAim=null
@@ -3903,6 +3993,15 @@ function lookAtAnimal(id){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='octopus'||id==='moray'){
+  const den=id==='moray'
+  s=den?morayHome-.55:11.33
+  offset=den?1.74:-1.69
+  const point=den?loc(morayHome-.71,4.21,2.305):octopusPerch.clone().add(v(0,-.012,0))
+  watch={specimen:den?resident:octo,reef:point}
+  zoomGoal=reefZoom()
+  dirty=true;hints();return
+ }
  if(id==='ray'){
   watch={specimen:rayLeader,rays:true}
   zoomGoal=clamp(1,1.25,camera.aspect)
@@ -3943,11 +4042,7 @@ function lookAtAnimal(id){
  if(id==='puff'||id==='mola')offset=1.74*Math.sign(gap)
  if(id==='oar')offset=-1.67
  if(id==='jelly'){offset=1.34;zoomGoal=1.21}
- if(id==='moray'){
-  s=morayHome-.47;offset=1.74
-  target=loc(morayHome-.47,4.24,2.36)
-  zoomGoal=zoomLimit()
- }
+
  if(id==='dolphin'){
   const pass=dolphinWindow(t)
   s=pass.station;target=pass.target;chosen=pass.info
@@ -4009,7 +4104,7 @@ setPaused(paused);resize()
 Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
  const view=new URLSearchParams(location.search).get('view')
- if(['play','ray','clown','tuna'].includes(view))lookAtAnimal(view)
+ if(['play','ray','clown','tuna','octopus','moray'].includes(view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true

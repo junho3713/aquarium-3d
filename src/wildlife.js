@@ -223,7 +223,12 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   jaw([[.5,.002,0,0],[.495,.003,.011,.015],[.472,.006,.021,.024],[.441,.005,.032,.034],[.405,.002,.047,.044],[.372,-.005,.061,.048],[.339,-.011,.064,.05],[.298,-.008,.033,.029]],false,12,.011,10)
   jaw([[.496,-.007,0,0],[.488,-.009,.012,.012],[.463,-.009,.017,.021],[.424,-.009,.022,.032],[.385,-.01,.029,.043],[.351,-.009,.036,.047],[.311,-.008,.022,.027]],true,10,.009,13)
   for(const d of [-1,1]){
-   tube(pieces,[[.479,.018,.017*d],[.483,.027,.019*d],[.486,.029,.019*d]],.0021,[0,0,0])
+   // A flared rim folds back down into each anterior nostril.
+   const rings=[[.012,.0046],[.017,.0036],[.022,.0028],[.024,.0033],[.0245,.0026],[.024,.0019],[.019,.0013],[.018,0]]
+   surface(14,16,(u,w)=>{
+    const [h,r]=line(rings,u)
+    return [.479+(h-.014)*.56+r*cos(tau*w),h,d*(.014+.19*(h-.012)+r*sin(tau*w))]
+   },6)
    ellip(pieces,.256,.004,d*.048,.005,.009,.0024,[2,0,0])
   }
   eyes(.419,.023,.037,.0097)
@@ -351,6 +356,7 @@ const leopard=`
  col=texture(dermis,vec2(q.x,clamp(q.y,.508,.742))).rgb;
  col=mix(col,vec3(.807,.66,.43),.46*stripe);
  col*=vec3(.89,.91,.77)*(.23+.83*smoothstep(-.12,.27,L.x));
+ if(abs(B.x-6.)<.5)col*=1.-.9*smoothstep(.61,.76,U.x);
 `
 const copper=`
  vec2 q=vec2(.49-.96*L.x,.877-1.08*L.y+.32*abs(L.z));
@@ -370,8 +376,8 @@ const finishSkin=`
   col=B.x<2.5?vec3(.065,.058,.051):B.x<3.5?vec3(.449,.405,.285)*(.86+.28*grain):vec3(.009,.021,.026);
   if(B.x>2.5)col+=vec3(.51,.83,.93)*(fres*.25+lamp*.92);
  }
- if(B.x==11.||B.x==14.)col=vec3(.176,.071,.063)*(.65+grain*.56);
- if(B.x==12.||B.x==15.)col=vec3(.831,.779,.605)*(.73+.45*grain);
+ if(abs(B.x-11.)<.5||abs(B.x-14.)<.5)col=vec3(.176,.071,.063)*(.65+grain*.56);
+ if(abs(B.x-12.)<.5||abs(B.x-15.)<.5)col=vec3(.831,.779,.605)*(.73+.45*grain);
  float glint=pow(sat(dot(reflect(rd,norm),sun)),23.);
  float rim=pow(1.-abs(dot(rd,norm)),3.);
  col*=vec3(.46,.59,.62)+vec3(.63,.71,.73)*(facing+.27*top)+caustic(P,1.57)*(.27+facing);
@@ -412,7 +418,7 @@ const reptile=`
 const breathe=`
  float pull=.5-.5*cos(t*2.83+.32*sin(t*1.21));
  if(B.x>12.5){
-  float jaw=.045+.266*pull;
+  float jaw=.045+.266*mix(pull,1.18,stroke.x);
   vec2 pivot=vec2(.349,-.014);
   p.xy-=pivot;
   p.xy=mat2(cos(jaw),-sin(jaw),sin(jaw),cos(jaw))*p.xy+pivot;
