@@ -1,0 +1,306 @@
+import * as T from 'three'
+import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {C,R,step,first,floorY} from './course.js'
+import {galleon as wreck} from './galleon.js'
+import {ravine} from './ravine.js'
+
+const {PI,sin,cos,max,min,abs}=Math
+const turn=PI*2,vec=(...a)=>new T.Vector3(...a)
+const site={wreck:first+9.5*step,canyon:first+38.5*step}
+export const pointsOfInterest=Object.keys(site)
+const ease=(a,b,v)=>{const x=max(0,min(1,(v-a)/(b-a)));return x*x*(3-2*x)}
+export const hideReef=s=>abs(s-site.wreck)<9.4||abs(s-site.canyon)<15.6
+function frame(s){
+ const a=s/R,angle=PI*.5-a,origin=vec(R-R*cos(a),0,-R*sin(a))
+ const point=(x,y,z)=>vec(x,y,z).applyAxisAngle(vec(0,1,0),angle).add(origin)
+ return {angle,origin,point}
+}
+export function viewScene(id,aspect){
+ const station=site[id],w=id==='wreck',phone=aspect<.88
+ const side=w?(phone?.24:-.96):-1.71
+ const target=frame(station).point(w?(phone?.71:.55):.2,w?3.01:-2.27,w?-13.4:-14)
+ return {station,side,target}
+}
+
+// The cut is in the actual sand mesh. Its coordinates agree with the
+// escarpments even as the bent walkway passes the head of the gorge.
+export function seaFloor(grid,loc){
+ const depths=[-50,-36,-28,-24,-20,-17,-15,-12,-10,-8,-6,-4,-3,-2,0,1,2,2.8,3.3,3.7,4.1,4.6,5.15,5.8,6.5,7.25,8.2,9.4,10.7,12,14,16,19,22,25,28,32,37,44,50,59,69]
+ return grid(850,depths.length-1,(u,w)=>{
+  const s=C*u,b=(s-site.canyon)/R,d=depths[Math.round(w*(depths.length-1))]
+  const z=(R+d)*cos(b)-R,x=(R+d)*sin(b)
+  const cut=ease(3.15,6.4,z)*ease(44,34,z)*ease(14,6.5,abs(x-1.4*sin(.33*z)))
+  const y=min(-1.42,floorY(s)-1.68)-cut*(16+1.1*sin(.95*x-.65*z))
+  return loc(s,-d,y)
+ })
+}
+function projected(id){
+ const a=site[id]/R,c=cos(a).toFixed(6),s=sin(a).toFixed(6)
+ return 'vec2(dot(P.xz-vec2(50.,0.),vec2('+s+',-('+c+'))),dot(P.xz-vec2(50.,0.),vec2('+c+','+s+'))+50.)'
+}
+export const bottomShade=`
+ vec2 boat=${projected('wreck')}-vec2(-.11,-14.02);
+ vec2 q=mat2(.965,-.264,.264,.965)*boat;
+ float dark=1.-smoothstep(.54,1.15,length(q/vec2(10.4,4.25)));
+ col*=1.-.73*dark;
+ vec2 cleft=${projected('canyon')};
+ float canyon=1.-smoothstep(13.,20.,abs(cleft.x));
+ float abyss=smoothstep(4.1,12.,-P.y);
+ float edge=1.-smoothstep(1.,4.,abs(abs(cleft.x)-7.));
+ col*=1.-.65*canyon*edge*smoothstep(1.,6.,-cleft.y);
+ col=mix(col,vec3(.001,.016,.054)+vec3(.003,.063,.117)*smoothstep(5.,39.,d),abyss);
+`
+
+// Small independent geometry batches. Scalars in uv carry material type
+// and cavity occlusion. Unrelated animals keep their original random seed.
+function kit(api,station,seed){
+ const {grid,mesh,material,seabed}=api,parts=[],{origin,angle}=frame(station)
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const roll=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)]
+ const tint=(c,k)=>c.map(x=>x*k)
+ const V=(x,y,z)=>vec(x,y,z)
+ function add(g,col,type=0,ao=1){
+  const p=g.attributes.position,colors=new Float32Array(3*p.count),data=new Float32Array(2*p.count)
+  for(let i=0;i<p.count;i++){
+   const c=typeof col==='function'?col(p.getX(i),p.getY(i),p.getZ(i),i):col
+   colors.set(c,3*i);data[2*i]=type
+   data[2*i+1]=typeof ao==='function'?ao(p.getX(i),p.getY(i),p.getZ(i),i):ao
+  }
+  g.setAttribute('tint',new T.BufferAttribute(colors,3))
+  g.setAttribute('uv',new T.BufferAttribute(data,2))
+  if(!g.index)g.setIndex(Array.from({length:p.count},(_,i)=>i))
+  parts.push(g);return g
+ }
+ function box(x,y,z,w,h,d,c,k=1,ao=1){
+  return add(new T.BoxGeometry(w,h,d).translate(x,y,z),c,k,ao)
+ }
+ function rod(a,b,r,c,k=1,r2=r,n=8){
+  const v=b.clone().sub(a),m=a.clone().lerp(b,.5)
+  const geo=new T.CylinderGeometry(r2,r,v.length(),n,1)
+  geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),v.normalize())).translate(...m)
+  return add(geo,c,k)
+ }
+ function line(pts,r,c,k=1,n=18){
+  const curve=new T.CatmullRomCurve3(pts,false,'centripetal')
+  return add(new T.TubeGeometry(curve,n,r,6,false),c,k)
+ }
+ function ring(x,y,z,r,t,c,k=1,face=0){
+  return add(new T.TorusGeometry(r,t,7,26).rotateY(face).translate(x,y,z),c,k)
+ }
+ const templates=new Map()
+ function blob(x,y,z,w,h,d,c,k=0,detail=2){
+  if(w>.6&&z> -15.5)detail=max(detail,3)
+  if(!templates.has(detail)){
+   const raw=new T.IcosahedronGeometry(1,detail)
+   raw.deleteAttribute('uv')
+   raw.deleteAttribute('normal')
+   templates.set(detail,mergeVertices(raw))
+  }
+  const g=templates.get(detail).clone(),p=g.attributes.position,b=roll(0,6)
+  for(let i=0;i<p.count;i++){
+   let u=p.getX(i),v=p.getY(i),q=p.getZ(i)
+   const m=1+.13*sin(3.3*u+q*4+b)*cos(5*v+b)+.08*sin(11*q+2*v)*sin(6*u+b)
+   p.setXYZ(i,u*m*w,v*m*h,q*m*d)
+  }
+  g.computeVertexNormals()
+  return add(g.rotateY(roll(-.4,.4)).translate(x,y,z),c,k,(x,v)=>.74+.28*(v-y)/h)
+ }
+ const colors=[[.78,.227,.129],[.96,.565,.168],[.876,.368,.182],[.482,.204,.329],[.64,.76,.353],[.668,.326,.246]]
+ function colony(x,y,z,size,fan=false){
+  const color=pick(colors)
+  if(!fan){
+   for(let k=0;k<5;k++){
+    const r=size*roll(.31,.7)*(1-.076*k),a=roll(-.54,.54)
+    add(grid(18,3,(u,v)=>{
+     const t=u*turn,D=r*v*(1+.11*sin(t*5+a*9)+.074*sin(t*7+.72))
+     return V(x+r*a+D*cos(t),y+size*k*.091+r*v*(.27*v+.12*sin(t*3+3*a)),z+D*sin(t)+size*.13*k)
+    }),tint(color,roll(.75,1.27)),2,(x,y,z,i)=>.49+.18*Math.floor(i/19))
+   }
+   return
+  }
+  const lean=roll(-.75,.75)
+  const branch=(p,angle,r,n)=>{
+   const len=size*roll(.15,.283)*(.82+.05*n)
+   const q=p.clone().add(V(sin(angle)*len,cos(angle)*len,lean*sin(angle)*len+roll(-.24,.24)*len))
+   rod(p,q,r,tint(color,1.35-.119*n),2,r*.72,5)
+   if(n>0)for(const dir of [-1,1])branch(q,angle*.78+dir*roll(.17,.64),r*.74,n-1)
+  }
+  branch(V(x,y,z),roll(-.3,.3),size*.041,4)
+ }
+ function flush(transform,solid=true,shader=mat){
+  if(!parts.length)return
+  const g=mergeGeometries(parts);parts.length=0
+  if(transform)g.applyMatrix4(transform)
+  const o=mesh(g,shader)
+  o.rotation.y=angle;o.position.copy(origin)
+  o.updateMatrix()
+  if(solid)seabed.add(o)
+  objects.push(o)
+  return o
+ }
+ const objects=[],mat=material(surface,clothDrift,station===site.wreck?{defines:{PRIVATEER:1}}:{})
+ return {material,add,box,rod,line,ring,blob,colony,flush,V,grid,rnd,roll,pick,tint,objects}
+}
+
+export function landscapes(api){
+ const dens=new Map()
+ for(const [id,build] of [['wreck',wreck],['canyon',ravine]]){
+  const k=kit(api,site[id],id==='wreck'?19441:6801)
+  k.den=(point,yaw,pitch,length,phase)=>{
+   const base=frame(site[id]),origin=base.point(...point)
+   const direction=vec(cos(yaw)*cos(pitch),sin(pitch),-sin(yaw)*cos(pitch))
+   const target=base.point(...point.clone().addScaledVector(direction,length*.321))
+   dens.set(id+'-moray',{site:id,origin,target,yaw:base.angle+yaw,pitch,length,phase})
+  }
+  build(k)
+  k.flush()
+  const p=frame(site[id]).origin
+  api.anim.push(()=>{const show=p.distanceToSquared(api.camera.position)<42*42
+   for(const o of k.objects)o.visible=show
+  })
+ }
+ return dens
+}
+
+// The yard, mast and standing rigging stay put. Flow travels through
+// the slack part of the sails and reaches the free ends of the pennant.
+const clothDrift=`
+ if(U.x>7.5 && U.x<9.5){
+  float edge=B.y*B.y*(.22+.78*sin(3.14159*B.x));
+  float flow=1.14*t+4.8*B.x-3.78*B.y;
+  p.z+=edge*(.134*sin(flow)+.031*sin(2.4*flow));
+  p.x+=edge*.085*cos(.64*t+4.9*B.x);
+  p.y+=edge*(.058*cos(flow)+.022*cos(2.1*t+17.2*B.x));
+  norm=normalize(norm+edge*vec3(.076*cos(flow),.09*sin(flow),0.));
+ }else if(U.x>11.5){
+  float a=7.*B.x+B.y;
+  float b=a-1.27*t;
+  p.z+=.19*B.x*(sin(b)-sin(a));
+  p.y+=B.x*(.11*sin(b*.75)+.04*cos(1.67*b));
+  norm=normalize(norm+vec3(.48*B.x*(cos(a)-cos(b)),0.,0.));
+ }
+`
+const surface=`
+ float kind=U.x;
+ vec2 uv=vec2(L.x+.627*L.z,L.y+.219*L.z);
+ float broad=fb(uv*1.29);
+ float moss=fb(uv*3.87+2.3*broad);
+ float pits=fb(uv*31.+2.07*moss);
+ float salt=texture(randomMap,uv*.42).b;
+ vec3 albedo=B;
+ float relief=pits*.012+.0029*salt;
+ if(kind<.5){
+  // Oblique cross-sampling avoids stretching the stone grain on overhangs.
+  vec2 alt=vec2(L.z-.53*L.x,L.y+L.x*.61-.41*L.z);
+  float swell=fb(alt*1.14);
+  broad=.48*broad+.52*swell;
+  moss=.53*moss+.47*fb(alt*4.+1.57*swell);
+  pits=.52*pits+.48*fb(alt*33.+2.4*moss);
+  salt=.45*salt+.55*texture(randomMap,alt*.575).b;
+  relief=.009*pits+.003*salt;
+  float beds=sin(5.9*P.y+1.87*L.x+1.26*L.z+3.87*broad+1.31*moss);
+  float fissure=smoothstep(.76,1.,beds);
+  float plates=fb(vec2(.79*L.z-.92*L.x,L.y*4.3)+2.34*broad+.37*salt);
+  albedo*=.324+.67*plates+.74*moss+.87*(broad-.49)-.279*fissure;
+  albedo=mix(albedo,vec3(.101,.298,.195),smoothstep(.47,.701,moss)*(.32+.58*top));
+  float wear=smoothstep(.624,.824,.41*pits+.15*salt+.31*broad+.13*moss+.056*top);
+  albedo=mix(albedo,vec3(.565,.585,.47),wear*.55);
+  relief+=.035*plates+.102*moss-.029*fissure;
+ }else if(kind<1.5){
+  float streak=fb(uv*vec2(9.8,1.2)+.37*broad);
+  float oxide=.36*broad+.36*moss+.20*streak+.08*salt;
+  float damaged=smoothstep(.457,.573,oxide);
+  vec3 patina=mix(vec3(.162,.077,.028),vec3(.86,.352,.129),.24+.72*streak);
+  albedo=mix(B,patina,damaged*.9);
+  float limestone=smoothstep(.62,.78,pits*.43+.39*moss+.18*salt+.068*top);
+  albedo=mix(albedo,vec3(.675,.615,.438),limestone*.82);
+  albedo=mix(albedo,vec3(.105,.308,.24),smoothstep(.53,.72,streak)*(.4+.5*top));
+  albedo*=.74+.43*streak+.24*(broad-.46);
+  relief+=.015*damaged+.016*limestone;
+ }else if(kind<2.5){
+  albedo*=.92+.79*pits;
+ } else if(kind<4.5){
+  albedo*=.62+.76*moss;
+ }else if(kind<6.5){
+  vec2 board=kind>5.5?vec2(L.y,L.x-.36*L.z):vec2(L.x+.28*L.z,L.y+.081*L.x+.118*L.z);
+  float wood=fb(board*vec2(2.02,42.)+moss*1.52);
+  float split=smoothstep(.61,.77,wood);
+  albedo=B*(.78+.79*wood-.43*split);
+  albedo=mix(albedo,vec3(.136,.278,.191),smoothstep(.46,.657,moss*.552+.22*pits+.228*broad+.102*top));
+  float barnacles=smoothstep(.616,.768,pits*.44+.266*moss+.109*salt+.18*broad+.082*top);
+  albedo=mix(albedo,vec3(.756,.688,.525),barnacles*.731);
+  relief+=.013*wood-.013*split+.019*barnacles;
+ }else if(kind<7.5){
+  albedo=mix(B*.952,vec3(.124,.306,.235),smoothstep(.409,.625,.593*moss+.205*broad+.202*pits));
+  relief+=.007*moss;
+ }else if(kind<9.5 || kind>11.5){
+  vec2 st=B.xy;
+  float damage=B.z;
+  float weave=fb(st*vec2(32.,5.)+6.9);
+  float fray=abs(sin(21.89*st.x+1.89))*.19+weave*.51+salt*.079+moss*.221;
+  float center=length(st-vec2(.502,.405));
+  float perforate=smoothstep(.195,.39,center);
+  float seamCut=1.-smoothstep(.01,.037,abs(fract(12.*st.x+.4*moss)-.5));
+  float tear=st.y+fray*.37+damage*(.063*sin(46.*st.x)+.046*cos(117.*st.x))+.176*seamCut;
+  if((tear>1.094-.05*damage&&kind<11.5)||
+   (st.y>.1&&fray+damage*.067>.842-.09*perforate)||
+   (kind>11.5&&st.x>.78+.32*(weave-.09)))discard;
+  float seam=1.-smoothstep(.011,.042,abs(fract(st.x*10.)-.50));
+  float thread=fb(st*vec2(137.,13.));
+  albedo=kind>11.5?vec3(.54,.045,.013):kind>8.5?vec3(.062,.064,.061):vec3(.412,.351,.252);
+  albedo*=.62+.35*broad+.33*weave+.21*thread;
+  albedo+=vec3(.14,.127,.106)*seam*.24;
+  albedo=mix(albedo,vec3(.439,.324,.221),smoothstep(.56,.79,.6*pits+.4*moss)*.74);
+  if(kind>8.5 && kind<9.5){
+   // Worn Jolly Roger on the square mainsail.
+   vec2 q=(st-vec2(.501,.416))*vec2(1.776,1.);
+   q.x=abs(q.x+.024*(.44-q.y));
+   q.y-=.014*q.x;
+   q+=.008*(moss-.5)+.004*(pits-.5);
+   float cap=length((q+vec2(0.,.067))*vec2(.933,1.))-.149;
+   float eye=length(mat2(1.,.28,-.28,1.)*(q-vec2(.075,-.059))*vec2(1.,1.36))-.048;
+   float cheek=length((q-vec2(.085,.014))*vec2(.84,1.31))-.047;
+   float jaw=max(q.x-.078,abs(q.y-.07)-.038);
+   float jawLine=min(cheek,min(cap,jaw));
+   float tooth=max(abs(fract((q.x+.011)*47.)-.5)-.081,.076-q.y);
+   float nose=length((q-vec2(.011,-.006))*vec2(1.236,.77))-.017;
+   float bone=max(abs(abs(q.y-.202)-.483*q.x)-.017,q.x-.248);
+   float knuckle=length(vec2(q.x-.249,abs(abs(q.y-.202)-.12)-.018))-.026;
+   float signet=min(max(jawLine,-min(min(eye,nose),tooth*.16)),min(bone,knuckle));
+   float mark=(1.-smoothstep(-.003,.003,signet))*(1.-smoothstep(.58,.762,.48*pits+.36*weave+.16*salt));
+   albedo=mix(albedo,vec3(.88,.784,.597)*(.62+.636*weave),mark);
+  }
+  relief=.002*thread+.003*weave+.0014*salt;
+ }else{
+  albedo=B*(.69+.61*moss);
+  relief+=.006*salt;
+ }
+ vec3 dx=dFdx(P),dy=dFdy(P),cx=cross(dy,norm),cy=cross(norm,dx);
+ float determinant=dot(dx,cx);
+ vec3 grad=(cx*dFdx(relief)+cy*dFdy(relief))*sign(determinant)/max(1.e-8,abs(determinant));
+ vec3 normalRock=normalize(norm-clamp(grad,vec3(-.48),vec3(.48)));
+ float up=sat(normalRock.y),sunlit=sat(dot(normalRock,sun));
+ float pool=smoothstep(-8.,2.7,P.y);
+ float highLight=caustic(P,1.62)*(1.-.88*passingShade(P));
+ float lightFactor=.46+.36*up+.42*sunlit+(.21+.72*sunlit+.51*up)*highLight;
+ float glint=pow(sat(dot(reflect(rd,normalRock),sun)),18.);
+ col=albedo*lightFactor*U.y*vec3(.87,1.08,1.21)*(.7+.42*pool);
+ col+=vec3(.29,.57,.73)*glint*(kind>0.5?.21:.086);
+ col*=.71+.45*pits+.105*salt;
+ if(kind>4.5&&kind<7.5)col+=albedo*vec3(.149,.113,.08);
+ if(kind>6.5&&kind<7.5)col+=vec3(.41,.29,.15)*glint;
+ if(kind>7.5&&kind<9.5)col+=albedo*.155;
+ if(kind>9.5&&kind<10.5)col+=B*.622;
+ if(kind>11.5)col+=albedo*.32;
+ float dive=smoothstep(3.4,15.,-P.y);
+ vec3 sea=mix(water(rd),vec3(.001,.074,.174),dive);
+ vec3 att=exp(-vec3(.076,.049,.044)*max(0.,d-3.));
+ if(kind>4.5)att=exp(-vec3(.057,.039,.034)*max(0.,d-4.));
+ col*=1.-dive*.71;
+ col=mix(sea,col,att)+rays(rd,d)*(.64-.53*dive);
+ if(kind<.5){
+  float well=(1.-dive)*(.38+.62*smoothstep(2.,15.,d));
+  col+=well*vec3(.016,.097,.146)*(.53+facing+.35*top)*U.y;
+ }
+ col=mix(col,sea,smoothstep(27.,43.,d));
+`

@@ -19,6 +19,7 @@ import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
+import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,bottomShade} from './landscapes.js'
 import {ringMap} from './map.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
@@ -197,6 +198,16 @@ void main(){
   vec3 sunset=col*vec3(1.15,.73,.71)+vec3(.92,.236,.048)*intensity*(.12+high);
   vec3 night=col*vec3(.23,.396,.67)*(.8+.27*high);
   night+=vec3(.08,.4,.61)*smoothstep(.52,1.11,intensity);
+  #ifdef PRIVATEER
+  // Warm local light at the quarter gallery, picked out in the night preset.
+  vec3 aLamp=L-vec3(3.59,3.23,-10.19),bLamp=L-vec3(7.07,4.04,-9.43);
+  float lamplight=1./(1.+1.33*min(dot(aLamp,aLamp),dot(bLamp,bLamp)));
+  night+=col*vec3(.153,.19,.133);
+  night+=vec3(1.,.52,.159)*lamplight*(.043+.63*intensity);
+  if(U.x>9.5&&U.x<10.5)night=vec3(1.,.738,.358)*(.962+.032*sin(1.682*t+L.x));
+  if(U.x>2.5&&U.x<3.5&&B.x>.21&&B.y<.17&&L.x>3.2&&L.y>1.31)
+    night+=vec3(.357,.174,.065)*(.67+.68*n(L.xy*1.66));
+  #endif
   #ifdef WALKWAY
   // Preserve warm strips when the ambient tank switches to night.
   float lamp=step(.95,B.r)*(1.-step(1.3,B.r));
@@ -1582,7 +1593,13 @@ function swimmer(model,size,route,tilt=0,name=''){
   return
  }
  if(model===moray){
-  o.rotation.set(.028,-morayHome/R-2.16,.062,'YZX')
+  if(info.den){
+   const {yaw,pitch,phase}=info.den
+   const a=t*.64+phase
+   const reach=.5+.5*sin(.391*t+phase+.36*sin(a))
+   o.rotation.set(.036*sin(a),yaw+.091*cos(a),pitch+.047*sin(a*.87),'YZX')
+   o.translateX(size*(.064*reach-.018))
+  }else o.rotation.set(.028,-morayHome/R-2.16,.062,'YZX')
   return
  }
  if(model===squid){
@@ -1894,6 +1911,7 @@ function reefPatch(j,side,ridge=false){
    const pos=deepGeo.attributes.position
    for(let k=0;k<pos.count;k++)pos.setY(k,pos.getY(k)*.4-1.78)
   }
+  if(side<0&&hideReef(s))continue
   const batch=mesh(deep?deepGeo:geo,reefMat)
   batch.position.x=R;batch.rotation.y=-copy*PI/4
   batch.position.y=Math.min(0,floorY(s))*.95
@@ -1951,8 +1969,9 @@ const sandMat=material(`
  float grain=texture(randomMap,p*.31).r;
  col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc*(1.-.29*passing);
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
+ ${bottomShade}
 `)
-const bottom=grid(600,10,(u,w)=>loc(C*u,R-w*119,min(-1.42,floorY(u*C)-1.68)))
+const bottom=seaFloor(grid,loc)
 const bed=mesh(paint(bottom),sandMat)
 bed.renderOrder=1
 const relic=material(`
@@ -2097,6 +2116,7 @@ const nests=patches.map((home,i)=>{
  seabed.column(x,z,Math.min(y-1,-3),y-.455,.48)
  return {center,side,ledge}
 })
+const dens=landscapes({mesh,material,grid,seabed,anim,camera})
 seabed.add(bed)
 seabed.bake()
 
@@ -2472,6 +2492,11 @@ if(mosa)swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'m
 const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
 swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
 const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
+for(const [id,den] of dens){
+ const eel=swimmer(moray,den.length,()=>den.origin,0,id)
+ eel.den=den
+ den.specimen=eel
+}
 for(let i=0;i<24;i++){
  const a=i*2.39996
  const station=i?189+sin(a)*(2.9+.35*i):188
@@ -2702,7 +2727,8 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 if(mosa)kinds.set(mosa,'mosa')
-const visitors=bySize.filter(i=>i.length>1&&i!==resident)
+const morays=bySize.filter(i=>i.model===moray)
+const visitors=bySize.filter(i=>i.length>1&&i.model!==moray)
 // Stationary reef residents and the cleaner are picked like swimmers.
 // They share the reserved rock or eel volume and never enter the steering solver.
 function onReef(model,length,point,id,range){
@@ -2719,7 +2745,6 @@ octo.o.rotation.y=1.96
 const shrimp=onReef(cleaner,.14,landmarks.moray(),null,12)
 anim.push(time=>{
  if(!resident.o.visible)return
- resident.o.material.uniforms.stroke.value.x=cleaning(time).open
  if(shrimp.o.visible)cleanerPose(shrimp.o,resident.o,time)
 })
 for(const nest of nests){
@@ -2834,8 +2859,8 @@ anim.push(time=>{
  let n=0
  const target=watch?.specimen
  space.begin(time)
- if(resident.o.visible)space.anchor(resident.body,resident.o)
- for(const info of bySize)if(info!==resident&&info.o.visible){
+ for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
+ for(const info of bySize)if(info.model!==moray&&info.o.visible){
   // Keep a generous buffer for fish about to enter the window. Tracking
   // determines the final view after placement, so include every contender.
   if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,5)){
@@ -3153,6 +3178,7 @@ function reefZoom(){
  const tan=Math.tan(camera.fov*PI/360)
  if(model===clown)return clamp(1,zoomLimit(),tan*min(2.81,camera.aspect/.333))
  const span=watch.reef.distanceTo(viewerAt(s,offset))*2*tan
+ if(watch.specimen.den)return clamp(1,zoomLimit(),span*min(1.18,camera.aspect/(.61*watch.specimen.length)))
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
 }
 function resize(){
@@ -3246,6 +3272,10 @@ for(let info of individuals.slice(1)){
  if(o.userData.course||info.model===ray||info.model===turtle||info.model===dolphin)skylight.add(o)
  o.onBeforeRender=()=>{
   // The main, shadow and ID passes share the same individual's pose.
+  if(info.model===moray){
+   o.material.uniforms.stroke.value.set(info===resident?cleaning(t).open:0,1,info.den?.phase??0)
+   o.material.uniformsNeedUpdate=true
+  }
   if(info.body.kind==='fish'){
    o.material.uniforms.stroke.value.copy(info.body.stroke)
    o.material.uniformsNeedUpdate=true
@@ -3297,7 +3327,7 @@ function showInfo(info){
  if(!info||!book.has(info.model)){card.hidden=true;return}
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
- $('facts').textContent=desc
+ $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
  $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
@@ -3972,6 +4002,14 @@ function lookAtAnimal(id){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(dens.has(id)){
+  const den=dens.get(id)
+  const view=viewScene(den.site,camera.aspect)
+  s=view.station;offset=-1.69
+  watch={specimen:den.specimen,reef:den.target}
+  zoomGoal=reefZoom()
+  dirty=true;hints();return
+ }
  if(id==='octopus'||id==='moray'){
   const den=id==='moray'
   s=den?morayHome-.55:11.33
@@ -4006,7 +4044,10 @@ function lookAtAnimal(id){
  if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target,chosen
- if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
+ if(pointsOfInterest.includes(id)){
+  const view=viewScene(id,camera.aspect)
+  s=view.station;offset=view.side;target=view.target
+ }else if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
  else if(id==='bait'){
   s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45
  }else if(id==='reefFish'){
@@ -4086,7 +4127,7 @@ setPaused(paused);resize()
 Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
  const view=new URLSearchParams(location.search).get('view')
- if(['play','dolphin','ray','clown','tuna','octopus','moray','white','tip','hammer','mega','liv','whale','blue','orca','whaleshark'].includes(view))lookAtAnimal(view)
+ if(dens.has(view)||[...pointsOfInterest,'play','dolphin','ray','clown','tuna','octopus','moray','white','tip','hammer','mega','liv','whale','blue','orca','whaleshark'].includes(view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true

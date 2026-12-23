@@ -2,6 +2,9 @@
 
 [브라우저에서 바로 관람하기](https://junho3713.github.io/aquarium-3d/)
 
+- 상어 터널 53m 지점에서 [침몰한 해적선](https://junho3713.github.io/aquarium-3d/?view=wreck)을 만나세요. 대포 사이의 빈 포문에서 [곰치](https://junho3713.github.io/aquarium-3d/?view=wreck-moray)가 고개를 내밉니다.
+- 먼바다 205m 지점의 [해저 협곡](https://junho3713.github.io/aquarium-3d/?view=canyon)에는 아치형 바위 아래로 은빛 물고기 떼가 지나갑니다. 오른쪽 바위 틈의 [협곡 곰치](https://junho3713.github.io/aquarium-3d/?view=canyon-moray)도 가까이 볼 수 있습니다.
+
 유리 터널 안에서 상어와 가오리, 열대어 떼를 만나고, 수중 유적과 먼 바다를 둘러보세요. Three.js와 WebGL 2로 구현한 가상 수족관입니다.
 
 ## 관람 동선
@@ -18,7 +21,7 @@
 - [가오리](https://junho3713.github.io/aquarium-3d/?view=ray) 관람 시점은 산호 정원을 함께 도는 두 마리를 따라갑니다. 가오리 8마리는 여러 구역을 오가고, [흰동가리](https://junho3713.github.io/aquarium-3d/?view=clown)는 15곳의 말미잘 주변에서 헤엄칩니다. 큰 생물이 다가오면 촉수 안에 숨고, 멀어지면 조금씩 시차를 두고 나옵니다.
 - [참치](https://junho3713.github.io/aquarium-3d/?view=tuna) 두 무리는 산호의 높이를 미리 반영한 경로를 따라갑니다. 작은 물고기가 참치 앞에서 먼저 비켜 가고 관람 시점은 연결 복도에 가까워질 때 천천히 멈춥니다.
 - **[큰돌고래](https://junho3713.github.io/aquarium-3d/?view=dolphin)**를 선택하면 창가에서 잘 보이는 돌고래를 약 3초간 눈으로 따라갑니다. 드래그하거나 움직이면 바로 시선을 돌릴 수 있습니다. 기기의 동작 줄이기가 켜져 있으면 처음 한 번만 시선을 맞춥니다. 상어 터널 68m 부근에서 성체 두 쌍이 번갈아 유리 가까이 내려오고, 새끼는 무리에서 잠시 떨어져 복어와 놉니다. 몸의 윤곽은 [미국 해양대기청의 돌고래 자료](https://www.fisheries.noaa.gov/feature-story/it-dolphin-or-porpoise)를 참고했습니다.
-- 생물의 크기와 무늬는 가상 전시를 위해 정한 값입니다. 곰치 1.92m, 고래상어 10.6m, 큰돌고래 5마리 1.85~2.89m, 대왕오징어 10.1m로 설정했습니다. 해파리는 우산 지름을 표시합니다.
+- 생물의 크기와 무늬는 가상 전시를 위해 정한 값입니다. 곰치 3마리 1.92~2.45m, 고래상어 10.6m, 큰돌고래 5마리 1.85~2.89m, 대왕오징어 10.1m로 설정했습니다. 해파리는 우산 지름을 표시합니다.
 
 ## 조작 방법
 

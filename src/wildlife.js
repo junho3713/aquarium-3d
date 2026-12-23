@@ -70,7 +70,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   const geo=mergeGeometries(pieces)
   pieces.length=0
   geo.userData.species=name
-  const lighting=name==='dolphin'?dolphinLight:finishSkin
+  const lighting=name==='dolphin'?dolphinLight:name==='moray'?finishSkin+denShade:finishSkin
   const mat=material(common+skin+lighting,flex,extra,{dermis:{value:atlas}},'uniform sampler2D dermis;')
   return [geo,mat]
  }
@@ -356,7 +356,16 @@ const leopard=`
  col=texture(dermis,vec2(q.x,clamp(q.y,.508,.742))).rgb;
  col=mix(col,vec3(.807,.66,.43),.46*stripe);
  col*=vec3(.89,.91,.77)*(.23+.83*smoothstep(-.12,.27,L.x));
+ if(U.y>1.)col*=vec3(1.43,1.29,1.11);
  if(abs(B.x-6.)<.5)col*=1.-.9*smoothstep(.61,.76,U.x);
+`
+// The body recedes into shade where it enters the port or basalt fissure.
+// Fade the reflected rim as well so the neck does not look cut off.
+const denShade=`
+ if(abs(U.y)>1.){
+  float exposure=smoothstep(-.084,.201,L.x);
+  col=mix(vec3(.009,.046,.067),col,exposure);
+ }
 `
 const copper=`
  vec2 q=vec2(.49-.96*L.x,.877-1.08*L.y+.32*abs(L.z));
@@ -417,16 +426,25 @@ const reptile=`
  }
 `
 const breathe=`
- float pull=.5-.5*cos(t*2.83+.32*sin(t*1.21));
+ // Independent gill pumping and a lateral neck bend at the new dens.
+ float breath=t+stroke.z;
+ U.y=stroke.z;
+ float pull=.5-.5*cos(breath*2.83+.32*sin(breath*1.21));
  if(B.x>12.5){
   float jaw=.045+.266*mix(pull,1.18,stroke.x);
   vec2 pivot=vec2(.349,-.014);
   p.xy-=pivot;
   p.xy=mat2(cos(jaw),-sin(jaw),sin(jaw),cos(jaw))*p.xy+pivot;
  }
- p.y+=.032*sin(t*.71)*smoothstep(-.09,.48,L.x)+.049*smoothstep(-.018,.41,L.x);
- p.z-=.151*(1.-smoothstep(-.32,.13,L.x))+.028*sin(t*.53+L.x*4.)*smoothstep(-.1,.48,L.x);
- p.x+=.034*sin(t*.61)*smoothstep(-.21,.34,L.x);
+ p.y+=.032*sin(breath*.71)*smoothstep(-.09,.48,L.x)+.049*smoothstep(-.018,.41,L.x);
+ p.z-=.151*(1.-smoothstep(-.32,.13,L.x))+.028*sin(breath*.53+L.x*4.)*smoothstep(-.1,.48,L.x);
+ p.x+=.034*sin(breath*.61)*smoothstep(-.21,.34,L.x);
+ if(abs(stroke.z)>.01){
+  float bend=-sign(stroke.z)*(.61+.19*sin(.57*breath));
+  float reach=max(0.,L.x);
+  p.z+=bend*reach*reach;
+  norm.x-=norm.z*2.*bend*reach;
+ }
 `
 const pulse=`
  float a=t*2.22+modelMatrix[3].z;
