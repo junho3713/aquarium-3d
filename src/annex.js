@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {buildKelp} from './kelp.js'
+import {lagoon} from './lagoon.js'
 import {buildTrench} from './spider-crabs.js'
 import {buildPenguins} from './penguins.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
-import {medusa,pulse,jellySkin} from './deep-fauna.js'
+import {moonJellies} from './moon-jellies.js'
 import {R,floorY} from './course.js'
 import {entrance,extension,radius,centre as island,tankRadius} from './annex-route.js'
 
@@ -110,6 +111,14 @@ const interior=`
   float light=pow(sat(ray+.074),3.)*(.28+.76*smoothstep(.55,4.,h));
   col=B*(.26+.59*smoothstep(.62,4.2,h)+.84*light+.22*w);
   col+=vec3(.03,.061,.079)*light;
+ }else if(id==11.){
+  // Violet downlight between soft blue pools in a dark kreisel.
+  vec2 q=vec2(-L.z+.178*h,h);
+  float shimmer=fb(q*vec2(1.62,.19)+vec2(.046*t,0.));
+  float glow=pow(.5+.5*cos(1.58*q.x-2.71),2.2);
+  float wash=smoothstep(.15,4.,h)*(.43+.57*glow);
+  col=B*(.34+.72*wash)+vec3(.049,.259,.524)*wash*shimmer;
+  col+=vec3(.074,.066,.106)*glow*shimmer;
  }else if(id==9.){
   float ridge=sin(17.*fd.y+6.*w+.67*sin(fd.x*3.));
   float ripple=caustic(P,2.67);
@@ -246,11 +255,11 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   panel(side*7.6,3.677,mid,.08,.04,span,tint,3)
   for(const depth of side<0?[6.32,20.3]:[6.32])panel(side*7.91,2.2,depth,.46,4.4,1.63)
   if(side>0)panel(7.91,2.2,17.31,.46,4.4,.23)
-  for(const depth of side<0?[7.07,11.22,15.56,19.51]:[7.07,10.47,13.85,17.18]){
+  for(const depth of side<0?[7.07,19.51]:[7.07,10.47,13.85,17.18]){
    panel(side*7.904,2.1,depth,.209,3.32,.081,metal,4)
    panel(side*7.775,2.1,depth,.052,3.32,.023,ink)
   }
-  panel(side*11.1,2.2,mid,.2,4.7,span,side<0?[.151,.078,.444]:[.009,.359,.529],5)
+  panel(side*11.1,2.2,mid,.2,4.7,span,side<0?[.073,.045,.241]:[.009,.359,.529],side<0?11:5)
   panel(side*9.54,.303,mid,3.29,.22,span,ink)
   panel(side*9.54,3.889,mid,3.29,.22,span,side<0?[.412,.281,.973]:[.108,.716,.857],8)
   for(const depth of [5.87,side<0?20.86:17.28])panel(side*9.53,2.21,depth,3.25,4.4,.2)
@@ -312,12 +321,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   rock(x,.406,d,.202,roll(.065,.324),.26)
   if(i%3===1)k.colony(x,.554,-d,roll(.27,.45),false)
  }
- for(let i=0;i<35;i++){
-  const x=roll(-7.94,7.94),d=roll(29.43,30.97),h=roll(.31,1.15)
-  rock(x,.29,d,1.26,h,.9)
-  if(i%3===0)k.colony(x,.28+h*.84,-d,.846,i%2===0)
- }
- flush(null,false,material(reefSkin))
+ const tropical=new T.Group()
+ scene.add(tropical)
+ tropical.add(flush(null,false,material(reefSkin)))
  const residents=[],motion=[]
  function animal(model,size,x,y,d){
   const [g,m]=model,o=mesh(g,m)
@@ -329,6 +335,8 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   residents.push({o,model,length:model===ray?size*span.z:model===anemone?.526*size:size})
   return o
  }
+ const discs=Array.from({length:3},()=>new T.Vector4())
+ tropical.add(lagoon({k,material,animal,school,motion,discs}))
  for(let j=0;j<3;j++){
   const angle=2*PI*j/3+.32
   animal(anemone,1.57,1.48*cos(angle),1.105,centre+1.48*sin(angle))
@@ -358,27 +366,14 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   motion.push(t=>{
    const a=t*.185+i*2*PI/3+.36
    o.position.set(4.63*sin(a),1.87+.148*i+.239*sin(a*1.69+i),-26.04+2.96*cos(a))
-   o.rotation.set(.127*sin(a+.46),Math.atan2(2.96*sin(a),4.63*cos(a)),.073*cos(a*1.69+i),'YZX')
+   const yaw=Math.atan2(2.96*sin(a),4.63*cos(a))
+   o.rotation.set(.127*sin(a+.46),yaw,.073*cos(a*1.69+i),'YZX')
+   o.userData.spine.set(.04*cos(a*1.69+i),.057, .05*sin(a),.287)
+   discs[i].set(o.position.x,o.position.z,yaw,1/o.scale.x)
   })
  }
- // Translucent bells share geometry and use their own pulse phases.
- medusa(k,true)
- const jellyMat=material(jellySkin+`
-  col=mix(col,col*vec3(.76,.88,1.32)+vec3(.17,.146,.418),.86);
-  alpha=min(.92,alpha*1.33+.051);
- `,pulse,{transparent:true,depthWrite:false,forceSinglePass:true})
- const sample=flush(null,false,jellyMat)
- for(let i=0;i<26;i++){
-  const o=i?mesh(sample.geometry,jellyMat):sample
-  const h=i%3,phase=i*2.39996,r=roll(.457,1.02),d=7.665+11.31*((i*.382)%1)
-  o.scale.setScalar(r)
-  residents.push({o,model:'medusa',length:.723*r})
-  motion.push(t=>{
-   const a=t*(.274+.019*h)+phase
-   o.position.set(-8.83-.611*(i%3)+.223*cos(a),1.278+.806*h+.298*sin(a)+.062*sin(t*2.16+phase),-d+.269*cos(a*.87))
-   o.rotation.set(.276*sin(a),phase+.163*sin(.33*a),.389*cos(.73*a),'YZX')
-  })
- }
+ moonJellies({k,material,mesh,residents,motion})
+ for(const {o} of residents)tropical.add(o)
  for(const side of [-1,1]){
   add(new T.PlaneGeometry(side<0?12.6:10.17,3.17).rotateY(-side*PI/2).translate(side*7.86,2.12,side<0?-13.31:-12.12),side<0?violet:aqua,7)
  }
@@ -424,6 +419,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const opening=new T.Box3(V(-radius,0,-extension-5.72),V(radius,3,-extension-4.28))
  root.updateMatrixWorld()
  opening.applyMatrix4(root.matrixWorld)
+ // Each sightline into the earlier room must cross this doorway.
+ const tropicsDoor=new T.Box3(V(7.44,0,-extension-20.51),V(7.88,4,-extension-17.39)).applyMatrix4(root.matrixWorld)
+ const eastDoor=new T.Box3(V(20.5,0,-extension-20.58),V(20.85,4,-extension-17.32)).applyMatrix4(root.matrixWorld)
  const localEye=V()
  function prepare(eye,frustum,time){
   const p=root.worldToLocal(localEye.copy(eye.position))
@@ -431,14 +429,15 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   const sightline=frustum.intersectsBox(opening)
   scene.visible=indoors||sightline
   if(scene.visible){
-   for(const move of motion)move(time)
-   forest(frustum,time,indoors&&p.x>1.5&&p.x<28)
-   // The south pane is still visible diagonally through the aisle from
-   // the far end of the wider polar gallery.
-   trench(frustum,time,indoors&&p.x>1.5&&-p.z>extension+13.35)
-   polar(frustum,time,indoors&&-p.z>extension+8.3)
+   const throughWest=frustum.intersectsBox(tropicsDoor),throughEast=frustum.intersectsBox(eastDoor)
+   tropical.visible=p.x<7.88||throughWest
+   if(tropical.visible)for(const move of motion)move(time)
+   const mid=indoors&&(p.x>7.44||throughWest)&&(p.x<20.85||throughEast)
+   forest(frustum,time,mid)
+   trench(frustum,time,mid)
+   polar(frustum,time,indoors&&(p.x>20.5||throughEast))
   }
-  return !indoors||sightline
+  return !indoors||sightline&&p.x<11.8
  }
  return {root,origin,residents,prepare}
 }

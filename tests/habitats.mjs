@@ -110,7 +110,7 @@ test('habitat animals move continuously inside their tanks and recover after cul
   live.forEach(({o,room,model},i)=>{
    assert.ok(o.parent.visible&&tanks[i].containsPoint(o.position))
    assert.ok(Math.abs(o.quaternion.length()-1)<1e-6)
-   if(model==='penguin'){
+   if(room===4){
     const {birdPose,bodyPose}=o.material.uniforms
     assert.ok(Number.isFinite(birdPose.value.lengthSq()+bodyPose.value.lengthSq()))
     assert.equal(bodyPose.value.x,o.position.y)
@@ -141,6 +141,11 @@ test('a single penguin crosses the pool surface on cue and returns to its ledge'
  assert.ok(diver.position.y<level-.5)
  frame(divePeriod)
  assert.ok(diver.position.y>level+.3)
- for(const geometry of new Set(birds.map(o=>o.geometry)))
+})
+
+test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{
+ const species=new Set(residents.filter(r=>r.room===4).map(r=>r.model))
+ assert.deepEqual(species,new Set(['penguin','adelie','king-chick','king-penguin']))
+ for(const geometry of new Set([...animals,...structure].map(o=>o.geometry)))
   for(const attr of Object.values(geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
 })

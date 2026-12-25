@@ -71,8 +71,12 @@ export function largeRoutes(){
   second:hump(-3.4+circuit(11.2,10).length*.5,true),
   mega:bay(halls[0],10.66,12.6,15,1.62,-7.6,
    (t,a)=>1.78+.61*sin(2*a+.6)+.32*sin(.087*t-2.4)),
-  whaleshark:bay(84,9.75,8.1,11,.96,-3.5,
-   (t,a)=>2.42+.63*sin(2*a-.36)+.28*sin(.135*t)),
+  // The original shark bay is now occupied by the physical galleries.
+  // Stagger the filter feeders vertically at the open-ocean window.
+  whaleshark:bay(173.6,9.75,8.1,11,.96,-3.5,
+   (t,a)=>2.63+.52*sin(2*a-.36)+.25*sin(.135*t)),
+  manta:bay(174.85,8.82,6.93,9.3,.83,-1.02,
+   (t,a)=>5.48+.52*sin(2*a+.92)+.276*cos(.193*t)),
   orcas:[0,1,2].map(podRoute)
  }
 }

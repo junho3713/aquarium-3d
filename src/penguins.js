@@ -35,7 +35,7 @@ function penguinBody({grid,add,V},kind){
  const dark=[.032,.043,.067],web=king||young?[.171,.158,.144]:adelie?[.862,.526,.38]:[.968,.383,.079]
  const reach=king?.202:adelie?.103:young?.106:.155
  const cheek=young?.112:king?.075:adelie?.089:.085
- const eye=young?.917:.899,base=young?.166:king?.133:.15,radius=young?.012:.0106
+ const eye=young?.917:.899,base=young?.154:king?.133:.15,radius=young?.012:.0106
  add(grid(36,39,(u,v)=>{
   const a=turn*u,c=cos(a),s=sin(a),y=row(v,0)
   const fuzz=young?.0051*sin(a*17+v*111)*sin(a*11-v*193):0
@@ -62,17 +62,20 @@ function penguinBody({grid,add,V},kind){
   const shoulder=young?.147:king?.093:.111
   add(grid(16,18,(u,v)=>{
    const a=u*turn,h=sin(PI*v)**.66
-   const w=(.053+.053*h)*(1-v)**.55
+   const w=(.053+.053*h)*(1-v)**.55*Math.min(1,Math.sqrt(v*9))
    return V(.034-.195*v+.063*sin(v*PI)+w*cos(a),.629-(young?.323:.434)*v,
-    side*(shoulder+.119*v+.046*h+.031*(1-v)**.61*sin(a)))
+    side*(shoulder-.029*(1-v)**16+.119*v+.046*h+.031*(1-v)**.61*sin(a)))
   }),(x,y,z,i)=>young?[.249,.186,.146]:sin(turn*(i%17)/16)<-.11||cos(turn*(i%17)/16)<-.97?[.842,.871,.886]:dark,4)
   // Web and three jointed toes per foot. The entire foot folds flat
   // against the belly on entry into the water.
-  oval(-.026,.074,side*.086,.055,.064,.051,[.095,.097,.109],5)
+  add(grid(12,7,(u,v)=>{
+   const r=.031+.023*v+.006*sin(PI*v)
+   return V(-.047+.009*v+.96*r*cos(turn*u),.024+.114*v,side*(.082+r*.712*sin(turn*u)))
+  }),dark,5)
   for(let i=-1;i<=1;i++){
-   const toe=(v,j)=>V(-.061+(.198-.019*abs(j))*v,.023+.032*(1-v)**3+.008*sin(PI*v),
+   const toe=(v,j)=>V(-.061+(.198-.019*abs(j))*v,.015+.026*(1-v)**3+.005*sin(PI*v),
     side*.087+(.011+.05*v)*j)
-   if(i<1)add(grid(4,3,(u,v)=>toe(v*(1-.13*sin(PI*u)),i+u)),web,5)
+   if(i<1)add(grid(6,4,(u,v)=>toe(v*(1-.13*sin(PI*u)),i+u)),web,5)
    add(grid(6,4,(u,v)=>{
     const a=toe(v,i)
     a.z+=.013*(1-.3*v)*cos(turn*u);a.y+=.014*sin(turn*u)*(1-.6*v)
@@ -133,16 +136,34 @@ const deform=`
  p.y-=.46;
  aboveWater=bodyPose.x+dot(vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y),p)-1.85;
 `
+const detail=`
+ uniform sampler2D plumage;
+ vec3 detailAt(vec2 tile,vec2 q){
+  vec2 mirror=1.-abs(mod(q,2.)-1.);
+  return texture(plumage,tile*.5+.012+mirror*.476).rgb;
+ }
+`
 const feathers=`
  float species=BIRD_KIND;
  float grain=n(L.xy*vec2(337.,157.)+L.z*vec2(151.,302.));
+ float part=floor(U.x+.5);
+ // Follow the plumage around the body, with shorter feathers
+ // on the face. The shader samples the undeformed skin at all poses.
+ float sideArc=part==1.?atan(B.y,B.x)*.151:L.x;
+ vec2 tract=vec2(sideArc*3.46,2.63*(1.-L.y)+.34*sideArc);
+ tract+=.021*vec2(sin(L.y*24.),sin(sideArc*32.));
+ vec3 backPlume=detailAt(vec2(0.),tract);
+ vec3 breastPlume=detailAt(vec2(1.,0.),tract*1.18);
+ float cover=part==1.||part==4.?1.:0.;
+ float groove=mix(valueOf(backPlume),valueOf(breastPlume),smoothstep(.12,.55,B.x));
+ norm=microNormal(P,norm,groove*.0019*cover);
  float gloss=pow(sat(1.+dot(norm,rd)),3.);
  // Tint holds angular coordinates on the body. Fragment varyings
  // have interpolation error even on triangles with a constant ID.
  vec3 albedo=B;
  if(floor(U.x+.5)==1.){
-  float h=L.y+.004*(grain-.5);
-  float edge=.106+.049*sin(12.*h)+.994*smoothstep(.672,.754,h);
+  float h=L.y+.008*(grain-.5)+.012*(groove-.45);
+  float edge=.106+.049*sin(12.*h)+.994*smoothstep(.642,.751,h)+.089*(grain-.5);
   float chest=smoothstep(edge-.032,edge+.032,B.x);
   // Broad white cap running from one temple to the other behind the eyes.
   float cap=smoothstep(.896,.918,h)*(1.-smoothstep(.033,.044,abs(L.x-.034-.37*(h-.945))));
@@ -161,7 +182,13 @@ const feathers=`
   }else{
    albedo=mix(coat,white,max(chest,species<.5?cap:0.));
   }
-  albedo*=.927+.132*fleece;
+  albedo*=.956+.092*fleece;
+  if(species==3.)albedo*=.61+1.65*valueOf(backPlume);
+ }
+ if(cover>.5&&species!=3.){
+  float whitePart=smoothstep(.31,.75,valueOf(albedo));
+  albedo+=mix((backPlume-vec3(.092,.096,.113))*.282,(breastPlume-.79)*.64,whitePart);
+  albedo=max(albedo,vec3(.014,.022,.029));
  }
  vec3 key=normalize(vec3(-.2,.91,.44));
  float shine=pow(sat(dot(norm,normalize(key-rd))),floor(U.x+.5)==3.?37.:19.);
@@ -185,34 +212,37 @@ const rock=`
  vec3 ice=mix(vec3(.236,.599,.732),vec3(.861,.954,1.),.095+.438*g+.39*top);
  ice+=vec3(.073,.074,.073)*smoothstep(.63,.76,stripe);
  if(floor(U.x+.5)==2.){
-  // A distant, continuous mountain skyline across all three walls.
-  // Directional sampling keeps far ridges still when walking the glass.
-  float u=atan(rd.z,rd.x),v=rd.y;
-  float cloud=fb(vec2(u*3.8+t*.006,v*22.4+g*.055));
-  float haze=1.-smoothstep(.17,.64,v);
-  col=mix(vec3(.135,.426,.688),vec3(.756,.896,.951),haze);
-  col=mix(col,vec3(.972,.98,.988),smoothstep(.45,.81,cloud)*.72);
-  float peak=.216+.11*abs(sin(3.4*u+.07))+.055*cos(9.7*u+.47);
-  float ridge=peak+.127*(fb(vec2(u*11.5,33.1))-.5)+.012*n(vec2(u*158.,.95));
-  float face=fb(vec2(u*26.+9.*v,11.3*v)+cloud*.84);
-  float stone=fb(vec2(u*87.-v*42.+face*2.6,v*52.));
-  float snowline=smoothstep(.38,.56,face+.274*stone+.52*(v-ridge));
-  vec3 range=mix(vec3(.19,.359,.52),vec3(.967,.982,1.),snowline);
-  range*=.825+.27*stone;
-  col=mix(col,mix(range,vec3(.785,.916,.957),.19+.52*smoothstep(.0,.164,ridge-v)),1.-smoothstep(ridge-.002,ridge+.001,v));
+  // Infinite angular backdrop. Only the remote coast is on this
+  // layer. The ice, rocks, waves and animals retain full parallax.
+  float u=atan(rd.z,rd.x)+.0886,v=rd.y;
+  vec2 uv=vec2(.5+.501*u,.972-1.48*v);
+  uv.x=1.-abs(mod(uv.x,2.)-1.);
+  float horizon=smoothstep(-.025,.1,v);
+  vec3 coast=texture(iceFields,clamp(uv,.002,.998)).rgb;
+  float cloud=fb(vec2(u*3.8+t*.006,v*22.4));
+  vec3 skyBlue=vec3(.112,.367,.619)+.17*cloud;
+  col=mix(vec3(.53,.747,.829),coast,horizon);
+  col=mix(col,skyBlue,smoothstep(.537,.769,v));
   if(mood.y>.001){
-   float curve=.365+.124*sin(u*4.7+t*.069)+.058*cos(9.7*u+t*.107);
+   float curve=.364+.094*sin(u*4.7+t*.069)+.043*cos(9.7*u+t*.107);
    float streak=fb(vec2(98.*u-12.*v+t*.24,2.25*v));
-   float veil=exp(-abs(v-curve)*(v<curve?44.:7.))*(.29+1.17*streak)*smoothstep(ridge,ridge+.055,v);
-   col=mix(col,col*.42+vec3(.066,1.28,.787)*veil+vec3(.249,.073,.271)*veil*streak,mood.y);
+   float veil=exp(-abs(v-curve)*(v<curve?33.:6.3))*(.36+.91*streak)*smoothstep(.212,.383,v);
+   float star=smoothstep(.941,.998,n(vec2(u,v)*652.))*smoothstep(.29,.58,v);
+   col=mix(col,col*.42+vec3(.115,1.39,.546)*veil+vec3(.249,.073,.271)*veil*streak+star,mood.y);
   }
  }else if(floor(U.x+.5)==3.){
   float fracture=fb(q*vec2(6.4,1.1)+.74*stripe);
+  vec3 frost=detailAt(vec2(1.),q*.743);
+  ice*=.43+.666*frost;
   col=ice*(.76+.175*U.y+.065*fleck+.125*top)*(.88+.21*fracture);
   col=mix(col,vec3(.93,.976,1.),.77*smoothstep(.49,.84,top+stripe*.31));
  }else{
   float ledge =smoothstep(.31,.59,g+stripe*.23-.111);
-  vec3 stone=B*(.59+.66*ledge+.174*fleck+.26*stripe)*(.743+.405*top);
+  vec3 granite=detailAt(vec2(0.,1.),q*.847+.244*g);
+  vec3 stone=mix(B,granite,.726)*(.51+.598*ledge+.125*fleck+.22*stripe)*(.659+.515*top);
+  stone*=.8+.4*fb(q*.748);
+  float wet=exp(-abs(L.y-1.85)*5.19);
+  stone+=vec3(.123,.154,.18)*wet*pow(sat(1.+dot(rd,norm)),2.1);
   col=mix(stone,vec3(.851,.938,.984)*(.907+.126*fleck+.07*g),snow*smoothstep(1.91,2.37,L.y));
   col*=.76+.24*U.y;
   col*=.73+.39*fb(q*vec2(7.,27.)+g*2.);
@@ -303,7 +333,7 @@ function shore(k,material){
   const x=roll(30.44,35.64),z=roll(-28.8,-9.16),r=roll(.018,.19)
   blob(x,.087,z,r*1.31,r*.65,r,tint(slate,roll(.52,1.54)),1,0)
  }
- flush(null,false,material(rock))
+ flush(null,false,material(rock,'',{},{},detail+'uniform sampler2D iceFields;'))
  add(grid(42,116,(u,v)=>V(30.264+10.88*u,level,-28.922+19.944*v)),snow,0)
  add(grid(116,1,(u,v)=>V(30.264,level+.026*(v-.5),-28.922+19.944*u)),snow,1)
  const water=flush(null,false,material(surface,tide,{transparent:true,depthWrite:false,forceSinglePass:true}))
@@ -354,7 +384,7 @@ export function buildPenguins({k,material,group,residents,motion}){
  const models=[]
  function bird(size,phase,ledge,kind=0){
   const pose=new T.Vector4(),body=new T.Vector4()
-  const skin=material(feathers.replace('BIRD_KIND',kind+'.'),deform,{},{birdPose:{value:pose},bodyPose:{value:body}},'varying float aboveWater;',joints)
+  const skin=material(feathers.replace('BIRD_KIND',kind+'.'),deform,{defines:{POLAR_BIRD:1}},{birdPose:{value:pose},bodyPose:{value:body}},detail+'varying float aboveWater;',joints)
   if(!models[kind])penguinBody(k,kind)
   const o=models[kind]?new T.Mesh(models[kind],skin):flush(null,false,skin)
   if(models[kind])group.add(o)

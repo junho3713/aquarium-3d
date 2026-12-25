@@ -1,4 +1,5 @@
 import {dolphinJointCount,dolphinFlex} from './dolphins.js'
+import {buildWhaleShark} from './whale-shark.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -74,38 +75,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   const mat=material(common+skin+lighting,flex,extra,{dermis:{value:atlas}},'uniform sampler2D dermis;')
   return [geo,mat]
  }
- const whaleShark=()=>{
-  body([[.5,-.003,0,0],[.497,-.003,.012,.062],[.49,-.002,.023,.081],[.472,0,.029,.095],[.426,.002,.044,.1],[.377,.004,.057,.098],[.331,.005,.068,.096],[.261,.007,.08,.092],[.163,.009,.086,.084],[.055,.006,.08,.073],[-.082,.002,.063,.052],[-.182,-.004,.046,.038],[-.278,-.006,.027,.021],[-.345,-.004,.016,.012],[-.381,.001,.018,.011],[-.432,.015,0,0]],.61,([x,y,z],a,u)=>{
-   const rise=sin(PI*Math.max(0,Math.min(1,(u-.32)/.6)))
-   const ridges=[.78,1.14,1.51].reduce((h,b)=>h+Math.exp(-(((Math.min(a,tau-a)-b)/.055)**2)),0)
-   return [x-.019*(z/.088)**2*Math.max(0,1-u*5),y,z*(1+.062*rise*ridges)]
-  })
-  blade([[.168,.013,.06,.015],[.103,.019,.099,.013],[.04,-.012,.159,.008],[-.018,-.041,.188,.003],[-.044,-.044,.185,0]])
-  blade([[-.16,-.258,.029,.009],[-.206,-.24,.049,.006],[-.253,-.262,.07,.002],[-.268,-.268,.067,0]])
-  for(const d of [-1,1]){
-   blade([[.305,.129,.054,.013,-.032],[.23,.134,.117,.013,-.053],[.143,.08,.183,.007,-.074],[.052,.031,.218,.003,-.082],[.012,.012,.222,0,-.08]],d)
-   blade([[-.063,-.147,.024,.009,-.047],[-.112,-.162,.057,.005,-.069],[-.177,-.177,.076,0,-.079]],d)
-   // Recessed vertical slits with folded rims behind the flattened head.
-   for(let k=0;k<5;k++){
-    surface(23,8,(u,v)=>{
-     const x=.383-.019*k+.018*(u-.53)**2
-     const a=.74+(1.82-.058*k)*u
-     const z=(.098-.00067*k)*sin(a)
-     return [x+(.0034+.0015*sin(u*PI))*cos(v*tau),.006+(.055+.0045*k)*cos(a),
-      d*(z+.002*sin(v*tau)-.001)]
-    },2)
-   }
-  }
-  blade([[-.343,-.437,-.003,.012],[-.382,-.443,.047,.009],[-.423,-.471,.102,.007],[-.481,-.503,.15,.003],[-.516,-.516,.159,0]])
-  blade([[-.343,-.435,.002,.011],[-.384,-.436,-.043,.009],[-.432,-.466,-.086,.005],[-.483,-.483,-.104,0]])
-  eyes(.448,.009,.099,.0054)
-  surface(64,18,(u,v)=>{
-   const z=2*u-1,h=Math.sqrt(1-z*z)
-   return [.496-.012*z*z+.007*h*cos(v*tau),-.005-.004*z*z+.012*h*sin(v*tau),z*.081]
-  },2)
-  for(const d of [-1,1])ellip(pieces,.479,.008,d*.087,.004,.002,.003,[2,0,0])
-  return finish('whaleshark',spotted,lateral)
- }
+ const whaleShark=()=>buildWhaleShark({grid,paint,material,atlas,line,common,lateral})
  const dolphin=()=>{
   // Profile the beak, melon, rib cage, narrowing peduncle and fluke root.
   // The mouth crease runs on the same surface all the way around the beak.
@@ -285,19 +255,6 @@ const common=`
  float blotch=fb(uv*36.)-.5;
  float stripe=1.-smoothstep(-.043,-.011,L.y+blotch*.018);
  float limb=step(.5,B.x);
-`
-const spotted=`
- // Wrap the dorsal pattern over the back rather than projecting it through the fins.
- vec2 q=vec2(.5-.92*L.x,.106-.76*L.y+.46*abs(L.z));
- if(B.x>.5)q.y=.13-.52*L.y-.28*abs(L.z);
- // Mirror every other repeat to keep the edges of the spot rows joined.
- vec2 tiled=vec2(q.x*2.78,(q.y-.019)*9.9);
- vec2 patchUV=.5-abs(fract(tiled*.5)-.5);
- vec3 mottled=texture(dermis,vec2(.023,.012)+patchUV*vec2(1.91,.448)).rgb;
- mottled*=.97+.18*blotch;
- float seam=smoothstep(.014,.041,-L.y+.02*blotch+.003*sin(40.*L.x));
- col=mix(mottled*vec3(1.1,1.16,1.17),vec3(.83,.86,.811)+.19*blotch,seam*(1.-.82*limb));
- col*=.91+.16*grain;
 `
 const silk=`
  // Dark dorsal cape, lighter saddle and a soft grey-ivory belly.

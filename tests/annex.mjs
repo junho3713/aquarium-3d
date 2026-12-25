@@ -8,6 +8,7 @@ import {C,R,floorY,walkHalfWidth} from '../src/course.js'
 import {viewScene} from '../src/landscapes.js'
 import {reserveAnnex,annexYaw} from '../src/annex.js'
 import {trackFor} from '../src/music.js'
+import {largeRoutes} from '../src/large-swim.js'
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`)
 const {abs,hypot,PI,cos,sin}=Math
@@ -171,5 +172,19 @@ test('habitats respect manual music, ambience and nighttime settings',()=>{
   for(const mode of ['water','reef2','abyss'])assert.equal(trackFor(mode,zone,'day'),mode)
   assert.equal(trackFor('auto',zone,'night'),'abyss')
   assert.equal(trackFor('auto',zone,'day'),x<0||(x>7.7||d>extension+17)&&x<20.68?'abyss':'reef')
+ }
+})
+
+test('the large open-ocean routes clear the real gallery footprint before avoidance',()=>{
+ const bed=new Seabed(-4.6,R)
+ reserveAnnex(bed);bed.bake()
+ const {whaleshark,manta,mega}=largeRoutes()
+ for(const [route,radius] of [[whaleshark,2.51],[manta,2.14],[mega,3.15]]){
+  for(let i=0;i<3600;i++){
+   const p=route(i/10)
+   for(const dx of [-radius,0,radius])for(const dz of [-radius,0,radius]){
+    assert.ok(bed.at(p.x+dx,p.z+dz)<p.y-radius)
+   }
+  }
  }
 })

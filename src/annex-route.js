@@ -29,7 +29,8 @@ export function deckY(x,d){
 }
 export const stops={
  gallery:[0,extension+5.98,0],
- 'jelly-hall':[-4.48,extension+12.34,1.73],
+ 'jelly-hall':[-4.48,extension+12.94,1.571,-.082],
+ 'moon-jelly':[-6.94,extension+12.94,1.571,-.056,1.94],
  'reef-hall':[4.37,extension+12.9,-1.65],
  'lagoon-hall':[0,extension+17.94,0],
  'kelp-entry':[4.73,extension+18.95,-Math.PI/2],

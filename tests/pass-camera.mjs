@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Object3D,Vector3} from 'three'
+import {PassCamera} from '../src/pass-camera.js'
+import {CoursePose,largeRoutes} from '../src/large-swim.js'
+import {R,first,step,floorY,openStation} from '../src/course.js'
+
+const routes=largeRoutes()
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['liv',20],['whale',16.6],['blue',28.4]]){
+ test(species+' stays framed from a fixed pane and the lens coasts to a stop',()=>{
+  const disc=species==='manta',route=routes[species],o=new Object3D()
+  const info={o,length}
+  o.scale.setScalar(disc?1.18:length)
+  const course=disc?null:new CoursePose(length,species)
+  o.userData.course=course
+  for(const [aspect,start] of [[1.75,0],[.462,15],[1.33,34],[.462,53],[2.2,73],[1,96]]){
+   const pan=new PassCamera(start,disc),p=route(start)
+   const a=R*Math.atan2(-p.z,R-p.x)
+   const station=openStation(first+(Math.floor((a-first)/step)+.5)*step)
+   const eye=new Vector3(R-R*Math.cos(station/R),floorY(station)+1.58,-R*Math.sin(station/R))
+   const fov=60+24*Math.max(0,1.18-aspect)
+   let yaw,pitch,zoom
+   for(let i=0;i<=450;i++){
+    const t=start+i/30
+    o.position.copy(route(t))
+    if(course)course.update(o,route,t,0)
+    else{
+     const d=route(t+.1).sub(route(t-.1)).normalize()
+     o.rotation.set(0,Math.atan2(-d.z,d.x),Math.asin(d.y),'YZX')
+    }
+    pan.update(info,eye,t,fov,aspect)
+    assert.ok(pan.zoom>=1&&pan.zoom<=3.1&&Number.isFinite(pan.yaw+pan.pitch))
+    if(i){
+     assert.ok(Math.abs(pan.yaw-yaw)<.18/30&&Math.abs(pan.pitch-pitch)<.12/30)
+     assert.ok(Math.abs(pan.zoom-zoom)<.205/30)
+    }
+    if(i<=150){
+     const d=o.position.clone().sub(eye)
+     const hf=Math.atan(Math.tan(fov*Math.PI/360)*aspect/pan.zoom)
+     const offset=Math.abs(wrap(Math.atan2(-d.x,-d.z)-pan.yaw))
+     assert.ok(offset<hf,'centre outside view at '+t+' on aspect '+aspect)
+    }
+    assert.equal(pan.done,t>=start+14)
+    if(i>420)assert.deepEqual([pan.yaw,pan.pitch,pan.zoom],[yaw,pitch,zoom])
+    ;({yaw,pitch,zoom}=pan)
+   }
+  }
+ })
+}
+test('a pan across the azimuth seam never spins the camera',()=>{
+ const pan=new PassCamera(0),o=new Object3D(),eye=new Vector3()
+ const info={o,length:4}
+ const yaw=[]
+ for(let i=0;i<270;i++){
+  o.position.set(5-i/27,0,15)
+  yaw.push(pan.update(info,eye,i/30,60,1.6).yaw)
+ }
+ assert.ok(yaw.at(-1)<-Math.PI&&yaw[0]>-Math.PI)
+ assert.ok(yaw.every((a,i)=>!i||Math.abs(a-yaw[i-1])<.006))
+})

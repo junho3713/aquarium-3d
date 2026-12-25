@@ -1,0 +1,70 @@
+import {Vector3} from 'three'
+const {atan2,hypot,min,max,cos,sin,exp,tan,PI}=Math
+const arc=a=>atan2(sin(a),cos(a))
+const clamp=(lo,hi,x)=>max(lo,min(hi,x))
+const blend=t=>t*t*(3-2*t)
+const discX=[1.06,.23,-.44,-2.36,-.44,.23,.04],discZ=[0,1.36,1.78,0,-1.78,-1.36,0]
+
+// Stand at one pane, following the visible animal rather than sliding
+// the whole background along the tunnel. At the end the gaze eases to
+// rest and the animal carries on. Touch, zoom or walk to take over.
+export class PassCamera{
+ constructor(start,disc=false){
+  this.start=start
+  this.disc=disc
+  this.point=new Vector3()
+  this.relative=new Vector3()
+  this.freeLens=false
+  this.last=null
+ }
+ update(info,eye,time,fov,aspect){
+  const {o,length}=info
+  const {point:q,relative}=this
+  const course=o.userData.course
+  relative.subVectors(o.position,eye)
+  const centreAz=atan2(-relative.x,-relative.z)
+  let left=0,right=0,bottom=2,top=-2,headAngle=0
+  for(let j=0;j<7;j++){
+   if(!this.disc){
+    q.set(.48-j*.16,0,0)
+    if(course)course.deform(q)
+   }else{
+    // The disc is much wider than the head, and only the whip tail
+    // reaches all the way to the back of the geometry.
+    q.set(discX[j],0,discZ[j])
+   }
+   q.multiply(o.scale).applyQuaternion(o.quaternion).add(relative)
+   const az=arc(atan2(-q.x,-q.z)-centreAz),el=atan2(q.y,hypot(q.x,q.z))
+   if(j===0)headAngle=az
+   left=min(left,az);right=max(right,az)
+   bottom=min(bottom,el);top=max(top,el)
+  }
+  const halfAngle=atan2(length*(this.disc?.263:.162),relative.length())
+  const halfV=(top-bottom)/2+halfAngle
+  const halfH=max(halfAngle*1.73,(right-left)/2)
+  const lens=tan(fov*PI/360)
+  const fit=lens*min(.79*aspect/tan(halfH),.704/tan(halfV))
+  const bias=.066+(this.disc?.19:.46)*clamp(0,1,(1.12-aspect)*1.41)
+  // On a phone a tightly curling whale can project both head and
+  // tail onto one edge. Preserve the shoulder as a visual anchor.
+  const room=Math.atan(lens*aspect/(this.zoom??clamp(1,3.1,fit)))*.71
+  const yaw=centreAz+clamp(-room,room,.5*(left+right)*(1-bias)+headAngle*bias)
+  const pitch=.5*(top+bottom)
+  const dt=clamp(0,.062,time-this.last)
+  const age=time-this.start
+  if(this.last===null){
+   this.yaw=yaw
+   this.pitch=pitch
+   this.zoom=clamp(1,3.1,fit)
+  }else{
+   const gain=blend(clamp(0,1,(14-age)/3.5))
+   const eased=1-exp(-dt*6.65)
+   this.yaw+=gain*clamp(-.179*dt,.179*dt,arc(yaw-this.yaw)*eased)
+   this.pitch+=gain*clamp(-.117*dt,.117*dt,(pitch-this.pitch)*eased)
+   this.zoom+=gain*clamp(-.204*dt,.204*dt,(clamp(1,3.1,fit)-this.zoom)*dt*.92)
+  }
+  this.last=time
+  this.done=age>=14
+  return this
+ }
+}
