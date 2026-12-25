@@ -7,6 +7,7 @@ import {PassCamera,passWindow} from './pass-camera.js'
 import {studyWindow,StudyCamera} from './study-camera.js'
 import {buildBaleen} from './baleen-detail.js'
 import {fishLOD} from './mesh-lod.js'
+import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -599,6 +600,7 @@ uniforms.fjordSky={value:skin('./assets/fjord.jpg',1774,887).tex}
 uniforms.forestSky={value:skin('./assets/floodplain.jpg',2172,724).tex}
 uniforms.coveSky={value:skin('./assets/cypress-cove.jpg',2172,724).tex}
 uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
+uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
 $('loaded').max=loading.length
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
@@ -3292,6 +3294,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(wing?.view==='seahorses'||wing?.view==='sponge-reef')return clamp(.49,1,camera.aspect*1.18)
  if(watch?.savedZoom)return min(1,watch.savedZoom)
  if(wing||(!watch&&s===entrance&&facingDoor()))return min(1,max(.63,camera.aspect*1.26))
  if(!watch&&!dive&&camera.aspect<.82&&abs(distance(s,0))<4.4){
@@ -3320,6 +3323,15 @@ function reefZoom(){
 }
 function habitatZoom(){
  if(wing.showDive)return max(baseZoom(),min(1.54,camera.aspect*1.64))
+ if(isMacro(wing.view)){
+  const snail=wing.view==='nudibranch'
+  const film=2*Math.tan(camera.fov*PI/360)*(snail?.751:.737)
+  const density=snail?(reduced?min(4.8,camera.aspect/.305):min(9.33,camera.aspect/.147)):min(3.06,camera.aspect/.214)
+  return max(baseZoom(),film*density)
+ }
+ if(wing.view==='seahorses'||wing.view==='sponge-reef'){
+  return max(baseZoom(),min(1.17,4.4*Math.tan(camera.fov*PI/360)*camera.aspect/2.97))
+ }
  const factor=annexStops[wing.view]?.[4]
  if(!factor)return baseZoom()
  if(wing.view==='otter-close'){
@@ -3451,6 +3463,8 @@ book.set('pirarucu',['피라루쿠','몸 뒤쪽에 붉은 테를 두른 큰 비�
 book.set('arowana',['실버아로와나','위로 벌어지는 입과 끝에 달린 작은 수염을 찾아보세요. 물 위로 떨어진 곤충을 잡아먹기도 해요.'])
 book.set('piranha',['붉은배피라냐','은빛 비늘 아래로 배가 붉게 물들어 있어요. 물속 나무뿌리 근처에서 무리가 방향을 바꿀 때 반짝이는 옆구리를 살펴보세요.'])
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
+book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
+book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍과 등 뒤에 꽃처럼 핀 아가미를 구별해 보세요. 파란 몸 가장자리의 노란 띠가 천천히 물결쳐요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
 for(let info of individuals.slice(1)){
@@ -3521,11 +3535,15 @@ function showInfo(info){
  const wreck=info.portrait
  const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
  const bird=info.room===4,spider=info.model==='spider-crab',moon=info.model==='moon-jelly'
- const seal=info.model==='ringed-seal',river=info.room===7
+ const seal=info.model==='ringed-seal',micro=isMacro(info.model),river=info.room===7
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
- focus.hidden=!stop&&info!==octo&&info.room!==8
- if(info.room===8){
+ focus.hidden=!stop&&!micro&&info!==octo&&info.room!==8
+ if(micro){
+  const close=wing?.view===info.model
+  focus.textContent=close?'수조 전체 보기':'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?closeCases[info.model]:info.model)
+ }else if(info.room===8){
   const close=wing?.view==='otter-close'
   focus.textContent=close?'수조 전체 보기':'조개 먹는 모습 보기'
   focus.onclick=()=>lookAtAnimal(close?'otters':'otter-close')
@@ -3694,6 +3712,7 @@ lightMode.onchange=()=>{
  lightMode.blur();dirty=true;hints()
 }
 function zoomLimit(){
+ if(wing&&(isMacro(wing.view)||wing.view==='saved'&&nearCase()))return 16
  if(dive||wing)return 5
  if(watch?.savedZoom)return max(3.35,watch.savedZoom)
  if(watch?.study)return 14
@@ -3726,6 +3745,17 @@ function watchSeal(){
  tarPitch=Math.atan2(p[2]+.251*sin(p[5])-eye-(wing.lift||0),Math.hypot(dx,dd))-.17
 }
 const riverViews=new Set(['arowana','piranha','pirarucu'])
+const macroTarget=new Float64Array(4)
+function isMacro(id){return typeof id==='string'&&Object.hasOwn(closeCases,id)}
+function nearCase(){return wing&&abs(abs(wing.x)-caseX)<1.37}
+function watchMacro(){
+ const snail=wing.view==='nudibranch'
+ const p=macroPoint(wing.view,t,macroTarget)
+ const dx=wing.x-(snail?-caseX:caseX)-(snail&&reduced?0:p[0])
+ const dd=extension+caseD-wing.d-(snail&&reduced?-.209:p[2])
+ tarYaw=branchYaw+Math.atan2(dx,dd)
+ tarPitch=Math.atan2(caseY+p[1]-eye,Math.hypot(dx,dd))-.17
+}
 function watchRiver(){
  const time=t+annex.riverClock.offset
  const target=wing.view==='piranha'?shoalCenter(time):riverCenter(time,wing.view==='arowana'?1:0)
@@ -3739,7 +3769,8 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
- if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
+ if(nearCase())lookAtAnimal(isMacro(wing.view)?closeCases[wing.view]:wing.x<0?'nudibranch':'seahorse')
+ else if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
  else if(wing&&section(wing)===7)lookAtAnimal(riverViews.has(wing.view)?'amazon':'pirarucu')
  else if(wing&&section(wing)===5)lookAtAnimal(wing.view==='seal-close'?'seals':'seal-close')
  else lookAtAnimal(wing?.showDive?'penguins':'penguin-dive')
@@ -3798,8 +3829,12 @@ function transit(dt){
  dirty=true
 }
 function updateArea(){
- updateVenue(wing?section(wing):dive?6:1)
+ // The two marine cases still belong to Tropical Seas. Stamp the
+ // adjoining galleries only after the visitor passes their door.
+ const room=wing?(abs(wing.x)<11.72?2:section(wing)):dive?6:1
+ updateVenue(room)
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
+ if(nearCase()&&cos(yaw-branchYaw)>.51)name=wing.x<0?'갯민숭달팽이 수조':'해마의 숲'
  if(wing&&wing.x>11.7&&wing.x<20.68){
   const facing=cos(yaw-branchYaw)
   if(abs(facing)>.3)name=facing<0?'일본거미게 수조':'해중림 수조'
@@ -3811,12 +3846,14 @@ function updateArea(){
  const atSeals=wing&&section(wing)===5
  const atCove=wing&&section(wing)===8
  const atRiver=wing&&wing.x< -11.75&&!atCove
- const atPool=atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const micro=nearCase()
+ const atPool=micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
-  const text=atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
+  const text=micro?(isMacro(wing.view)?'수조 전체 보기':wing.x<0?'갯민숭달팽이 가까이 ↗':'해마 가까이 ↗'):
+   atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
    atRiver?(riverViews.has(wing.view)?'침수림 전체 보기':'피라루쿠 숨 고르기 ↗'):
    atSeals?(wing.view==='seal-close'?'물범관 전체 보기':breathing>6.25&&breathing<9.45?'숨 고르는 중 ↗':reduced?'가까이 보기':'물범 따라보기 ↗'):
    wing.showDive?'펭귄관 전체 보기':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
@@ -3848,7 +3885,7 @@ function updateArea(){
  const inGallery=wing&&wing.d>extension+5.3
  for(let info of inGallery?annex.residents:dive?observatory.residents:highlights){
    if(!info.o.visible||!info.o.parent?.visible||!book.has(info.model))continue
-   if(inGallery&&info.room!==section(wing))continue
+   if(inGallery&&info.room!==room)continue
    delta.setFromMatrixPosition(info.o.matrixWorld).sub(camera.position)
    let distance=delta.length(),cosine=dir.dot(delta.normalize())
    if(cosine<.86||distance>(wing?11:32))continue
@@ -3859,6 +3896,7 @@ function updateArea(){
  if(wing?.view==='otter-close')best=annex.residents.find(f=>f.featuredOtter)
  if(dive==='vents')best=null
  if(riverViews.has(wing?.view)&&!reduced)best=annex.residents.find(f=>f.model===wing.view)
+ if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(watch?.specimen)best=watch.specimen
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
  if(nearby!==best){
@@ -3894,6 +3932,7 @@ function walk(state){
  themes.stop()
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
+ if(state&&isMacro(wing?.view)){wing.view=null;zoomGoal=baseZoom()}
  if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'||riverViews.has(wing?.view)))wing.view=null
  if(state&&dive)lookAtAnimal('canyon')
  if(state&&wing)wing.next=nextStop(wing)
@@ -3950,6 +3989,7 @@ pad.onpointermove=dragPad
 pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(contact===e.pointerId){stickX=stickZ=0;contact=null;$('knob').style.transform=''}}
 const upAxis=v(0,1,0)
 function travel(f,r){
+ if(isMacro(wing?.view))zoomGoal=baseZoom()
  if(wing){wing.showDive=false;wing.view=null;wing.moon=null}
  if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
  if(wing){
@@ -4011,6 +4051,7 @@ canvas.onpointermove=e=>{
    if(wing.view==='seal-close')wing.view='seals'
    if(wing.view==='otter-close')wing.view='otters'
    if(riverViews.has(wing.view))wing.view='amazon'
+   if(isMacro(wing.view))wing.view='saved'
   }
   entering=false;trip=null;watch=null;joining=false
   const f=1.94/(innerHeight*zoom)
@@ -4032,6 +4073,7 @@ addEventListener('pointermove',hints)
 // composition keeps its own position, lens and angles, even in the same tank.
 function photoSubject(){
  const preset=wing?.view
+ if(isMacro(preset))return preset
  if(wing?.moon)return 'moon-jelly'
  if(preset==='otter-close'||preset==='seal-close'||riverViews.has(preset))return preset
  const f=watch?.specimen
@@ -4084,7 +4126,7 @@ function revisit(view){
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
- const follow=id&&(id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(isMacro(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -4217,6 +4259,7 @@ function frame(now){
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
   if(wing?.view==='otter-close'&&!reduced)watchOtter()
   if(riverViews.has(wing?.view)&&!reduced)watchRiver()
+  if(wing?.view==='nudibranch'&&!reduced)watchMacro()
   if(wing?.moon){
    // Hold the centre of the near bell, leaving extra room below its rim.
    const p=wing.moon.position,dx=wing.x-p.x,dd=extension-p.z-wing.d
@@ -4257,7 +4300,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!watch?.specimen?.portrait&&!watch?.study
+  const leaving=zoom>5&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -4575,6 +4618,10 @@ function lookAtAnimal(id,fromPhoto=false){
   if(id==='moon-jelly'&&!reduced)wing.moon=annex.residents.find(f=>f.featuredMoon)?.o
   yaw=tarYaw=(wing?.showDive?-PI/2:heading)+branchYaw
   pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152
+  if(isMacro(id)){
+   watchMacro()
+   yaw=tarYaw;pitch=tarPitch
+  }
   if(id==='seal-close'){
    watchSeal()
    yaw=tarYaw;pitch=tarPitch

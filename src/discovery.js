@@ -49,6 +49,21 @@ export const programs=[
    shot('mega','거대 상어 메갈로돈',12),
    shot('mosa','백악기의 모사사우루스',13)
   ]
+ },
+ {
+  id:'small',title:'작은 바다',
+  description:'해마가 꼬리를 감는 모습과 갯민숭달팽이의 꽃 같은 아가미를 가까이서 봐요.',
+  shots:[
+   shot('seahorses','잘피 사이에 숨은 해마',12),
+   shot('seahorse','줄기를 감은 꼬리',18),
+   shot('puff','복어의 작은 가슴지느러미',13),
+   shot('clown','흰동가리와 말미잘',14),
+   shot('moray','곰치 곁의 청소새우',19),
+   shot('crab','갑판 위 작은 게',13),
+   shot('sponge-reef','해면과 산호 사이',11),
+   shot('nudibranch','갯민숭달팽이의 주황빛 아가미',22),
+   shot('moon-jelly','투명한 물결',16)
+  ]
  }
 ]
 

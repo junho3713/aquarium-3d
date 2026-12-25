@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
+import {macroPoint,caseX,caseY,caseD} from '../src/macro-reef.js'
 import {extension,stops,walkways} from '../src/annex-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
@@ -277,6 +278,47 @@ test('otters and ripples share position, direction and individual meal timing',(
  assert.equal(mate.material.uniforms.otterPhase.value-lead.material.uniforms.otterPhase.value,10.91)
  frame(0,false)
  assert.equal(lead.parent.visible,false)
+ eye.position=previous
+})
+
+test('the side windows use distinct bounds, keep the tail grips fixed, and follow a complete grazing cycle',()=>{
+ const horses=residents.filter(r=>r.model==='seahorse'),slugs=residents.filter(r=>r.model==='nudibranch')
+ assert.equal(horses.length,6)
+ assert.equal(slugs.length,3)
+ const anchors=horses.map(r=>r.o.position.clone())
+ const previous=eye.position
+ for(const [live,id,side] of [[horses,'seahorse',1],[slugs,'nudibranch',-1]]){
+  const [x,d]=stops[id]
+  eye.position=point(x,1.58,d)
+  const featured=live.find(r=>r.featured).o
+  const parent=featured.parent
+  assert.ok(parent.position.distanceTo(new T.Vector3(side*caseX,caseY,-caseD))<1e-6)
+  assert.equal(new Set(live.map(r=>r.o.geometry)).size,1)
+  frame(0,false)
+  assert.ok(!parent.visible)
+  let last
+  for(let j=0;j<=720;j++){
+   const time=j*.25
+   frame(time)
+   assert.ok(parent.visible)
+   const focus=new T.Vector3(...macroPoint(id,time))
+   if(side===1){
+    horses.forEach(({o},i)=>assert.deepEqual(o.position,anchors[i]))
+    assert.ok(Math.abs(focus.y-featured.position.y-.104)<.001)
+   }else{
+    assert.ok(Math.abs(focus.y-featured.position.y-.01221)<1e-6)
+    assert.ok(Math.abs(focus.x-featured.position.x)+Math.abs(focus.z-featured.position.z)<1e-8)
+    if(last)assert.ok(focus.distanceTo(last)<.001)
+    last=focus
+   }
+   for(const {o} of live){
+    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+    const b=o.geometry.boundingBox.clone()
+    o.updateMatrix();b.applyMatrix4(o.matrix)
+    assert.ok(b.max.z<0&&b.min.z> -1.07&&b.min.y>0&&b.max.y<1.2&&b.min.x> -1.25&&b.max.x<1.25)
+   }
+  }
+ }
  eye.position=previous
 })
 

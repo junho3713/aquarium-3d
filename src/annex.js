@@ -12,6 +12,8 @@ import {floodplain} from './floodplain.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
 import {moonJellies} from './moon-jellies.js'
+import {microHabitat} from './macro-reef.js'
+import {microGlass} from './micro-display.js'
 import {R,floorY} from './course.js'
 import {entrance,extension,radius,centre as island,tankRadius} from './annex-route.js'
 
@@ -99,6 +101,10 @@ const interior=`
   float spot=pow(max(0.,cos(fd.x*1.15)*cos(fd.y*1.23)),5.);
   vec3 floorCol=vec3(.066,.091,.122)*(.77+.56*g+.18*rough)+vec3(.065,.061,.054)*spot;
   floorCol+=spill*(.25+.53*w)*(.68+.37*g);
+  // Short reflections on the stone beneath the two small windows.
+  vec2 pane=vec2(abs(fd.x)-9.68,20.38-fd.y);
+  float shine=exp(-.64*pane.x*pane.x-1.1*abs(pane.y));
+  floorCol+=mix(vec3(.159,.315,.47),vec3(.103,.482,.343),step(0.,L.x))*shine*(.36+.46*w+.48*g);
   floorCol+=vec3(.016,.185,.226)*exp(-4.7*abs(radius-2.91));
   float rail=abs(abs(fd.x)-1.15);
   if(fd.y<5.95)floorCol+=vec3(.024,.127,.16)*exp(-rail*5.);
@@ -377,6 +383,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  add(new T.PlaneGeometry(14.12,5.69).translate(28.76,3.01,-37.25),[.423,.898,.852],7)
  riverGlass(k)
  otterGlass(k)
+ microGlass(k)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
 
@@ -400,7 +407,8 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   const start=residents.length
   build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock})
   for(let i=start;i<residents.length;i++)residents[i].room=room
-  const box=new T.Box3(...bounds)
+  // Two translated exhibits can share the same local bounds.
+  const box=new T.Box3().set(...bounds)
   group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
   return (frustum,time,possible)=>{
    group.visible=possible&&frustum.intersectsBox(box)
@@ -413,6 +421,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
  const river=habitat(7,floodplain,4822,[V(-8.02,-.12,-8.04),V(8.02,6.14,.07)])
  const cove=habitat(8,otterCove,4119,[V(-6.03,-.12,-8.51),V(6.03,5.85,.04)])
+ const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
+ const seagrass=habitat(2,microHabitat(1),147912,display)
+ const sponges=habitat(2,microHabitat(-1),34607,display)
  const riverClock={offset:0}
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
@@ -461,13 +472,23 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
     }
    }
    const coastOpen=view.intersectsBox(coastDoor)
-   cove(frustum,time,atCoast||inRiver&&coastOpen)
+   cove(frustum,time,atCoast||inRiver&&p.x<riverPass.a+pad&&coastOpen)
    river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)
    const mid=indoors&&!atFjord&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)
    trench(frustum,time,mid)
+   // Inside the short passage both end doorways can be outside a
+   // macro lens. Cull each small window separately from its neighbours.
+   const aisle=indoors&&!atFjord&&!atCoast&&-p.z<extension+20.57
+   // A glance from a neighbouring hall crosses just one jamb of
+   // the case's own passage. Other corridors must still be open.
+   const seesCase=({a,b,left,right})=>aisle&&(
+    p.x<a-pad?east>=a&&view.intersectsBox(left):
+    p.x>b+pad?west<=b&&view.intersectsBox(right):true)
+   seagrass(frustum,time,seesCase(kelpPass))
+   sponges(frustum,time,seesCase(riverPass))
    const open=view.intersectsBox(iceDoor)
    polar(frustum,time,indoors&&(atFjord?open:east>polarPass.b))
    fjord(frustum,time,indoors&&p.x>20.5&&(atFjord||open))

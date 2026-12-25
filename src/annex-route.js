@@ -33,6 +33,10 @@ export const stops={
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
  'reef-hall':[4.37,extension+12.9,-1.65],
  'lagoon-hall':[0,extension+17.94,0],
+ seahorses:[9.68,extension+18.18,0,-.127],
+ seahorse:[9.592,extension+19.85,0,-.271],
+ 'sponge-reef':[-9.68,extension+18.18,0,-.127],
+ nudibranch:[-9.68,extension+19.88,0,-.517],
  'river-entry':[-3.64,extension+18.95,Math.PI/2,.008],
  amazon:[-13.77,extension+18.95,Math.PI/2,-.055],
  pirarucu:[-15.87,extension+18.95,Math.PI/2,-.116,1.49,.39],
@@ -135,7 +139,7 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [-5.25,14.48],[-4.57,16.81],
  // Sweep across the long river window from the near bank and return
  // along a second line through the doorway, facing the island again.
- [-5.64,18.71,1.21],[-9.42,18.71,1.57],[-13.13,18.71,1.86],
+ [-5.64,18.71,1.21],[-9.68,18.71,.015],[-13.13,18.71,1.86],
  [-14.52,16.32,2.09],[-15.58,16.86,1.21],[-15.77,19.05,1.42],
  // Two parallel lines along the timber passage. Turn along the glass,
  // then take in the whole bay on the return past the bench.
@@ -146,7 +150,7 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [-9.42,19.19,4.62],[-5.64,19.19,-1.57],[-2.58,18.32],[0,18.78],[2.58,18.32],
  // A third coordinate turns the visitor towards the exhibit while
  // walking past it. Follow the aisle on the way back to the island.
- [5.42,18.95,-1.57],[9,18.95,-1.57],[12.72,18.95,-1.25],
+ [5.42,18.95,-1.57],[9.68,18.68,-.015],[12.72,18.95,-1.25],
  [14.28,19.44,-.36],[16.36,20.16,0],[18.32,19.61,.16],
  [19.88,18.95,-1.36],[22,18.95,-1.57],[24.55,18.95,-1.57],
  [26.2,20.53,-1.66],[27.33,22.56,-1.38],[26.95,25.28,-.73],

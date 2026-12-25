@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
+import {caseX,caseY,caseD,closeCases,macroPoint} from '../src/macro-reef.js'
 
 // Use the real building, habitat transforms and camera. Only placard
 // printing, GPU programs and animals borrowed from the main tank are stubs.
@@ -30,6 +31,8 @@ const {root,prepare,residents}=building()
 const room=id=>residents.find(r=>r.model===id).o.parent
 const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle),otters=room('sea-otter')
 const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
+const cases=[['seahorse',1,room('seahorse')],['nudibranch',-1,room('nudibranch')]]
+const pane=extension+caseD
 const structures=root.children.flatMap(g=>g.children.filter(o=>o.isMesh))
 const camera=new T.PerspectiveCamera(60,1,.035,85),frustum=new T.Frustum()
 const point=(x,y,d)=>new T.Vector3(x,y,-d).applyMatrix4(root.matrixWorld)
@@ -40,12 +43,12 @@ let tick=0
 // The target should survive even at the left or right edge of the screen.
 // Ray tests against the actual structure are independent of the visibility
 // code and exclude inhabitants behind the glazing.
-function view(x,y,d,tx,td,format=0,edge=0,checkGlass=false){
- const [aspect,fov]=formats[format],target=point(tx,y,td)
- camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+function view(x,y,d,tx,td,format=0,edge=0,checkGlass=false,{ty=y,zoom=1}={}){
+ const [aspect,fov]=formats[format],target=point(tx,ty,td)
+ camera.aspect=aspect;camera.fov=fov;camera.zoom=zoom;camera.updateProjectionMatrix()
  camera.position.copy(point(x,y,d))
  camera.lookAt(target)
- camera.rotateY(Math.atan(edge*aspect*Math.tan(fov*Math.PI/360)))
+ camera.rotateY(Math.atan(edge*aspect*Math.tan(fov*Math.PI/360)/zoom))
  camera.updateMatrixWorld()
  frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  assert.ok(frustum.containsPoint(target))
@@ -67,6 +70,62 @@ test('the forward tropical view no longer runs the main simulation or the rooms 
    assert.equal(view(x,1.58,d,tx,x===0?extension+10.78:d,i,0,true),false)
    assert.equal(tropical.visible,true)
    for(const g of [river,kelp,trench,polar,seals])assert.equal(g.visible,false)
+  }
+ }
+})
+
+test('each small display and its macro closeup retain just the intended case',()=>{
+ const check=expected=>{
+  for(const [id,,g] of cases)assert.equal(g.visible&&g.parent.visible,g===expected,id)
+ }
+ for(const [id,side,habitat] of cases)for(let i=0;i<formats.length;i++){
+  const [x,d,,tilt]=stops[closeCases[id]]
+  const ty=1.58+(pane-d)*Math.tan(.17+tilt)
+  const portrait=formats[i][0]<1
+  assert.equal(view(x,1.58,d,x,pane,i,0,true,{ty,zoom:portrait?1:1.17}),false)
+  check(habitat)
+
+  // A narrow lens aimed at a moving subject can exclude both doorways.
+  const [cx,cd]=stops[id],zoom=id==='seahorse'?2.6:portrait?3.6:8
+  for(const t of [0,40,120]){
+   const [dx,dy,dz]=macroPoint(id,t)
+   assert.equal(view(cx,1.58,cd,side*caseX+dx,pane-dz,i,0,true,{ty:caseY+dy,zoom}),false)
+   check(habitat)
+   for(const g of [river,tropical,kelp,trench,polar,seals,otters])assert.equal(g.visible,false)
+  }
+ }
+})
+
+test('a side window is visible through either end of its passage even with the far doorway offscreen',()=>{
+ for(const [id,side,habitat] of cases){
+  for(const x of [side*walkways.hall,side>0?walkways.kelp:walkways.river]){
+   const tx=side*(caseX+(Math.abs(x)<caseX?-.88:.88))
+   for(const d of [walkways.near,axis,walkways.far])for(let i=0;i<formats.length;i++){
+    const y=[1.03,1.58,2.03][i]
+    for(const edge of [-.95,0,.95]){
+     view(x,y,d,tx,pane,i,edge,edge===0)
+     assert.ok(habitat.visible&&habitat.parent.visible,`lost ${id} at ${x}, ${d}, format ${i}, edge ${edge}`)
+    }
+   }
+  }
+ }
+})
+
+test('enclosed galleries and outward-facing stops skip both small displays',()=>{
+ for(const id of ['amazon','otters','kelp','trench','penguins','seals']){
+  const [x,d,yaw]=stops[id]
+  for(let i=0;i<formats.length;i++){
+   view(x,1.58,d,x-Math.sin(yaw),d+Math.cos(yaw),i)
+   for(const [name,,habitat] of cases)assert.equal(habitat.visible,false,`${name} rendered from ${id}`)
+  }
+ }
+ // Keep a case inside the frustum to exercise the wall test independently
+ // of the usual field-of-view rejection.
+ const {kelp,back,river,riverBack}=walkways
+ for(const [x,d] of [stops.otters,stops.seals,[kelp,back],[river,riverBack]]){
+  for(const [name,side,habitat] of cases){
+   view(x,1.58,d,side*caseX,pane)
+   assert.equal(habitat.visible,false,`${name} rendered behind the wall at ${x}, ${d}`)
   }
  }
 })

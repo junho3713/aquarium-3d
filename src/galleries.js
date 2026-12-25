@@ -1,4 +1,5 @@
 import {arcticShell,arcticHall} from './arctic-gallery.js'
+import {microDisplay} from './micro-display.js'
 // In this file d is the positive distance into the building, measured
 // from the end of the glass walk. Kelp and trench windows face each other.
 const {PI}=Math
@@ -48,6 +49,7 @@ export function exterior(outer,trim){
 
 export function galleries({k,panel,scene,sign,metal,ink,light}){
  const {V,rod}=k
+ const seahorse=microDisplay({k,panel,scene,sign},1)
  const gold=[1,.768,.357],ice=[.525,.876,1.06],wood=[.336,.222,.147]
  // Three-dimensional door reveals. Trim stops where the next gallery
  // begins, even on the reverse approach through the high viewing room.
@@ -58,9 +60,10 @@ export function galleries({k,panel,scene,sign,metal,ink,light}){
   panel(x,(3.54+h)/2,18.95,w,h-3.54,3.18)
   for(const side of [-1,1]){
    const d=18.95+side*1.54
-   panel(x,1.81,d,w,3.63,.16)
+   const wall=!tall&&side>0?seahorse:panel
+   wall(x,1.81,d,w,3.63,.16)
    for(const y of [.24,3.26])panel(x,y,d-side*.09,w,.043,.038,theme,3)
-   for(let i=0;i<14;i++)panel(start+(i+.5)*w/14,1.75,d-side*.086,.037,2.91,.033,metal,4)
+   for(let i=0;i<14;i++)wall(start+(i+.5)*w/14,1.75,d-side*.086,.037,2.91,.033,metal,4)
    panel(x,3.508,18.95+side*.87,w,.064,.054,theme,3)
    for(const edge of [start,end])panel(edge,1.75,d-side*.121,.083,3.53,.051,theme,3)
   }
@@ -73,7 +76,7 @@ export function galleries({k,panel,scene,sign,metal,ink,light}){
  aisle(20.68,23.4,ice,'04  펭귄관','P E N G U I N   C O A S T','03  다시마 숲','K E L P   F O R E S T',true)
  panel(7.91,2.2,20.64,.56,4.4,.28)
  // The rear part of the reef wall is visible along the return path.
- panel(9.76,2.15,20.61,3.87,4.47,.24)
+ seahorse(9.76,2.15,20.61,3.87,4.47,.24)
  panel(7.964,4.02,18.95,.54,.96,3.22)
  sign(scene,5.39,4.03,20.66,3.08,.62,'다시마 숲  ·  펭귄관  →','K E L P    /    P E N G U I N S','#ffda84')
 

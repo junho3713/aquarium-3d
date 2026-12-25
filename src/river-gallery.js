@@ -1,5 +1,6 @@
 import {BoxGeometry,PlaneGeometry} from 'three'
 import {otterDoor,otterHalf} from './otter-gallery.js'
+import {microDisplay} from './micro-display.js'
 
 const {PI,cos,sin}=Math
 const axis=18.95,windowX=-17.8,wall=-11.75
@@ -52,23 +53,25 @@ function sweep(k,steps,depth,thick,tint,finish,section){
  k.add(g,tint,finish)
 }
 
-function approach({panel,scene,sign,ink}){
+function approach({k,panel,scene,sign,ink}){
+ const nudibranch=microDisplay({k,panel,scene,sign},-1)
  // The foyer floor extends past the jamb; start this slab at its edge.
  const x=-9.725
  panel(-9.92,-.082,axis,3.66,.164,3.19,ink,1)
  panel(x,4.016,axis,4.05,.972,3.17,ink,6)
  panel(-7.91,2.21,20.64,.56,4.42,.28)
- panel(-9.76,2.15,20.63,3.88,4.47,.23)
+ nudibranch(-9.76,2.15,20.63,3.88,4.47,.23)
  panel(-7.964,4.02,axis,.54,.96,3.22)
  for(const side of [-1,1]){
   const d=axis+1.544*side
-  panel(x,1.805,d,4.05,3.643,.164,black)
+  const lining=side>0?nudibranch:panel
+  lining(x,1.805,d,4.05,3.643,.164,black)
   for(let j=0;j<19;j++){
    const at=-7.785-j*.215
-   panel(at,1.753,d-.092*side,.099,3.47,.062,j%4===0?cedar:teak,6)
+   lining(at,1.753,d-.092*side,.099,3.47,.062,j%4===0?cedar:teak,6)
    if(j%6===0){
-    panel(at,1.79,d-.129*side,.065,3.44,.056,bronze,4)
-    panel(at,1.79,d-.163*side,.019,3.396,.018,honey,3)
+    lining(at,1.79,d-.129*side,.065,3.44,.056,bronze,4)
+    lining(at,1.79,d-.163*side,.019,3.396,.018,honey,3)
    }
   }
   panel(x,.144,d-.131*side,4.065,.202,.064,bronze,4)
@@ -147,7 +150,7 @@ function endWall(k,panel,side){
 }
 
 export function riverHall({k,panel,scene,sign,metal,ink,light}){
- approach({panel,scene,sign,ink})
+ approach({k,panel,scene,sign,ink})
  const mid=(windowX+wall)/2
  panel(mid,-.082,axis,6.05,.164,16.024,ink,1)
  panel(mid,6.081,axis,6.07,.171,16.086,black,6)
