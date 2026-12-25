@@ -148,6 +148,7 @@ export function kit(api,station,seed){
   if(!parts.length)return
   const g=mergeGeometries(parts);parts.length=0
   if(transform)g.applyMatrix4(transform)
+  if(transform&&shader===mat&&station===site.wreck)hullSpace.value.copy(transform).invert()
   const o=mesh(g,shader)
   o.rotation.y=angle;o.position.copy(origin)
   o.updateMatrix()
@@ -155,7 +156,12 @@ export function kit(api,station,seed){
   objects.push(o)
   return o
  }
- const objects=[],mat=station==null?null:material(surface,clothDrift,station===site.wreck?{defines:{PRIVATEER:1}}:{})
+ // The planking and the animal ledges share the ship's axes, even after
+ // the collision mesh has been baked into the tilted frame.
+ const hullSpace={value:new T.Matrix4()}
+ const objects=[],mat=station==null?null:station===site.wreck?
+  material(surface,clothDrift,{defines:{PRIVATEER:1}},{hullSpace},'','uniform mat4 hullSpace;'):
+  material(surface,clothDrift)
  return {material,add,box,rod,line,ring,blob,colony,flush,V,grid,rnd,roll,pick,tint,objects}
 }
 
@@ -185,6 +191,9 @@ export function landscapes(api){
 // The yard, mast and standing rigging stay put. Flow travels through
 // the slack part of the sails and reaches the free ends of the pennant.
 const clothDrift=`
+ #ifdef PRIVATEER
+ if(U.x>4.5&&U.x<7.5||U.x>10.5&&U.x<11.5)L=(hullSpace*vec4(p,1.)).xyz;
+ #endif
  if(U.x>7.5 && U.x<9.5){
   float edge=B.y*B.y*(.22+.78*sin(3.14159*B.x));
   float flow=1.14*t+4.8*B.x-3.78*B.y;
@@ -243,6 +252,29 @@ const surface=`
   albedo*=.62+.76*moss;
  }else if(kind<6.5){
   vec2 board=kind>5.5?vec2(L.y,L.x-.36*L.z):vec2(L.x+.28*L.z,L.y+.081*L.x+.118*L.z);
+  #ifdef PRIVATEER
+  // A long fibre follows the board. A wet split opens where that fibre
+  // turns round a knot, with smaller pockets of pale calcareous growth.
+  board=kind>5.5?vec2(L.y,L.x-.47*L.z):vec2(L.x+.21*L.z,L.y+.41*L.z);
+  vec2 cell=board*vec2(.81,3.2);
+  vec2 knot=fract(cell)-.5;
+  float core=exp(-dot(knot*vec2(6.5,3.),knot*vec2(6.5,3.)))*smoothstep(.35,.73,n(floor(cell)+.32));
+  board.y+=.16*core*knot.y+.021*broad+.008*moss;
+  float rate=max(length(dFdx(board)),length(dFdy(board)));
+  float detail=1.-smoothstep(.0035,.026,rate);
+  float wood=n(board*vec2(1.86,43.));
+  float grain=n(board*vec2(6.1,166.)+wood*1.6);
+  float vein=smoothstep(.53,.79,n(board*vec2(1.94,77.)+1.17*grain));
+  float split=vein*smoothstep(.46,.71,wood+.15*grain)*detail;
+  vec3 timber=mix(B,B*.71+vec3(.201,.133,.071),.17+.49*broad);
+  albedo=timber*(.68+.56*wood-.57*split-.34*core+detail*.32*(grain-.4));
+  float wet=.36*moss+.28*broad+.18*pits+.18*wood+.081*top;
+  vec3 weeds=mix(vec3(.068,.162,.121),vec3(.285,.397,.151),.33*moss+.57*pits);
+  albedo=mix(albedo,weeds,.74*smoothstep(.49,.688,wet));
+  float chalk=smoothstep(.635,.749,pits*.47+.291*moss+.124*salt+.124*broad+.082*top);
+  albedo=mix(albedo,vec3(.762,.684,.514),chalk*.69);
+  relief=.0035*pits+.0037*wood-.008*split+.006*chalk+detail*.0014*grain;
+  #else
   float wood=fb(board*vec2(2.02,42.)+moss*1.52);
   float split=smoothstep(.61,.77,wood);
   albedo=B*(.78+.79*wood-.43*split);
@@ -250,6 +282,7 @@ const surface=`
   float barnacles=smoothstep(.616,.768,pits*.44+.266*moss+.109*salt+.18*broad+.082*top);
   albedo=mix(albedo,vec3(.756,.688,.525),barnacles*.731);
   relief+=.013*wood-.013*split+.019*barnacles;
+  #endif
  }else if(kind<7.5){
   albedo=mix(B*.952,vec3(.124,.306,.235),smoothstep(.409,.625,.593*moss+.205*broad+.202*pits));
   relief+=.007*moss;
@@ -291,6 +324,14 @@ const surface=`
    albedo=mix(albedo,vec3(.88,.784,.597)*(.62+.636*weave),mark);
   }
   relief=.002*thread+.003*weave+.0014*salt;
+ #ifdef PRIVATEER
+ }else if(kind>10.5){
+  float stain=smoothstep(.42,.65,.46*moss+.28*broad+.26*pits+.065*top);
+  float crust=smoothstep(.57,.742,pits*.62+.24*moss+.14*salt+.12*top);
+  albedo=mix(B*(.62+.65*broad),vec3(.33,.159,.074)*(.4+.8*pits),stain);
+  albedo=mix(albedo,vec3(.334,.419,.318),.77*crust);
+  relief=.003*salt+.009*stain+.016*crust;
+ #endif
  }else{
   albedo=B*(.69+.61*moss);
   relief+=.006*salt;
@@ -304,10 +345,14 @@ const surface=`
  float highLight=caustic(P,1.62)*(1.-.88*passingShade(P));
  float lightFactor=.46+.36*up+.42*sunlit+(.21+.72*sunlit+.51*up)*highLight;
  float glint=pow(sat(dot(reflect(rd,normalRock),sun)),18.);
+ #ifdef PRIVATEER
+ // Recessed timber and iron in the gun ports receive very little skylight.
+ glint*=smoothstep(.12,.98,U.y)*(1.-.62*moss);
+ #endif
  col=albedo*lightFactor*U.y*vec3(.87,1.08,1.21)*(.7+.42*pool);
  col+=vec3(.29,.57,.73)*glint*(kind>0.5?.21:.086);
  col*=.71+.45*pits+.105*salt;
- if(kind>4.5&&kind<7.5)col+=albedo*vec3(.149,.113,.08);
+ if(kind>4.5&&kind<7.5)col+=albedo*vec3(.149,.113,.08)*sat(U.y);
  if(kind>6.5&&kind<7.5)col+=vec3(.41,.29,.15)*glint;
  if(kind>7.5&&kind<9.5)col+=albedo*.155;
  if(kind>9.5&&kind<10.5)col+=B*.622;

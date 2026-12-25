@@ -34,13 +34,77 @@ export function galleon(k){
  k.hull=hull
  const ports=[-5.85,-4.44,-3.02,-1.61,-.19,1.23,2.65,4.07,5.49,6.74]
  const trace=(x1,x2,h,side,offset=.04,n=36)=>Array.from({length:n+1},(_,i)=>hull(x1+(x2-x1)*i/n,h,side,offset))
+ // Each port has a continuous return through the planking into the hold.
+ // Coordinates are half-width, lintel, sill, depth and ambient exposure.
+ // Behind the empty port the moray swings to starboard and down almost 90 cm.
+ function gunport(G,i,near){
+  const den=near&&i===4,n=den?9:near?4:1
+  const rim=[[.49,.39,-.38,-.093,.36],[.484,.39,-.38,.043,.73],
+   [.469,.377,-.368,.071,.96],[.371,.339,-.313,.072,.88],
+   [.349,.316,-.302,.052,.66],[.348,.315,-.328,-.016,.49]]
+  const inside=[rim.at(-1),[.371,.331,-.397,-.134,.31],[.414,.35,-.496,-.304,.16],
+   den?[.536,.48,-1.18,-1.85,.038]:[.458,.384,-.544,-.686,.074]]
+  for(const vertical of [false,true])for(const sign of [-1,1]){
+   const phase=5.32*i+sign*2+(vertical?1:0)
+   // Keep the end cuts flush at the four mitres. Shallow chips and uneven
+   // arrises catch the light without changing the clear opening.
+   function edge(rows,color,type){
+    add(grid(n,rows.length-1,(u,v)=>{
+     const [w,top,bottom,z]=rows[Math.round(v*(rows.length-1))]
+     const chip=sin(PI*u)*(.006*sin(35*u+phase)+.003*cos(17*u-phase))
+     const x=vertical?sign*w:w*(2*u-1),y=vertical?bottom+(top-bottom)*u:sign>0?top:bottom
+     return G(x+(vertical?chip:0),y+(vertical?0:chip),z+chip)
+    }),color,type,(_,y,z,j)=>rows[Math.floor(j/(n+1))][4]*(.71+.28*sin(PI*(j%(n+1))/n)))
+   }
+   edge(rim,tint(vertical?oak:worn,.72+.16*sin(phase)),vertical?6:5)
+   edge(inside,tar,3)
+  }
+  const [w,top,bottom,d]=inside.at(-1)
+  add(grid(2,2,(u,v)=>G(w*(2*u-1),bottom+(top-bottom)*v,d-.07*sin(u*PI)*sin(v*PI))),black,3,.054)
+  if(!near)return
+  for(const sign of [-1,1])for(const y of [.355,-.342]){
+   const u=sign*(.312+.009*sin(i*5+y))
+   rod(G(u,y,.03),G(u,y,.081),.024,verdigris,7,.022,7)
+   rod(G(u,y,.073),G(u,y,.091),.017,brass,7,.011,6)
+  }
+  if(i<2||i>6)return
+  // Compact clusters of fluted calcareous shells. Use independent phases,
+  // never the hull generator's random stream, including for the algae.
+  function cluster(x,y,angle,count){
+   const key=17*i+31*x+2*y
+   for(let j=0;j<count;j++){
+    const r=.016+.008*cos(j*4.17+key),gap=(j-(count-1)*.5)*.032
+    const a=x+gap*cos(angle)+.012*cos(3*j+key),b=y+gap*sin(angle)+.011*sin(2*j+key)
+    const h=r*(.87+.28*sin(j+key))
+    // Fold the shell inward at its mouth to expose a recessed dark aperture.
+    add(grid(7,4,(u,v)=>{
+     const t=u*tau+key+j,rad=r*[1.32,.94,.61,.38,.04][v*4]*(1+.095*sin(3*t+j))
+     return G(a+rad*cos(t)+.14*r*v,b+rad*sin(t),.066+h*[-.94,.25,1.17,1.03,.06][v*4])
+    }),tint([.623,.551,.41],.84+.15*sin(j+key)),3,(_,y,z,j)=>[.37,.7,1,.53,.072][Math.floor(j/8)])
+   }
+  }
+  const s=i%2?-1:1
+  cluster(.416*s,.07*sin(4*i),PI/2,den?9:4)
+  cluster(-.167*s,-.341,0,den?6:3)
+  if(den)cluster(-.414,.184,PI/2,5)
+  for(let j=0;j<(den?6:3);j++){
+   const phase=j*3.7+i,h=.068+.114*(.5+.5*cos(phase))
+   add(grid(2,6,(u,v)=>{
+    const blade=(u*2-1)*(.001+.013*sin(PI*v))
+    return G(-s*(.394+.009*j)+blade+.036*v*sin(5*v+phase),-.173+.031*cos(phase)-v*h,
+     .048+.086*v**.54+v*.014*sin(8*v+phase+u))
+   }),tint([.153,.276,.14],.84+.23*sin(phase)),2,(_,y,z,j)=>.45+.5*Math.floor(j/3)/6)
+  }
+ }
  for(const side of [-1,1]){
   // Individual strakes break at gun ports and at the collapsed bow.
   for(let j=0;j<18;j++){
    const h=1.46-j*.226,holed=j>=2&&j<5
    const joints=[bow,...ports.flatMap(x=>[x-.367,x+.367]),stern]
    for(let i=0;i<joints.length-1;i++){
-    const a=joints[i],b=joints[i+1]
+    // At the change in hull rake the lower edge of this strake otherwise
+    // protrudes past the inner jamb and into the eel's path.
+    const a=joints[i]+(side===1&&holed&&i===10?.079:0),b=joints[i+1]
     if(holed&&i%2)continue
     const breach=side===1&&((i>=3&&i<=6&&j>=8&&j<15)||((i===4||i===5)&&j===7)||(i>=15&&i<=17&&j>=8&&j<14))
     if(breach)continue
@@ -66,11 +130,7 @@ export function galleon(k){
    const right=b.clone().sub(a).normalize(),up=V(0,1,0)
    const f=V(-right.z*side,0,right.x*side)
    const G=(u,v,z)=>p.clone().addScaledVector(right,u).addScaledVector(up,v).addScaledVector(f,z)
-   timber(G(-.426,0,-.135),G(.426,0,-.135),.78,.081,black,3)
-   for(const sign of [-1,1]){
-    timber(G(.38*sign,-.354,.026),G(.38*sign,.354,.026),.076,.089,tar)
-    timber(G(-.411,.33*sign,.034),G(.411,.33*sign,.034),.069,.091,rust)
-   }
+   gunport(G,i,side===1)
    if(i===4&&side===1){
     // An empty, shadowed gun port in the waist of the ship.
     // Extend past the sill before turning, clear of the adjacent gun lid.
@@ -78,14 +138,35 @@ export function galleon(k){
    }
    if(i===2||i===7||i===4)continue
    const tip=roll(.53,.921)
-   const A=G(0,0,-.41),D=G(0,.029,tip)
-   rod(A,D,.206,iron,11,.14,18)
-   for(const [v,w,r] of [[.5,.522,.191],[.738,.757,.176],[.91,.962,.174],[.966,.999,.159]])belt(A,D,v,w,r,i%3?iron:brass,i%3?11:7)
-   rod(D,G(0,.029,tip+.012),.107,black,3,.113,18)
+   // The muzzle rolls over into a deep bore. Its dark return has no cap
+   // at the face, so the visible crescent follows the observer.
+   const n=side===1?18:12
+   const tube=[[-.41,.206,.17],[.035,.176,.65],[tip-.09,.144,.9],
+    [tip-.04,.155,.78],[tip-.009,.161,.96],[tip,.151,.94],
+    [tip,.117,.77],[tip-.012,.105,.45],[tip-.079,.105,.09],[tip-.312,.104,.026]]
+   const point=(u,z,r)=>G(r*cos(tau*u),.029*(z+.41)/(tip+.41)+r*sin(tau*u),z)
+   add(grid(n,tube.length-1,(u,v)=>{
+    const [z,r]=tube[Math.round(v*(tube.length-1))]
+    return point(u,z,r)
+   }),iron,11,(_,y,z,j)=>tube[Math.floor(j/(n+1))][2])
+   const base=G(0,.029*(tip+.1)/(tip+.41),tip-.31)
+   add(new T.CircleGeometry(.113,n).rotateY(Math.atan2(f.x,f.z)).translate(...base),black,3,.048)
+   // The reinforcing hoops have open centres so their end caps cannot
+   // fill the bore when looking into a gun from the walkway.
+   for(const [t,r] of [[.52,.194],[.754,.177],[.943,.175]]){
+    const z=(tip+.41)*t-.41,h=t>.9?.028:.017
+    add(grid(n,3,(u,v)=>point(u,z+(v*2-1)*h,r-(v===0||v===1?.041:0))),i%3?iron:brass,i%3?11:7)
+   }
    if(i%3!==0){
     const pivot=G(0,.346,.069),end=G(0,roll(.68,.848),.53)
-    timber(pivot,end,.072,.758,tar)
-    for(const sign of [-1,1])timber(G(sign*.258,.36,.124),G(sign*.258,end.y-p.y+.028,.57),.026,.057,iron,11)
+    const high=end.clone().sub(pivot),length=high.length()
+    const normal=right.clone().cross(high).normalize(),across=high.clone().cross(normal).normalize()
+    const lid=new T.Matrix4().makeBasis(across,high.normalize(),normal).setPosition(pivot)
+    add(new T.BoxGeometry(.771,length,.068).translate(0,length*.5,0).applyMatrix4(lid),tar,5)
+    for(const s of [-1,1]){
+     add(new T.BoxGeometry(.059,length*.92,.022).translate(s*.258,length*.45,side*.043).applyMatrix4(lid),iron,11)
+     for(const u of [.12,.81])rod(V(s*.258,length*u,side*.047).applyMatrix4(lid),V(s*.258,length*u,side*.064).applyMatrix4(lid),.014,brass,7,.011,6)
+    }
    }
   }
   // Turned belaying posts on the waist and raised foredeck.
@@ -311,7 +392,7 @@ export function galleon(k){
  // of encrusting shells sit between the rail and the long fronds.
  const mosses=[[.18,.265,.118],[.29,.367,.217],[.09,.185,.12],[.312,.283,.11]]
  const shells=[[.526,.453,.336],[.403,.378,.327],[.299,.281,.206]]
- function fouled(p,size,count){
+ function fouled(p,size,count,drift=-.17){
   for(let j=0;j<count;j++){
    const x=p.x+roll(-.335,.335)*size,y=p.y+roll(-.074,.066),z=p.z+roll(-.043,.024)
    const w=roll(.036,.108)*size
@@ -322,11 +403,12 @@ export function galleon(k){
    }
    if(j%3)continue
    const len=roll(.16,.964)*size,b=roll(1,8),wid=roll(.012,.039)*size
-   add(grid(2,8,(u,v)=>V(x+wid*(2*u-1)*(1-v*v)+(.091*sin(6*v+b)-.17)*v,y-v*len,z+.04+.144*v+.037*sin(v*8+b+u))),pick(mosses),2)
+   add(grid(2,8,(u,v)=>V(x+wid*(2*u-1)*(1-v*v)+(.091*sin(6*v+b)+drift)*v,y-v*len,z+.04+.144*v+.037*sin(v*8+b+u))),pick(mosses),2)
   }
  }
  for(const [x,h,r] of [[-6.14,1.41,1.17],[-4.68,-.07,1.12],[-3.71,1.41,.75],[-2.1,.087,.87],[.47,1.48,.81],[1.45,.03,.92],[3.56,1.38,1.28],[6.03,1.49,1.16],[4.47,-.16,.88]]){
-  fouled(hull(x,h,1,.152),r,17)
+  // Sweep the two longest fronds above the occupied port away from the eel.
+  fouled(hull(x,h,1,.152),r,17,x===.47?.137:-.17)
  }
  for(const u of [.17,.37,.916]){
   fouled(aft(u,.997,1).add(V(0,.034,.107)),roll(.84,1.29),14)

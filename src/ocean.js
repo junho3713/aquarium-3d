@@ -32,6 +32,7 @@ import {habitatDetail} from './habitat.js'
 import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
 import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
 import {visitorMap} from './visitor-map.js'
+import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
 import {riverPass,riverCenter,gulpAt} from './pirarucu.js'
@@ -3332,6 +3333,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(watch?.savedZoom)return min(1,watch.savedZoom)
  if(wing||(!watch&&s===entrance&&facingDoor()))return min(1,max(.63,camera.aspect*1.26))
  if(!watch&&!dive&&camera.aspect<.82&&abs(distance(s,0))<4.4){
   const narrow=1-eased(.38,.82,camera.aspect)
@@ -3734,6 +3736,7 @@ lightMode.onchange=()=>{
 }
 function zoomLimit(){
  if(dive||wing)return 5
+ if(watch?.savedZoom)return max(3.35,watch.savedZoom)
  if(watch?.pan||watch?.still)return 3.35
  if(watch?.specimen?.portrait)return 36
  const model=watch?.specimen?.model
@@ -4057,9 +4060,97 @@ canvas.onpointerup=e=>{
  }
 }
 addEventListener('pointermove',hints)
+// Only reattach a camera that was actively following an animal. A manual
+// composition keeps its own position, lens and angles, even in the same tank.
+function photoSubject(){
+ const preset=wing?.view
+ if(wing?.moon)return 'moon-jelly'
+ if(preset==='otter-close'||preset==='seal-close'||riverViews.has(preset))return preset
+ const f=watch?.specimen
+ if(!f)return null
+ if(watch.rays)return 'ray'
+ if(f.model===orca&&!watch.podHunt)return 'orca'
+ if(f.model===dolphin)return 'dolphin'
+ if(f.model===clown||f.model===tuna||f.model===marlin)return f.model===clown?'clown':f.model===tuna?'tuna':'marlin'
+ if(watch.pan)return Object.keys(landmarks).find(key=>landmarks[key]===f.route)
+ if(watch.reef){
+  if(f===resident)return 'moray'
+  if(f===octo)return 'octopus'
+  for(const [name,den] of dens)if(f===den.specimen)return name
+  for(const [name,animal] of wreckResidents)if(f===animal)return name
+ }
+ return null
+}
+// Request only the single drawing-buffer copy needed for a photograph.
+// Re-render the last displayed pose, including when playback is paused.
+function captureView(){
+ const venue=$('venueName').textContent,area=$('zone').textContent
+ const zone=venue===area?venue:venue+' · '+area
+ const title=$('nearby').textContent||area
+ const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
+  wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
+ const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
+ const normal=renderer.getPixelRatio()
+ const originalScale=bubbleScale.value
+ try{
+  if(normal<ratio){
+   renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+   bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
+  }
+  renderer.render(dive?observatory.scene:world,camera)
+  return photograph(canvas,{created:Date.now(),title,zone,view})
+ }finally{
+  if(normal<ratio){
+   renderer.setDrawingBufferSize(innerWidth,innerHeight,normal)
+   bubbleScale.value=originalScale
+   renderer.render(dive?observatory.scene:world,camera)
+  }
+  warmup=2
+  hints()
+ }
+}
+function revisit(view){
+ if(!view||![view.s,view.offset,view.yaw,view.pitch,view.zoom].every(Number.isFinite))return
+ if(view.wing&&![view.wing.x,view.wing.d,view.wing.lift].every(Number.isFinite))return
+ walk(false);windowAim=watch=null
+ lightMode.value=view.light
+ lightMode.onchange();lighting.value.copy(targetLight)
+ const id=view.subject
+ const follow=id&&(id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+  ['ray','orca','dolphin','clown','marlin','tuna','mega','liv','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  dens.has(id)||wreckResidents.has(id))
+ if(follow){
+  lookAtAnimal(id,true)
+ }else{
+  s=view.s;offset=view.offset
+  dive=Object.hasOwn(deepViews,view.dive)?view.dive:null
+  wing=!dive&&view.wing?{...view.wing,view:'saved',freeLens:true}:null
+  portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
+  if(!wing&&!dive&&(view.zoom>zoomLimit()||view.zoom<baseZoom())){
+   watch={still:true,savedZoom:clamp(.4,36,view.zoom)}
+  }
+  yaw=tarYaw=view.yaw;pitch=tarPitch=view.pitch
+  zoomGoal=clamp(baseZoom(),zoomLimit(),view.zoom)
+ }
+ camera.zoom=zoom=zoomGoal
+ camera.updateProjectionMatrix()
+ dirty=true;hints()
+}
+const album=photoAlbum({
+ capture:captureView,revisit,
+ onOpen(){
+  showHelp(false);showInfo(null);showMusic(false)
+  keys.clear();fingers.clear();contact=null;stickX=stickZ=glide=vx=vz=0
+  $('knob').style.transform=''
+ },
+ onClose(){
+  last=performance.now();pace=measure=frames=0;warmup=4
+  dirty=true;hints()
+ }
+})
 for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{if(e.detail)b.blur()})
 addEventListener('keydown',e=>{
- if(guideMap.open||e.code==='KeyB')return
+ if(guideMap.open||album.open||e.code==='KeyB')return
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
@@ -4068,6 +4159,11 @@ addEventListener('keydown',e=>{
  if(e.code==='Space'&&document.activeElement.tagName==='BUTTON')return
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','Space'].includes(e.code))e.preventDefault()
  if(e.repeat)return
+ if(e.code==='KeyC'||e.code==='KeyP'){
+  e.preventDefault()
+  $(e.code==='KeyC'?'takePhoto':'openAlbum').click()
+  return
+ }
  keys.add(e.code)
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){
  move(0)
@@ -4118,6 +4214,7 @@ document.addEventListener('visibilitychange',()=>{
  last=performance.now();pace=measure=frames=spare=0;warmup=6
 })
 function frame(now){
+ if(album.open){last=now;requestAnimationFrame(frame);return}
  // Smooth alternating long/short frames without storing a backlog of time.
  // A tab switch or a long stall must not launch the fish forward.
  const elapsed=clamp(0,.1,(now-last)*.001);last=now
@@ -4465,7 +4562,7 @@ function dolphinWindow(time){
  }
  return view
 }
-function lookAtAnimal(id){
+function lookAtAnimal(id,fromPhoto=false){
  const wasRiver=wing&&section(wing)===7
  windowAim=null;watch=null;wing=null
  dive=Object.hasOwn(deepViews,id)?id:null
@@ -4494,7 +4591,7 @@ function lookAtAnimal(id){
    yaw=tarYaw;pitch=tarPitch
   }
   if(id==='otter-close'){
-   annex.otterClock.offset=otterBite-((paused||reduced)?0:3.61)-t
+   if(!fromPhoto)annex.otterClock.offset=otterBite-((paused||reduced)?0:3.61)-t
    watchOtter()
    yaw=tarYaw;pitch=tarPitch
   }
@@ -4502,7 +4599,7 @@ function lookAtAnimal(id){
   if(id==='amazon'&&!wasRiver)annex.riverClock.offset=gulpAt+1.24-t
   if(riverViews.has(id)){
    const cue=id==='pirarucu'?gulpAt-((reduced||paused)?.08:2.48):id==='arowana'?.62:32.87
-   annex.riverClock.offset=cue-t
+   if(!fromPhoto)annex.riverClock.offset=cue-t
    watchRiver()
    yaw=tarYaw;pitch=tarPitch
   }

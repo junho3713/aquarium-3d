@@ -1,5 +1,6 @@
 import {dolphinJointCount,dolphinFlex} from './dolphins.js'
 import {buildWhaleShark} from './whale-shark.js'
+import {buildMoray} from './moray.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -71,7 +72,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   const geo=mergeGeometries(pieces)
   pieces.length=0
   geo.userData.species=name
-  const lighting=name==='dolphin'?dolphinLight:name==='moray'?finishSkin+denShade:finishSkin
+  const lighting=name==='dolphin'?dolphinLight:finishSkin
   const mat=material(common+skin+lighting,flex,extra,{dermis:{value:atlas}},'uniform sampler2D dermis;')
   return [geo,mat]
  }
@@ -186,34 +187,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   model[1].vertexShader='attribute vec3 rest;\n'+model[1].vertexShader
   return model
  }
- function moray(){
-  // A continuous dorsal fold follows the body down into the crevice.
-  body([[.364,-.004,0,0],[.345,.003,.043,.044],[.321,.008,.052,.05],[.264,.012,.051,.049],[.148,.006,.057,.046],[.04,-.008,.055,.043],[-.08,-.021,.051,.036],[-.22,-.031,.042,.03],[-.39,-.052,.024,.017],[-.50,-.069,0,0]])
-  blade([[.32,-.48,-.038,.006],[.254,-.439,.002,.006],[.179,-.341,.024,.005],[.153,-.196,.051,.004],[.096,-.122,.062,.002],[.04,.04,.064,0]])
-  jaw([[.5,.002,0,0],[.495,.003,.011,.015],[.472,.006,.021,.024],[.441,.005,.032,.034],[.405,.002,.047,.044],[.372,-.005,.061,.048],[.339,-.011,.064,.05],[.298,-.008,.033,.029]],false,12,.011,10)
-  jaw([[.496,-.007,0,0],[.488,-.009,.012,.012],[.463,-.009,.017,.021],[.424,-.009,.022,.032],[.385,-.01,.029,.043],[.351,-.009,.036,.047],[.311,-.008,.022,.027]],true,10,.009,13)
-  for(const d of [-1,1]){
-   // A flared rim folds back down into each anterior nostril.
-   const rings=[[.012,.0046],[.017,.0036],[.022,.0028],[.024,.0033],[.0245,.0026],[.024,.0019],[.019,.0013],[.018,0]]
-   surface(14,16,(u,w)=>{
-    const [h,r]=line(rings,u)
-    return [.479+(h-.014)*.56+r*cos(tau*w),h,d*(.014+.19*(h-.012)+r*sin(tau*w))]
-   },6)
-   ellip(pieces,.256,.004,d*.048,.005,.009,.0024,[2,0,0])
-  }
-  // Follow the slope of the upper jaw around each orbit.
-  const orbit=pieces.length
-  eyes(.419,.021,.034,.0066,1.06)
-  for(const g of pieces.slice(orbit)){
-   const pos=g.attributes.position
-   for(let i=0;i<pos.count;i++){
-    const z=pos.getZ(i)
-    pos.setZ(i,z-Math.sign(z)*(.386*(pos.getX(i)-.419)+.514*(pos.getY(i)-.021)))
-   }
-   g.computeVertexNormals()
-  }
-  return finish('moray',leopard,breathe)
- }
+ const moray=()=>buildMoray({grid,paint,material,atlas})
  function jelly(){
   // Fluted umbrella, curled oral arms and four looping internal lobes.
   surface(80,23,(a,b)=>{
@@ -318,38 +292,6 @@ const scales=`
  col=mix(col,vec3(.73,.721,.63)+.17*blotch,throat*.81*(1.-.85*float(B.x==1.)));
  col+=.12*exp(-abs(L.y+.015)*280.)*smoothstep(.38,.43,L.x);
 `
-const leopard=`
- vec2 q=vec2(.5-L.x*.97,.621-L.y*1.37+.33*abs(L.z));
- col=texture(dermis,vec2(q.x,clamp(q.y,.508,.742))).rgb;
- col=mix(col,vec3(.807,.66,.43),.46*stripe);
- col*=vec3(.89,.91,.77)*(.23+.83*smoothstep(-.12,.27,L.x));
- if(U.y>1.)col*=vec3(1.31,1.17,1.08);
- vec2 socket=(L.xy-vec2(.419,.021))*vec2(77.,88.);
- col*=1.-.33*exp(-dot(socket,socket));
- float pores=valueOf(habitatTex(vec2(0.,0.),L.xy*vec2(4.1,5.7)+abs(L.z)*2.));
- col*=.88+.39*pores+.076*blotch;
- if(abs(B.x-6.)<.5)col*=1.-.9*smoothstep(.61,.76,U.x);
-`
-// The body recedes into shade where it enters the port or basalt fissure.
-// Fade the reflected rim as well so the neck does not look cut off.
-const denShade=`
- // Recess the throat behind the upper palate and moving lower jaw.
- if(B.x<.5&&L.x>.32){
-  float throat=smoothstep(.317,.351,L.x)*(1.-smoothstep(.037,.047,abs(L.z)));
-  col=mix(col,vec3(.036,.031,.038),throat);
- }
- if(abs(B.x-11.)<.5||abs(B.x-14.)<.5)
-  col=mix(vec3(.041,.027,.033),col,smoothstep(.353,.49,L.x));
- if(B.x>2.5&&B.x<4.5){
-  float pin=pow(sat(dot(reflect(rd,norm),normalize(vec3(.16,1.,.36)))),59.);
-  col=col*vec3(.71,.58,.49)+vec3(.26,.39,.45)*pin;
- }
- if(abs(U.y)>1.){
-  float exposure=smoothstep(-.009,.258,L.x);
-  if(U.y>1.)col*=1.+wideView(d)*vec3(.59,.51,.26);
-  col=mix(vec3(.009,.046,.067),col,exposure);
- }
-`
 const copper=`
  vec2 q=vec2(.49-.96*L.x,.877-1.08*L.y+.32*abs(L.z));
  vec3 pigment=texture(dermis,vec2(q.x,clamp(q.y,.76,.991))).rgb;
@@ -406,27 +348,6 @@ const reptile=`
   float stroke=t*1.26+step(p.x,.05)*1.94+sign(p.z)*.33;
   p.y+=paddle*.031*sin(stroke);
   p.x-=paddle*.016*cos(stroke);
- }
-`
-const breathe=`
- // Independent gill pumping and a lateral neck bend at the new dens.
- float breath=t+stroke.z;
- U.y=stroke.z;
- float pull=.5-.5*cos(breath*2.83+.32*sin(breath*1.21));
- if(B.x>12.5){
-  float jaw=.045+.266*mix(pull,1.18,stroke.x);
-  vec2 pivot=vec2(.349,-.014);
-  p.xy-=pivot;
-  p.xy=mat2(cos(jaw),-sin(jaw),sin(jaw),cos(jaw))*p.xy+pivot;
- }
- p.y+=.032*sin(breath*.71)*smoothstep(-.09,.48,L.x)+.049*smoothstep(-.018,.41,L.x);
- p.z-=.151*(1.-smoothstep(-.32,.13,L.x))+.028*sin(breath*.53+L.x*4.)*smoothstep(-.1,.48,L.x);
- p.x+=.034*sin(breath*.61)*smoothstep(-.21,.34,L.x);
- if(abs(stroke.z)>.01){
-  float bend=-sign(stroke.z)*(.61+.19*sin(.57*breath));
-  float reach=max(0.,L.x);
-  p.z+=bend*reach*reach;
-  norm.x-=norm.z*2.*bend*reach;
  }
 `
 const pulse=`

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {pacificOctopus} from './pacific-octopus.js'
+import {cleanerShrimp} from './cleaner-shrimp.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const {cos,sin,PI}=Math, tau=2*PI
@@ -49,59 +50,8 @@ const lighting=`
 // rows of cupped suckers and the flexible antennae.
 export function reefLife({grid,paint,ellip,tube,material}){
  const parts=[]
- function model(name,color,motion){
-  const g=mergeGeometries(parts)
-  parts.length=0
-  g.userData.species=name
-  return [g,material(color+lighting,motion)]
- }
- function oval(point,radii,tag,angle=0){
-  ellip(parts,...point,...radii,[tag,0,0],angle)
- }
- function stalk(points,r,tag,n=10){
-  tube(parts,points,r,[tag,0,0],n)
- }
  function cleaner(){
-  // Arched abdomen, paired walking legs, cleaning chelae and tail fan.
-  oval([.025,.004,0],[.036,.015,.014],0,.06)
-  for(let j=0;j<6;j++){
-   const u=j/5
-   oval([-.007-.051*u,.006-.033*u*u,0],[.014-u*.005,.013-u*.006,.012-u*.005],0,.84*u)
-  }
-  for(const side of [-1,1]){
-   oval([.052,.017,.009*side],[.0046,.0047,.0047],2)
-   for(let j=0;j<4;j++){
-    const x=.024-.009*j,b=side*(.031+.003*j)
-    stalk([[x,0,0],[x+.01,-.012,b*.42],[x-.002*j,-.01,b*.82],[x+.009-.014*j,-.032,b]],.00127,1)
-   }
-   stalk([[.03,.004,.008*side],[.045,-.011,.013*side],[.064,-.014,.02*side],[.078,-.003,.022*side]],.00156,3)
-   for(const k of [-1,1])stalk([[.078,-.003,.022*side],[.084,-.001+.003*k,.022*side],[.089,.002+.002*k,.022*side]],.0011,3)
-   stalk([[.05,.013,0],[.077,.033,.014*side],[.128,.052,.073*side],[.17,.046,.102*side]],.00091,4,17)
-   stalk([[.047,.015,0],[.054,.048,.012*side],[.042,.092,.045*side],[.013,.116,.108*side]],.00083,4,17)
-   for(let j=0;j<2;j++)oval([-.067,-.033,side*(.004+.008*j)],[.017,.004,.006],j,.74)
-  }
-  return model('cleaner',`
-   float ivory=1.-smoothstep(.0021,.0038,abs(L.z));
-   float rings=smoothstep(.72,.95,cos(L.x*584.))*smoothstep(.0,.055,-L.x);
-   col=mix(vec3(.85,.102,.03),vec3(.98,.885,.772),max(ivory,smoothstep(.61,.84,norm.y)));
-   col+=vec3(.049,.33,.24)*rings;
-   col*=.74+.26*smoothstep(-.01,.005,L.y);
-   if(B.x>.5)col=vec3(.885,.82,.706);
-   if(B.x>1.5&&B.x<2.5)col=vec3(.02,.009,.004);
-   if(B.x>2.5&&B.x<3.5)col=mix(col,vec3(.73,.235,.102),smoothstep(.055,.067,L.x));
-   col*=.74+.26*n(L.xy*412.);
-  `,`
-   float side=sign(L.z);
-   if(B.x>3.5){
-    float tip=smoothstep(.03,.16,L.x+L.y);
-    p.y+=tip*.026*sin(t*3.+side*L.x*12.);
-    p.z+=tip*.033*cos(t*2.33+L.y*21.+side);
-   }else if(B.x>2.5){
-    p.y+=.009*smoothstep(.034,.08,L.x)*sin(18.*t+side);
-   }else if(B.x>.5&&B.x<1.5){
-    p.x+=.006*smoothstep(.012,.032,-L.y)*cos(11.*t+side*L.x*200.);
-   }
-  `)
+  return cleanerShrimp({grid,paint,material})
  }
  function anemone(){
   // Keep one mesh and one material per host. Weld the shading across
