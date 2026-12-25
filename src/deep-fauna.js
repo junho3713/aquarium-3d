@@ -26,19 +26,19 @@ export function isopod(k){
   const x=.228-.516*u,[,w,h,y]=span(x)
   return V(x,y*.78+h*(cos(a)>0?.84:.42)*cos(a),w*.88*sin(a))
  },fold)
+ const joins=[.235,.167,.114,.062,.013,-.035,-.08,-.12,-.145,-.168,-.189,-.208,-.226]
  for(let j=0;j<12;j++){
   const thorax=j<7
-  const x=.231-min(7,j)*.05-max(0,j-7)*.0225
-  const step=thorax?.05:.0225
+  const x=joins[j],step=x-joins[j+1]
   add(grid(9,38,(u,v)=>{
    const a=(v-.5)*PI,s=sin(a),c=cos(a),side=s**4
    const at=x-step*(u*1.214-.053),[,w,h,y]=span(at)
-   const lip=.005*sin(PI*u)-.016*pow(1-u,6)-.005*u**14
-   const flange=side*(.015+.009*sin(PI*u))
-   const rib=.0024*sin(13*s+u)*c+.003*cos(s*7)*sin(PI*u)
-   return V(at-(thorax?.039:.026)*side*(.2+u)+.008*sin(2*a)**2,
-    .062+.28*(y-.08)+(h+.018+lip+rib)*c-.012*side*u,(w+lip+flange)*s)
-  }),(x,y,z,i)=>i%10<2?fold:i%10===9?grey:i%10===8?ivory:plate)
+   const lip=.0032*sin(PI*u)-.021*pow(1-u,4)-.008*u**19
+   const flange=side*(.008+.007*sin(PI*u))
+   const rib=.003*sin(13*s+.3*j+u)*c+.003*cos(s*7)*sin(PI*u)-.006*sin(a*3.1)**8
+   return V(at-(thorax?.034:.024)*side*(.23+u)+.012*sin(2*a)**2+.002*sin(14*s+j),
+    .062+.28*(y-.08)+(h+.009+lip+rib)*c-.009*side*u,(w+lip+flange)*s)
+  }),(x,y,z,i)=>i%10<3?fold:i%10===9?grey:i%10===8?ivory:i%10===3?flesh:plate)
  }
  // Pleotelson and short marginal spines.
  surface(18,28,(u,a)=>{
@@ -58,10 +58,10 @@ export function isopod(k){
  },plate)
  for(const side of [-1,1]){
   const row=(x,y,z,r,w=r)=>[x,y,z*side,r,w]
-  sweep([row(.208,.128,.11,.005),row(.229,.115,.121,.017,.009),
-   row(.255,.108,.113,.021,.008),row(.275,.107,.102,.015,.007),
+  sweep([row(.208,.128,.11,.005),row(.229,.115,.121,.013,.009),
+   row(.255,.108,.113,.016,.008),row(.275,.111,.102,.012,.007),
    row(.287,.111,.087,.003)],[.051,.033,.038],1,12,4)
-  sweep([row(.184,.106,.11,.009),row(.215,.143,.113,.017),
+  sweep([row(.184,.106,.11,.009),row(.215,.143,.113,.013),
    row(.249,.141,.106,.014),row(.277,.132,.095,.009),row(.306,.123,.052,.004)],ivory)
   for(let j=0;j<4;j++){
    const z=.008+.016*j
@@ -78,15 +78,15 @@ export function isopod(k){
     row(-.327,.049,z+.024,.012,.025),row(-.36,.041,z+.011,.001,.001)],j?plate:flesh,0,10)
   }
   for(let i=0;i<7;i++){
-   const x=.194-.048*i,tag=3+i,s=.155+.02*sin(i*.62)
-   const reach=.065-.023*i
+   const x=joins[i]-.029,tag=3+i,s=.155+.02*sin(i*.62)
+   const reach=[.092,.071,.042,-.021,-.044,-.084,-.127][i]
    // Compressed coxal plates over the walking legs.
    sweep([row(x+.018,.103,s-.041,.009,.006),row(x-.003,.086,s-.016,.026,.015),
-    row(x-.038,.065,s+.002,.02,.011),row(x-.069,.05,s+.006,.0005,.0003)],plate,0,9)
-   const knee=row(x+reach*.31,.077,s+.022,.011)
-   const ankle=row(x+reach,.037,s+.042,.008)
+    row(x-.034,.076,s+.002,.019,.014),row(x-.074,.061,s+.017,.0005,.0003)],plate,0,9)
+   const knee=row(x+reach*.24,.081,s+.023,.011)
+   const ankle=row(x+reach*.91,.034,s+.047,.008)
    sweep([row(x,.071,.089,.008),row(x,.067,s-.012,.014),knee],grey,tag,7)
-   sweep([knee,row(x+reach*.59,.062,s+.036,.013),ankle],flesh,tag,7)
+   sweep([knee,row(x+reach*.74,.061,s+.041,.012),ankle],flesh,tag,7)
    sweep([ankle,row(x+reach+.004,.017,s+.045,.006),
     row(x+reach-.005,.004,s+.043,.003),row(x+reach-.015,.001,s+.038,.0002)],ivory,tag,6)
    oval(...knee.slice(0,3),.012,.011,.009,ivory,tag,0,8)
@@ -122,31 +122,33 @@ export const steps=`
  }
 `
 export const carapace=`
- vec2 q=L.xy+vec2(.26,-.48)*L.z;
- float wash=fb(39.*q);
- float chalk=n(263.*q+wash);
- float pore=n(174.*q+vec2(3.1,wash));
- float h=.00044*wash+.00017*chalk-.00025*smoothstep(.68,.92,pore);
- vec3 dx=dFdx(P),dy=dFdy(P),r1=cross(dy,norm),r2=cross(norm,dx);
- float j=dot(dx,r1);
- vec3 b=(dFdx(h)*r1+dFdy(h)*r2)*sign(j)/max(1.e-10,abs(j));
- vec3 Nw=normalize(norm-.61*b);
- vec3 key=normalize(vec3(-.38,.83,.47));
+ vec2 q=L.xy+vec2(.276,-.625)*L.z;
+ vec3 shell=habitatTex(vec2(1.,0.),vec2(.52,.43)+q*vec2(1.28,-2.19));
+ float calcite=valueOf(shell);
+ float wash=n(21.*q+.615*calcite);
+ float pore=n(215.*q+vec2(5.4,wash));
+ float h=.00132*calcite+.00024*wash-.0001*smoothstep(.69,.93,pore);
+ vec3 Nw=microNormal(P,norm,h);
+ vec3 key=normalize(vec3(-.54,.76,.39));
  float sky=sat(dot(key,Nw));
- float rim=pow(sat(1.+dot(rd,Nw)),2.8);
+ float rim=pow(sat(1.+dot(rd,Nw)),3.);
  float spec=sat(dot(reflect(rd,Nw),key));
- float occ=.5+.5*smoothstep(.01,.114,L.y);
- col=B*(.71+.36*wash+.164*chalk-.21*pore)*occ;
- col*=vec3(.47,.454,.57)+vec3(.64,.97,1.34)*sky+vec3(.24,.151,.084)*sat(Nw.x);
- col+=vec3(.19,.42,.53)*(.23*rim+.21*pow(spec,19.)+.21*pow(spec,82.))*(.43+.69*chalk);
- if(U.x==1.){
-  vec2 lattice=q*538.;
+ float occ=.45+.55*smoothstep(.018,.104,L.y);
+ float under=smoothstep(.095,.21,abs(L.z))*(1.-smoothstep(.065,.094,L.y));
+ vec3 hue=mix(shell,vec3(calcite*.963,calcite*.966,calcite*1.03),.36);
+ col=B*(.72+.38*wash-.14*pore)*(.45+.54*occ)*hue*1.35;
+ col*=vec3(.24,.36,.42)+vec3(.846,.881,1.06)*sky+vec3(.34,.242,.19)*sat(Nw.x);
+ col*=.65+.35*smoothstep(.017,.118,L.y)+.16*under;
+ col+=vec3(.241,.39,.43)*(.36*rim+.184*pow(spec,18.)+.29*pow(spec,82.))*(.24+.89*calcite);
+ if(abs(U.x-1.)<.5){
+  vec2 lattice=q*349.;
   lattice.x+=.5*floor(lattice.y);
   float facet=length(fract(lattice)-.5);
-  col=B+vec3(.31,.507,.553)*(.11*facet+.56*pow(spec,21.)+.116*rim);
+  float reflected=sat(dot(reflect(rd,norm),normalize(vec3(-.14,.74,.62))));
+  col=B+vec3(.34,.523,.563)*(.104*facet+.67*pow(reflected,14.)+.159*rim);
  }
- col=mix(col,vec3(.005,.084,.135),smoothstep(2.,13.,d));
- col*=vec3(1.)+vec3(1.4,.87,.31)*mood.y;
+ col=mix(col,vec3(.002,.071,.101),smoothstep(2.,8.,d));
+ col*=vec3(1.)+vec3(1.35,.82,.28)*mood.y;
 `
 
 // Shared bells in two sizes. The subumbrella, gonads and pleated
@@ -205,7 +207,7 @@ export const jellySkin=`
  float dots=n((L.xy+L.z*vec2(.71,.34))*294.);
  vec3 cold=mix(vec3(.306,.615,.779),vec3(.473,.593,.746),blend);
  vec3 warm=mix(vec3(.893,.563,.423),vec3(.713,.449,.462),blend);
- float falloff=1.-smoothstep(3.,11.,d);
+ float falloff=1.-smoothstep(3.,8.7,d);
  if(U.x<21.5){
   float inner=step(20.5,U.x);
   float phase=8.*angle+.18*sin(3.*angle+8.*r)+.057*sin(93.*r+3.*angle);
@@ -231,7 +233,7 @@ export const jellySkin=`
   alpha=.64*smoothstep(-.86,-.118,L.y);
  }
  col*=vec3(1.)+vec3(1.22,.85,.21)*mood.y;
- alpha*=.41+.59*falloff;
+ if(picking<.5)alpha*=.136+.864*falloff;
 `
 export const pulse=`
  float size=length(modelMatrix[0].xyz);
@@ -283,9 +285,9 @@ export const squidSkin=`
  col=base*(vec3(.189,.224,.294)+vec3(.714,.771,.86)*light);
  col+=vec3(.31,.512,.608)*(.61*rim+.44*pow(sheen,19.)+.13*top);
  if(B.x>1.5&&B.x<4.5){
-  col=B.x>2.5&&B.x<3.5?vec3(.597,.524,.397):vec3(.017,.019,.022);
+  col=B.x>2.5&&B.x<3.5?vec3(.321,.279,.204):vec3(.017,.019,.022);
   col+=vec3(.377,.676,.814)*(.47*rim+pow(sheen,9.));
  }
- col=mix(col,vec3(.009,.078,.116),smoothstep(4.1,15.6,d)*.78);
+ col=mix(col*vec3(.74,.79,.836),vec3(.004,.071,.116),smoothstep(3.65,14.4,d)*.89);
  col*=vec3(1.)+vec3(1.12,.73,.25)*mood.y;
 `

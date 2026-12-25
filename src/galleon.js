@@ -73,7 +73,8 @@ export function galleon(k){
    }
    if(i===4&&side===1){
     // An empty, shadowed gun port in the waist of the ship.
-    k.den(G(0,-.038,.042).applyMatrix4(frame),-.973,.125,2.45,3.72)
+    // Extend past the sill before turning, clear of the adjacent gun lid.
+    k.den(G(0,-.038,.042).applyMatrix4(frame),-1.46,.125,2.45,3.72)
    }
    if(i===2||i===7||i===4)continue
    const tip=roll(.53,.921)
@@ -282,7 +283,8 @@ export function galleon(k){
   const x=roll(-7.8,7.32),h=pick([1.429,.027,-.14,-1.6])
   if(x>3.5&&h>1)continue
   const p=hull(x,h,1,.092)
-  colony(...p,roll(.16,.56),i%6===0)
+  const behindLobster=Math.abs(x+3.02)<.73&&h<.2
+  colony(...p,roll(.16,.56)*(behindLobster?.39:1),i%6===0)
  }
  for(let j=0;j<123;j++){
   const p=hull(roll(-7.69,7.13),pick([1.445,-.143,.238]),1,.101)

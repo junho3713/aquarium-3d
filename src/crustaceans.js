@@ -19,7 +19,8 @@ function limb(sweep,points,widths,colors,tag){
    p.y+=.21*r*sin(PI*u)
    return [...p,radius*r,radius*r*.792]
   }
-  sweep([at(-.07,.32),at(.08,.91),at(.36,1),at(.76,last?.53:.83),at(1.02,last?.018:.59)],colors[i],tag,7,2)
+  const tip=last&&tag!==claw
+  sweep([at(-.07,.32),at(.08,.91),at(.36,1),at(.76,tip?.53:.83),at(1.02,tip?.018:.59)],colors[i],tag,7,2)
   if(!last)sweep([at(.847,.74),at(.924,.83),at(1.024,.67),at(1.067,.16)],seam,tag,7,1)
  }
 }
@@ -200,7 +201,7 @@ export const walkCycle={crab:[.273,.403,-.962,1.54],lobster:[.124,.287,-.217,.94
 export const shellMotion=`
  float speed=gait.w;
  float shift=gait.x*sin(gait.y*t);
- float id=U.x;
+ float id=floor(U.x+.5);
  if(id>=6.&&id<=9.){
   float phase=(id-6.)*.421+.5*step(0.,p.z);
   float u=fract(t*speed+phase);
@@ -226,12 +227,20 @@ export const shellMotion=`
  }
 `
 export const shellColor=`
- vec2 u=L.xz+vec2(.46,-.652)*L.y;
- float id=U.x;
+ vec2 u=L.xz+vec2(.193,-.696)*L.y;
+ float id=floor(U.x+.5);
  float scale=gait.w>1.?1.26:1.;
  vec2 q=u*scale;
- float m=fb(q*29.3);
- float blotch=fb(89.*q+1.8*m);
+ vec3 chitin=habitatTex(vec2(0.,1.),vec2(.43,.59)+q*vec2(1.57,1.82));
+ // Reproject vertically facing shell facets onto their side planes.
+ vec3 weight=abs(normalize(cross(dFdx(L),dFdy(L))));
+ weight*=weight;
+ vec3 front=habitatTex(vec2(0.,1.),vec2(.53,.21)+L.zy*2.71);
+ vec3 flank=habitatTex(vec2(0.,1.),vec2(.31,.67)+L.xy*2.19);
+ chitin=weight.y*chitin+weight.x*front+weight.z*flank;
+ vec3 surface=habitatTex(vec2(0.,1.),vec2(.69,.24)+mat2(3.72,1.21,-1.21,3.72)*(L.xy+L.z*vec2(.68,.52)));
+ float m=.69*valueOf(chitin)+.31*n(q*11.);
+ float blotch=valueOf(surface);
  float grain=n(q*588.);
  float holes=smoothstep(.65,.892,n(q*233.+m));
  float freckles=smoothstep(.73,.9,n(q*112.3+7.*m));
@@ -240,21 +249,17 @@ export const shellColor=`
   float band=542.*(L.x-.32*L.z*L.z)+m*5.+1.63*sin(abs(L.z)*115.);
   stripe=smoothstep(.26,.92,sin(band))*smoothstep(.26,.59,blotch);
  }
- float h=.00172*m+.00092*blotch+.00038*grain+.00032*stripe-.00032*holes;
- vec3 dx=dFdx(P),dy=dFdy(P),rx=cross(dy,norm),ry=cross(norm,dx);
- float jac=dot(dx,rx);
- vec3 detail=(dFdx(h)*rx+dFdy(h)*ry)*sign(jac)/max(1.e-9,abs(jac));
- vec3 bent=normalize(norm-.68*detail);
+ float h=.00102*m+.00093*blotch+.000137*grain+.00015*stripe-.000104*holes;
+ vec3 bent=microNormal(P,norm,h);
  float key=sat(dot(bent,sun));
  float gloss=sat(dot(reflect(rd,bent),sun));
  float edge=pow(sat(1.+dot(rd,bent)),2.);
  float ventral=smoothstep(.01,.126,L.y);
  float pulse=caustic(P,2.6);
- vec3 albedo=B*(.51+.92*m+.31*blotch);
- albedo=mix(albedo,vec3(.084,.111,.076),smoothstep(.48,.83,m+.17*blotch)*.74);
- albedo=mix(albedo,vec3(.74,.412,.137),.84*freckles);
- albedo*=.64+.41*grain+.33*blotch-.53*holes;
- albedo+=vec3(.524,.473,.222)*stripe*.84;
+ vec3 scan=chitin*.73+surface*.27;
+ vec3 albedo=mix(B,scan,gait.w>1.?.58:.746);
+ albedo*=.74+.294*grain+.31*blotch-.29*holes;
+ albedo+=vec3(.52,.46,.254)*(.31*stripe+.176*freckles);
  if(id>=6.&&id<=9.){
   albedo+=vec3(.182,.107,.024)*smoothstep(.4,.77,blotch);
   albedo+=vec3(.22,.24,.17)*smoothstep(.55,.93,sin(247.*L.z+104.*L.x+5.*m));
@@ -264,15 +269,16 @@ export const shellColor=`
   if(gait.w>1.)albedo+=vec3(.28,.202,.17)*(1.-smoothstep(.024,.108,abs(L.z)));
  }
  if(id==11.)albedo+=vec3(.26,.116,.04);
- vec3 illumination=vec3(.356,.481,.496)+vec3(.458,.572,.674)*top+.44*key+.28*pulse;
+ float fill=sat(dot(bent,normalize(vec3(-.239,.655,.68))));
+ vec3 illumination=vec3(.369,.417,.44)+vec3(.286,.419,.49)*top+.51*key+.162*pulse+vec3(.451,.374,.25)*fill;
  col=albedo*illumination*(.78+.22*ventral);
  col+=vec3(.13,.174,.183)*edge*(.25+.75*top);
- col+=vec3(.755,.88,.92)*(.164*pow(gloss,19.)+.481*pow(gloss,92.))*(.41+.67*grain);
+ col+=vec3(.755,.88,.92)*(.113*pow(gloss,18.)+.352*pow(gloss,118.))*(.41+.67*grain);
  if(id==12.){
   float glint=sat(dot(reflect(rd,norm),normalize(vec3(.13,.96,.29))));
-  col=B+vec3(.35,.614,.643)*(.79*pow(glint,32.)+.11*edge+.09*top);
+  col=B+vec3(.35,.614,.643)*(.92*pow(glint,21.)+.14*edge+.067*top);
  }
- col=mix(col,vec3(.016,.282,.361),smoothstep(6.,31.,d)*.56);
+ col=mix(col,vec3(.007,.21,.31),smoothstep(8.,27.,d)*.48);
 `
 
 // Shadows stay in the ship's heeled frame, independent of the observer.
@@ -286,18 +292,20 @@ export const deckLight=`
  vec2 uv=mat2(c,s,-s,c)*q.xz;
  float x=uv.x,z=abs(uv.y);
  vec2 wood=vec2(board.x+.32*board.z,board.z-.174*board.y);
- float wash=.66*n(wood*16.5)+.34*n(wood*35.);
+ float wash=.66*n(wood*6.5)+.34*n(wood*19.);
  float grain=fb(wood*vec2(5.,152.)+wash*vec2(2.,3.));
- float salt=n(wood*297.);
+ float salt=n(wood*483.);
  float moss=.68*n(wood*47.37)+.32*n(wood*102.);
  vec3 timber=mix(vec3(.088,.102,.073),vec3(.48,.308,.173),smoothstep(.24,.79,grain));
  timber=mix(timber,vec3(.105,.227,.169),smoothstep(.416,.71,wash+.176*moss));
+ vec3 crust=habitatTex(vec2(1.,1.),wood*.89);
+ timber*=.5+1.09*valueOf(crust);
  col=U.x>10.?B:timber;
  col*=vec3(.69,.823,.873)*(.59+.34*top+.28*facing+.19*caustic(P,2.6))*(.62+.46*moss+.24*salt);
  vec2 body=vec2(x,z)/(crab?vec2(.15,.168):vec2(.268,.133));
  vec2 hand=(vec2(x,z)-(crab?vec2(.174,.111):vec2(.338,.117)))/(crab?vec2(.063,.086):vec2(.133,.076));
  vec2 feet=vec2(x,z)/(crab?vec2(.204,.34):vec2(.264,.263));
- float shade=.69*exp(-1.64*dot(body,body))+.59*exp(-1.97*dot(hand,hand))+.43*exp(-dot(feet,feet));
+ float shade=.86*exp(-1.64*dot(body,body))+.59*exp(-1.97*dot(hand,hand))+.43*exp(-dot(feet,feet));
  col*=1.-min(.844,shade);
  col=mix(col,vec3(.013,.23,.34),smoothstep(6.,28.,d)*.38);
 `

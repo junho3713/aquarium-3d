@@ -22,6 +22,8 @@ import {windowLight,waterShadow} from './window-light.js'
 import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,bottomShade} from './landscapes.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews} from './deep-sea.js'
+import {portraitZoom} from './wreck-life.js'
+import {habitatDetail} from './habitat.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
@@ -89,6 +91,7 @@ lens.forceSinglePass=true
 mesh(new T.PlaneGeometry(2,2,300,300),lens,pass).frustumCulled=false
 uniforms.lightMap.value=light.texture
 const shared=noise+`
+${habitatDetail}
 uniform vec2 mood;
 uniform float depthMix;
 varying vec3 P,N,L,B;
@@ -505,6 +508,7 @@ const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
 const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
 const newSkin=skin('./assets/marine-skin.png',1254,1254)
+uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254).tex}
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -1576,7 +1580,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  anim.push(t=>{
  // In dedicated shots, do not simulate unrelated traffic crossing
  // the viewing pane. Ordinary swimming and free look keep all lanes.
- if((watch?.specimen?.exhibit&&model!==moray)||
+ if((watch?.specimen?.portrait&&model!==moray)||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
   return
@@ -2508,6 +2512,8 @@ const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
 for(const [id,den] of dens){
  const eel=swimmer(moray,den.length,()=>den.origin,0,id)
  eel.den=den
+ // Offset towards the arch of the neck in the den's breathing pose.
+ if(den.site==='wreck')eel.portrait={width:1.34,height:.691,centre:v(.305,.031,-.078).multiplyScalar(den.length)}
  den.specimen=eel
 }
 for(let i=0;i<24;i++){
@@ -2885,7 +2891,7 @@ anim.push(time=>{
  const target=watch?.specimen
  // A selected close-up is a dedicated shot. Exclude traffic in front of
  // the lens as a group, rather than cutting individual fish at a near plane.
- const portrait=target?.exhibit
+ const portrait=target?.portrait
  const drive=watch?.podHunt
  space.begin(time)
  for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
@@ -3211,7 +3217,13 @@ function reefZoom(){
  const model=watch.specimen.model,den=model===moray
  const tan=Math.tan(camera.fov*PI/360)
  if(model===clown)return clamp(1,zoomLimit(),tan*min(2.81,camera.aspect/.333))
- if(watch.specimen.exhibit)return clamp(1,zoomLimit(),tan*min(model==='lionfish'?13.4:17,9.4*camera.aspect))
+ const shot=watch.specimen.portrait
+ if(shot){
+  const dist=watch.reef.distanceTo(viewerAt(s,offset))
+  // Leave room for the whole route when the camera is stationary.
+  const framing=reduced?(model==='lionfish'?.44:model==='crab'?.55:den?.78:.63):1
+  return clamp(1,zoomLimit(),framing*portraitZoom(shot,dist,camera.aspect,camera.fov))
+ }
  const span=watch.reef.distanceTo(viewerAt(s,offset))*2*tan
  if(watch.specimen.den)return clamp(1,zoomLimit(),span*min(1.18,camera.aspect/(.61*watch.specimen.length)))
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
@@ -3379,6 +3391,16 @@ function showInfo(info){
  if(!info||!book.has(info.model)){card.hidden=true;return}
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
+ const focus=$('focusAnimal')
+ const wreck=info.portrait
+ const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
+ const stop=wreck?(info.den?'wreck-moray':info.model):deep?info.model:null
+ focus.hidden=!stop
+ if(stop){
+  const close=wreck?watch?.specimen===info:dive===stop
+  focus.textContent=close?(wreck?'해적선 전체 보기':'심해 전체 보기'):'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?(wreck?'wreck':'abyss'):stop)
+ }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
  const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이'
  $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
@@ -3530,13 +3552,15 @@ lightMode.onchange=()=>{
 }
 function zoomLimit(){
  if(dive)return 5
- if(watch?.specimen?.exhibit)return 12
+ if(watch?.specimen?.portrait)return 36
  const model=watch?.specimen?.model
  const minFov=model===clown?16:watch?.reef?14:model===puffer?19:model===tuna?30:45
  return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
 }
 const highlights=individuals.slice(1).filter(i=>!i.exhibit&&(i.length>1||i.model===turtle||i.model===puffer||i.model===clown))
 const portal=$('dive')
+const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck',1).station
+for(const btn of wreckLinks.querySelectorAll('button'))btn.onclick=()=>lookAtAnimal(btn.dataset.view)
 portal.onclick=()=>lookAtAnimal(dive?'canyon':'abyss')
 let nearby=null
 $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
@@ -3565,6 +3589,8 @@ function updateArea(){
  const name=dive?'심해 관측소':zones[zoneIndex(s)].name
  const hidden=!dive&&abs(distance(s,first+38.5*step))>4
  if(portal.hidden!==hidden)portal.hidden=hidden
+ const showWreck=!dive&&!watch&&!trip&&!auto&&abs(distance(s,wreckStation))<2.75
+ if(wreckLinks.hidden===showWreck)wreckLinks.hidden=!showWreck
  updateMap(s,yaw)
  if($('zone').textContent!==name){
   $('zone').textContent=name
@@ -3784,7 +3810,9 @@ function frame(now){
  }
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(abs(zoomGoal-zoom)>.00001){
-  zoom=lerp(zoom,zoomGoal,reduced?1:1-exp(-dt*13))
+  // Release the long lens immediately when leaving a wreck portrait.
+  const leaving=zoom>5&&!watch?.specimen?.portrait
+  zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
  if(lighting.value.distanceToSquared(targetLight)>.000001){
@@ -3953,7 +3981,9 @@ function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
  if(watch.reef){
   const d=sight.copy(watch.reef)
-  if(info.exhibit&&!reduced)d.lerp(info.o.position,.77)
+  if(info.portrait?.centre&&!reduced){
+   d.copy(info.portrait.centre).applyQuaternion(info.o.quaternion).add(info.o.position)
+  }
   d.sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
   pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17

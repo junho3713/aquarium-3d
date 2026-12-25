@@ -9,7 +9,7 @@ const {PI,sin,cos,pow}=Math, turn=2*PI
 // falloff, so the tunnel, surface caustics and shoals can stay asleep.
 export const deepViews={
  abyss:[0,-.234,-4,1],
- angler:[-.649,.068,-3.4,1.91],
+ angler:[-.67,.069,-3.4,2.094],
  isopod:[.765,-1.352,-2.96,3.08],
  medusa:[1.06,.564,-4.02,2.14],
  vents:[2.53,-.36,-5.8,1.54]
@@ -33,14 +33,21 @@ function seabed(k){
  }
  // A cracked basalt shelf with a level centre for the walking cycle.
  blob(.76,-1.992,-3.05,1.12,.449,.658,basalt[0])
- const shelf=[[0,0],[.56,0],[.75,0],[.9,.009],[.97,-.021],[1,-.092],
+ const shelf=[[0,0],[.47,0],[.72,0],[.868,.009],[.958,-.021],[1,-.092],
   [.956,-.123],[.99,-.138],[1.02,-.228],[.982,-.246],[1.04,-.263],[1.1,-.5],[1.13,-.803]]
  add(grid(68,shelf.length-1,(u,v)=>{
   const a=turn*u,[r,h]=shelf[Math.round(v*(shelf.length-1))]
-  const strata=.08*sin(3*a)+.053*sin(7*a+.3)+.044*sin(14*a+v)+.021*cos(31*a+v*3)
-  const noise=Math.max(0,r-.74)*(.64*strata+.074*cos(16*a+v*11))
+  const strata=.142*sin(3*a)+.085*sin(7*a+.3)+.059*sin(14*a+v)+.046*cos(31*a+v*3)
+  const noise=Math.max(0,r-.74)*(.58*strata+.148*cos(16*a+v*11))
   return V(.74+r*cos(a)*(1+strata),-1.463+h+noise,-2.96+.628*r*sin(a)*(1+strata))
  }),(x,y,z,i)=>[6,9].includes(Math.floor(i/69))?basalt[2]:basalt[1])
+ // Loose shell chips and angular talus break up the shelf edge.
+ for(let i=0;i<111;i++){
+  const angle=turn*k.rnd(),rho=roll(.72,.94)
+  const x=.74+rho*cos(angle),z=-2.96+.62*rho*sin(angle)
+  const w=roll(.006,.069)*(.48+.52*cos(angle*7)**2)
+  blob(x,-1.469,z,w*1.68,w*.7,w,i%9?pick(basalt):[.628,.548,.46],0,0)
+ }
  for(const [x,z,height,w] of vents){
   add(grid(30,24,(u,v)=>{
    const a=turn*u,r=w*(1-.62*v+.096*sin(7*a+4*v)+.084*sin(16*v+sin(a*3))+.044*cos(13*a))
@@ -74,32 +81,43 @@ function seabed(k){
 const vents=[[2.6,-5.86,2.41,.62],[1.93,-5.29,1.57,.438],[3.15,-5.1,1.85,.46],
  [-3.58,-6.31,2.03,.55],[-2.98,-6.19,1.23,.42]]
 const mineral=`
- vec2 q=vec2(L.x+.49*L.z+.318*L.y,L.z+.74*L.y);
- float m=fb(q*5.3);
- float salt=n(q*117.);
- float h=dot(norm,normalize(vec3(-.29,.92,.19)));
- float pool=1./(1.+2.4*dot(P.xz-vec2(.74,-3.),P.xz-vec2(.74,-3.)));
- col=B*(.32+.88*m+.26*salt)*vec3(.31,.62,.87)*(.18+.36*top+.36*max(h,0.)+.59*pool);
- float sediment=.64*n(q*24.+m)+.36*n(q*52.1+m);
- float cracks=sin(19.*P.y+7.3*m+2.9*sediment+.8*P.x);
+ vec2 q=vec2(L.x+.293*L.z+.436*L.y,L.z+.96*L.y-.244*L.x);
+ float m=fb(q*2.34);
+ vec2 uv=vec2(L.x-.258*L.z+.36*L.y,L.z-.266*L.x+.842*L.y);
+ vec3 stone=habitatTex(vec2(1.),uv*.761+.082*m);
+ vec3 gravel=habitatTex(vec2(1.),mat2(1.81,.46,-.46,1.81)*q+.13*m);
+ float sediment=smoothstep(.19,.82,m)*smoothstep(.07,.96,top);
+ vec3 rock=mix(stone,gravel,sediment);
+ float hue=valueOf(rock);
+ vec3 Nw=microNormal(P,norm,.022*hue+.026*m);
+ float beam=sat(dot(Nw,normalize(vec3(-.65,.82,.27))));
+ vec2 centre=P.xz-vec2(.534,-2.94);
+ float pool=1./(1.+2.6*dot(centre,centre));
+ float vent=exp(-.41*dot(P.xz-vec2(2.37,-5.76),P.xz-vec2(2.37,-5.76)));
+ float lit=pool+.5*vent;
+ vec3 pigment=mix(B*vec3(1.04,.902,.71),rock,.63);
+ col=pigment*(.64+.61*m)*(.28+.8*hue);
+ col*=vec3(.16,.289,.366)*(.32+.56*beam+.14*top)+vec3(.826,.978,1.)*lit*(.15+.53*beam);
  if(U.x<.5){
-  col*=.56+.83*sediment+.26*salt-.27*smoothstep(.83,1.,cracks);
   vec2 offset=P.xz-crawl(t).xz;
   float a=angleAt(t);
   vec2 leg=mat2(cos(a),sin(a),-sin(a),cos(a))*offset;
-  leg/=vec2(.358,.216);
-  col*=1.-.864*exp(-1.36*dot(leg,leg))*smoothstep(-1.58,-1.46,P.y);
+  vec2 shade=leg/vec2(.315,.174);
+  vec2 penumbra=leg/vec2(.439,.237);
+  float contact=.74*exp(-.89*dot(shade,shade))+.48*exp(-1.07*dot(penumbra,penumbra));
+  col*=1.-min(contact,.936)*smoothstep(-1.57,-1.465,P.y);
  }else if(U.x<1.5){
-  col+=B*(.23+.35*pool)*(.51+.74*salt);
+  col=B*vec3(.81,.702,.69)*(.35+.436*beam+.27*lit)*(.54+.73*hue);
  }else {
-  float rock=n(q*45.);
-  float oxide=smoothstep(.57,.91,sediment+.32*salt);
-  col+=B*vec3(.226,.307,.389)*(.31+.85*rock+.51*max(h,0.));
-  col+=vec3(.259,.114,.051)*oxide*(.35+top);
-  col*=.468+.82*sediment+.34*rock;
+  float oxide=smoothstep(.53,.8,hue+.41*m);
+  col+=vec3(.245,.108,.05)*oxide*(.38+top)*(.62+.38*vent);
+  col*=.51+1.14*hue;
  }
- col=mix(col,vec3(.006,.088,.142),smoothstep(3.4,11.,d));
- col*=vec3(1.)+vec3(.89,.58,.19)*mood.y;
+ col*=vec3(1.18,1.42,1.61);
+ col+=vec3(.004,.024,.043)*(.59+beam);
+ float absorption=1.-exp(-.364*max(0.,d-3.03));
+ col=mix(col,vec3(.002,.061,.092),absorption);
+ col*=vec3(1.)+vec3(.91,.49,.156)*mood.y;
 `
 
 // One point buffer for marine snow, the lure corona and all vent plumes.
@@ -130,7 +148,9 @@ function particles(scene,k,t,scale,lure){
     if(phase.x<.5){
      p.y=mod(p.y-.088*t,10.)-4.;
      p.x+=.31*sin(t*.54+seed*48.+p.y);
-     diam*=4.;hue=vec4(.51,.85,1.,.24+.32*seed);
+     float nearLens=1.-smoothstep(.2,1.83,abs(p.z));
+     diam*=4.4+13.*nearLens;
+     hue=vec4(.58,.864,1.,(.23+.34*seed)*(1.-.87*nearLens));
     }else if(phase.x<1.5){
      float u=fract(seed+t*.176);
      p.y+=u*3.16;
@@ -138,8 +158,8 @@ function particles(scene,k,t,scale,lure){
      diam*=65.+325.*u;
      hue=vec4(.19,.29,.34,.43*(1.-u)*(1.-u));
     }else{
-     p=lure;diam=274.+28.*sin(t*2.5);
-     hue=vec4(.267,.889,1.,.47);
+     p=lure;diam=205.+16.*sin(t*2.5);
+     hue=vec4(.342,.872,1.,.386);
     }
     vec4 mv=modelViewMatrix*vec4(p,1.);
     gl_PointSize=clamp(scale*diam*projectionMatrix[1][1]/max(.7,-mv.z),1.,255.);
@@ -168,7 +188,9 @@ export function deepSea({grid,material,t,scale,squid}){
  const sky=mesh(new T.SphereGeometry(32,32,18),material(`
   float a=clamp(.49+.51*rd.y,0.,1.);
   float beam=fb(rd.xz*4.6/(rd.y+1.25)+vec2(.034*t,.06*t));
-  col=vec3(.002,.014,.038)+vec3(.012,.231,.354)*a*a*(.66+1.12*beam);
+  float scatter=exp(-2.7*dot(rd.xy+vec2(.19,-.25),rd.xy+vec2(.19,-.25)));
+  col=vec3(.001,.022,.046)+vec3(.006,.191,.275)*a*a*(.19+.8*beam)*(.34+.66*scatter);
+  col+=vec3(.001,.024,.043)*scatter;
  `,'',{side:T.BackSide,depthWrite:false}))
  sky.renderOrder=-2
  seabed(k);k.flush(null,false,material(mineral,'',{},{},isopodPath))
@@ -185,8 +207,8 @@ export function deepSea({grid,material,t,scale,squid}){
  // colony. Each jelly keeps its own pose, pick ID and draw order.
  medusa(k,true)
  const small=k.flush(null,false,bell.material)
- const bells=[[1.06,.76,-4.08,1],[-2.43,.49,-4.76,1.3],[.85,2.27,-5.81,.61],
-  [-1.48,1.16,-6.87,.72],[2.28,.29,-4.81,.55],[-2.05,1.62,-5.23,.67],[.768,.956,-5.96,.48],
+ const bells=[[1.06,.76,-4.08,1],[-3.28,.382,-5.6,1.16],[2.91,2.03,-6.81,.67],
+  [-2.13,.85,-7.11,.65],[3.2,.59,-5.73,.64],[-2.05,1.62,-5.23,.67],[.642,.112,-7.21,.48],
   [3.66,.63,.81,1.52],[-2.42,1.34,3.18,.91],[.3,.33,4.51,.78]]
  const used=new Set()
  const colony=bells.map(([,,,r],i)=>{
@@ -201,11 +223,11 @@ export function deepSea({grid,material,t,scale,squid}){
  particles(scene,k,t,scale,lure)
  function animate(time){
   const a=time*.31
-  const cruise=.081*time-.37-.009*cos(1.95*time)
-  mantle.position.set(9.6*sin(cruise),2.59+.189*sin(.47*time),-9.6*cos(cruise))
+  const cruise=.081*time-.182-.009*cos(1.95*time)
+  mantle.position.set(9.6*sin(cruise),3.16+.262*sin(.47*time),-9.6*cos(cruise))
   mantle.rotation.set(.21,-cruise,.055*sin(.34*time),'YZX')
   fish.position.set(-.592+.193*sin(a),.003+.104*sin(time*.72),-3.46+.15*cos(a))
-  fish.rotation.set(.046*sin(a),-.418+.155*cos(.29*time),-.046+.081*cos(a),'YZX')
+  fish.rotation.set(.046*sin(a),-.696+.32*cos(.27*time),.081+.139*cos(a),'YZX')
   lure.set(esca[0]+.027*sin(.774*time),esca[1]+.017*cos(1.29*time),esca[2]+.072*sin(1.46*time)).applyQuaternion(fish.quaternion).add(fish.position)
   bug.position.set(.723+.155*sin(a*.64),-1.463,-2.96+.049*cos(a))
   bug.rotation.y=-.54+.184*sin(a)
