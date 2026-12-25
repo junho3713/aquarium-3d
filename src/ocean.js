@@ -11,6 +11,7 @@ import {podShape,orcaCoat,orcaFins} from './orca-pod.js'
 import {podWindow,PodLens} from './pod-window.js'
 import {pufferRelief,pufferFace,pufferWindow,pufferSections,pufferCols,pufferRows,pufferFins} from './puffer-detail.js'
 import {fishLOD} from './mesh-lod.js'
+import {nettleLOD} from './nettle.js'
 import {sceneryCulling} from './view-culling.js'
 import {reefIndices} from './reef-indices.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
@@ -56,6 +57,7 @@ import {habitatDetail} from './habitat.js'
 import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
 import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
 import {visitorMap} from './visitor-map.js'
+import {fieldGuide} from './field-guide.js'
 import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
@@ -2142,6 +2144,7 @@ for(let i=0;i<10;i++)pillar(-14+i*3.17,-17.8+sin(1.8*i),range(2.7,7.6),range(.37
 for(let i=0;i<3;i++)plinth(new T.CylinderGeometry(1.12-i*.24,1.31-i*.24,.211,32),.34,.31+.21*i,-10.6)
 armillary(plinth)
 const skyDial={model:'armillary',length:2.96}
+const tridacna=[{model:'clam',length:.735,id:'clam-close'},{model:'clam',length:.526,id:'clam-green'}]
 for(let i=0;i<145;i++){
  let x=range(2.79,11.9)*pick([-1,1]),z=range(-14.32,-3.97),size=rnd()**2
  let g=new T.DodecahedronGeometry(.11+.73*size,1).scale(1,.42+rnd()*.29,1).rotateZ(range(-.39,.39))
@@ -2212,17 +2215,10 @@ const nests=patches.map((home,i)=>{
   // it at their roots, leaving the fronts of the shells unobscured.
   const tangent=v(sin(home/R),0,-cos(home/R)),out=v(-cos(home/R),0,-sin(home/R))
   const collar=(dx,dy,dz)=>center.clone().addScaledVector(tangent,dx).addScaledVector(out,dz).add(v(0,dy,0))
-  rock(collar(0,-.28,-.055),.333,.324,.29,algae[4],4)
+  rock(collar(0,-.254,-.019),.312,.232,.243,algae[4],4)
   for(let j=0;j<5;j++){
-   const along=(j-2)*.14,lift=-.319+.071*sin(j*3.95)
-   rock(collar(along,lift,.158),.157,.157,.147,algae[(j+3)%5],3)
-   const color=[[.693,.288,.122],[.714,.365,.169],[.614,.403,.155],[.63,.262,.149],[.46,.265,.228]][j]
-   if(j%2===0){
-    for(let l=0;l<4;l++){
-     const shelfX=along+.052*sin(2.8*l+j)
-     shelf(collar(shelfX,lift+.037*l,.291+.037*sin(l+j)),.131-l*.015+.02*sin(j+5*l),color)
-    }
-   }else branchMesh(collar(along,lift+.028,.292),.193+.044*cos(7*j),[.754,.529,.314],true)
+   const along=(j-2)*.127,lift=-.274+.053*sin(j*3.95)
+   rock(collar(along,lift,.077),.132,.082,.101,algae[(j+3)%5],3)
   }
  }else{
  rock(v(x,y-.24,z),.48,.30,.476,algae[(i+2)%5],4)
@@ -2233,16 +2229,11 @@ const nests=patches.map((home,i)=>{
  }
  rock(v(x,y-.062,z),i?.338:.278,.084,i?.34:.268,algae[(i+1)%5],3)
  if(!i){
-  // Leave the near lip irregular. Keep its moss and half-buried
-  // plates low enough for the fish to shelter over the oral disc.
+  // Leave a low irregular lip beneath the host's oral disc.
   for(let j=0;j<12;j++){
    const angle=j*2.4
    const a=v(x+.27*sin(angle),y-.15-.053*cos(angle*3),z+.25*cos(angle))
    rock(a,.107+.029*sin(7*angle),.077,.132,algae[(j+2)%5],2)
-   if(j%3!==1){
-    const c=[[.42,.26,.17],[.41,.31,.22],[.49,.212,.181],[.376,.284,.233]][j%4]
-    for(let h=0;h<3;h++)shelf(a.clone().add(v(.063*sin(angle),.039+h*.021,.071*cos(angle))),.094-h*.015,c)
-   }
   }
  }
  const ledge=mesh(mergeReef(),reefMat)
@@ -3403,6 +3394,7 @@ function draw(){
   court.expose(camera.position)
  }else skylight.aim(camera.position,lighting.value)
  fishDetail(camera,renderer.domElement?.height,watch?.specimen)
+ jellyDetail(camera,renderer.domElement?.height,watch?.specimen)
  renderer.render(world,camera)
  updateArea()
 }
@@ -3417,7 +3409,7 @@ const book=new Map([
  [octopus,['대왕문어','수중 유적의 기둥을 감싼 여덟 팔을 찾아보세요. 피부색이 바뀌며 돌에 묻혀 있던 무늬와 두 줄로 난 빨판이 드러나요.','팔 길이']],
  [anemone,['말미잘','바위에 몸을 붙이고 물결에 따라 촉수를 흔들어요. 큰 물고기가 지나가면 흰동가리가 촉수 사이로 숨어듭니다.','지름']],
  [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
- [jelly,['발광 해파리','우산처럼 생긴 몸을 오므려 물을 밀어내요. 이 전시에서는 푸른빛과 보랏빛으로 빛나도록 연출했어요.','우산 지름']],
+ [jelly,['바다쐐기해파리','반투명한 갓 아래로 주름진 입팔 네 개가 늘어져요. 갓이 물을 밀어내면 가장자리의 가는 촉수들이 한 박자 늦게 물결쳐요.','우산 지름']],
  [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 큰 생물이 다가오면 말미잘에 숨었다가 한 마리씩 다시 나와요.']],
  [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
  [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
@@ -3463,6 +3455,7 @@ book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 몸 양
 book.set('garden-eel',['가든일','모래에 몸을 묻고 물살을 향해 고개를 내밀어요. 가까이 다가가면 이웃들이 차례로 숨어요. 잠시 멈춰 서서 다시 올라오는 모습을 지켜보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
+const jellyDetail=nettleLOD(jelly,individuals)
 for(let info of individuals.slice(1)){
  const o=info.o
  if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))
@@ -3523,7 +3516,7 @@ function identify(x,y){
   if(id&&r<dist){key=id;dist=r}
  }
  if(key===4093)return skyDial
- if(key===4094||key===4095)return {model:'clam',length:key===4094?.735:.526}
+ if(key===4094||key===4095)return tridacna[key-4094]
  return key>=4096?{model:fishCloud,length:crowdLengths[key-4096]}:individuals[key]
 }
 function showInfo(info){
@@ -3537,8 +3530,12 @@ function showInfo(info){
  const seal=info.model==='ringed-seal',micro=isMacro(info.model),river=info.room===7
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
- focus.hidden=!stop&&!micro&&info!==octo&&info!==skyDial&&info.room!==8
- if(info===skyDial){
+ focus.hidden=!stop&&!micro&&info!==octo&&info!==skyDial&&info.room!==8&&info.model!=='clam'
+ if(info.model==='clam'){
+  const close=watch?.shell===info.id
+  focus.textContent=close?'산호 정원 전체 보기':'대왕조개 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'clam':info.id)
+ }else if(info===skyDial){
   const close=watch?.dial
   focus.textContent=close?'유적 전체 보기':'혼천의 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'ruin':'armillary')
@@ -3807,6 +3804,7 @@ const updateVenue=visitorMap(lookAtAnimal,()=>{
  contact=null;$('knob').style.transform=''
 })
 let entering=false
+const guide=fieldGuide(lookAtAnimal)
 sideDoor.onclick=()=>{
  if(entering){entering=false;return}
  if(wing){lookAtAnimal('ring-return');return}
@@ -3924,6 +3922,7 @@ function updateArea(){
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(watch?.specimen)best=watch.specimen
  if(watch?.dial)best=skyDial
+ if(watch?.shell)best=tridacna[watch.shell==='clam-green'?1:0]
  if(watch?.restingFish)best=watch.restingFish
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
  if(nearby!==best){
@@ -4211,6 +4210,7 @@ addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
  if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
+ if(e.code==='KeyN'&&!e.repeat){e.preventDefault();guide.open(true);return}
  if(themes.active&&e.code==='Escape'&&!e.repeat){themes.stop();return}
  if(themes.active&&['BracketLeft','BracketRight'].includes(e.code)){
   if(!e.repeat)themes.skip(e.code==='BracketLeft'?-1:1)
@@ -4750,8 +4750,20 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
  }else if(id==='bait'){
   s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45
+ }else if(id==='clam-close'||id==='clam-green'){
+  const home=patches[0],green=id==='clam-green'
+  const x=green?.946:-.849,r=green?.279:.37
+  s=home+x*.85;offset=1.72
+  const mid=nests[0].center
+  target=mid.clone().addScaledVector(v(sin(home/R),0,-cos(home/R)),x)
+   .addScaledVector(v(cos(home/R),0,sin(home/R)),r)
+  target.y-=green?.353:.37
+  const span=target.distanceTo(viewerAt(s,offset))*2*Math.tan(camera.fov*PI/360)
+  zoomGoal=clamp(1,7,span*min(.97,camera.aspect/1.13)*(green?1.29:1))
+  watch={still:true,shell:id,quiet:true,savedZoom:zoomGoal}
  }else if(id==='clam'){
   const home=patches[0],focus=eased(.7,1.52,camera.aspect)
+  watch={still:true,shell:id}
   s=home-.83+.62*focus;offset=1.72
   target=loc(home-.89+.86*focus,3.56,floorY(home)+1.05+.126*focus)
   zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(2.62,2.06*camera.aspect+.27))
@@ -4828,7 +4840,8 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
 }
 $('stops').onchange=e=>{
  const id=e.target.value
- if(id.startsWith('film-'))themes.start(id.slice(5))
+ if(id==='guide')guide.open()
+ else if(id.startsWith('film-'))themes.start(id.slice(5))
  else if(id)lookAtAnimal(id)
  e.target.selectedIndex=0;e.target.blur()
 }
@@ -4844,8 +4857,9 @@ Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.comp
   targetLight.copy(lighting.value)
  }
  if(params.has('tour'))themes.start(params.get('tour'))
- else if(view&&!view.startsWith('film-')&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
+ else if(view&&view!=='guide'&&!view.startsWith('film-')&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
+ if(view==='guide'&&!params.has('tour'))guide.open()
 }).catch(error=>{
  $('loading').hidden=true
  $('fail').textContent="장면을 불러오지 못했습니다. 페이지를 새로고침해 주세요."

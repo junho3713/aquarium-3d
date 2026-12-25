@@ -1,0 +1,68 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {animals,animalTags,findAnimals} from '../src/animal-index.js'
+import {reefSpecies} from '../src/reef-gallery.js'
+import {stops} from '../src/annex-route.js'
+
+const ids=(...args)=>findAnimals(...args).map(a=>a.id)
+
+test('each guide entry reaches a distinct selectable observation stop',()=>{
+ const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
+ const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
+ const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
+ assert.equal(new Set(ids()).size,animals.length)
+ assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8])
+ for(const a of animals){
+  assert.ok(views.has(a.id),a.id)
+  if(a.room!==1&&a.room!==6)assert.ok(Object.hasOwn(stops,a.id),a.id)
+  assert.match(a.name,/[가-힣]/)
+  assert.match(a.english,/[A-Za-z]/)
+  assert.ok(a.tags.length&&a.tags.every(t=>animalTags.includes(t)))
+  for(const term of [a.name,a.english,...a.aliases])assert.ok(term.trim()&&ids(term).includes(a.id),term)
+ }
+ for(const {name,id} of reefSpecies)assert.ok(ids(name).includes(id))
+})
+
+test('every room and tag is browsable, and filters intersect without changing the catalogue',()=>{
+ assert.deepEqual(findAnimals('   ',0,''),animals)
+ for(const room of [1,2,3,4,5,6,7,8]){
+  assert.deepEqual(findAnimals('',String(room)),animals.filter(a=>a.room===room))
+ }
+ for(const tag of animalTags){
+  const matching=findAnimals('',0,tag)
+  assert.ok(matching.length>0)
+  assert.deepEqual(matching,animals.filter(a=>a.tags.includes(tag)))
+ }
+ assert.deepEqual(ids('어',3,'위장'),['cuttlefish'])
+ assert.deepEqual(ids('penguin',4,'조류'),['gentoo-pair','king-family','adelie'])
+ assert.deepEqual(ids('고래',1,'물고기'),['whaleshark'])
+ assert.deepEqual(ids('해달',7),[])
+ assert.deepEqual(ids('흰동가리',0,'조류'),[])
+ assert.deepEqual(ids('.*'),[])
+})
+
+test('English and Korean names, aliases and companions find the close observation',()=>{
+ for(const [term,id] of [
+  ['니모','clown'],['  Ne mO ','clown'],['말미잘','clown'],['도리','blue-tang'],
+  ['청소 새우','moray'],['어린 왕펭귄','king-family'],['adelie','adelie'],
+  ['스파이더 킹크랩','spider-crab'],['청 새치','marlin'],['참치','tuna'],
+  ['가든일','garden-eel'],[' GaRDen-EeL ','garden-eel'],['broad club','cuttlefish'],
+  ['대왕고래','blue'],['KILLER wha','orca-close'],['고리 무늬','seal-close'],
+  ['otter','otter-close'],['piraRUcu','pirarucu'],['red bellied','piranha']
+ ])assert.deepEqual(ids(term),[id],term)
+ assert.deepEqual(ids('해파리'),['jelly','moon-jelly','medusa'])
+ assert.deepEqual(ids('jelly fish'),ids('해파리'))
+ assert.deepEqual(ids('바다 쐐기'),['jelly'])
+ assert.deepEqual(ids('moon jelly'),['moon-jelly'])
+ assert.deepEqual(ids('해파리',6),['medusa'])
+})
+
+test('Korean initials work with spacing, keyboard jamo and ambiguous matches',()=>{
+ assert.deepEqual(ids('ㅂ ㄱ ㄹ'),['orca-close'])
+ assert.deepEqual(ids('ㄱㄷㅇ'),['garden-eel'])
+ assert.deepEqual(ids('ㅊㅅㅊ'),['marlin'])
+ assert.deepEqual(ids('ㅎㄷㄱㄹ'),['whale','clown'])
+ assert.deepEqual(ids('ㅎㄷㄱㄹ',1,'물고기'),['clown'])
+ assert.deepEqual(ids('범고래'.normalize('NFD')),['orca-close'])
+})

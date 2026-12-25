@@ -1,0 +1,64 @@
+#findLife{margin:0 20px 14px;width:calc(100% - 40px);height:41px;background:#032334;border:1px solid #98d9ef59;border-radius:13px;justify-content:start;font-size:14px;font-weight:600}
+#findLife:hover,#guideBack:hover{background:#10455a}
+#findLife svg,.finder svg{color:#89e6e3;width:19px;height:19px}
+#findLife span{color:#b2ccda;font-size:12px;font-weight:400}
+#findLife kbd{margin-left:auto;padding:3px 7px;border-radius:5px;border:1px solid #698c9f;font-size:12px}
+#visitorMap:has(#themeList:not([hidden])) #findLife{display:none}
+#visitorMap:has(#fieldGuide:not([hidden])){--inset:22px;width:min(826px,calc(100vw - 32px));height:min(804px,calc(100dvh - 42px));display:flex;flex-direction:column;overflow:hidden;background:radial-gradient(ellipse at top left,#103d4b,transparent 68%),#051e30}
+#visitorMap:has(#fieldGuide:not([hidden])) :is(.itinerary,#switchThemes,#findLife,footer){display:none}
+#guideBack{margin-left:auto;background:#2d586673;border:1px solid #aeeff02b;font-size:14px;height:36px}
+#fieldGuide:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;user-select:text}
+#fieldGuide input,#fieldGuide select{border:1px solid #b2d8e54d;background:#061e2c;color:inherit;font:inherit;font-size:14px;border-radius:11px;height:43px;min-width:0;outline-offset:2px;cursor:pointer;max-width:none;width:100%;padding:0 9px;color-scheme:dark}
+#fieldGuide input{padding-left:40px;cursor:text;user-select:text;font-size:16px}
+#fieldGuide input::placeholder{color:#a9c0cd;font-size:14px}
+#fieldGuide :is(select,input):focus-visible{outline:2px solid var(--accent)}
+.finder{display:grid;grid-template-columns:minmax(184px,1fr) 142px 135px;gap:10px;padding:0 var(--inset)}
+.finder label{position:relative;min-width:0}
+.finder svg{position:absolute;left:12px;top:12px;pointer-events:none}
+.guideSummary{display:flex;align-items:center;justify-content:flex-start;padding:8px var(--inset) 11px;color:#bed9e7;font-size:13px}
+.guideSummary button{height:36px;font-size:13px;gap:5px}
+#lifeFavorites{margin-left:auto}
+#lifeFavorites[aria-pressed=true]{background:#632f44a8;color:#ffc3d3}
+#lifeFavorites svg{width:16px;height:16px}
+#lifeReset{margin-right:-6px}
+#lifeReset:disabled{opacity:.49;cursor:default;background:transparent}
+#lifeResults:not([hidden]){display:grid;gap:20px 15px;grid-template-columns:repeat(4,minmax(0,1fr));overflow-y:auto;scrollbar-color:#306475 transparent;padding:3px var(--inset) 22px;overscroll-behavior:contain;scroll-padding-block:8px;align-content:start}
+#lifeResults article{position:relative}
+#lifeResults article>button:first-child{flex-direction:column;align-items:flex-start;gap:3px;padding:0 0 3px;width:100%;height:auto;text-align:left;outline-offset:3px}
+#lifeResults button:first-child>span{position:relative;width:100%;aspect-ratio:3/2;display:block;background-image:url(./assets/observations.webp?v=1);background-color:#103345;background-repeat:no-repeat;border-radius:12px;box-shadow:inset 0 0 0 1px #b1dded30;margin-bottom:5px}
+#lifeResults :is(button:hover,button:focus-visible)>span{box-shadow:0 0 0 2px #9defe8}
+#lifeResults button:first-child:hover{background:transparent;color:var(--accent)}
+#lifeResults small,#lifeResults b{margin-inline:2px}
+#lifeResults small{font-size:12px;color:#b3cdd9}
+#lifeResults b{font-size:15px;line-height:1.2;word-break:keep-all;font-weight:600}
+#lifeResults .photoRoom{position:absolute;left:7px;bottom:7px;background:#001624bd;color:#e1f4f7;padding:3px 6px;border-radius:5px;font-size:11px}
+#lifeResults article>button:last-child{width:36px;min-width:36px;height:36px;position:absolute;right:3px;top:3px;padding:0;color:white;background:#04192b8f;border-radius:50%;outline-offset:1px}
+#lifeResults article>button:last-child:hover{background:#04192be6}
+#lifeResults article>button:last-child svg{width:18px;height:18px}
+#lifeResults button[aria-pressed=true] svg,#lifeFavorites[aria-pressed=true] svg{fill:#ff92ad;stroke:#ff92ad}
+#lifeEmpty{margin:8vh 22px;text-align:center;line-height:1.7;word-break:keep-all}
+@media(max-width:705px){
+ #lifeResults:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .finder{grid-template-columns:1fr 1fr;gap:8px}
+ .finder label{grid-column:1/-1}
+ #visitorMap:has(#fieldGuide:not([hidden])){--inset:14px;height:calc(100dvh - 22px);width:calc(100vw - 20px);border-radius:18px}
+ #visitorMap:has(#fieldGuide:not([hidden])) header{padding:12px var(--inset)}
+ #findLife{margin-inline:13px;width:calc(100% - 26px)}
+ #findLife kbd{display:none}
+}
+@media(max-width:514px){
+ #lifeResults:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+ #lifeResults b{font-size:14px}
+ #visitorMap #lifeResults small{font-size:11px}
+ .guideSummary{font-size:12px;padding-block:6px}
+ .guideSummary button{font-size:12px;padding-inline:6px}
+ #visitorMap #fieldGuide select{height:36px;font-size:13px}
+ #visitorMap #fieldGuide input{height:41px}
+}
+@media(max-height:522px){
+ #visitorMap:has(#fieldGuide:not([hidden])){height:calc(100dvh - 16px);overflow-y:auto;max-height:none}
+ #visitorMap:has(#fieldGuide:not([hidden])) #mapHint{display:none}
+ #visitorMap:has(#fieldGuide:not([hidden])) header{padding-block:3px}
+ #lifeResults:not([hidden]){min-height:122px}
+ .guideSummary{padding-block:2px}
+}

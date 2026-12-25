@@ -1,3 +1,4 @@
+import {nettle} from './nettle.js'
 import {buildDolphin} from './dolphin-detail.js'
 import {buildWhaleShark} from './whale-shark.js'
 import {buildMosasaur} from './mosasaur.js'
@@ -81,40 +82,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas}){
   return model
  }
  const moray=()=>buildMoray({grid,paint,material,atlas})
- function jelly(){
-  // Fluted umbrella, curled oral arms and four looping internal lobes.
-  surface(80,23,(a,b)=>{
-   const angle=a*tau,theta=b*1.91
-   const r=.497*sin(theta)*(1+.019*cos(angle*20)*b*b)
-   return [cos(angle)*r,.325*cos(theta)+.026*b**5*cos(angle*20),sin(angle)*r]
-  })
-  for(let k=0;k<32;k++){
-   const a=tau*k/32,h=.59+.47*(.5+.5*sin(7*k))
-   surface(18,3,(u,v)=>{
-    const r=.46-.15*u+.061*u*cos(k+u*9),w=.0037*(1-u*.84)
-    return [r*cos(a)+w*sin(v*tau),-.095-h*u,r*sin(a)+w*cos(v*tau)]
-   },1)
-  }
-  for(let k=0;k<4;k++){
-   const a=k*PI/2
-   surface(44,6,(u,v)=>{
-    const r=.089+.035*sin(u*17)+.074*v*(1.-u*.74)
-    const f=a+4*u+sin(51*u)*v*.39
-    return [cos(f)*r,.22-u*1.13+.053*v*cos(49*u),sin(f)*r]
-   },2)
-   surface(30,6,(u,v)=>{
-    const p=tau*u,r=.134+.074*cos(p)+.012*cos(v*tau)+.012*sin(3*p+k),w=.063*sin(p)*(1+.29*cos(p))
-    return [r*cos(a)-w*sin(a),.253-r*.28+.02*sin(v*tau),r*sin(a)+w*cos(a)]
-   },3)
-  }
-  const geo=mergeGeometries(pieces)
-  pieces.length=0
-  geo.userData.species='jelly'
-  const mat=material(bellSkin,pulse,{transparent:true,depthWrite:false})
-  mat.forceSinglePass=true
-  return [geo,mat]
- }
- return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:buildMosasaur({grid,paint,material,ellip,tube,atlas}),squid:squid(),jelly:jelly(),moray:moray()}
+ return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:buildMosasaur({grid,paint,material,ellip,tube,atlas}),squid:squid(),jelly:nettle({grid,material}),moray:moray()}
 }
 const common=`
  vec2 uv=L.xy*vec2(1.,1.3)+vec2(.01,.73)*abs(L.z);
@@ -157,30 +125,4 @@ const lateral=`
  p.z+=swing;
  norm.x+=norm.z*.151*swimMotion.y*u*(2.*sin(a)-u*6.*cos(a));
  p.x+=.23*u*swing*swing;
-`
-const pulse=`
- float a=t*2.22+modelMatrix[3].z;
- float u=max(0.,-p.y);
- float pull=pow(.5+.5*sin(a-p.y*2.8),2.);
- p.xz*=1.06-.255*pull;
- p.y+=.073*sin(a+.43)+.22*max(0.,p.y)*pull;
- p.xz+=u*vec2(.145*sin(a*.71+u*4.4),.123*cos(a*.85+u*5.1));
-`
-const bellSkin=`
- float rim=pow(1.-abs(dot(rd,norm)),2.3);
- float angle=atan(L.z,L.x);
- float ribs=angle*16.+.27*sin(L.y*18.);
- float veins=pow(.5+.5*cos(ribs),36.);
- float thread=pow(.5+.5*cos(ribs*4.+6.*L.y),17.);
- float ring=1.-smoothstep(.006,.037,abs(L.y+.109-.026*cos(20.*angle)));
- float tint=.5+.5*cos((P.z-L.z)*.68);
- vec3 emit=mix(vec3(.23,.82,1.),vec3(.78,.55,.94),tint);
- float speck=pow(sat(texture(randomMap,L.xz*.58).b),9.);
- col=emit*(.49+.31*veins+.65*rim+.34*ring+.43*speck)+vec3(.21,.31,.34)*ring;
- alpha=.13+.53*rim+.127*veins+.55*ring+.05*thread+.26*speck;
- if(B.x>.5){
-  col=emit*(.96+.35*rim)+vec3(.33,.19,.05)*smoothstep(2.5,3.,B.x);
-  alpha=B.x<1.5?.44:B.x>2.5?.32+.14*rim:.26+.13*sin(58.*L.y);
- }
- col=mist(col,rd,d*.4)+rays(rd,d)*.15;
 `

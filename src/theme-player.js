@@ -28,6 +28,7 @@ export function themePlayer({select,play,paused,reduced}){
  toggle.onclick=()=>{setMenu(menu.hidden);map.scrollTop=0}
  map.addEventListener('close',()=>setMenu(false))
  map.addEventListener('keydown',e=>{
+  if(e.target.matches?.('input,textarea,select'))return
   if(e.code!=='KeyT'||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return
   e.stopPropagation()
   if(menu.hidden)choose()

@@ -1,0 +1,84 @@
+// Each id is a real observation stop. The first tag is the animal group.
+export const animalTags=['물고기','포유류','조류','파충류','무척추동물','산호초','무리','위장','고대 생물','해적선']
+
+function entry(room,id,name,english,tags,...aliases){
+ return {room,id,name,english,tags,aliases}
+}
+export const animals=[
+ entry(1,'orca-close','범고래','Orca',['포유류','무리'],'Killer whale','오르카'),
+ entry(1,'dolphin','큰돌고래','Bottlenose dolphin',['포유류','무리'],'병코돌고래'),
+ entry(1,'whaleshark','고래상어','Whale shark',['물고기']),
+ entry(1,'manta','만타가오리','Reef manta ray',['물고기'],'쥐가오리','만타레이'),
+ entry(1,'ray','가오리','Eagle ray',['물고기'],'매가오리'),
+ entry(1,'turtle','바다거북','Green sea turtle',['파충류'],'푸른바다거북','바다거북이'),
+ entry(1,'whale','혹등고래','Humpback whale',['포유류']),
+ entry(1,'blue','흰긴수염고래','Blue whale',['포유류'],'대왕고래','흰수염고래'),
+ entry(1,'white','백상아리','Great white shark',['물고기'],'백상어','죠스','Jaws'),
+ entry(1,'hammer','귀상어','Hammerhead shark',['물고기'],'망치상어'),
+ entry(1,'tip','블랙팁 상어','Blacktip reef shark',['물고기','산호초'],'검은지느러미초상어','블랙팁 리프 샤크'),
+ entry(1,'marlin','청새치','Marlin',['물고기'],'블루마린','Blue marlin'),
+ entry(1,'tuna','참다랑어','Bluefin tuna',['물고기','무리'],'참치'),
+ entry(1,'mola','개복치','Ocean sunfish',['물고기'],'Mola mola'),
+ entry(1,'puff','복어','Pufferfish',['물고기'],'가시복','Blowfish'),
+ entry(1,'oar','산갈치','Oarfish',['물고기']),
+ entry(1,'squid','대왕오징어','Giant squid',['무척추동물']),
+ entry(1,'octopus','대왕문어','Giant Pacific octopus',['무척추동물','위장']),
+ entry(1,'jelly','바다쐐기해파리','Sea nettle',['무척추동물'],'발광 해파리','Sea nettle jellyfish'),
+ entry(1,'clown','흰동가리','Clownfish',['물고기','산호초'],'니모','Nemo','클라운피시','클라운피쉬'),
+ entry(1,'blue-tang','블루탱','Blue tang',['물고기','산호초'],'도리','Dory','팔레트탱'),
+ entry(1,'copperband','커퍼밴드 나비고기','Copperband butterflyfish',['물고기','산호초'],'코퍼밴드'),
+ entry(1,'snapper','파란줄퉁돔','Bluestripe snapper',['물고기','산호초','무리'],'Blue-striped snapper'),
+ entry(1,'trevally','은빛 전갱이류','Trevally',['물고기','무리']),
+ entry(1,'flame','플레임 엔젤피시','Flame angelfish',['물고기','산호초'],'플레임 엔젤피쉬'),
+ entry(1,'butterfly','노란 나비고기류','Yellow butterflyfish',['물고기','산호초']),
+ entry(1,'bait','전갱이 떼','School of jacks',['물고기','무리'],'전갱이류','Bait ball'),
+ entry(1,'clam-close','대왕조개','Giant clam',['무척추동물','산호초']),
+ entry(1,'moray','곰치','Moray eel',['물고기','산호초']),
+ entry(1,'canyon-moray','협곡 곰치','Canyon moray eel',['물고기']),
+ entry(1,'wreck-moray','해적선 곰치','Shipwreck moray eel',['물고기','해적선']),
+ entry(1,'lionfish','쏠배감펭','Lionfish',['물고기','해적선'],'라이언피시','라이언피쉬'),
+ entry(1,'crab','바위게','Rock crab',['무척추동물','해적선']),
+ entry(1,'lobster','바닷가재','Lobster',['무척추동물','해적선'],'바다가재','랍스터','로브스터'),
+ entry(1,'mega','메갈로돈','Megalodon',['물고기','고대 생물'],'거대 상어'),
+ entry(1,'mosa','모사사우루스','Mosasaurus',['파충류','고대 생물'],'모사사우르스'),
+ entry(1,'liv','리비아탄','Livyatan',['포유류','고대 생물'],'리비아탄 멜빌레이','고대 향유고래','Leviathan'),
+
+ entry(2,'moon-jelly','보름달물해파리','Moon jellyfish',['무척추동물'],'보름달해파리','문젤리'),
+ entry(2,'seahorse','해마','Seahorse',['물고기']),
+ entry(2,'nudibranch','갯민숭달팽이','Nudibranch',['무척추동물'],'바다달팽이','갯민달팽이','Sea slug'),
+ entry(3,'spider-crab','일본거미게','Japanese spider crab',['무척추동물'],'스파이더킹크랩','스파이더크랩','Spider king crab'),
+ entry(3,'cuttlefish','넓적갑오징어','Broadclub cuttlefish',['무척추동물','위장'],'넙적갑오징어'),
+ entry(3,'garden-eel','가든일','Garden eel',['물고기','무리'],'정원장어','정원뱀장어'),
+ entry(4,'gentoo-pair','젠투펭귄','Gentoo penguin',['조류','무리'],'젠토펭귄'),
+ entry(4,'king-family','왕펭귄','King penguin',['조류','무리'],'킹펭귄','임금펭귄'),
+ entry(4,'adelie','아델리펭귄','Adélie penguin',['조류']),
+ entry(5,'seal-close','고리무늬물범','Ringed seal',['포유류'],'고리무늬바다표범','바다표범'),
+ entry(6,'angler','초롱아귀','Anglerfish',['물고기'],'심해아귀'),
+ entry(6,'isopod','대왕등각류','Giant isopod',['무척추동물'],'대왕구족충','자이언트 아이소포드'),
+ entry(6,'medusa','심해 해파리','Deep-sea jellyfish',['무척추동물'],'메두사','Medusa'),
+ entry(7,'pirarucu','피라루쿠','Arapaima',['물고기'],'Pirarucu','아라파이마'),
+ entry(7,'arowana','실버아로와나','Silver arowana',['물고기'],'실버아로아나'),
+ entry(7,'piranha','붉은배피라냐','Red-bellied piranha',['물고기','무리'],'피라니아'),
+ entry(8,'otter-close','해달','Sea otter',['포유류'])
+]
+
+// These companions share a camera, but aren't aliases of the main animal.
+const companions={
+ clown:['말미잘','Sea anemone'],
+ moray:['청소새우','Cleaner shrimp'],
+ 'king-family':['어린 왕펭귄','새끼 펭귄','아기 펭귄','King penguin chick']
+}
+const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\s·_’'–-]/g,'')
+// 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
+// consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.
+const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)))
+const terms=animals.map(a=>{
+ const keys=[a.name,a.english,...a.aliases,...a.tags,...(companions[a.id]??[])].map(fold)
+ return [...keys,...keys.map(initials)]
+})
+
+export function findAnimals(text='',room=0,tag=''){
+ const query=fold(text),area=Number(room)
+ return animals.filter((a,i)=>(area===0||a.room===area)&&(!tag||a.tags.includes(tag))&&
+  (!query||terms[i].some(key=>key.includes(query))))
+}
