@@ -71,6 +71,10 @@ export function largeRoutes(){
   second:hump(-3.4+circuit(11.2,10).length*.5,true),
   mega:bay(halls[0],10.66,12.6,15,1.62,-7.6,
    (t,a)=>1.78+.61*sin(2*a+.6)+.32*sin(.087*t-2.4)),
+  // Rise past the deep-water shark on the west turn, descend on the
+  // near, long run past the glass, then bank towards the open sea.
+  mosa:bay(151.41,10.85,8.94,7.25,1.48,-5.32,
+   (t,a)=>3.41-1.31*cos(a)-1.34*sin(a)+.24*sin(.152*t)),
   // The original shark bay is now occupied by the physical galleries.
   // Stagger the filter feeders vertically at the open-ocean window.
   whaleshark:bay(173.6,9.75,8.1,11,.96,-3.5,
@@ -119,7 +123,7 @@ export function preparePectorals(geometry,kind){
  const weights=new Float32Array(position.count)
  for(let i=0;i<weights.length;i++){
   const x=position.getX(i),z=Math.abs(position.getZ(i))
-  const blade=kind==='whaleshark'?tint.getX(i)===1&&x>0&&z>.05:
+  const blade=kind==='mosa'?false:kind==='whaleshark'?tint.getX(i)===1&&x>0&&z>.05:
     tint.getX(i)===2&&x>-.085
   if(!blade)continue
   const reach=kind==='whaleshark'?(z-.054)/.168:Math.abs(tint.getY(i))
@@ -167,7 +171,7 @@ export class CoursePose {
  }
  update(o,route,time,tilt,clock=time,drive=0,beat=0){
   const {length:L,kind,points,axes,samples}=this
-  const shark=kind==='shark'||kind==='mega'||kind==='whaleshark'
+  const shark=kind==='shark'||kind==='mega'||kind==='whaleshark'||kind==='mosa'
   const mega=kind==='mega'
   // Sample along the actual swimming distance. Each end of the spine has
   // a different heading on entry to, and exit from, the same arc.

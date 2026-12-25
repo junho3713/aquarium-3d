@@ -1,9 +1,25 @@
 import {Vector3} from 'three'
+import {R,first,step,walkHalfWidth,openStation} from './course.js'
 const {atan2,hypot,min,max,cos,sin,exp,tan,PI}=Math
 const arc=a=>atan2(sin(a),cos(a))
 const clamp=(lo,hi,x)=>max(lo,min(hi,x))
 const blend=t=>t*t*(3-2*t)
 const discX=[1.06,.23,-.44,-2.36,-.44,.23,.04],discZ=[0,1.36,1.78,0,-1.78,-1.36,0]
+
+// Pick a single pane a few seconds ahead, near the relevant side of
+// the tunnel. Looking from the middle of the path lets the steel ribs
+// pass across the animal's face before it completes the turn.
+export function passWindow(route,time,length,aspect){
+ const focus=route(time+3.4)
+ const axis=route(time+3.65).sub(route(time+3.15)).normalize()
+ focus.addScaledVector(axis,length*(.10+.16*clamp(0,1,1.37-aspect)))
+ const a=R*atan2(-focus.z,R-focus.x)
+ const mid=first+(Math.floor((a-first)/step)+.5)*step
+ const station=openStation(mid)
+ const outside=hypot(R-focus.x,focus.z)>R
+ const offset=(outside?-1:1)*min(2.68,walkHalfWidth(station)-.17)
+ return {station,offset}
+}
 
 // Stand at one pane, following the visible animal rather than sliding
 // the whole background along the tunnel. At the end the gaze eases to

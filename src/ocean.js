@@ -3,7 +3,7 @@ import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
 import {reefManta} from './manta.js'
-import {PassCamera} from './pass-camera.js'
+import {PassCamera,passWindow} from './pass-camera.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -24,6 +24,8 @@ import {windowLight,waterShadow} from './window-light.js'
 import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
 import {finishSurface,sharkFace,fieldDetail} from './field-detail.js'
 import {coralGarden} from './coral-garden.js'
+import {cleaningLedge} from './cleaning-ledge.js'
+import {themePlayer} from './theme-player.js'
 import {finishTurtle} from './turtle-detail.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews} from './deep-sea.js'
@@ -1654,8 +1656,8 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  const basePath=route
  const info={o,model,length:scale*(disc?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
  if(model===orca)info.podIndex=passes.orcas.indexOf(route)
- if(shark||model===mega||model===whaleShark||model===whale||model===blueWhale||model===orca||model===liv){
-  const kind=model===mega?'mega':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
+ if(shark||model===mosa||model===mega||model===whaleShark||model===whale||model===blueWhale||model===orca||model===liv){
+  const kind=model===mosa?'mosa':model===mega?'mega':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
   const pose=o.userData.course=new CoursePose(info.length,kind)
   if(shark||model===mega)info.jawPose=new CoursePose(info.length,kind)
   if(model===mega)o.material.defines.GILL_FOLDS=1
@@ -1679,6 +1681,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
  if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
     ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray)||
+    (watch?.openWater&&size<1.12)||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
   return
@@ -1733,7 +1736,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  const speed=model===dolphin?dp.length()/(2*sample):0
  dp.normalize()
  let bank=.067*sin(.72*t+size*27)
- if(model===dolphin||model===mosa){
+ if(model===dolphin){
    let ahead=route(t+1.6).sub(p).normalize()
    bank=clamp(-.24,.24,(dp.z*ahead.x-dp.x*ahead.z)*1.42)+.029*sin(.45*t+size)
  }
@@ -1748,10 +1751,8 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
 }
 const ray=[rayGeo,rayMat]
 const manta=reefManta({T,grid,paint,material,animal})
-// Restore the optional exhibit by putting its option back in the tour menu.
-const includeMosa=!!$('stops').querySelector('option[value="mosa"]')
 const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
- grid,paint,material,ellip,tube,atlas:newSkin.tex,includeMosa
+ grid,paint,material,ellip,tube,atlas:newSkin.tex
 })
 const {octopus,anemone,cleaner}=reefLife({grid,paint,material,ellip,tube})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
@@ -2229,28 +2230,11 @@ for(const {x,z,y,h,r} of pillars){
 // and the same random sequence for all of the established shoals.
 const morayHome=first+4.5*step+.45
 {
- const oldSeed=seed
  const den=(ds,x,h)=>loc(morayHome+ds,x,h)
- const basalt=[.145,.218,.186]
- rock(den(.41,5.03,.19),1.04,1.96,1.23,basalt,6)
- rock(den(.8,5.34,1.66),.77,.65,.8,algae[1],5)
- rock(den(.19,5.57,2.42),.63,.89,.72,[.068,.106,.094],5)
- rock(den(.91,5.15,2.86),.93,.42,.73,algae[2],6)
- for(const side of [-1,1]){
-  const p=den(.51+side*1.05,5.04,1.33)
-  rock(p,.67,1.48,.76,algae[0],4)
-  const base=den(.56+side*1.09,5.02,2.51)
-  branchMesh(base,.47,[.78,.451,.223],true)
-  for(let i=0;i<5;i++){
-   const ledge=den(.35+side*.76+.087*sin(2*i),4.56+.044*cos(3*i),1.61+i*.071)
-   shelf(ledge,.254+.04*sin(4*i)-.01*i,coralColors[side+1])
-  }
-  rock(base.clone().add(v(0,-.092,0)),.215,.165,.232,algae[1],3)
-  rock(den(.35+side*.76,4.73,1.69),.29,.41,.29,algae[0],3)
- }
- const reef=mesh(mergeReef(),reefMat)
- seabed.add(reef)
- seed=oldSeed
+ const k=kit({grid,mesh,material,seabed},null,79183)
+ const batch=cleaningLedge({k,material,den})
+ batch.geometry.computeBoundingBox()
+ reefWindows.push({batch,center:den(0,5,1.5),bounds:batch.geometry.boundingBox.clone()})
 }
 const patches=[first+.5*step,19.7,52.2,68.7,88.6,112.9,151.4,194,235,276,301,.83,33,135,258]
 // Reserve the ledges as solid rock, but leave the swaying tentacles
@@ -2618,7 +2602,7 @@ swimmer(manta,1.18,passes.manta,.02,'manta')
 for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
  swimmer(dolphin,size,i===4?playfulRoute():dolphinRoute(i),.035*sin(i),i?'':'dolphin')
 }
-if(mosa)swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
+swimmer(mosa,14.2,passes.mosa,-.041,'mosa')
 const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
 const giantSquid=swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
 const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
@@ -2873,7 +2857,7 @@ for(const info of annex.residents){
 }
 for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(fish)-1
 for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
-if(mosa)kinds.set(mosa,'mosa')
+kinds.set(mosa,'mosa')
 const morays=bySize.filter(i=>i.model===moray)
 const visitors=bySize.filter(i=>i.length>1&&i.model!==moray)
 // Stationary reef residents and the cleaner are picked like swimmers.
@@ -3041,7 +3025,9 @@ anim.push(time=>{
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
-   if(portrait||drive&&!g.pod)continue
+   // Keep the overhead and offshore schools in long-lens shots while
+   // leaving the first lane clear for the full duration of the pass.
+   if(portrait||drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)continue
    let arc=(g.s0+g.speed*time)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.over?13:g.whirl?6:g.span*1.5+4
@@ -3474,7 +3460,7 @@ const book=new Map([
  ...school.map((m,i)=>[m,[['나비고기류','줄무늬 나비고기류','은빛 전갱이류','노랑꼬리 전갱이류','주황빛 산호초 물고기','파란 산호초 물고기'][i],
  i<2?'납작한 몸과 뾰족한 주둥이가 산호 틈에서 먹이를 찾는 데 유리합니다.':i<4?'갈라진 꼬리지느러미로 물을 밀어 빠르게 헤엄칩니다.':'산호와 바위 사이를 오가며 먹이를 찾고 몸을 숨깁니다.']])
 ])
-if(mosa)book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원'])
+book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 몸을 돌릴 때 네 개의 물갈퀴가 서로 다른 각도로 기울고 꼬리지느러미가 옆으로 휘는 모습을 살펴보세요. 피부색과 움직임은 상상해 복원했어요.','추정 복원'])
 book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나는 미끼가 달렸어요. 몸을 가만히 둔 채 미끼와 지느러미를 흔드는 모습을 살펴보세요.','가상 전시'])
 book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 다리가 움직입니다. 머리 앞에는 길게 뻗은 더듬이가 있어요.'])
 book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
@@ -3563,7 +3549,8 @@ function showInfo(info){
  const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
  const bird=info.room===4,spider=info.model==='spider-crab',moon=info.model==='moon-jelly'
  const seal=info.model==='ringed-seal',river=info.room===7
- const pass=info.model===whaleShark?'whaleshark':info.model===manta?'manta':river?info.model:null
+ const pass=info.model===whaleShark?'whaleshark':info.model===manta?'manta':
+  info.model===mosa?'mosa':info.model===liv?'liv':info.model===mega?'mega':river?info.model:null
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop&&info!==octo&&info.room!==8
  if(info.room===8){
@@ -3785,8 +3772,10 @@ diveWatch.onclick=()=>{
  else lookAtAnimal(wing?.showDive?'penguins':'penguin-dive')
 }
 const updateVenue=visitorMap(lookAtAnimal,()=>{
- walk(false);showHelp(false);showInfo(null);showMusic(false)
+ if(!themes.active)walk(false)
+ showHelp(false);showInfo(null);showMusic(false)
  keys.clear();fingers.clear();stickX=stickZ=glide=vx=vz=0
+ contact=null;$('knob').style.transform=''
 })
 let entering=false
 sideDoor.onclick=()=>{
@@ -3810,7 +3799,7 @@ function facingDoor(){return cos(yaw-branchYaw)>.79}
 for(const btn of wreckLinks.querySelectorAll('button'))btn.onclick=()=>lookAtAnimal(btn.dataset.view)
 portal.onclick=()=>lookAtAnimal(dive?'canyon':'abyss')
 let nearby=null
-$('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
+$('nearby').onclick=()=>{themes.stop();showHelp(false);showInfo(nearby)}
 let trip=null
 const updateMap=ringMap($('course'),target=>{
  if(dive)lookAtAnimal('canyon')
@@ -3905,6 +3894,7 @@ function updateArea(){
  }
 }
 function magnify(ratio){
+ themes.stop()
  if(watch?.pan)watch.pan.freeLens=true
  if(wing)wing.freeLens=true
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
@@ -3912,6 +3902,7 @@ function magnify(ratio){
 }
 let keys=new Set(),fingers=new Map()
 function hints(){
+ if(themes.selecting)return
  document.body.classList.remove('quiet')
  clearTimeout(timer)
  if(!paused&&help.hidden&&musicPanel.hidden)timer=setTimeout(()=>document.body.classList.add('quiet'),4600)
@@ -3927,6 +3918,7 @@ function gateSpeed(at){
  return 1-eased(gateHalf+.1,gateHalf+2,Math.min(...gates.map(g=>abs(distance(at,g)))))
 }
 function walk(state){
+ themes.stop()
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
  if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'||riverViews.has(wing?.view)))wing.view=null
@@ -3972,7 +3964,7 @@ if(!$('full').hidden){
  })
 }
 let vx=0,vz=0,stickX=0,stickZ=0,joining=false,contact=null
-function move(ds){entering=false;trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
+function move(ds){themes.stop();entering=false;trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
 const pad=$('pad')
 function dragPad(e){
  if(e.pointerId!==contact)return
@@ -4040,6 +4032,7 @@ canvas.onpointermove=e=>{
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
  else if(old.moved){
+  themes.stop()
   if(wing){
    wing.showDive=false;wing.moon=null
    if(wing.view==='seal-close')wing.view='seals'
@@ -4056,7 +4049,9 @@ canvas.onpointerup=e=>{
  const f=fingers.get(e.pointerId);fingers.delete(e.pointerId)
  if(f&&!f.moved&&Math.hypot(f.x0-e.clientX,f.y0-e.clientY)<6){
   showHelp(false)
-  showInfo(identify(e.clientX,e.clientY))
+  const animal=identify(e.clientX,e.clientY)
+  if(animal&&themes.active)themes.stop()
+  showInfo(animal)
  }
 }
 addEventListener('pointermove',hints)
@@ -4117,7 +4112,7 @@ function revisit(view){
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
  const follow=id&&(id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
-  ['ray','orca','dolphin','clown','marlin','tuna','mega','liv','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  ['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   dens.has(id)||wreckResidents.has(id))
  if(follow){
   lookAtAnimal(id,true)
@@ -4136,6 +4131,14 @@ function revisit(view){
  camera.updateProjectionMatrix()
  dirty=true;hints()
 }
+const themes=themePlayer({
+ select(id){
+  lookAtAnimal(id)
+  zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
+ },
+ play(){setPaused(false);hints()},
+ paused:()=>paused,reduced
+})
 const album=photoAlbum({
  capture:captureView,revisit,
  onOpen(){
@@ -4156,6 +4159,12 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
  if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
+ if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
+ if(themes.active&&e.code==='Escape'&&!e.repeat){themes.stop();return}
+ if(themes.active&&['BracketLeft','BracketRight'].includes(e.code)){
+  if(!e.repeat)themes.skip(e.code==='BracketLeft'?-1:1)
+  return
+ }
  if(e.code==='Space'&&document.activeElement.tagName==='BUTTON')return
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','Space'].includes(e.code))e.preventDefault()
  if(e.repeat)return
@@ -4170,7 +4179,11 @@ addEventListener('keydown',e=>{
  if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code))vz+=['ArrowUp','KeyW'].includes(e.code)?.36:-.36
  if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))vx+=['ArrowRight','KeyD'].includes(e.code)?.36:-.36
  }
- if(e.code==='Enter'&&e.target.tagName!=='BUTTON')showInfo(identify(innerWidth/2,innerHeight/2))
+ if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){
+  const animal=identify(innerWidth/2,innerHeight/2)
+  if(animal)themes.stop()
+  showInfo(animal)
+ }
  if(e.code==='KeyL'){lightMode.selectedIndex=(lightMode.selectedIndex+1)%3;lightMode.onchange()}
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='Slash')showHelp(help.hidden)
@@ -4214,7 +4227,7 @@ document.addEventListener('visibilitychange',()=>{
  last=performance.now();pace=measure=frames=spare=0;warmup=6
 })
 function frame(now){
- if(album.open){last=now;requestAnimationFrame(frame);return}
+ if(album.open||guideMap.open){last=now;requestAnimationFrame(frame);return}
  // Smooth alternating long/short frames without storing a backlog of time.
  // A tab switch or a long stall must not launch the fish forward.
  const elapsed=clamp(0,.1,(now-last)*.001);last=now
@@ -4225,6 +4238,7 @@ function frame(now){
   pace=pace?lerp(pace,step,.28):min(step,1/60)
  }
  const dt=advance?pace:min(elapsed,.046)
+ themes.advance(advance?dt:0)
  if(advance){
   t+=dt
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
@@ -4443,7 +4457,7 @@ function aimAtFish(info){
   yaw=tarYaw=pan.yaw+s/R-.026
   pitch=tarPitch=clamp(-1.43,1.34,pan.pitch-.17)
   if(!pan.freeLens)zoomGoal=pan.zoom
-  if(pan.done)watch={still:true}
+  if(pan.done)watch={still:true,openWater:true}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
@@ -4627,7 +4641,7 @@ function lookAtAnimal(id,fromPhoto=false){
   s=den?morayHome-.55:11.33
   offset=den?1.74:-1.69
   const point=den?loc(morayHome-.71,4.21,2.305):octopusPerch.clone().add(v(0,-.122,0))
-  watch={specimen:den?resident:octo,reef:point,quiet:!den}
+  watch={specimen:den?resident:octo,reef:point,quiet:true}
   zoomGoal=reefZoom()
   dirty=true;hints();return
  }
@@ -4710,7 +4724,7 @@ function lookAtAnimal(id,fromPhoto=false){
   // Frame the projected snout and flukes, biasing towards the head on phones.
   const axis=landmarks[id](t+.05).sub(target).normalize()
   const len=largeSwimmers.find(i=>i.route===landmarks[id]).length
-  if(id==='mega'||id==='liv'){
+  if(id==='mega'||id==='liv'||id==='mosa'){
    // On narrow screens look squarely through the pane at the jaws.
    // A side-on view of the 20 m body needs more viewing distance.
    if(id==='liv')offset=clamp(.42,1.74,.55+4*(1.86-camera.aspect))
@@ -4720,6 +4734,10 @@ function lookAtAnimal(id,fromPhoto=false){
     s=first+(Math.floor((station-first)/step)+.5)*step
    }
   }
+  if(id!=='squid'&&!reduced){
+   const pane=passWindow(landmarks[id],t,len,camera.aspect)
+   s=pane.station;offset=pane.offset
+  }
   const viewer=viewerAt(s,offset)
   const nose=target.clone().addScaledVector(axis,len*.5).distanceTo(viewer)
   const tail=target.clone().addScaledVector(axis,-len*.5).distanceTo(viewer)
@@ -4727,7 +4745,7 @@ function lookAtAnimal(id,fromPhoto=false){
   const bias=clamp(0,1,(1.55-camera.aspect)*1.1)
   target.addScaledVector(axis,lerp(center+(id==='mega'?.042:id==='squid'?.069:0),id==='squid'?.248:.389,bias)*len)
   if(id==='squid')zoomGoal=1.14
-  else if(id!=='mosa'){
+  else{
    const distance=target.distanceTo(viewer)
    const frame=distance*2*Math.tan(camera.fov*PI/360)*camera.aspect
    zoomGoal=clamp(1,zoomLimit(),.72*frame/len)
@@ -4747,8 +4765,8 @@ function lookAtAnimal(id,fromPhoto=false){
  }
  s=openStation(s)
  const specimen=chosen||bySize.find(info=>info.route===landmarks[id])
- if(!reduced&&specimen&&['whaleshark','manta','mega','liv','whale','blue'].includes(id)){
-  watch={specimen,pan:new PassCamera(t,id==='manta')}
+ if(!reduced&&specimen&&['whaleshark','manta','mega','liv','mosa','whale','blue'].includes(id)){
+  watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta')}
  }
  if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
  confine()
@@ -4757,7 +4775,12 @@ function lookAtAnimal(id,fromPhoto=false){
  pitch=tarPitch=clamp(-1.43,1.34,Math.asin(delta.y/delta.length())-.17)
  dirty=true;hints()
 }
-$('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.selectedIndex=0;e.target.blur()}
+$('stops').onchange=e=>{
+ const id=e.target.value
+ if(id.startsWith('film-'))themes.start(id.slice(5))
+ else if(id)lookAtAnimal(id)
+ e.target.selectedIndex=0;e.target.blur()
+}
 setPaused(paused);resize();openingView()
 // Compile the programs while the skin files load, including species that
 // start outside the first view. Upload the maps before starting the clock.
@@ -4769,7 +4792,8 @@ Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.comp
   lighting.value.set(0,1)
   targetLight.copy(lighting.value)
  }
- if(view&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
+ if(params.has('tour'))themes.start(params.get('tour'))
+ else if(view&&!view.startsWith('film-')&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true

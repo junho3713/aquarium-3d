@@ -11,7 +11,8 @@ const routes=[
  ...pass.orcas.map((route,i)=>['orca '+i,[7.6,6.55,4.75][i],route]),
  ['white',4.64,sharkRoute(-4.63,4.64,1,-.202,0,.9,true)],
  ['hammerhead',4.14,sharkRoute(57,4.14,.094,2.42,4.2,.9)],
- ['blacktip',1.7,sharkRoute(272,1.7,-.117,1.83,2.74,.9)]
+ ['blacktip',1.7,sharkRoute(272,1.7,-.117,1.83,2.74,.9)],
+ ['mosa',14.2,pass.mosa]
 ]
 
 for(const [name,length,route] of routes){

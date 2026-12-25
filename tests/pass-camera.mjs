@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D,Vector3} from 'three'
-import {PassCamera} from '../src/pass-camera.js'
+import {PassCamera,passWindow} from '../src/pass-camera.js'
 import {CoursePose,largeRoutes} from '../src/large-swim.js'
-import {R,first,step,floorY,openStation} from '../src/course.js'
+import {R,first,step,floorY,walkHalfWidth,insideGate} from '../src/course.js'
 
 const routes=largeRoutes()
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
-for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['liv',20],['whale',16.6],['blue',28.4]]){
+for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['liv',20],['whale',16.6],['blue',28.4],['mosa',14.2]]){
  test(species+' stays framed from a fixed pane and the lens coasts to a stop',()=>{
   const disc=species==='manta',route=routes[species],o=new Object3D()
   const info={o,length}
@@ -15,10 +15,12 @@ for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['
   const course=disc?null:new CoursePose(length,species)
   o.userData.course=course
   for(const [aspect,start] of [[1.75,0],[.462,15],[1.33,34],[.462,53],[2.2,73],[1,96]]){
-   const pan=new PassCamera(start,disc),p=route(start)
-   const a=R*Math.atan2(-p.z,R-p.x)
-   const station=openStation(first+(Math.floor((a-first)/step)+.5)*step)
-   const eye=new Vector3(R-R*Math.cos(station/R),floorY(station)+1.58,-R*Math.sin(station/R))
+   const pan=new PassCamera(start,disc)
+   const {station,offset}=passWindow(route,start,length,aspect)
+   const rib=(station-first)/step
+   assert.ok(Math.abs(offset)<walkHalfWidth(station)&&!insideGate(station))
+   assert.ok(Math.abs(rib-Math.round(rib))>.32)
+   const eye=new Vector3(R-(R-offset)*Math.cos(station/R),floorY(station)+1.58,-(R-offset)*Math.sin(station/R))
    const fov=60+24*Math.max(0,1.18-aspect)
    let yaw,pitch,zoom
    for(let i=0;i<=450;i++){

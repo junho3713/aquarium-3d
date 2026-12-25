@@ -1,5 +1,6 @@
 import {dolphinJointCount,dolphinFlex} from './dolphins.js'
 import {buildWhaleShark} from './whale-shark.js'
+import {buildMosasaur} from './mosasaur.js'
 import {buildMoray} from './moray.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -7,7 +8,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const {sin,cos,PI,sqrt}=Math,tau=2*PI
 // Each section is [x,centre height,vertical radius,lateral radius].
 // Fins have closed, tapered airfoil sections, with independent trailing edges.
-export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
+export function wildLife({grid,paint,material,ellip,tube,atlas}){
  const pieces=[]
  function surface(n,m,fn,tag=0){
   pieces.push(paint(grid(n,m,fn),[tag,0,0]))
@@ -43,29 +44,6 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
     const a=PI*(u*1.14-.07),w=r*(.045+.24*sin(PI*u))
     return [x+1.21*r*wide*cos(a),y+r*.86*sin(a)+w*sin(tau*v),d*(z+r*.32+w*cos(tau*v))]
    })
-  }
- }
- // Open jaws share a hinge, with a recessed palate and tapered curved teeth.
- function jaw(rows,lower,teeth,lip,tag){
-  const sign=lower?-1:1
-  surface(55,26,(u,v)=>{
-   const [x,y,h,w]=line(rows,u)
-   return [x,y+sign*h*sin(v*PI),w*cos(v*PI)]
-  },tag)
-  surface(55,20,(u,v)=>{
-   const [x,y,h,w]=line(rows,u)
-   return [x,y+sign*h*.31*sin(v*PI),w*cos(v*PI)]
-  },tag+1)
-  for(const d of [-1,1]){
-   for(let j=0;j<teeth;j++){
-    const t=(j+(lower?.7:.28))/teeth
-    const [x,y,h,w]=line(rows,.132+t*.704)
-    const length=lip*(1-.52*t)*(.88+.17*cos(2.6*j))*(lower?.71:1)
-    surface(8,8,(u,v)=>{
-     const r=length*.265*(1-u)**.72
-     return [x-length*.34*u*u+r*cos(tau*v),y+sign*(.0025-u*length),d*(w*.82+r*sin(tau*v)-.001*u)]
-    },tag+2)
-   }
   }
  }
  const finish=(name,skin,flex,extra={})=>{
@@ -142,26 +120,6 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   model[1].vertexShader='uniform mat4 joints['+dolphinJointCount+'];\n'+model[1].vertexShader
   return model
  }
- const mosasaur=()=>{
-  body([[.383,.003,0,0],[.363,.007,.035,.037],[.342,.008,.048,.05],[.301,.005,.049,.048],[.25,.003,.051,.053],[.137,0,.071,.072],[.054,0,.072,.069],[-.094,.002,.056,.048],[-.228,.003,.04,.031],[-.322,-.004,.026,.017],[-.379,-.018,.019,.012],[-.438,-.062,.011,.006],[-.488,-.098,0,0]])
-  for(const d of [-1,1]){
-   for(const x of [.233,-.061]){
-    const scale=x<0?.83:1
-    blade([[.038,-.047,.029,.018,-.025],[.017,-.067,.08,.014,-.038],[-.03,-.122,.122,.012,-.049],[-.077,-.153,.158,.007,-.052],[-.157,-.157,.184,0,-.055]].map(([a,b,z,r,y])=>[x+a*scale,x+b*scale,z*scale,r,y]),d)
-   }
-  }
-  jaw([[.5,.001,0,0],[.495,.001,.013,.012],[.47,.002,.022,.023],[.435,.003,.031,.033],[.396,.004,.04,.043],[.356,.001,.049,.05],[.323,-.005,.047,.047],[.294,-.009,.024,.031]],false,15,.0095,10)
-  jaw([[.493,-.019,0,0],[.487,-.019,.009,.009],[.463,-.018,.016,.021],[.43,-.015,.019,.032],[.394,-.012,.024,.041],[.354,-.006,.033,.049],[.317,-.003,.036,.048],[.288,-.007,.025,.036]],true,14,.0081,13)
-  for(const d of [-1,1]){
-   ellip(pieces,.422,.027,d*.028,.008,.002,.003,[2,0,0],-.12)
-   tube(pieces,[[.39,.026,d*.037],[.37,.032,d*.041],[.335,.026,d*.048],[.291,.019,d*.048]],.0032,[0,0,0])
-   for(let i=0;i<3;i++)tube(pieces,[[.336-.007*i,.001,d*.049],[.313-.01*i,-.019,d*.045],[.282-.014*i,-.027,d*.038]],.0012,[0,0,0])
-  }
-  eyes(.372,.017,.047,.0069,1.23)
-  blade([[-.344,-.438,-.023,.011],[-.382,-.438,.015,.009],[-.416,-.458,.061,.005],[-.471,-.471,.087,0]])
-  blade([[-.348,-.437,-.013,.012],[-.393,-.446,-.057,.009],[-.437,-.472,-.091,.004],[-.499,-.499,-.109,0]])
-  return finish('mosasaur',scales,reptile)
- }
  const squid=()=>{
   // The point of the mantle leads during jet propulsion. Eight arms and
   // two longer feeding tentacles trail from the head, with expanded clubs.
@@ -221,7 +179,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas,includeMosa}){
   mat.forceSinglePass=true
   return [geo,mat]
  }
- return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:includeMosa?mosasaur():null,squid:squid(),jelly:jelly(),moray:moray()}
+ return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:buildMosasaur({grid,paint,material,ellip,tube,atlas}),squid:squid(),jelly:jelly(),moray:moray()}
 }
 const common=`
  vec2 uv=L.xy*vec2(1.,1.3)+vec2(.01,.73)*abs(L.z);
@@ -282,16 +240,6 @@ const silk=`
  }
 
 `
-const scales=`
- vec2 q=vec2(.49-.94*L.x,.37-L.y*.96+.36*abs(L.z));
- if(B.x>.5&&B.x<1.5)q.y=.37-.61*L.y+.32*abs(L.z);
- vec3 scute=texture(dermis,vec2(q.x,clamp(q.y,.259,.492))).rgb;
- float throat=smoothstep(.016,.051,-L.y+.033*blotch);
- float bars=pow(.5+.5*cos(L.x*62.+sin(52.*L.y)*1.13+blotch*2.),2.);
- col=scute*vec3(.80,.99,1.04)*(.96+.19*grain-.31*bars);
- col=mix(col,vec3(.73,.721,.63)+.17*blotch,throat*.81*(1.-.85*float(B.x==1.)));
- col+=.12*exp(-abs(L.y+.015)*280.)*smoothstep(.38,.43,L.x);
-`
 const copper=`
  vec2 q=vec2(.49-.96*L.x,.877-1.08*L.y+.32*abs(L.z));
  vec3 pigment=texture(dermis,vec2(q.x,clamp(q.y,.76,.991))).rgb;
@@ -336,19 +284,6 @@ const lateral=`
  p.z+=swing;
  norm.x+=norm.z*.151*swimMotion.y*u*(2.*sin(a)-u*6.*cos(a));
  p.x+=.23*u*swing*swing;
-`
-const reptile=`
- float u=max(.0,.31-p.x);
- float a=t*1.23-.27*sin(t*.63)-u*6.85;
- float swing=.192*u*u*sin(a);
- p.z+=swing;
- norm.x+=norm.z*.192*u*(2.*sin(a)-u*6.85*cos(a));
- if(B.x==1.&&abs(p.z)>.034&&p.x>-.29){
-  float paddle=smoothstep(.032,.167,abs(p.z));
-  float stroke=t*1.26+step(p.x,.05)*1.94+sign(p.z)*.33;
-  p.y+=paddle*.031*sin(stroke);
-  p.x-=paddle*.016*cos(stroke);
- }
 `
 const pulse=`
  float a=t*2.22+modelMatrix[3].z;
