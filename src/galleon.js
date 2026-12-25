@@ -30,6 +30,8 @@ export function galleon(k){
   return V(q,y+rake(x)*(1-l*l),side*(z+pad))
  }
  const deck=(x,s=1,h=0)=>hull(x,1.46+h,s)
+ k.frame=frame
+ k.hull=hull
  const ports=[-5.85,-4.44,-3.02,-1.61,-.19,1.23,2.65,4.07,5.49,6.74]
  const trace=(x1,x2,h,side,offset=.04,n=36)=>Array.from({length:n+1},(_,i)=>hull(x1+(x2-x1)*i/n,h,side,offset))
  for(const side of [-1,1]){

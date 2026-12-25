@@ -10,7 +10,7 @@ const tracks = {
 
 export function trackFor(choice, zone, light) {
   if (choice !== 'auto') return choice
-  return light === 'night' || ['고대 바다','먼바다','고래 해역'].includes(zone) ? 'abyss' : 'reef'
+  return light === 'night' || ['고대 바다','먼바다','고래 해역','심해 관측소'].includes(zone) ? 'abyss' : 'reef'
 }
 
 // Decode only the requested track. Keep the current one audible until its

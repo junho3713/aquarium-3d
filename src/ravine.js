@@ -1,3 +1,4 @@
+import {current,canyonGlow} from './plankton.js'
 const {sin,cos,abs,max,min,PI,sqrt}=Math
 // Two scoured walls turn around the same fault, each with its own
 // ledges. A continuous buried skirt joins the central sand channel.
@@ -129,10 +130,12 @@ function scenicReef({grid,add,V,rod,line,blob,pick,roll,rnd,tint,colony,flush}){
 // The small silversides thread along a continuous current in the rift.
 // One dynamic batch. Local coordinates are in body lengths. UV holds
 // the length and a phase seed for each individual, not a per-frame buffer.
-function silversides({add,grid,V,material,roll,flush}){
+function silversides(k){
+ const {add,grid,V,material,roll,flush}=k,seeds=[]
  flush()
  for(let i=0;i<77;i++){
   const u=i/76, scale=roll(.196,.36),seed=u+.004*roll(-1,1)
+  seeds.push(seed)
   add(grid(12,8,(u,v)=>{
    const a=v*PI*2
    const r=Math.pow(max(0,sin(PI*u)),.61)*(.43+.76*u)+.123*(1-u)**3
@@ -158,24 +161,20 @@ function silversides({add,grid,V,material,roll,flush}){
   col=mist(col,rd,d)+rays(rd,d)*.42;
  `,`
   float u=U.x,seed=u*813.;
-  float a=.422*t+2.09*(u-.5)+.068*sin(t*.51+seed)+.26*sin(.435*t+u*4.4);
-  float shoal=.46+.54*sin(3.14159*u);
-  float width=1.47+.29*sin(seed*2.76)*shoal;
-  float reach=2.64+.328*sin(seed*.87+.29*t);
-  vec3 center=vec3(width*sin(a)-.19, -3.23+.846*cos(a)+.51*sin(2.*a+.532*t)
-   +shoal*(.374*sin(seed)+.24*cos(3.147*seed)+.19*sin(seed+.68*t)), -10.31+reach*cos(a));
-  vec3 f=normalize(vec3(width*cos(a),-.84*sin(a)+1.12*cos(2.*a+.532*t),-reach*sin(a)));
+  vec3 f;
+  vec3 center=silverPosition(u,t,f);
   vec3 r=normalize(cross(f,vec3(0.,1.,0.))),up=cross(r,f);
   mat3 axis=mat3(f,up,r);
   float wave=sin(seed+12.4*t+6.*p.x);
   p.z+=.18*pow(.5-p.x,2.)*wave;
   p=center+axis*p*U.y;
   norm=axis*norm;
- `)
+ `,{},{},'',current)
  const school=flush(null,false,mat)
  school.geometry.computeBoundingSphere()
  school.geometry.boundingSphere.center.set(0,-3,-10.31)
  school.geometry.boundingSphere.radius=5.7
+ k.glow=canyonGlow(school,seeds,k)
 }
 
 // The slit runs under a broken shelf at the right lip of the canyon.

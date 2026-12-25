@@ -3,6 +3,7 @@ import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUt
 import {C,R,step,first,floorY} from './course.js'
 import {galleon as wreck} from './galleon.js'
 import {ravine} from './ravine.js'
+import {wreckLife} from './wreck-life.js'
 
 const {PI,sin,cos,max,min,abs}=Math
 const turn=PI*2,vec=(...a)=>new T.Vector3(...a)
@@ -53,8 +54,9 @@ export const bottomShade=`
 
 // Small independent geometry batches. Scalars in uv carry material type
 // and cavity occlusion. Unrelated animals keep their original random seed.
-function kit(api,station,seed){
- const {grid,mesh,material,seabed}=api,parts=[],{origin,angle}=frame(station)
+export function kit(api,station,seed){
+ const {grid,mesh,material,seabed}=api,parts=[]
+ const {origin,angle}=station==null?{origin:vec(),angle:0}:frame(station)
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const roll=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)]
  const tint=(c,k)=>c.map(x=>x*k)
@@ -138,7 +140,7 @@ function kit(api,station,seed){
   objects.push(o)
   return o
  }
- const objects=[],mat=material(surface,clothDrift,station===site.wreck?{defines:{PRIVATEER:1}}:{})
+ const objects=[],mat=station==null?null:material(surface,clothDrift,station===site.wreck?{defines:{PRIVATEER:1}}:{})
  return {material,add,box,rod,line,ring,blob,colony,flush,V,grid,rnd,roll,pick,tint,objects}
 }
 
@@ -152,12 +154,15 @@ export function landscapes(api){
    const target=base.point(...point.clone().addScaledVector(direction,length*.321))
    dens.set(id+'-moray',{site:id,origin,target,yaw:base.angle+yaw,pitch,length,phase})
   }
+  k.scale=api.scale
   build(k)
+  if(k.glow)api.onGlow(k.glow)
   k.flush()
   const p=frame(site[id]).origin
   api.anim.push(()=>{const show=p.distanceToSquared(api.camera.position)<42*42
    for(const o of k.objects)o.visible=show
   })
+  if(id==='wreck')wreckLife(k,api.anim,api.residents)
  }
  return dens
 }

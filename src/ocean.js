@@ -21,6 +21,9 @@ import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
 import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,bottomShade} from './landscapes.js'
 import {ringMap} from './map.js'
+import {deepSea,deepViews} from './deep-sea.js'
+import {plankton} from './plankton.js'
+import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
  let xyz=[],uv=[],ii=[],geo=new T.BufferGeometry()
@@ -1526,7 +1529,7 @@ function settlePose(state,o,time,follow){
 function coursePose(pose,o,info,time){
  const h=info.hunt,u=h?(time-h.hit)/h.tempo:-5
  const clock=h?time+timeGain(h,time-h.hit):time
- const drive=eased(-2,-.65,u)*(1-eased(.15,1.85,u))
+ const drive=info.model===orca?attack(time,info.podIndex):eased(-2,-.65,u)*(1-eased(.15,1.85,u))
  pose.update(o,info.basePath,time,info.tilt,clock,drive,tau*eased(-1.65,1.1,u))
 }
 // A long body cannot pitch as steeply as its centre line turns in the bay.
@@ -1551,6 +1554,7 @@ function swimmer(model,size,route,tilt=0,name=''){
  if(model===squid)o.userData.jet=new SquidPose(geo)
  const basePath=route
  const info={o,model,length:scale*(model===ray?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
+ if(model===orca)info.podIndex=passes.orcas.indexOf(route)
  if(shark||model===mega||model===whaleShark||model===whale||model===blueWhale||model===orca||model===liv){
   const kind=model===mega?'mega':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
   const pose=o.userData.course=new CoursePose(info.length,kind)
@@ -1570,10 +1574,17 @@ function swimmer(model,size,route,tilt=0,name=''){
  o.userData.pickId=individuals.push(info)-1
  if(name)landmarks[name]=route
  anim.push(t=>{
+ // In dedicated shots, do not simulate unrelated traffic crossing
+ // the viewing pane. Ordinary swimming and free look keep all lanes.
+ if((watch?.specimen?.exhibit&&model!==moray)||
+    (watch?.podHunt&&model!==orca&&model!==whaleShark)){
+  o.visible=false
+  return
+ }
  let p=route(t)
  if(info.jaw)strikeMotion(info,t)
  o.visible=p.distanceToSquared(camera.position)<(size>=6?44:28)**2
- if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,5.5))o.visible=false
+ if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,3.9))o.visible=false
  if(!o.visible)return
  if(route===pufferRoute){
   o.position.copy(p)
@@ -2116,7 +2127,10 @@ const nests=patches.map((home,i)=>{
  seabed.column(x,z,Math.min(y-1,-3),y-.455,.48)
  return {center,side,ledge}
 })
-const dens=landscapes({mesh,material,grid,seabed,anim,camera})
+const bubbleScale={value:1}
+let canyonWake
+const wreckResidents=new Map()
+const dens=landscapes({mesh,material,grid,seabed,anim,camera,residents:wreckResidents,scale:bubbleScale,onGlow:g=>canyonWake=g})
 seabed.add(bed)
 seabed.bake()
 
@@ -2151,7 +2165,6 @@ const motes=new T.Points(dustGeo,new T.ShaderMaterial({
 scene.add(motes)
 // Irregular packets leak from cracks in the reef. Each packet shares a
 // current, while its bubbles sort by size and disperse as they rise.
-const bubbleScale={value:1}
 function reefBubbles(){
  const positions=[],traits=[],phases=[]
  const previousSeed=seed
@@ -2604,7 +2617,7 @@ const schoolingMat=material(`
  float flash=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.34,1.,.19)))),8.);
  float light=caustic(P,2.85);
  float variation=fract(B.x*.153);
- float gold=B.z;
+ float gold=abs(B.z);
  vec3 silver=mix(skin.rgb,vec3(dot(skin.rgb,vec3(.299,.587,.114))),.62);
  silver*=mix(vec3(.79,.93,1.),vec3(1.,.984,.76),gold*.7+variation*.19);
  silver*=1.-bar*shoulder*gold*.65;
@@ -2616,6 +2629,7 @@ const schoolingMat=material(`
  vec3 haze=water(rd);
  vec3 transmission=exp(-vec3(.112,.081,.064)*max(0.,d-3.8));
  col=mix(haze,col,transmission);
+ if(B.z<0.)col+=vec3(.38,.59,.68)*(.18+.37*top+.58*flash);
  col+=vec3(.06,.126,.144)*pow(sat(dot(rd,sun)),3.);
 `,`
  float u=.5-p.x;
@@ -2625,7 +2639,7 @@ const schoolingMat=material(`
  p.z+=.144*stroke.y*(side*side+.024)*sin(phase)+stroke.z*trail*trail;
  norm.x+=norm.z*(.144*stroke.y*(2.*side*sin(phase)-5.62*(side*side+.024)*cos(phase))-2.*stroke.z*trail);
  p=(instanceMatrix*vec4(p,1.)).xyz;
- norm=normalize(mat3(instanceMatrix)*(norm/vec3(1.,.49+.51*B.z,.87)));
+ norm=normalize(mat3(instanceMatrix)*(norm/vec3(1.,.49+.51*abs(B.z),.87)));
 `,{},{pattern:{value:atlas.tex}},'uniform sampler2D pattern;')
 const schools=[]
 function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
@@ -2670,11 +2684,13 @@ const jackShelf=31.7
 for(const [home,gap,y,count,size=.322] of [
  [7.8,-5.78,3.94,75],[jackShelf,-6.32,3.10,93],[82.4,-7.35,3.05,98],[132.4,-6.56,3.20,86],
  // Keep a local shoal within the megalodon's wider outer turn.
- [halls[0],-20.5,1.5,32,.66],[halls[0]-11,-12,1.8,24,.59],[halls[0]+11,-12,1.65,24,.57]
+ [halls[0],-20.5,1.5,32,.66],[halls[0]-11,-12,1.8,24,.59],[halls[0]+11,-12,1.65,24,.57],
+ [podStation,13.1,3.42,84,.428]
 ]){
  gather(count,home,gap,y,0,size,2.18,1.15,1.02,.82)
  const group=schools.at(-1)
  group.whirl=true
+ group.pod=home===podStation
  group.members.forEach((f,i)=>{
   // Distribute neighbours around the ring as well as across its section.
   // Keep adjacent paths apart even on the short axis of the turn.
@@ -2726,6 +2742,10 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
+let dive=null
+for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(fish)-1
+for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
 if(mosa)kinds.set(mosa,'mosa')
 const morays=bySize.filter(i=>i.model===moray)
 const visitors=bySize.filter(i=>i.length>1&&i.model!==moray)
@@ -2809,6 +2829,11 @@ function fieldPoint(g,f,time,out,raw=false){
   const bend=.36*lead+.17*sin(.39*lead+g.phase)+g.phase
   const angle=bend+f.angle+.36*f.delay+.032*sin(f.phase+.69*time)
   const radius=f.radius+.052*sin(.59*lead+f.phase)
+  if(g.pod){
+   bait(time,angle,radius,f.y,f.u,out)
+   if(!raw)steer(g,f,time,out)
+   return
+  }
   a=g.s0+2.18*radius*cos(angle)+.36*sin(bend*.78)
   x=g.x0+1.57*radius*sin(angle)+.28*sin(.51*lead+g.phase)
   y=g.y0+f.y+.42*sin(angle+.44*sin(.21*lead))+.085*cos(phase)
@@ -2858,12 +2883,16 @@ function steer(g,f,time,out){
 anim.push(time=>{
  let n=0
  const target=watch?.specimen
+ // A selected close-up is a dedicated shot. Exclude traffic in front of
+ // the lens as a group, rather than cutting individual fish at a near plane.
+ const portrait=target?.exhibit
+ const drive=watch?.podHunt
  space.begin(time)
  for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
  for(const info of bySize)if(info.model!==moray&&info.o.visible){
   // Keep a generous buffer for fish about to enter the window. Tracking
   // determines the final view after placement, so include every contender.
-  if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,5)){
+  if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,3.4)){
    info.o.visible=false
    continue
   }
@@ -2884,6 +2913,7 @@ anim.push(time=>{
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
+   if(portrait||drive&&!g.pod)continue
    let arc=(g.s0+g.speed*time)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.over?13:g.whirl?6:g.span*1.5+4
@@ -2910,7 +2940,9 @@ anim.push(time=>{
        f.eaten=false
      }
      let dist2=one.distanceToSquared(camera.position)
-     if(dist2>26*26||!inView(one,3.3))continue
+     // Keep two metres of offscreen neighbours for anticipation. A
+     // pursuing shark still needs the wider margin around its target.
+     if(dist2>26*26||!inView(one,f.chase?3.3:2.16))continue
      const hunt=f.chase
      const focus=hunt?eased(-2.5,-.8,(time-hunt.hit)/hunt.tempo)*(1-eased(.35,2.7,(time-hunt.hit)/hunt.tempo)):0
      pose.position.copy(one)
@@ -2941,7 +2973,7 @@ anim.push(time=>{
      fishCloud.setMatrixAt(n,pose.matrix);crowdLengths[n]=f.len
      const stroke=f.body.stroke
      strokes.setXYZ(n,stroke.x,stroke.y,stroke.z)
-     features.setXYZ(n++,f.phase,f.beat,f.gold)
+     features.setXYZ(n++,f.phase,f.beat,g.pod?-f.gold:f.gold)
    }
  }
  fishCloud.count=n
@@ -2954,6 +2986,7 @@ anim.push(time=>{
  }
 })
 
+anim.push(plankton(scene,bySize.filter(i=>i.o.userData.course||[dolphin,ray,tuna,marlin,turtle].includes(i.model)),uniforms,bubbleScale,canyonWake))
 // Hunts use simulation time. Pausing freezes the jaw, pursuit and school.
 const hunters=individuals.filter(i=>i?.jaw)
 const predators={white:whiteShark,tip:blacktip,hammer,mega}
@@ -3065,6 +3098,7 @@ function beginHunt(model,time,preferred){
  let cost=Infinity,initial=v()
  // Choose a visible-sized, living fish from a nearby school, never a proxy sprite.
  for(const g of schools){
+  if(g.pod)continue
   const arc=(g.s0+g.speed*time)/R
   if(loc(arc*R,g.x0,g.y0).distanceToSquared(ideal)>21*21)continue
   for(const f of g.members){
@@ -3177,6 +3211,7 @@ function reefZoom(){
  const model=watch.specimen.model,den=model===moray
  const tan=Math.tan(camera.fov*PI/360)
  if(model===clown)return clamp(1,zoomLimit(),tan*min(2.81,camera.aspect/.333))
+ if(watch.specimen.exhibit)return clamp(1,zoomLimit(),tan*min(model==='lionfish'?13.4:17,9.4*camera.aspect))
  const span=watch.reef.distanceTo(viewerAt(s,offset))*2*tan
  if(watch.specimen.den)return clamp(1,zoomLimit(),span*min(1.18,camera.aspect/(.61*watch.specimen.length)))
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
@@ -3195,6 +3230,15 @@ function resize(){
 addEventListener('resize',resize)
 let lightTime=-Infinity
 function draw(){
+ if(dive){
+  camera.position.set(0,0,0)
+  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+  uT.value=t
+  observatory.animate(t)
+  updateArea()
+  renderer.render(observatory.scene,camera)
+  return
+ }
  advanceHunts(t)
  if(watch?.specimen){
   // Keep the observer inside the tunnel, following the open-water pass
@@ -3266,6 +3310,12 @@ const book=new Map([
  i<2?'납작한 몸과 뾰족한 주둥이가 산호 틈에서 먹이를 찾는 데 유리합니다.':i<4?'갈라진 꼬리지느러미로 물을 밀어 빠르게 헤엄칩니다.':'산호와 바위 사이를 오가며 먹이를 찾고 몸을 숨깁니다.']])
 ])
 if(mosa)book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 길쭉한 턱과 네 개의 물갈퀴, 좌우로 굽는 꼬리를 복원했어요.','추정 복원'])
+book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나는 미끼가 달렸어요. 몸을 가만히 둔 채 미끼와 지느러미를 흔드는 모습을 살펴보세요.','가상 전시'])
+book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 다리가 움직입니다. 머리 앞에는 길게 뻗은 더듬이가 있어요.'])
+book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
+book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])
+book.set('crab',['바위게','갑판 바깥쪽의 부러진 판자를 따라 옆걸음으로 이동해요. 양쪽 집게가 조금씩 다른 박자로 움직입니다.','너비'])
+book.set('lobster',['바닷가재','빈 포문 아래에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
@@ -3276,7 +3326,7 @@ for(let info of individuals.slice(1)){
    o.material.uniforms.stroke.value.set(info===resident?cleaning(t).open:0,1,info.den?.phase??0)
    o.material.uniformsNeedUpdate=true
   }
-  if(info.body.kind==='fish'){
+  if(info.body?.kind==='fish'){
    o.material.uniforms.stroke.value.copy(info.body.stroke)
    o.material.uniformsNeedUpdate=true
   }
@@ -3306,11 +3356,13 @@ for(let info of individuals.slice(1)){
 function identify(x,y){
  const cam=camera.clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
- const skip=scene.children.filter(o=>o.visible&&((o.material?.transparent&&o.material!==jelly[1])||!o.material?.uniforms?.picking))
+ const current=dive?observatory.scene:scene
+ const skip=current.children.filter(o=>o.visible&&((o.material?.transparent&&!o.userData.pickId)||!o.material?.uniforms?.picking))
  const prev=renderer.getRenderTarget()
+ if(!dive&&canyonWake.visible)skip.push(canyonWake)
  try{
   skip.forEach(o=>o.visible=false);picking.value=1
-  renderer.setRenderTarget(pickTarget);renderer.render(scene,cam)
+  renderer.setRenderTarget(pickTarget);renderer.render(current,cam)
   renderer.readRenderTargetPixels(pickTarget,0,0,7,7,pixels)
  }finally{
   renderer.setRenderTarget(prev);picking.value=0
@@ -3328,7 +3380,8 @@ function showInfo(info){
  const [name,desc,note]=book.get(info.model)
  $('animal').textContent=name
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
- $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+(note==='너비'?'양 날개 너비':['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이')+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
+ const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이'
+ $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
 $('dismiss').onclick=()=>showInfo(null)
@@ -3476,15 +3529,20 @@ lightMode.onchange=()=>{
  lightMode.blur();dirty=true;hints()
 }
 function zoomLimit(){
+ if(dive)return 5
+ if(watch?.specimen?.exhibit)return 12
  const model=watch?.specimen?.model
  const minFov=model===clown?16:watch?.reef?14:model===puffer?19:model===tuna?30:45
  return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
 }
-const highlights=individuals.slice(1).filter(i=>i.length>1||i.model===turtle||i.model===puffer||i.model===clown)
+const highlights=individuals.slice(1).filter(i=>!i.exhibit&&(i.length>1||i.model===turtle||i.model===puffer||i.model===clown))
+const portal=$('dive')
+portal.onclick=()=>lookAtAnimal(dive?'canyon':'abyss')
 let nearby=null
 $('nearby').onclick=()=>{showHelp(false);showInfo(nearby)}
 let trip=null
 const updateMap=ringMap($('course'),target=>{
+ if(dive)lookAtAnimal('canyon')
  walk(false);watch=null;showHelp(false);showInfo(null);showMusic(false)
  const ds=distance(target,s)
  const angle=yaw-s/R,exit=halls.includes(target)?PI/2:0
@@ -3504,14 +3562,16 @@ function transit(dt){
  dirty=true
 }
 function updateArea(){
- const name=zones[zoneIndex(s)].name
+ const name=dive?'심해 관측소':zones[zoneIndex(s)].name
+ const hidden=!dive&&abs(distance(s,first+38.5*step))>4
+ if(portal.hidden!==hidden)portal.hidden=hidden
  updateMap(s,yaw)
  if($('zone').textContent!==name){
   $('zone').textContent=name
   updateSound()
  }
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
- for(let info of highlights){
+ for(let info of dive?observatory.residents:highlights){
    if(!info.o.visible||!book.has(info.model))continue
    delta.copy(info.o.position).sub(camera.position)
    let distance=delta.length(),cosine=dir.dot(delta.normalize())
@@ -3547,6 +3607,7 @@ function gateSpeed(at){
  return 1-eased(gateHalf+.1,gateHalf+2,Math.min(...gates.map(g=>abs(distance(at,g)))))
 }
 function walk(state){
+ if(state&&dive)lookAtAnimal('canyon')
  trip=null
  if(state)watch=null
  auto=state;$('walk').setAttribute('aria-pressed',state)
@@ -3559,6 +3620,7 @@ function walk(state){
  hints()
 }
 function reset(){
+ dive=null;portal.textContent='심해로 ↓'
  trip=null
  clearHunts()
  showInfo(null);showHelp(false);zoomGoal=1
@@ -3589,6 +3651,7 @@ pad.onpointerdown=e=>{contact=e.pointerId;pad.setPointerCapture(contact);move(0)
 pad.onpointermove=dragPad
 pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(contact===e.pointerId){stickX=stickZ=0;contact=null;$('knob').style.transform=''}}
 function travel(f,r){
+ if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
  // Integrate world-space movement, then constrain the eye to the tunnel cross-section.
  let a=.026+yaw-s/R
  let dx=-sin(a)*f+cos(a)*r,dz=-cos(a)*f-sin(a)*r
@@ -3655,6 +3718,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='Slash')showHelp(help.hidden)
  if(e.code==='Escape'){
+  if(dive&&card.hidden&&help.hidden)lookAtAnimal('canyon')
   if(trip&&insideGate(s,.5)){s=openStation(s);dirty=true}
   trip=null;watch=null;showInfo(null);showHelp(false)
  }
@@ -3888,7 +3952,9 @@ function aimAtPod(){
 function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
  if(watch.reef){
-  const d=sight.subVectors(watch.reef,camera.position)
+  const d=sight.copy(watch.reef)
+  if(info.exhibit&&!reduced)d.lerp(info.o.position,.77)
+  d.sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
   pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
  }else if(watch.rays){
@@ -3903,6 +3969,10 @@ function aimAtFish(info){
   pitch=tarPitch=Math.atan2(dir.y,Math.hypot(dir.x,dir.z))-.17
   if(t>10.3)zoomGoal=min(zoomGoal,lerp(watch.zoom,1,eased(10.3,13.1,t)))
   if(t>=13.1)watch=null
+ }else if(watch.podHunt){
+  const d=loc(podStation,12.4,3.43).sub(camera.position)
+  yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
+  pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
  }else if(info.model===orca)aimAtPod()
  else{
   // Track the route directly, easing only the short avoidance component.
@@ -3999,9 +4069,19 @@ function dolphinWindow(time){
 }
 function lookAtAnimal(id){
  windowAim=null;watch=null
+ dive=Object.hasOwn(deepViews,id)?id:null
+ portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(dive){
+  const [x,y,z,factor]=deepViews[id]
+  s=viewScene('canyon',camera.aspect).station
+  yaw=tarYaw=Math.atan2(-x,-z)+s/R-.026
+  pitch=tarPitch=Math.atan2(y,Math.hypot(x,z))-.17
+  zoomGoal=factor===1?1:max(1,factor*min(1,camera.aspect*1.17))
+  dirty=true;hints();return
+ }
  if(dens.has(id)){
   const den=dens.get(id)
   const view=viewScene(den.site,camera.aspect)
@@ -4024,6 +4104,14 @@ function lookAtAnimal(id){
   zoomGoal=clamp(1,1.25,camera.aspect)
   dirty=true;hints();return
  }
+ if(wreckResidents.has(id)){
+  const specimen=wreckResidents.get(id)
+  s=viewScene('wreck',camera.aspect).station
+  offset=-1.69
+  watch={specimen,reef:specimen.world}
+  zoomGoal=reefZoom()
+  dirty=true;hints();return
+ }
  if(id==='play'){
   clearHunts()
   t=3.53
@@ -4035,10 +4123,18 @@ function lookAtAnimal(id){
   watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/.352))
   setPaused(false);dirty=true;hints();return
  }
- if(id==='orca'){
-  watch={specimen:pod[0]}
+ if(id==='orca'||id==='hunt-orca'){
+  const podHunt=id==='hunt-orca'
+  if(podHunt){
+   clearHunts()
+   t=period*Math.floor(t/period)+7
+   nextHunt=t+41
+   setPaused(false)
+  }
+  watch={specimen:pod[0],podHunt}
   s=first+11.5*step;offset=camera.aspect<1.28?1.64:-.48
-  zoomGoal=baseZoom()
+  if(podHunt)offset=-.35
+  zoomGoal=podHunt?clamp(baseZoom(),1.48,camera.aspect*.83):baseZoom()
   dirty=true;hints();return
  }
  if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
@@ -4124,10 +4220,15 @@ $('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.se
 setPaused(paused);resize()
 // Compile the programs while the skin files load, including species that
 // start outside the first view. Upload the maps before starting the clock.
-Promise.all([ready,renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
+Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
- const view=new URLSearchParams(location.search).get('view')
- if(dens.has(view)||[...pointsOfInterest,'play','dolphin','ray','clown','tuna','octopus','moray','white','tip','hammer','mega','liv','whale','blue','orca','whaleshark'].includes(view))lookAtAnimal(view)
+ const params=new URLSearchParams(location.search),view=params.get('view')
+ if(params.get('light')==='night'){
+  lightMode.value='night'
+  lighting.value.set(0,1)
+  targetLight.copy(lighting.value)
+ }
+ if(view&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
 }).catch(error=>{
  $('loading').hidden=true

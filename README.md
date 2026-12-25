@@ -2,6 +2,14 @@
 
 [브라우저에서 바로 관람하기](https://junho3713.github.io/aquarium-3d/)
 
+## 새 관람 장면
+
+- [심해 관측소](https://junho3713.github.io/aquarium-3d/?view=abyss)는 해저 협곡 205m 지점에서 **심해로 ↓**를 눌러 들어갈 수 있습니다. 드래그 또는 방향키로 주변을 둘러보고 휠로 확대하세요. **협곡으로 ↑** 또는 Esc로 터널에 돌아갑니다. 자동 음악은 Sunlit Abyss가 이어집니다.
+- [초롱아귀](https://junho3713.github.io/aquarium-3d/?view=angler)의 미끼와 이빨, [심해 해파리](https://junho3713.github.io/aquarium-3d/?view=medusa)의 갓, [대왕등각류](https://junho3713.github.io/aquarium-3d/?view=isopod)의 다리를 가까이 볼 수 있습니다. [열수 분출공](https://junho3713.github.io/aquarium-3d/?view=vents) 위쪽으로는 대왕오징어의 실루엣이 지나갑니다. 크기와 배치는 가상 전시용입니다.
+- [해저 협곡 야간 관람](https://junho3713.github.io/aquarium-3d/?view=canyon&light=night)에서는 발광 효과를 바로 볼 수 있어요. 은빛 물고기 떼와 큰 생물들이 지나간 자리에 푸른 발광 플랑크톤이 퍼졌다 사라집니다.
+- [범고래 협동 사냥](https://junho3713.github.io/aquarium-3d/?view=hunt-orca)은 상어 터널 약 64m에서 84초마다 볼 수 있는 가상 연출입니다. 세 마리가 물고기 떼를 둘러싸고 14초 간격으로 무리를 가릅니다. 전용 관람을 선택하면 시간을 첫 돌진 7초 전으로 맞추고 진행 중인 상어 사냥은 초기화됩니다.
+- 해적선 선미 창가의 [쏠배감펭](https://junho3713.github.io/aquarium-3d/?view=lionfish), 갑판 가장자리의 [바위게](https://junho3713.github.io/aquarium-3d/?view=crab), 빈 포문 아래 [바닷가재](https://junho3713.github.io/aquarium-3d/?view=lobster)를 찾아보세요. 전용 관람에서는 앞쪽을 지나는 무리를 잠시 숨깁니다. 드래그하거나 이동하면 다시 자유롭게 관람할 수 있습니다.
+
 - 상어 터널 53m 지점에서 [침몰한 해적선](https://junho3713.github.io/aquarium-3d/?view=wreck)을 만나세요. 대포 사이의 빈 포문에서 [곰치](https://junho3713.github.io/aquarium-3d/?view=wreck-moray)가 고개를 내밉니다.
 - 먼바다 205m 지점의 [해저 협곡](https://junho3713.github.io/aquarium-3d/?view=canyon)에는 아치형 바위 아래로 은빛 물고기 떼가 지나갑니다. 오른쪽 바위 틈의 [협곡 곰치](https://junho3713.github.io/aquarium-3d/?view=canyon-moray)도 가까이 볼 수 있습니다.
 

@@ -1,5 +1,6 @@
 import {Vector3,Vector4,Float32BufferAttribute,Quaternion,Euler} from 'three'
 import {R,halls} from './course.js'
+import {podRoute} from './pod-hunt.js'
 
 const {PI,sin,cos,min,max,hypot,atan2,tanh,floor}=Math
 const tau=2*PI
@@ -72,10 +73,7 @@ export function largeRoutes(){
    (t,a)=>1.78+.61*sin(2*a+.6)+.32*sin(.087*t-2.4)),
   whaleshark:bay(84,9.75,8.1,11,.96,-3.5,
    (t,a)=>2.42+.63*sin(2*a-.36)+.28*sin(.135*t)),
-  // Stagger the pod along the same bend, with a little lateral clearance.
-  orcas:[[-8.25,1.73,3.17],[-8.66,-5.57,4.49],[-8.93,-11.94,2.75]].map(
-   ([gap,offset,y])=>bay(64,gap,5.45,7.24,1.21,offset,
-    (t,a)=>y+.52*sin(2*a+.6)+.29*sin(.131*t+gap)))
+  orcas:[0,1,2].map(podRoute)
  }
 }
 
