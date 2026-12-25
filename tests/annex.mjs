@@ -72,10 +72,11 @@ test('long strides stop at the tank, side walls and both doorposts',()=>{
 })
 test('automatic tour can join from all shortcuts and circles safely at variable frame rates',()=>{
  for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,foyer],[-7.16,extension+20.22],
-  [23.94,extension+10.04],[23.94,extension+27.86],[29.68,extension+10.04],[29.68,extension+27.86]]){
+  [23.94,extension+10.04],[23.94,extension+27.86],[29.68,extension+10.04],[29.68,extension+27.86],
+  [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
   const p={x,d},zones=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<3550;i++){
+  for(let i=0;i<4760;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
@@ -84,7 +85,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
    assert.ok(p.d>=threshold)
    zones.add(areaName(p))
   }
-  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길'])assert.ok(zones.has(name),name)
+  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
  }
 })
 test('the through aisle connects both habitats without cutting through a wall',()=>{
@@ -155,7 +156,8 @@ test('swimmers receive the outer walkway and building roofs as solid terrain',()
  const angle=entrance/R,base=floorY(entrance)
  let time=0
  for(const [near,far,half,top,mid=0] of [[3,14,radius,2.92],[14.5,41,11.42,5.08],
-  [extension+8.55,extension+29.35,9.27,7.62,32.31]]){
+  [extension+8.55,extension+29.35,9.27,7.62,32.31],
+  [extension+31.85,extension+46.31,7.31,6.61,28.76]]){
   for(let d=near;d<=far;d+=.47)for(const x of [mid-half,mid,mid+half]){
    const fish=new T.Object3D(),body=smallBody(.62)
    fish.position.set(R-(R+d)*cos(angle)+x*sin(angle),base+1,-(R+d)*sin(angle)-x*cos(angle))

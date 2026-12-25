@@ -4,6 +4,7 @@ import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {extension,stops,walkways} from '../src/annex-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
+import {breathPeriod} from '../src/seal-time.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -143,6 +144,51 @@ test('a single penguin crosses the pool surface on cue and returns to its ledge'
  assert.ok(diver.position.y>level+.3)
 })
 
+test('penguin gallery opens onto an unobstructed lower passage and a full-width seal tank',()=>{
+ for(const x of [25.93,26.825,27.72]){
+  for(const y of [.34,1.58,2.45]){
+   const pane=cast(x,y,extension+27.6,[0,0,-1],10)
+   assert.ok(pane?.object.material.transparent)
+   assert.ok(Math.abs(pane.distance-9.65)<.001)
+  }
+  for(let d=27.7;d<36.65;d+=.23){
+   const floor=cast(x,1.58,extension+d,[0,-1,0],1.66)
+   assert.ok(Math.abs(floor?.distance-1.58)<.001,'break in Arctic floor at '+d)
+   assert.ok(cast(x,1.58,extension+d,[0,1,0],7)?.distance>1.01)
+  }
+ }
+ for(const x of [22.35,28.76,35.12]){
+  const pane=cast(x,1.58,extension+36.6,[0,0,-1],1)
+  assert.ok(Math.abs(pane?.distance-.65)<.001)
+ }
+})
+test('three ringed seals share a mesh, turn smoothly, surface and dive clear of the pane',()=>{
+ const seals=residents.filter(r=>r.room===5)
+ assert.equal(seals.length,3)
+ assert.equal(new Set(seals.map(r=>r.o.geometry)).size,1)
+ assert.equal(new Set(seals.map(r=>r.o.material.uniforms.sealPose)).size,3)
+ const previous=eye.position
+ eye.position=point(28,1.58,extension+34)
+ frame(0)
+ const last=seals.map(({o})=>o.position.clone()),facing=seals.map(({o})=>o.quaternion.clone())
+ let breathing=0
+ for(let i=1;i<=breathPeriod*90;i++){
+  frame(i/30)
+  seals.forEach(({o,length},j)=>{
+   assert.ok(o.parent.visible)
+   assert.ok(o.position.distanceTo(last[j])<.064)
+   assert.ok(o.quaternion.angleTo(facing[j])<.108)
+   last[j].copy(o.position);facing[j].copy(o.quaternion)
+   const nose=new T.Vector3(.5*length,0,0).applyQuaternion(o.quaternion).add(o.position)
+   const tail=new T.Vector3(-.5*length,0,0).applyQuaternion(o.quaternion).add(o.position)
+   for(const p of [nose,tail])assert.ok(p.z< -37.31&&p.z> -43.13&&p.x>22.45&&p.x<35.07&&p.y>.24)
+   if(nose.y>2.42){assert.equal(j,0);breathing++}
+   for(let k=0;k<j;k++)assert.ok(o.position.distanceTo(seals[k].o.position)>1.08)
+  })
+ }
+ assert.ok(breathing>120&&breathing<324)
+ eye.position=previous
+})
 test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{
  const species=new Set(residents.filter(r=>r.room===4).map(r=>r.model))
  assert.deepEqual(species,new Set(['penguin','adelie','king-chick','king-penguin']))

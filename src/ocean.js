@@ -30,6 +30,7 @@ import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
 import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
 import {visitorMap} from './visitor-map.js'
 import {divePeriod,splashAt} from './penguins.js'
+import {frontSeal,breathPeriod} from './seal-time.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
@@ -525,6 +526,7 @@ const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
 const newSkin=skin('./assets/marine-skin.png',1254,1254)
 uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254).tex}
 uniforms.iceFields={value:skin('./assets/glacier-bay.jpg',2172,724).tex}
+uniforms.fjordSky={value:skin('./assets/fjord.jpg',1774,887).tex}
 uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
 $('loaded').max=loading.length
 const ready=Promise.all(loading)
@@ -1652,7 +1654,7 @@ function swimmer(model,size,route,tilt=0,name=''){
   const ahead=route(t+2.6).sub(p).normalize()
   const bank=.19*Math.tanh((dir.z*ahead.x-dir.x*ahead.z)*2.16)
   o.rotation.set(bank+.048*sin(.84*t),Math.atan2(-dir.z,dir.x),swimPitch(size,dir.y),'YZX')
-  o.userData.jet.update(t,route,o.quaternion)
+  o.userData.jet.update(t,route,o.quaternion,false)
   return
  }
  if(disc){
@@ -2553,7 +2555,7 @@ for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
 }
 if(mosa)swimmer(mosa,14.2,excursion(150,-1,11.7,10.3,4.7,1.83,.109,-.28),-.09,'mosa')
 const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
-swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
+const giantSquid=swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
 const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
 for(const [id,den] of dens){
  const eel=swimmer(moray,den.length,()=>den.origin,0,id)
@@ -3326,7 +3328,7 @@ function draw(){
    if(f.model===tuna){
     const window=tunaWindow(at)
     s=window.station
-    if(window.done)watch=null
+    if(window.done)watch={still:true}
    }else if(insideGate(at,1.6))watch=null
    else s=at
   }
@@ -3347,6 +3349,10 @@ function draw(){
  if(scene.visible){
   sky.position.copy(camera.position)
   for(let f of anim)f(t)
+  // Continue tentacle contact tests off camera. Only deform the high
+  // resolution surface if the current view includes the squid.
+  if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
+   giantSquid.o.userData.jet.commit()
   skylight.render(renderer,camera.position,lighting.value)
  }
  renderer.render(world,camera)
@@ -3389,6 +3395,7 @@ book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나�
 book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 다리가 움직입니다. 머리 앞에는 길게 뻗은 더듬이가 있어요.'])
 book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
 book.set('moon-jelly',['보름달물해파리','투명한 갓 안에 말발굽 모양 무늬가 네 개 보여요. 가장자리의 짧은 촉수와 입 아래로 늘어진 주름진 팔을 살펴보세요.','우산 지름'])
+book.set('ringed-seal',['고리무늬물범','등과 옆구리에 옅은 고리 무늬가 있어요. 뒷지느러미를 좌우로 저어 헤엄치다 수면 위로 코를 내밀어 숨을 쉬어요.'])
 book.set('penguin',['젠투펭귄','두 눈 위를 잇는 흰 띠와 주황색 부리를 찾아보세요. 가운데 바위에서 물로 뛰어든 펭귄은 날개로 물살을 가르며 헤엄쳐요.','키'])
 book.set('king-penguin',['왕펭귄','귓가의 선명한 주황색 무늬와 긴 부리가 특징이에요. 왼쪽 바위 위에서 부모 곁을 맴도는 갈색 새끼도 찾아보세요.','키'])
 book.set('king-chick',['어린 왕펭귄','부모 옆에서 짧은 걸음을 옮기는 새끼예요. 아직 갈색 솜털에 덮여 있어요.','키'])
@@ -3465,13 +3472,14 @@ function showInfo(info){
  const wreck=info.portrait
  const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
  const bird=info.room===4,spider=info.model==='spider-crab',moon=info.model==='moon-jelly'
+ const seal=info.model==='ringed-seal'
  const pass=info.model===whaleShark?'whaleshark':info.model===manta?'manta':null
- const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
+ const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop
  if(stop){
-  const close=bird||spider||moon?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
-  focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
-  focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':wreck?'wreck':'abyss'):stop)
+  const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
+  focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
  }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
  const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭'].includes(note)?note:'몸길이'
@@ -3637,7 +3645,14 @@ const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck').station
 const sideDoor=$('sideDoor'),wingMap=$('wingMap'),marker=$('wingMarker')
 const guideMap=$('visitorMap')
 const diveWatch=$('diveWatch')
-diveWatch.onclick=()=>lookAtAnimal(wing?.showDive?'penguins':'penguin-dive')
+const sealPoint=new Float64Array(11)
+function watchSeal(){
+ const p=frontSeal(t,sealPoint)
+ const dx=wing.x-p[1],dd=extension+p[3]-wing.d
+ tarYaw=branchYaw+Math.atan2(dx,dd)
+ tarPitch=Math.atan2(p[2]+.251*sin(p[5])-eye-(wing.lift||0),Math.hypot(dx,dd))-.17
+}
+diveWatch.onclick=()=>lookAtAnimal(wing&&section(wing)===5?(wing.view==='seal-close'?'seals':'seal-close'):wing?.showDive?'penguins':'penguin-dive')
 const updateVenue=visitorMap(lookAtAnimal,()=>{
  walk(false);showHelp(false);showInfo(null);showMusic(false)
  keys.clear();fingers.clear();stickX=stickZ=glide=vx=vz=0
@@ -3690,7 +3705,7 @@ function transit(dt){
  dirty=true
 }
 function updateArea(){
- updateVenue(wing?section(wing):dive?5:1)
+ updateVenue(wing?section(wing):dive?6:1)
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
  if(wing&&wing.x>11.7&&wing.x<20.68){
   const facing=cos(yaw-branchYaw)
@@ -3700,11 +3715,14 @@ function updateArea(){
  if(sideDoor.hidden===!!(wing||entranceNear))sideDoor.hidden=!(wing||entranceNear)
  const label=entering?'이동 중지':wing?'해저 터널로':reduced&&!facingDoor()?'열대 바다관 입구 ↗':'열대 바다관으로'
  if(sideDoor.textContent!==label)sideDoor.textContent=label
- const atPool=wing&&wing.x>23.4
+ const atSeals=wing&&section(wing)===5
+ const atPool=atSeals||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
-  const text=wing.showDive?'펭귄관 전체 보기':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
+  const breathing=t%breathPeriod
+  const text=atSeals?(wing.view==='seal-close'?'물범관 전체 보기':breathing>6.25&&breathing<9.45?'숨 고르는 중 ↗':reduced?'가까이 보기':'물범 따라보기 ↗'):
+   wing.showDive?'펭귄관 전체 보기':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
   if(diveWatch.textContent!==text)diveWatch.textContent=text
  }
  if(wingMap.hidden===!!wing){
@@ -3714,8 +3732,10 @@ function updateArea(){
  if(wing){
   const angle=yaw-branchYaw
   const depth=wing.d-extension
-  const row=wing.x>=23.4?43-(depth-18.95)*3.65:depth<7.46?110-14.316*(wing.d-threshold)/(extension+7.46-threshold):130-depth*4.6
-  const transform='translate('+(48+wing.x*5.18)+' '+row+') rotate('+(-angle*180/PI)+')'
+  const arctic=section(wing)===5
+  const row=arctic?17.3-(depth-32.2)*1.83:wing.x>=23.4?50-(depth-18.95)*2.78:depth<7.46?110-14.316*(wing.d-threshold)/(extension+7.46-threshold):130-depth*4.6
+  const col=arctic?185+(wing.x-27.36)*3.37:48+wing.x*5.18
+  const transform='translate('+col+' '+row+') rotate('+(-angle*180/PI)+')'
   if(marker.getAttribute('transform')!==transform)marker.setAttribute('transform',transform)
  }
  const hidden=!dive&&abs(distance(s,first+38.5*step))>4
@@ -3738,6 +3758,7 @@ function updateArea(){
    const value=(cosine-.85)*Math.sqrt(info.length/distance)*(info===nearby?1.18:1)
    if(value>score){score=value;best=info}
  }
+ if(wing?.view==='seal-close'&&!reduced)best=annex.residents.find(f=>f.featuredSeal)
  if(watch?.specimen)best=watch.specimen
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
  if(nearby!==best){
@@ -3769,6 +3790,7 @@ function gateSpeed(at){
 function walk(state){
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
+ if(state&&wing?.view==='seal-close')wing.view=null
  if(state&&dive)lookAtAnimal('canyon')
  if(state&&wing)wing.next=nextStop(wing)
  trip=null
@@ -3871,7 +3893,7 @@ canvas.onpointermove=e=>{
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
  else if(old.moved){
-  if(wing){wing.showDive=false;wing.moon=null}
+  if(wing){wing.showDive=false;wing.moon=null;if(wing.view==='seal-close')wing.view='seals'}
   entering=false;trip=null;watch=null;joining=false
   const f=1.94/(innerHeight*zoom)
   tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)
@@ -3959,6 +3981,7 @@ function frame(now){
  const dt=advance?pace:min(elapsed,.046)
  if(advance){
   t+=dt
+  if(wing?.view==='seal-close'&&!reduced)watchSeal()
   if(wing?.moon){
    // Hold the centre of the near bell, leaving extra room below its rim.
    const p=wing.moon.position,dx=wing.x-p.x,dd=extension-p.z-wing.d
@@ -3972,7 +3995,7 @@ function frame(now){
   if(auto&&wing){
    const heading=tour(wing,dt)+branchYaw
    tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
-   tarPitch=section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)===4?-.116:-.17
+   tarPitch=section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
   sampleLoad(elapsed)
  }
@@ -4314,6 +4337,10 @@ function lookAtAnimal(id){
   if(id==='moon-jelly'&&!reduced)wing.moon=annex.residents.find(f=>f.featuredMoon)?.o
   yaw=tarYaw=(wing?.showDive?-PI/2:heading)+branchYaw
   pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152
+  if(id==='seal-close'){
+   watchSeal()
+   yaw=tarYaw;pitch=tarPitch
+  }
   zoomGoal=wing?.showDive?max(baseZoom(),min(1.54,camera.aspect*1.64)):factor?max(baseZoom(),factor*min(1,camera.aspect*1.14)):baseZoom()
   dirty=true;hints();return
  }

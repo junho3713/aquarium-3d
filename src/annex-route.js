@@ -41,7 +41,9 @@ export const stops={
  'penguin-close':[28.38,extension+18.96,-Math.PI/2,-.194],
  'king-family':[29.06,extension+21.065,-Math.PI/2,-.11,3.21,.72],
  'gentoo-pair':[29.04,extension+16.67,-Math.PI/2,-.122,3.17,.72],
- adelie:[28.87,extension+19.06,-Math.PI/2,-.073,2.12,.82]
+ adelie:[28.87,extension+19.06,-Math.PI/2,-.073,2.12,.82],
+ seals:[28.76,extension+33.32,0,-.148,1,.621],
+ 'seal-close':[28.36,extension+35.72,0,-.17,2.05,.605]
 }
 // The two observation rooms open onto one continuous east-west walk.
 // Walking boundaries are inset from the glass and the door jambs.
@@ -49,12 +51,16 @@ export const walkways={
  hall:7.16,kelp:12.22,kelpEnd:20.14,penguins:23.94,glass:29.68,
  front:extension+13.91,back:extension+23.85,
  polarFront:extension+10.04,polarBack:extension+27.86,
- near:extension+17.97,far:extension+19.94
+ near:extension+17.97,far:extension+19.94,
+ iceLeft:25.93,iceRight:27.72,arcticFront:extension+33.08,arcticBack:extension+36.64,
+ arcticLeft:22.33,arcticRight:35.19
 }
-export function section({x}){
+export function section({x,d}){
+ if(d>=extension+29.08&&x>21.6)return 5
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(x>21.6&&d>walkways.polarBack)return d<walkways.arcticFront?'빙하 통로':'고리무늬물범 수조'
  if(x>23.4)return '펭귄 수조'
  if(x>20.68)return '극지 통로'
  if(x>11.7)return d<extension+17.9?'일본거미게 수조':'해중림 수조'
@@ -72,12 +78,19 @@ export function advance(p,turn,forward,right){
   let x=p.x+dx/n
   if(p.d<foyer)x=limit(-clearWidth,clearWidth,x)
   const w=walkways
+  if(p.x>21.6&&p.d>w.polarBack){
+   const inRoom=p.d>=w.arcticFront
+   p.x=inRoom?limit(w.arcticLeft,w.arcticRight,x):limit(w.iceLeft,w.iceRight,x)
+   const aligned=p.x>=w.iceLeft&&p.x<=w.iceRight
+   p.d=limit(aligned?w.polarFront:w.arcticFront,w.arcticBack,d)
+   continue
+  }
   if(p.d>=w.near&&p.d<=w.far)p.x=limit(-w.hall,w.glass,x)
   else if(p.x>=w.penguins)p.x=limit(w.penguins,w.glass,x)
   else if(p.x>=w.kelp)p.x=limit(w.kelp,w.kelpEnd,x)
   else p.x=limit(-w.hall,w.hall,x)
   if(p.x>w.hall){
-   if(p.x>=w.penguins)p.d=limit(w.polarFront,w.polarBack,d)
+   if(p.x>=w.penguins)p.d=limit(w.polarFront,p.x>=w.iceLeft&&p.x<=w.iceRight?w.arcticBack:w.polarBack,d)
    else if(p.x>=w.kelp&&p.x<=w.kelpEnd)p.d=limit(w.front,w.back,d)
    else p.d=limit(w.near,w.far,d)
    continue
@@ -102,7 +115,11 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [5.42,18.95,-1.57],[9,18.95,-1.57],[12.72,18.95,-1.25],
  [14.28,19.44,-.36],[16.36,20.16,0],[18.32,19.61,.16],
  [19.88,18.95,-1.36],[22,18.95,-1.57],[24.55,18.95,-1.57],
- [26.2,20.53,-1.66],[27.47,19.82,-1.47],[27.45,17.47,-1.78],
+ [26.2,20.53,-1.66],[27.33,22.56,-1.38],[26.95,25.28,-.73],
+ [26.825,28.62,0],[26.825,31.27,0],[26.825,33.74,-.19],
+ [28.87,34.66,0],[31.67,34.32,.391],[30.14,33.94,.927],
+ [27.68,33.89,1.73],[26.77,33.67,2.56],[26.825,30.56,3.14],
+ [26.825,27.27,3.14],[27.47,23.11,-2.11],[27.47,19.82,-1.47],[27.45,17.47,-1.78],
  [25.73,17.4,-2.03],[24.29,18.94,1.58],[20,18.95,1.57],
  [18.97,18.52,2.53],[17.57,17.59,3.04],[15.22,17.24,3.27],[13.6,18.13,2.56],[12.52,18.95,1.61],
  [9,18.95,1.57],[5.72,18.95,1.57],
@@ -111,6 +128,9 @@ export function nextStop(p){
  if(p.d<extension+6.8)return 0
  let best=Infinity,index=0
  for(let i=0;i<circuit.length;i++){
+  // A straight join must start on the same side of the polar door.
+  if(p.x>21.6&&p.d>=walkways.arcticFront&&circuit[i][1]<walkways.arcticFront)continue
+  if(p.x>21.6&&p.d<=walkways.polarBack&&circuit[i][1]>walkways.polarBack)continue
   const [x,d]=circuit[i],r=hypot(p.x-x,p.d-d)
   if(r<best){best=r;index=i}
  }

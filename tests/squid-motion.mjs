@@ -26,6 +26,34 @@ test('the head pulls in before the mantle narrows, then extends on refill',()=>{
  assert.ok(stroke(peaks[0]+1.65).pull<.01)
 })
 
+test('offscreen probes keep swimming and the first visible frame writes the latest pose once',()=>{
+ const geo=new SphereGeometry(.4,12,8),deferred=new SquidPose(geo)
+ const reference=new SquidPose(new SphereGeometry(.4,12,8))
+ const route=t=>new Vector3(8*Math.sin(t*.3),Math.sin(t*.52),8*Math.cos(t*.3))
+ const facing=new Quaternion(),{position,normal}=geo.attributes
+ const versions=()=>[position.version,normal.version]
+ const initial=versions()
+ const probe=pose=>pose.deform(new Vector3(),-.35,.01,.012)
+ for(const t of [1,2.05,4.73]){
+  facing.setFromAxisAngle(new Vector3(0,1,0),t*.3)
+  reference.update(t,route,facing)
+  deferred.update(t,route,facing,false)
+  assert.deepEqual(probe(deferred),probe(reference))
+  assert.deepEqual(versions(),initial)
+ }
+ deferred.commit()
+ const visible=versions()
+ assert.ok(visible[0]>initial[0]&&visible[1]>initial[1])
+ assert.deepEqual(position.array,reference.geo.attributes.position.array)
+ assert.deepEqual(normal.array,reference.geo.attributes.normal.array)
+ deferred.commit()
+ assert.deepEqual(versions(),visible)
+ // A paused camera can reveal a previously hidden pose on the same tick.
+ deferred.update(5,route,facing,false)
+ deferred.update(5,route,facing)
+ assert.ok(position.version>visible[0])
+})
+
 test('both eyes stay rigid and the arms retain their length through turns',()=>{
  const geo=new SphereGeometry(.4,10,6)
  const pose=new SquidPose(geo)

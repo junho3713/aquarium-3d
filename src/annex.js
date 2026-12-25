@@ -3,6 +3,7 @@ import {buildKelp} from './kelp.js'
 import {lagoon} from './lagoon.js'
 import {buildTrench} from './spider-crabs.js'
 import {buildPenguins} from './penguins.js'
+import {arctic} from './arctic.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
 import {moonJellies} from './moon-jellies.js'
@@ -30,6 +31,8 @@ export function reserveAnnex(seabed){
  cover(10.16,extension+5.87,extension+13.31,5.11,16.22)
  cover(19.3,extension+8.16,extension+29.74,7.66,32.31)
  cover(10.24,extension+24.8,extension+32.26,6.35,16.1)
+ cover(3.94,extension+28.78,extension+32.18,4.07,26.825)
+ cover(15.26,extension+31.61,extension+46.53,6.65,28.76)
 }
 
 // Physical placards are printed once, never updated in the animation loop.
@@ -382,6 +385,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  add(new T.PlaneGeometry(8.85,5.49).translate(16.22,2.935,-24.45),[.302,.72,.64],7)
  add(new T.PlaneGeometry(8.85,4.2).rotateY(PI).translate(16.225,2.3,-13.35),[.176,.322,.491],7)
  add(new T.PlaneGeometry(20,6.88).rotateY(-PI/2).translate(30.25,3.63,-18.95),[.56,.807,.959],7)
+ add(new T.PlaneGeometry(14.12,5.69).translate(28.76,3.01,-37.25),[.423,.898,.852],7)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
 
@@ -402,7 +406,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
    return o
   }
   const start=residents.length
-  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents})
+  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw})
   for(let i=start;i<residents.length;i++)residents[i].room=room
   const box=new T.Box3(...bounds)
   group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
@@ -414,6 +418,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const forest=habitat(3,buildKelp,2174,[V(11.68,-.2,-31.76),V(20.76,5.94,-24.36)])
  const trench=habitat(3,buildTrench,8261,[V(11.71,-.2,-13.36),V(20.73,4.62,-6.5)])
  const polar=habitat(4,buildPenguins,3691,[V(30.17,-.2,-29),V(41.3,7.2,-8.9)])
+ const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
  // Cull only things hidden behind the solid end of the gallery.
  // All visible geometry shares the same camera and depth buffer.
  const opening=new T.Box3(V(-radius,0,-extension-5.72),V(radius,3,-extension-4.28))
@@ -422,20 +427,24 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  // Each sightline into the earlier room must cross this doorway.
  const tropicsDoor=new T.Box3(V(7.44,0,-extension-20.51),V(7.88,4,-extension-17.39)).applyMatrix4(root.matrixWorld)
  const eastDoor=new T.Box3(V(20.5,0,-extension-20.58),V(20.85,4,-extension-17.32)).applyMatrix4(root.matrixWorld)
+ const iceDoor=new T.Box3(V(25.1,0,-extension-32.18),V(28.54,3.63,-extension-28.68)).applyMatrix4(root.matrixWorld)
  const localEye=V()
  function prepare(eye,frustum,time){
   const p=root.worldToLocal(localEye.copy(eye.position))
-  const indoors=-p.z>extension+5.38&&p.x>=-8&&p.x<30.24
+  const atFjord=-p.z>extension+28.91&&p.x>21.68
+  const indoors=atFjord||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
   const sightline=frustum.intersectsBox(opening)
   scene.visible=indoors||sightline
   if(scene.visible){
    const throughWest=frustum.intersectsBox(tropicsDoor),throughEast=frustum.intersectsBox(eastDoor)
-   tropical.visible=p.x<7.88||throughWest
+   tropical.visible=!atFjord&&(p.x<7.88||throughWest)
    if(tropical.visible)for(const move of motion)move(time)
-   const mid=indoors&&(p.x>7.44||throughWest)&&(p.x<20.85||throughEast)
+   const mid=indoors&&!atFjord&&(p.x>7.44||throughWest)&&(p.x<20.85||throughEast)
    forest(frustum,time,mid)
    trench(frustum,time,mid)
-   polar(frustum,time,indoors&&(p.x>20.5||throughEast))
+   const open=frustum.intersectsBox(iceDoor)
+   polar(frustum,time,indoors&&(p.x>20.5||throughEast)&&(!atFjord||open))
+   fjord(frustum,time,indoors&&p.x>20.5&&(atFjord||open))
   }
   return !indoors||sightline&&p.x<11.8
  }

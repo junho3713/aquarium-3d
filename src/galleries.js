@@ -1,3 +1,4 @@
+import {arcticShell,arcticHall} from './arctic-gallery.js'
 // In this file d is the positive distance into the building, measured
 // from the end of the glass walk. Kelp and trench windows face each other.
 const {PI}=Math
@@ -32,11 +33,17 @@ export function exterior(outer,trim){
  outer(23.19,6.68,18.95,.27,1.08,20.76)
  for(const side of [-1,1]){
   const d=18.95+side*10.26
-  outer(32.31,3.58,d,18.54,7.27,.26)
+  if(side<0)outer(32.31,3.58,d,18.54,7.27,.26)
+  else{
+   outer(24.16,3.58,d,2.24,7.27,.26)
+   outer(34.975,3.58,d,13.21,7.27,.26)
+   outer(26.825,5.36,d,3.09,3.73,.26)
+  }
   outer(23.19,3.05,18.95+side*8.04,.27,6.23,4.55)
-  for(let i=0;i<8;i++)outer(23.43+i*2.535,2.07,d+side*.19,.21,10.5,.19,trim)
-  for(const y of [.19,5.84,7.1])outer(32.31,y,d+side*.165,18.54,.104,.21,trim)
+  for(let i=0;i<8;i++)if(side<0||i!==1)outer(23.43+i*2.535,2.07,d+side*.19,.21,10.5,.19,trim)
+  for(const y of side<0?[.19,5.84,7.1]:[5.84,7.1])outer(32.31,y,d+side*.165,18.54,.104,.21,trim)
  }
+ arcticShell(outer,trim)
 }
 
 export function galleries({k,panel,scene,sign,metal,ink,light}){
@@ -96,7 +103,7 @@ export function galleries({k,panel,scene,sign,metal,ink,light}){
   panel(x,-.082,18.95,w,.164,width,ink,1)
   panel(x,height+.095,18.95,w,.19,width+.22,ink,6)
   // Recessed uplights and benches at the ends of the polar gallery.
-  if(cold)for(const side of [1,-1]){
+  if(cold)for(const side of [1]){
    const end=18.95-side*width/2
    panel(x,height/2,end-side*.03,w,height+.16,.195)
    for(let i=0;i<45;i++)panel(left+w*(i+.5)/45,height/2,end+side*.12,.104,height+.1,.165,metal,2)
@@ -122,7 +129,7 @@ export function galleries({k,panel,scene,sign,metal,ink,light}){
   }
   if(cold){
    panel(left,6.52,18.95,.24,1.43,3.05)
-   sign(scene,x,2.22,28.69,4.3,.85,'←  다시마 숲   ·   해저 터널','K E L P    /    M A I N    T U N N E L','#aff1f5')
+   arcticHall({panel,scene,sign,metal,ink,ice,wood})
    sign(scene,x,2.22,start+.25,4.3,.85,'다시마 숲   ·   해저 터널  →','K E L P    /    M A I N    T U N N E L','#aff1f5',PI)
   }
   // Suspended identifiers clear the full width of the panoramic windows.

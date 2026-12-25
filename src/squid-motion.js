@@ -34,9 +34,15 @@ export class SquidPose {
   this.line=this.axis.map(()=>new Vector3())
   this.point=new Vector3()
   this.time=NaN
+  this.meshTime=NaN
  }
- update(time,route,orientation){
-  if(this.time===time)return
+ // Offscreen animals still supply live collision probes. The caller can
+ // postpone vertex work until the final camera and body poses are known.
+ update(time,route,orientation,write=true){
+  if(this.time===time){
+   if(write)this.commit()
+   return
+  }
   this.time=time
   const {a,pull,squeeze}=stroke(time)
   this.phase=a
@@ -59,6 +65,10 @@ export class SquidPose {
    axis.normalize()
    this.line[k].addVectors(axis,this.axis[k-1]).setLength(-dx).add(this.line[k-1])
   }
+  if(write)this.commit()
+ }
+ commit(){
+  if(this.meshTime===this.time||!Number.isFinite(this.time))return
   const pos=this.geo.attributes.position
   for(let i=0;i<pos.count;i++){
    const q=this.deform(this.point,this.rest.getX(i),this.rest.getY(i),this.rest.getZ(i))
@@ -66,6 +76,7 @@ export class SquidPose {
   }
   pos.needsUpdate=true
   this.geo.computeVertexNormals()
+  this.meshTime=this.time
  }
  // Called both for render vertices and SwimSpace body probes.
  deform(out,x,y,z){

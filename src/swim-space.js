@@ -9,7 +9,8 @@ function smooth(lo,hi,x){
 
 // Rasterize the actual transformed triangles once. Each cell contains an
 // upper bound, including thin branches, rock overhangs and the ruin steps.
-const resolution=4, width=832, origin=width/2
+// The last arctic wall reaches about 109 m from the ring centre.
+const resolution=4, width=896, origin=width/2
 export class Seabed {
   constructor(sand,center){
     this.sand=sand
