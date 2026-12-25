@@ -21,7 +21,7 @@ export function tourLighting(read,apply){
 
 // The controls operate the live 3D world. A change of viewpoint happens
 // only under the opaque part of the fade, never by interpolating through glass.
-export function themePlayer({select,play,paused,reduced,lights}){
+export function themePlayer({select,play,paused,reduced,lights,resumeGuide}){
  const $=id=>document.getElementById(id)
  const map=$('visitorMap'),menu=$('themeList'),toggle=$('switchThemes')
  const title=$('mapTitle'),hint=$('mapHint'),mapTitle=title.textContent,mapHint=hint.textContent
@@ -84,11 +84,14 @@ export function themePlayer({select,play,paused,reduced,lights}){
   bar.hidden=false
  }
  function start(id){
-  const p=programsById.get(id)
-  if(!p)return
+  begin(programsById.get(id))
+ }
+ function begin(p){
+  if(!p?.shots.length)return
   if(map.open)map.close()
   lights.finish()
   program=p;index=-1;time=0;transition=null
+  caption.title=p.guide?'생물 사진 도감으로 돌아가기 (N)':'다른 테마 선택 (T)'
   play()
   const current=cue(program,0)
   fade(reduced?0:1)
@@ -133,6 +136,6 @@ export function themePlayer({select,play,paused,reduced,lights}){
  $('tourPrev').onclick=e=>{skip(-1);if(e.detail)e.currentTarget.blur()}
  $('tourNext').onclick=e=>{skip(1);if(e.detail)e.currentTarget.blur()}
  $('tourEnd').onclick=()=>stop()
- caption.onclick=choose
- return {start,advance,choose,stop,skip,get active(){return !!program},get selecting(){return changing}}
+ caption.onclick=()=>program?.guide?resumeGuide(program.shots[index].id):choose()
+ return {start,begin,advance,choose,stop,skip,get active(){return !!program},get selecting(){return changing}}
 }

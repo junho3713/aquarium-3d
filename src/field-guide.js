@@ -1,4 +1,5 @@
 import {animals,animalTags,findAnimals} from './animal-index.js'
+import {guideTour,guideOrder} from './guide-tour.js'
 
 const storage='aquarium-3d.guide.hearts'
 const cols=6,rows=Math.ceil(animals.length/cols)
@@ -11,12 +12,13 @@ const make=(tag,text)=>{
 
 // The photos are a contact sheet rendered by the actual 3D cameras.
 // No image is requested until the visitor opens the guide.
-export function fieldGuide(go){
+export function fieldGuide(go,play){
  const dialog=byId('visitorMap'),find=byId('findLife'),back=byId('guideBack')
  const title=byId('mapTitle'),hint=byId('mapHint')
  const page=byId('fieldGuide'),results=byId('lifeResults'),empty=byId('lifeEmpty')
  const search=byId('lifeName'),room=byId('lifeRoom'),tags=byId('lifeTag')
  const counter=byId('lifeCount'),liked=byId('lifeFavorites'),reset=byId('lifeReset')
+ const watch=byId('lifeTour')
  const rooms=[...dialog.querySelectorAll('.itinerary button[data-view]')].map(el=>el.querySelector('b').textContent)
  const mapTitle=title.textContent,mapHint=hint.textContent
  const chosen=new Set(),cards=new Map()
@@ -72,13 +74,18 @@ export function fieldGuide(go){
   return node
  }
  function count(){
-  counter.textContent='관찰 지점 '+resultsNow.length+'곳'
+  counter.textContent=resultsNow.length+'곳'
+  counter.setAttribute('aria-label','관찰 지점 '+resultsNow.length+'곳')
+  watch.hidden=resultsNow.length<2
+  watch.title=(onlySaved?'찜한 순서로 ':'사진 순서로 ')+resultsNow.length+'곳 이어 보기'
+  watch.setAttribute('aria-label',watch.title)
+  hint.textContent=onlySaved?'찜한 순서로 이어서 볼 수 있어요.':'사진을 누르면 관찰하러 가요.'
   liked.querySelector('span').textContent=chosen.size
   liked.setAttribute('aria-pressed',String(onlySaved))
   reset.disabled=!(onlySaved||search.value||tags.value||room.value!=='0')
  }
  function draw(rewind=true){
-  resultsNow=findAnimals(search.value,room.value,tags.value).filter(a=>!onlySaved||chosen.has(a.id))
+  resultsNow=guideOrder(findAnimals(search.value,room.value,tags.value),onlySaved?chosen:null)
   const last=rewind?0:results.scrollTop
   results.replaceChildren(...resultsNow.map(card))
   results.hidden=!resultsNow.length
@@ -134,6 +141,11 @@ export function fieldGuide(go){
  }
  room.onchange=tags.onchange=()=>draw()
  liked.onclick=()=>{onlySaved=!onlySaved;draw()}
+ watch.onclick=()=>{
+  if(resultsNow.length<2)return
+  top=results.scrollTop
+  play(guideTour(resultsNow,onlySaved))
+ }
  reset.onclick=()=>{search.value=tags.value='';room.value='0';onlySaved=false;draw()}
  find.onclick=()=>open()
  back.onclick=()=>{close();find.focus({preventScroll:true})}
@@ -143,5 +155,9 @@ export function fieldGuide(go){
   if(e.code==='KeyN'){e.preventDefault();e.stopPropagation();open(true)}
   else if(e.code==='KeyT'&&!page.hidden)close()
  },true)
- return {open}
+ return {open,resume(id){
+  focusId=id
+  open()
+  if(dialog.open&&resultsNow.some(a=>a.id===id))document.activeElement?.scrollIntoView({block:'nearest'})
+ }}
 }

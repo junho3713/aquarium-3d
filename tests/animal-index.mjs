@@ -13,6 +13,9 @@ test('the map, stamps and guide agree on room numbers along the whole route',()=
  const route=html.slice(html.indexOf('<div class="itinerary"'),html.indexOf('<section id="themeList"'))
  const views=[...route.matchAll(/<button data-view="([^"]+)"/g)].map(m=>m[1])
  assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals','meadow'])
+ const names=[...route.matchAll(/<i>(\d+)<\/i>\s*<b>([^<]+)<\/b>/g)]
+ assert.equal(names.length,views.length)
+ for(const [,room,title] of names)assert.deepEqual(ids(title),ids('',Number(room)),title)
  const mini=html.slice(html.indexOf('<aside id="wingMap"'),html.indexOf('<div id="area"'))
  assert.match(mini,/data-view="jelly-gallery"/)
  assert.match(route,/<i>09<\/i> <b>빛의 해파리관<\/b>/)
@@ -108,6 +111,31 @@ test('English and Korean names, aliases and companions find the close observatio
  assert.deepEqual(ids('바다 쐐기'),['jelly'])
  assert.deepEqual(ids('moon jelly'),['moon-jelly'])
  assert.deepEqual(ids('해파리',6),['medusa'])
+})
+
+test('one query combines venues, names, companions, aliases, tags and initials',()=>{
+ assert.deepEqual(ids('해초 초원'),['dugong','rabbitfish'])
+ assert.deepEqual(ids('해초초원'),ids('Seagrass Bay'))
+ assert.deepEqual(ids('해초 초원 듀공'),['dugong'])
+ assert.deepEqual(ids('초원 ㄷㄱ'),['dugong','rabbitfish']) // 듀공 and 독가시치
+ assert.deepEqual(ids('초원 ㄷㄱ 포유류'),['dugong'])
+ assert.deepEqual(ids('초원 ㄷㄱ',11,'물고기'),['rabbitfish'])
+ assert.deepEqual(ids('ㅎㅊ ㅊㅇ  흰점'),['rabbitfish'])
+ assert.deepEqual(ids('  바다소\t초원  '),['dugong'])
+ assert.deepEqual(ids('일본거미게'),['spider-crab'])
+ assert.deepEqual(ids('KELP  숲  스파이더 킹크랩'),['spider-crab'])
+ assert.deepEqual(ids('다시마 숲 ㄱㄷㅇ'),['garden-eel'])
+ assert.deepEqual(ids('펭귄관 아기 펭귄'),['king-family'])
+ assert.deepEqual(ids('penguin'),['gentoo-pair','king-family','adelie'])
+ assert.deepEqual(ids('아델리 penguin'),['adelie'])
+ assert.deepEqual(ids('해저 터널 ㅂ ㄱ ㄹ'),['orca-close'])
+ assert.deepEqual(ids('터널 Ne mO 말미잘'),['clown'])
+ assert.deepEqual(ids('해저 터널 청소 물고기'),['wrasse'])
+ assert.deepEqual(ids('심해 관측소 발광 무리'),['lanternfish'])
+ assert.deepEqual(ids('열대 바다관 매가오리'),['eagle-ray'])
+ assert.deepEqual(ids('상어 해초 초원'),[])
+ assert.deepEqual(ids('듀공',1),[])
+ assert.deepEqual(ids('초원 무척추동물'),[])
 })
 
 test('Korean initials work with spacing, keyboard jamo and ambiguous matches',()=>{

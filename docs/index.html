@@ -3,6 +3,15 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
+<link rel="preload" as="script" href="./scene.js?v=arrival64" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/entrance.webp" fetchpriority="high">
+<!-- Match TextureLoader's CORS mode, including on same-origin hosts. -->
+<link rel="preload" as="image" href="./assets/reef.webp" type="image/webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="./assets/marine-skin.webp" type="image/webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="./assets/chelonia.webp" type="image/webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="./assets/turtle.webp" type="image/webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="./assets/sharks.webp" type="image/webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="./assets/micro-reef.jpg" crossorigin="anonymous">
 <style>
 :root{color-scheme:dark;--ink:#f1fbff;--accent:#91edff;--bg:#021321}
 *{box-sizing:border-box}
@@ -33,9 +42,17 @@ body.quiet nav:not(:focus-within) select{pointer-events:none}
 @media(max-width:830px){#tips{display:none}#stops{margin-right:auto}}
 @media(max-width:520px){nav{padding-inline:5px;gap:0}#stops{width:101px;font-size:13px;padding:0 3px}#walk{padding:0 6px;gap:4px;font-size:13px}button{min-width:44px;padding:0 7px}}
 @media(max-width:365px){#walk svg{display:none}#stops{width:90px}}
-#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:15px;background:radial-gradient(ellipse at top,#104f6c,#021321 76%);z-index:5}
+#loading{position:fixed;inset:0;display:grid;align-content:end;justify-items:center;gap:10px;z-index:6;padding:0 18px max(7dvh,22px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(#00162414 6%,#0013221c 41%,#011329bd 88%,#011420ed),#072a41 url('./assets/entrance.webp') 54% 42%/cover no-repeat}
 #loading[hidden]{display:none}
-#loading progress{height:5px;width:180px;accent-color:var(--accent)}
+#loading strong{font-size:clamp(26px,4.8dvh,52px);line-height:1.22;font-weight:600;letter-spacing:-.05em;text-shadow:0 2px 19px #00293b}
+#loadLabel{font-size:clamp(12px,1.85dvh,16px);color:#d5f6ff;word-break:keep-all}
+#loading progress{display:block;appearance:none;height:3px;width:min(300px,66vw);overflow:hidden;border:none;background-color:#bce9ff3b;border-radius:4px;margin-top:6px}
+#loading progress::-webkit-progress-bar{background:transparent}
+#loading progress::-webkit-progress-value{background:#93f5ec;border-radius:4px;transition:width .2s}
+#loading progress::-moz-progress-bar{background:#93f5ec}
+@media(max-aspect-ratio:1/1){#loading{background-size:cover,auto 76%;background-position:center,71% 0;background-image:linear-gradient(transparent 24%,#011b2c61 46%,#021621 75%),url('./assets/entrance.webp');padding-bottom:max(11dvh,env(safe-area-inset-bottom))}}
+@media(max-height:490px){#loading{gap:5px;padding-bottom:5dvh}#loading strong{font-size:22px}}
+@media(prefers-reduced-motion:reduce){#loading progress::-webkit-progress-value{transition:none}}
 
 [hidden]{display:none!important}
 nav{gap:4px;padding-inline:max(18px,env(safe-area-inset-right));background:linear-gradient(transparent,#001424cf 55%,#00101cf7)}
@@ -252,7 +269,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=9">
+<link rel="stylesheet" href="./guide.css?v=10">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 오른쪽으로 가면 해초 초원이 나와요.">
@@ -322,12 +339,13 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <section id="fieldGuide" aria-label="생물 사진 도감" hidden>
  <div class="finder">
   <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.7"/><path d="M15 15l6 6"/></svg>
-   <input type="search" id="lifeName" aria-label="생물 이름 검색" placeholder="이름 또는 초성으로 검색" autocomplete="off" enterkeyhint="search"></label>
+   <input type="search" id="lifeName" aria-label="생물 이름 검색" placeholder="생물 이름, 초성, 전시관 검색" autocomplete="off" enterkeyhint="search"></label>
   <select id="lifeRoom" aria-label="전시관 선택"><option value="0">모든 전시관</option></select>
   <select id="lifeTag" aria-label="분류와 특징 선택"><option value="">모든 특징</option></select>
  </div>
  <div class="guideSummary">
   <span id="lifeCount" role="status" aria-live="polite"></span>
+  <button id="lifeTour" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8Q6 3.6 7.2 4.2L20 11.3Q21.2 12 20 12.7L7.2 19.8Q6 20.4 6 19.2Z"/></svg>이어 보기</button>
   <button id="lifeFavorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 3.6 12a5.5 5.5 0 0 1 7.7-7.8l.7.8.7-.8a5.5 5.5 0 0 1 7.7 7.8Z"/></svg>찜한 생물 <span></span></button>
   <button id="lifeReset">초기화</button>
  </div>
@@ -740,6 +758,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <p>협곡에서 심해로 내려가면 통안어와 흡혈오징어를 만날 수 있어요. 위쪽 화살표 옆의 생물 이름을 누르면 다음 장면으로 넘어가요.</p>
 <p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
+<p>생물 찾기에서 하트를 누르면 좋아하는 생물을 모을 수 있어요. ‘찜한 생물’을 선택하고 ‘이어 보기’를 누르면 찜한 순서로 장면이 바뀌어요.</p>
 <p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="photoTools" role="group" aria-label="관람 사진">
@@ -776,5 +795,9 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <div id="albumError" role="alert" hidden></div>
 </dialog>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
-<div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=meadow63"></script></html>
+<div id="loading" role="status" aria-live="off">
+ <strong>3D 아쿠아리움</strong>
+ <span id="loadLabel">해저 터널로 들어가고 있어요</span>
+ <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
+</div>
+<script src="./scene.js?v=arrival64"></script></html>

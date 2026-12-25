@@ -33,6 +33,10 @@
 .finder svg{position:absolute;left:12px;top:12px;pointer-events:none}
 .guideSummary{display:flex;align-items:center;justify-content:flex-start;padding:8px var(--inset) 11px;color:#bed9e7;font-size:13px}
 .guideSummary button{height:36px;font-size:13px;gap:5px}
+.guideSummary>*{flex:none;white-space:nowrap}
+#lifeTour{border:1px solid #83ded968;color:#a7fff4;background:#175255a8;margin-left:12px}
+#lifeTour:hover{background:#276865}
+#lifeTour svg{fill:currentColor;stroke:none;width:15px;height:15px}
 #lifeFavorites{margin-left:auto}
 #lifeFavorites[aria-pressed=true]{background:#632f44a8;color:#ffc3d3}
 #lifeFavorites svg{width:16px;height:16px}
@@ -78,3 +82,9 @@
  #lifeResults:not([hidden]){min-height:122px}
  .guideSummary{padding-block:2px}
 }
+@media(max-width:375px){
+ #lifeTour{margin-left:6px}
+ #lifeFavorites svg{display:none}
+ .guideSummary button{padding-inline:4px}
+}
+@media(max-width:315px){.guideSummary{flex-wrap:wrap}}

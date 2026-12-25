@@ -84,17 +84,42 @@ const companions={
  moray:['청소새우','Cleaner shrimp'],
  'king-family':['어린 왕펭귄','새끼 펭귄','아기 펭귄','King penguin chick']
 }
+// Match the numbered floor plan and the English signs inside each room.
+const venues=[
+ ['해저 터널','Ocean tunnel','Main tunnel','Main loop'],
+ ['열대 바다관','Tropical seas'],
+ ['다시마 숲','Kelp forest'],
+ ['펭귄관','Penguin coast'],
+ ['북극 물범관','Arctic seals'],
+ ['심해 관측소','Deep sea observatory'],
+ ['아마존 침수림','Amazon flooded forest'],
+ ['해달 만','Sea otter cove'],
+ ['빛의 해파리관','Jelly gallery'],
+ ['나선의 바다','Spirals'],
+ ['해초 초원','Seagrass bay']
+]
 const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\s·_’'–-]/g,'')
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
 // consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.
 const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)))
 const terms=animals.map(a=>{
- const keys=[a.name,a.english,...a.aliases,...a.tags,...(companions[a.id]??[])].map(fold)
- return [...keys,...keys.map(initials)]
+ const keys=[a.name,a.english,...a.aliases,...a.tags,...(companions[a.id]??[]),...venues[a.room-1]].map(fold)
+ // fold strips whitespace, so a match cannot span two unrelated fields.
+ return [...new Set([...keys,...keys.map(initials)])].join('\n')
 })
 
+const vocabulary=terms.join('\n')
+
 export function findAnimals(text='',room=0,tag=''){
- const query=fold(text),area=Number(room)
+ const area=Number(room),words=[]
+ // Keep spaces inside one name, venue or string of initials together,
+ // even when the query also contains another field ("터널 ㅂ ㄱ ㄹ").
+ for(const word of text.split(/\s+/).map(fold)){
+  if(!word)continue
+  const last=words.length-1
+  if(last>=0&&vocabulary.includes(words[last]+word))words[last]+=word
+  else words.push(word)
+ }
  return animals.filter((a,i)=>(area===0||a.room===area)&&(!tag||a.tags.includes(tag))&&
-  (!query||terms[i].some(key=>key.includes(query))))
+  words.every(word=>terms[i].includes(word)))
 }

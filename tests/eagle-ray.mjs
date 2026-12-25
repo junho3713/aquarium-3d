@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {gridNormals} from '../src/mesh-build.js'
 import {eagleRay} from '../src/eagle-ray.js'
 import {bodyFor,SwimSpace} from '../src/swim-space.js'
 import {shadowLOD,fishLOD} from '../src/mesh-lod.js'
 
 const txt=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
-const {grid,paint}=runInNewContext(txt.slice(txt.indexOf('function grid('),txt.indexOf('function mesh('))+';({grid,paint})',{T})
+const {grid,paint}=runInNewContext(txt.slice(txt.indexOf('function grid('),txt.indexOf('function mesh('))+';({grid,paint})',{T,gridNormals})
 function material(body,pose,opts,uniforms,frag,vert){
  return new T.ShaderMaterial({fragmentShader:frag+body,vertexShader:vert+pose,uniforms,side:T.DoubleSide,...opts})
 }

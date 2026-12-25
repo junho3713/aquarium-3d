@@ -25,7 +25,8 @@ import {antler,foliose,plateAnchor,rockBuilder} from './reef-colonies.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
 import {shoreX,shoreY,shoreD,shoreViews} from './shore-cases.js'
 import {shorePoint} from './sand-garden.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries} from './batch.js'
+import {gridNormals,walkwaySectors} from './mesh-build.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
 const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true}), scene=new T.Scene(), camera=new T.PerspectiveCamera(66,1,.035,85)
@@ -67,7 +68,8 @@ import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
 import {twilightViews,twilightZoom} from './twilight.js'
 import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
-import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
+import {annexStages,annexYaw,reserveAnnex} from './annex.js'
+import {arrival,pending} from './arrival.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
 import {spiralLOD} from './spiral-lod.js'
@@ -102,7 +104,7 @@ function grid(n,m,fn){
  geo.setAttribute('position',new T.BufferAttribute(xyz,3))
  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
  geo.setIndex(new T.BufferAttribute(ii,1))
- geo.computeVertexNormals()
+ gridNormals(geo)
  return geo
 }
 function paint(geo,col=white){
@@ -300,6 +302,9 @@ void main(){
  }
 }`,...opts})}
 import {ceiling,shafts as lightShafts} from './skylight.js'
+async function openAquarium(){
+const welcome=arrival($('loaded'),$('loadLabel'))
+await welcome.stage(2,'유리 터널을 만들고 있어요')
 const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  col=rippledSky(rd);
  col+=rays(rd,36.)*(1.+1.27*mood.y);
@@ -407,49 +412,11 @@ const glass=material(`
  alpha=min(.57,.028+spec*.62+.12*shine+.109*trim);
 `,'',{transparent:true,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
-const stone=[],walkway=[],tubeRadius=2.55,base=.96
+const stone=[],tubeRadius=2.55,base=.96
 architecture({T,stone,paint,grid,mesh,glass,loc})
-// Keep the original rail, light and arch profiles. Give each stretch of
-// tunnel its own bounds so a close-up doesn't submit the whole ring.
-function buildWalkway(){
- const sections=Array.from({length:32},()=>[])
- for(const g of stone){
-  const pos=g.attributes.position,indices=g.index.array
-  const parts=new Map()
-  for(let i=0;i<indices.length;i+=3){
-   const k=indices[i],a=Math.atan2(-pos.getZ(k),R-pos.getX(k))
-   const sector=Math.floor((a/tau+1)*sections.length)%sections.length
-   let part=parts.get(sector)
-   if(!part){part={ids:new Map(),triangles:[]};parts.set(sector,part)}
-   for(let j=i;j<i+3;j++){
-    const vertex=indices[j]
-    if(!part.ids.has(vertex))part.ids.set(vertex,part.ids.size)
-    part.triangles.push(part.ids.get(vertex))
-   }
-  }
-  for(const [sector,{ids,triangles}] of parts){
-   const chunk=new T.BufferGeometry()
-   for(const [name,attribute] of Object.entries(g.attributes)){
-    const size=attribute.itemSize,values=new Float32Array(size*ids.size)
-    for(const [src,dst] of ids)for(let j=0;j<size;j++)values[size*dst+j]=attribute.array[size*src+j]
-    chunk.setAttribute(name,new T.BufferAttribute(values,size))
-   }
-   chunk.userData.joint=g.userData.joint
-   sections[sector].push(chunk.setIndex(triangles))
-  }
- }
- // Keep the narrow steel joints last in the same index buffer. In a
- // travelling shot the lens can see through them, without an extra
- // draw call or any change to the actual gates, railing or floor.
- for(const group of sections){
-  const fixed=group.filter(g=>!g.userData.joint)
-  const shell=mergeGeometries(fixed.concat(group.filter(g=>g.userData.joint)))
-  walkway.push({shell,clear:fixed.reduce((n,g)=>n+g.index.count,0)})
-  mesh(shell,hard)
- }
- stone.length=0
-}
-buildWalkway()
+const walkway=walkwaySectors(stone)
+stone.length=0
+for(const {shell} of walkway)mesh(shell,hard)
 
 
 
@@ -491,7 +458,7 @@ const loading=[],loader=new T.TextureLoader()
 function skin(url,w,h){
  let tex
  loading.push(new Promise((resolve,reject)=>{
-  const done=img=>{$("loaded").value++;resolve(img)}
+  const done=img=>{welcome.loaded();resolve(img)}
   const preferred=url.replace(/\.png$/,'.webp')
   tex=loader.load(preferred,done,undefined,error=>{
    if(preferred===url){reject(error);return}
@@ -527,8 +494,9 @@ uniforms.meadowBay={value:skin('./assets/seagrass-bay.jpg',2172,724).tex}
 uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
 uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
 uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254).tex}
-$('loaded').max=loading.length
-const ready=Promise.all(loading)
+welcome.files(loading.length)
+const ready=pending(loading)
+await welcome.stage(5,'고래와 상어의 모습을 다듬고 있어요')
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
 // At each station the cut wraps from one cheek around the chin to the other.
@@ -1351,6 +1319,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  })
  return info
 }
+await welcome.stage(4)
 const ray=eagleRay({T,grid,paint,material,animal})
 const manta=reefManta({T,grid,paint,material,animal})
 const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
@@ -1516,6 +1485,7 @@ for(let j=0;j<85;j++){
 
 
 // Reef shelves, branching staghorn colonies, plating corals and fans
+await welcome.stage(4,'산호가 자라는 바위 지형을 만들고 있어요')
 const reefCurrent=`
  float surge(vec3 world){
   return .71*sin(.79*t+.68*world.z-.36*world.x)+.29*sin(1.29*t+.96*world.x+world.y);
@@ -1696,6 +1666,7 @@ for(let j=0;j<7;j++){
 
 
 
+await welcome.stage(7,'바닷속 유적을 만들고 있어요')
 const relief={courtMask:{value:null},courtCenter:{value:courtCenter},courtProjection:{value:courtProjection}}
 const sandMat=material(sandBody+bottomShade,'',{},relief,sandGLSL+courtShadowGLSL+bottomContactGLSL)
 const bottom=seaFloor(grid,loc)
@@ -1839,6 +1810,7 @@ const nests=patches.map((home,i)=>{
  return {center,side,ledge}
 })
 makeRock=null
+await welcome.stage(6,'난파선과 산호 정원을 준비하고 있어요')
 const bubbleScale={value:1}
 let canyonWake
 const wreckResidents=new Map()
@@ -1852,6 +1824,7 @@ reserveAnnex(seabed)
 seabed.bake()
 
 
+await welcome.stage(5,'물고기 떼의 움직임을 준비하고 있어요')
 const dustGeo=new T.BufferGeometry(),dust=[]
 for(let i=0;i<26400;i++){
  let a=range(0,C),y=range(-2.3,8.8),x=range(-15,15)
@@ -2322,13 +2295,17 @@ const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
 followStops.set(orca,'orca-close')
 followStops.set(dolphin,'dolphin')
 for(const [id,model] of Object.entries({...pelagicModels,whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
+await welcome.stage(4,'심해 관측소를 준비하고 있어요')
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
+const deepLight=pending([renderer.compileAsync(pass,flat),renderer.compileAsync(observatory.scene,camera)])
+await welcome.stage(3,'열대 바다관을 만들고 있어요')
 const clocks={time:uT,night:{value:0},growth:{value:-1},picking}
 const chamberDisplay={model:'chambers',length:2.93}
 let growthStart=0
-const annex=buildAnnex({grid,material,school,clown,ray,anemone,turtle,clocks})
+const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,clocks}))
 const world=new T.Scene()
 world.add(scene,annex.root)
+const roomLight=pending([renderer.compileAsync(annex.root,camera,world)])
 let wing=null
 let dive=null
 for(const info of annex.residents){
@@ -2589,6 +2566,8 @@ anim.push(time=>{
 const nightSwimmers=bySize.filter(i=>i.o.userData.course||[dolphin,ray,manta,tuna,marlin,turtle].includes(i.model))
 for(const {o} of nightSwimmers)o.material.defines.OPEN_SEA=1
 anim.push(plankton(scene,nightSwimmers,uniforms,bubbleScale,canyonWake))
+await welcome.stage(6,'수면을 통과하는 햇빛을 준비하고 있어요')
+const sunlight=pending([renderer.compileAsync(scene,camera,world)])
 // Hunts use simulation time. Pausing freezes the jaw, pursuit and school.
 const hunters=individuals.filter(i=>i?.jaw)
 const predators={white:whiteShark,tip:blacktip,hammer,mega}
@@ -3493,7 +3472,7 @@ const updateVenue=visitorMap(lookAtAnimal,()=>{
  contact=null;$('knob').style.transform=''
 })
 let entering=false
-const guide=fieldGuide(lookAtAnimal)
+const guide=fieldGuide(lookAtAnimal,program=>themes.begin(program))
 sideDoor.onclick=()=>{
  if(entering){entering=false;return}
  if(wing){lookAtAnimal('ring-return');return}
@@ -3902,6 +3881,7 @@ function revisit(view){
  dirty=true;hints()
 }
 const themes=themePlayer({
+ resumeGuide:id=>guide.resume(id),
  select(id){
   lookAtAnimal(id)
   zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
@@ -3923,6 +3903,7 @@ const album=photoAlbum({
 })
 for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{if(e.detail)b.blur()})
 addEventListener('keydown',e=>{
+ if(!$('loading').hidden)return
  if(guideMap.open||album.open||e.code==='KeyB')return
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -4617,18 +4598,21 @@ $('stops').onchange=e=>{
  e.target.selectedIndex=0;e.target.blur()
 }
 setPaused(paused);resize();openingView()
-// Compile the programs while the skin files load, including species that
-// start outside the first view. Upload the maps before starting the clock.
-Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(world,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
- for(const tex of textures)renderer.initTexture(tex)
+// Keep offscreen rooms warm for direct links and camera cuts. GPU programs
+// have been compiling alongside geometry, textures and UI setup.
+await welcome.stage(4,'생물의 무늬와 물빛을 입히고 있어요')
+const [surfaces]=await Promise.all([ready(),deepLight(),roomLight(),sunlight()])
+ for(const tex of surfaces)renderer.initTexture(tex)
+ await welcome.stage(4,'첫 장면을 준비하고 있어요')
  const params=new URLSearchParams(location.search),view=params.get('view')
  if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
  if(params.has('tour'))themes.start(params.get('tour'))
  else if(view&&view!=='guide'&&!view.startsWith('film-')&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
  lighting.value.copy(targetLight)
- last=performance.now();frame(last);$('loading').hidden=true;hints()
+ last=performance.now();frame(last);welcome.finish();$('loading').hidden=true;hints()
  if(view==='guide'&&!params.has('tour'))guide.open()
-}).catch(error=>{
+}
+openAquarium().catch(error=>{
  $('loading').hidden=true
  $('fail').textContent="장면을 불러오지 못했습니다. 페이지를 새로고침해 주세요."
  $('fail').hidden=false;console.error(error)

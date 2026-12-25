@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries} from './batch.js'
 import {C,R,step,first,floorY} from './course.js'
 import {galleon as wreck} from './galleon.js'
 import {ravine} from './ravine.js'

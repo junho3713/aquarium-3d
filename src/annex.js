@@ -184,7 +184,16 @@ const acrylic=`
  alpha=.082+.274*rim+.101*band+.062*streak;
 `
 
-export function buildAnnex({grid,material,school,clown,ray,anemone,turtle,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
+// The synchronous builder is also used by the geometry and walk tests.
+// Browsers give the UI a turn between the same batches of exhibits.
+export function buildAnnex(context){
+ const sequence=annexStages(context)
+ let state
+ do state=sequence.next()
+ while(!state.done)
+ return state.value
+}
+export function* annexStages({grid,material,school,clown,ray,anemone,turtle,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
  const root=new T.Group(),scene=new T.Group()
  root.position.copy(origin);root.rotation.y=annexYaw
  scene.position.z=-extension;root.add(scene)
@@ -418,17 +427,22 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle,clocks
    if(group.visible)for(const move of moves)move(time)
   }
  }
+ yield '다시마 숲과 거미게 수조를 준비하고 있어요'
  const forest=habitat(3,buildKelp,2174,[V(11.68,-.2,-31.76),V(20.76,5.94,-24.36)])
  const trench=habitat(3,buildTrench,8261,[V(11.71,-.2,-13.36),V(20.73,4.62,-6.5)])
+ yield '펭귄과 물범이 사는 해안을 만들고 있어요'
  const polar=habitat(4,buildPenguins,3691,[V(30.17,-.2,-29),V(41.3,7.2,-8.9)])
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
+ yield '아마존 침수림과 해달 만을 준비하고 있어요'
  const river=habitat(7,floodplain,4822,[V(-8.02,-.12,-8.04),V(8.02,6.14,.07)])
  const cove=habitat(8,otterCove,4119,[V(-6.03,-.12,-8.51),V(6.03,5.85,.04)])
+ yield '해파리관과 나선의 바다를 준비하고 있어요'
  const targets=new Map()
  const jellyWindows=[0,1,2].map(i=>habitat(9,blooms(i,targets),81834+i,
   i===1?[V(-1.56,.499,-1.56),V(1.56,3.81,1.56)]:[V(-2.63,.549,-1.93),V(2.63,3.34,.031)]))
  const spiralCases=[0,1].map(i=>habitat(10,spiralTank(i,targets,clocks),44237+i,
   [V(-2.24,.576,-2.168),V(2.24,3.174,.036)]))
+ yield '듀공이 헤엄칠 해초 초원을 만들고 있어요'
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  const bayDoors=[sp.right,bay.left].map(x=>new T.Box3(

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
+import {gridNormals} from '../src/mesh-build.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {livingSharks} from '../src/shark-detail.js'
@@ -25,7 +26,7 @@ const rig=runInNewContext([
  block('function grid(n,m,fn)','function paint('),
  block('function sharkBody(','const textures='),
  '({grid,sharkBody,moveJaw,rigShark,jawMotion,jawUniforms,palateShade})'
-].join('\n'),{T,v,mergeGeometries,PI,min,max,abs,pow,exp,cos,sin,sqrt,tau:2*PI,clamp,lerp,eased:smooth})
+].join('\n'),{T,v,gridNormals,mergeGeometries,PI,min,max,abs,pow,exp,cos,sin,sqrt,tau:2*PI,clamp,lerp,eased:smooth})
 
 function material(fragmentShader,vertexShader,opts,uniforms){
  return new T.ShaderMaterial({fragmentShader,vertexShader,uniforms,side:T.DoubleSide,...opts})
