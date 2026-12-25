@@ -36,6 +36,8 @@ export function themePlayer({select,play,paused,reduced}){
  })
  for(const button of menu.querySelectorAll('[data-program]')){
   const p=programsById.get(button.dataset.program)
+  // A stale cached script can encounter newer markup during a deployment.
+  if(!p){button.hidden=true;continue}
   const title=document.createElement('b'),meta=document.createElement('small'),info=document.createElement('span')
   const duration=p.shots.reduce((n,s)=>n+s.duration,0)
   title.textContent=p.title

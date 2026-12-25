@@ -226,7 +226,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=1">
+<link rel="stylesheet" href="./guide.css?v=2">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="아마존 침수림과 해달 만, 열대 바다관, 극지 수조 관람 경로">
@@ -429,6 +429,16 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <circle fill="#21393a" cx="48.5" cy="20.8" r="2.4"/>
   </svg>
  </button>
+ <button data-program="open">
+  <svg viewBox="0 0 76 76" aria-hidden="true" style="background:linear-gradient(155deg,#4aadd5,#0e477d 75%)">
+   <path d="M9 0H18L0 60V23M30 0H33L10 76H4M64 0H76L45 76H40" fill="#d9fbff" opacity=".12"/>
+   <path fill="#09233e" d="M7 35Q14 24 30 24Q33 22 40 10Q40 18 38 25C50 25 63 41 69 35Q68 28 74 23L73 35Q76 41 74 47Q69 44 68 39Q55 42 44 40Q32 47 13 42Q3 40 7 35"/>
+   <path fill="#dcf8fb" d="M7 39Q17 40 27 36Q31 35 41 38Q49 40 56 35Q55 39 49 40Q18 48 7 39M17 33Q22 28 28 30Q23 35 17 33"/>
+   <path fill="#09233e" d="M26 37Q29 50 40 51Q43 47 33 38Z"/>
+   <path fill="#9dd6fb" opacity=".5" d="M41 26Q47 26 52 30L46 29 42 32Z"/>
+   <path d="M12 55Q31 62 56 52M33 66Q50 65 62 58" fill="none" stroke="#86d7f8" opacity=".46"/>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -454,6 +464,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <optgroup label="테마 관람 · 자동 전환">
  <option value="film-calm">잔잔한 바다</option><option value="film-life">생물의 하루</option><option value="film-history">시간 여행</option>
  <option value="film-small">작은 바다</option>
+ <option value="film-open">먼바다 유영</option>
 </optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
@@ -571,4 +582,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </dialog>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
 <div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=lagoon55"></script></html>
+<script src="./scene.js?v=lagoon56"></script></html>

@@ -12,7 +12,9 @@ test('programs use existing stops without restarting the tunnel clock',()=>{
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
  const select=html.match(/<select[^>]*id="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
  const stops=new Set([...select.matchAll(/<option\s+value="([^"]+)"/g)].map(m=>m[1]))
- const passes=new Set(['mega','liv','mosa','whale','blue','manta','whaleshark'])
+ const passes=new Set(['mega','liv','mosa','whale','blue','manta','whaleshark','orca-close','dolphin','white','tip','squid','hammer'])
+ assert.deepEqual([...html.matchAll(/<button data-program="([^"]+)"/g)].map(m=>m[1]),programs.map(p=>p.id))
+ assert.deepEqual([...stops].filter(s=>s.startsWith('film-')),programs.map(p=>'film-'+p.id))
  assert.equal(new Set(programs.map(p=>p.id)).size,programs.length)
  for(const p of programs){
   assert.ok(p.title&&p.description)

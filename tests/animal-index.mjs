@@ -7,6 +7,27 @@ import {stops} from '../src/annex-route.js'
 
 const ids=(...args)=>findAnimals(...args).map(a=>a.id)
 
+test('the guide crops a 288 × 192 frame for each animal in the photographed order',()=>{
+ const sheet=readFileSync(new URL('../docs/assets/observations.webp',import.meta.url))
+ assert.equal(sheet.toString('ascii',8,12),'WEBP')
+ const extended=sheet.toString('ascii',12,16)==='VP8X'
+ const width=extended?sheet.readUIntLE(24,3)+1:sheet.readUInt16LE(26)&0x3fff
+ const height=extended?sheet.readUIntLE(27,3)+1:sheet.readUInt16LE(28)&0x3fff
+ assert.equal(width,6*288)
+ assert.equal(height,Math.ceil(animals.length/6)*192)
+ assert.deepEqual(ids(),[
+  'orca-close dolphin whaleshark manta ray turtle',
+  'whale blue white hammer tip marlin',
+  'tuna mola puff oar squid octopus',
+  'jelly clown blue-tang copperband snapper trevally',
+  'flame butterfly bait clam-close moray canyon-moray',
+  'wreck-moray lionfish crab lobster mega mosa',
+  'liv moon-jelly seahorse nudibranch spider-crab cuttlefish',
+  'garden-eel gentoo-pair king-family adelie seal-close angler',
+  'isopod medusa pirarucu arowana piranha otter-close'
+ ].join(' ').split(' '))
+})
+
 test('each guide entry reaches a distinct selectable observation stop',()=>{
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
  const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]

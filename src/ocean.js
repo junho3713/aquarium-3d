@@ -12,6 +12,9 @@ import {podWindow,PodLens} from './pod-window.js'
 import {pufferRelief,pufferFace,pufferWindow,pufferSections,pufferCols,pufferRows,pufferFins} from './puffer-detail.js'
 import {fishLOD} from './mesh-lod.js'
 import {nettleLOD} from './nettle.js'
+import {buildLivyatan} from './livyatan.js'
+import {megaSections,megaBody,megaFins,megaTone,megaFace} from './mega-detail.js'
+import {pelagicWindow,PelagicLens} from './pelagic-window.js'
 import {sceneryCulling} from './view-culling.js'
 import {reefIndices} from './reef-indices.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
@@ -1232,7 +1235,7 @@ function buildAnimal(kind,map,ox,oy,len,sections,relief,appendages){
   return relief(x,y,w,c,s,u)
  }
  let jaw
- if(kind==='mega')jaw=sharkBody(add,parts,profile,skinPoint,ox,oy,len,'mega',286,64)
+ if(kind==='mega')jaw=megaBody(add,parts,profile,breadth,sharkBody)
  else if(kind==='orca')orcaBody(add,parts,profile,breadth)
  else add(286,128,skinPoint)
  // A thick leading edge, tapered trailing edge and soft shoulder blend.
@@ -1325,61 +1328,7 @@ const megaPalate=`
 `
 function giantMaterial(kind,map,ox,oy,len){
  const shark=kind==='mega',killer=kind==='orca'
- const tone=kind==='liv'?`
- vec2 uvHead=(U*vec2(2172.,724.)-vec2(0.,107.))*vec2(2.,2.1)/vec2(1536.,1024.);
- uvHead.x+=.011*(grain-.5)*(1.-smoothstep(97.,215.,x));
- vec3 head=texture(portrait,uvHead).rgb;
- float face=1.-smoothstep(63.,158.,1085.-2150.*L.x);
- vec2 frontUV=vec2(.155+abs(L.z)*2.33,clamp(uvHead.y,.12,.837));
- head=mix(head,texture(portrait,frontUV).rgb,face*.84);
- head*=1.+.43*(grain-.49)*face;
- if(B.x<.5){
-   float joint=smoothstep(657.,716.,x)*(1.-smoothstep(917.,972.,x))*smoothstep(386.,426.,y);
-   base=mix(base,texture(pattern,vec2(.462+(x-823.)*.00014,U.y*.83+.047)).rgb,joint);
-   base=mix(base,head*vec3(1.,1.07,1.12),1.-smoothstep(567.,745.,x+23.*grain));
-   base*=1.-.55*B.z;
-   base+=.033*(grain-.49);
-   base=mix(base,vec3(.41,.418,.41)*(.74+.43*grain),smoothstep(.72,.96,-B.y)*smoothstep(529.,930.,x));
- }else if(B.x>2.5&&B.x<3.5)base=vec3(.305,.318,.329)*(.75+.43*grain);
- `:shark?`
- float countershade=0.;
- if(B.x<.5){
-   float joint=smoothstep(488.,526.,x)*(1.-smoothstep(765.,818.,x));
-   // Fractured countershading, healed abrasions and a recessed dark eye.
-   float pores=fb(skinCoord*51.);
-   float mottling=.63*fb(skinCoord*24.)+.37*grain;
-   float frost=smoothstep(.50,.75,mottling);
-   // Raise the white field along the cheek and carry it under the gills.
-   float boundary=696.+18.*smoothstep(220.,480.,x)+16.*joint-32.*smoothstep(810.,1440.,x);
-   boundary+=6.*sin(x*.018)+57.*(mottling-.5)+16.*(pores-.5);
-   countershade=smoothstep(boundary-9.,boundary+12.,y)*(1.-smoothstep(1270.,1530.,x));
-   vec3 slate=base*vec3(.49,.565,.606)*(.72+.37*pores+.14*grain)+vec3(.056,.082,.091)*frost;
-   vec3 ivory=mix(base,vec3(1.,.978,.922),.83)*(.86+.25*pores+.092*frost);
-   base=mix(slate,ivory,countershade);
-   float wrinkle=(y-708.)+4.*sin(.04*x)+3.*mottling;
-   float snout=smoothstep(38.,92.,x)*(1.-smoothstep(117.,175.,x));
-   base*=1.-snout*.24*(exp(-abs(wrinkle)*.71)+.7*exp(-abs(wrinkle-6.)*.62));
-   vec2 socket=(pixel-vec2(138.,668.))/vec2(26.,18.);
-   base*=1.-.58*exp(-dot(socket,socket));
-   float brow=(y-655.)+.18*(x-137.);
-   base+=vec3(.094,.099,.086)*exp(-brow*brow*.059)*exp(-pow(abs(x-141.)/34.,2.));
-   float rift=y-685.+.78*(x-214.)+3.*sin(.085*x)+5.*(grain-.5);
-   float scar=(1.-smoothstep(30.,70.,abs(x-218.)))*exp(-abs(rift)*.7);
-   float nick=y-701.+.56*(x-266.)+2.3*sin(.12*x)+2.*(grain-.5);
-   scar+=.64*(1.-smoothstep(11.,35.,abs(x-263.)))*exp(-abs(nick)*.64);
-   base+=scar*vec3(.32,.282,.23);
-   base*=1.-.71*B.z;
-   base*=1.-.31*B.y;
-   // Ambient occlusion inside the skin fold and under the jaw.
-   float chin=(1.-smoothstep(240.,341.,x))*smoothstep(723.,757.,y);
-   base*=1.-.105*chin-.065*joint;
-   base*=.78+.35*grain;
-
- }else if(B.x>1.5){
-   countershade=smoothstep(-.23,.36,B.z)*(1.-smoothstep(.54,.97,abs(B.y)));
-   base=mix(base,vec3(.875,.86,.819)+.11*(grain-.5),countershade);
- }
- `:`
+ const tone=shark?megaTone:`
  if(B.x<.5){
   float border=mix(.48,.92,smoothstep(246.,489.,x))- .13*smoothstep(735.,951.,x);
   vec3 ink=vec3(.062,.071,.088)+.044*(grain-.5);
@@ -1434,32 +1383,15 @@ function giantMaterial(kind,map,ox,oy,len){
  float skinWet=.72+.24*grain;
  col+=vec3(.062,.126,.174)*skinWet*(.55*line+.51*max(0.,wet.y))*ceilingFade;
  col+=vec3(.017,.027,.034)*sat(-norm.y);
- ${orcaFace}`:`
- vec2 eye=(pixel-vec2(${shark?'137.,668.':'496.,360.'}))/vec2(${shark?'9.75,8.55':'9.6,6.7'});
- vec2 du=dFdx(eye),dv=dFdy(eye);
- float r=length(eye);
- if(B.x<.5&&r<1.15){
-  vec3 lens=vec3(.011,.018,.024)+vec3(.128,.094,.065)*smoothstep(.51,.82,r);
-  // Project the light/view bisector onto the curved lens. The atlas
-  // reverses on the other flank, so recover both axes from the skin.
-  vec3 eyeX=normalize(tangent*dv.y-bitangent*du.y);
-  vec3 eyeY=normalize(bitangent*du.x-tangent*dv.x);
-  vec3 halfRay=(sun-rd)/max(.001,length(sun-rd));
-  float hand=sign(du.x*dv.y-du.y*dv.x);
-  vec2 glint=eye-.78*hand*vec2(dot(halfRay,eyeX),dot(halfRay,eyeY));
-  float exposure=smoothstep(.05,.73,dot(halfRay,norm));
-  lens+=vec3(.36,.52,.59)*exposure*exp(-44.*dot(glint,glint));
-  col=mix(col,lens,1.-smoothstep(.77,1.15,r));
- }
- `}
+ ${orcaFace}`:megaFace}
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
  col=bounceLight(col,norm,rd);
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
  ${shark?megaPalate:''}
  `,shark?jawMotion:`
  float u=.5-p.x;
- float phase=t*${killer?'1.65':'.92'}+.54*sin(t*.53)+${killer?'1.3':'.7'};
- float strength=${killer?'.102':'.078'}*(.94+.06*cos(.47*t))*swimMotion.y;
+ float phase=t*1.65+.54*sin(t*.53)+1.3;
+ float strength=.102*(.94+.06*cos(.47*t))*swimMotion.y;
  phase+=swimMotion.x;
  float trailing=max(0.,u-.22);
  float arg=phase-u*5.5;
@@ -1467,11 +1399,10 @@ function giantMaterial(kind,map,ox,oy,len){
  float slope=strength*trailing*(2.*sin(arg)-5.5*trailing*cos(arg));
  float span=abs(B.y);
  p.y+=sway;p.x+=.14*trailing*slope*slope;norm.x+=norm.y*slope;
- // Only the flukes flex. Livyatan's teeth use tag 4 and store crown
- // height in the same channel as the flukes' lateral span.
+ // Only the flukes flex.
  if(B.x>2.5&&B.x<3.5)p.y+=.016*swimMotion.y*span*span*sin(arg-.8);
  p.z+=.009*swimMotion.y*trailing*sin(.54*phase-4.*u);
- `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;'+(killer?'uniform vec3 stroke;':''))
+ `,{},{pattern:{value:map.tex}},'uniform sampler2D pattern;'+(killer?'uniform vec3 stroke;':''))
  return mat
 }
 const orca=buildAnimal('orca',giants,901,309,1690,orcaSections,null,(add,blade,fluke)=>{
@@ -1479,73 +1410,8 @@ const orca=buildAnimal('orca',giants,901,309,1690,orcaSections,null,(add,blade,f
  blade(2,[[296,445,355,37,73],[327,411,370,36,119],[348,476,396,28,167],[385,522,422,23,211],[435,547,449,16,243],[494,546,467,10,257],[526,526,473,0,261]],{twist:-9})
  fluke(1484,333,267)
 })
-const mega=buildAnimal('mega',giants,887,681,1725,[
- [27,674,674,0],[33,665,689,26],[45,658,700,44],[56,651,711,52],
- [74,645,726,63],[99,637,741,86],[145,625,797,104],[197,615,804,123],
- [265,603,812,145],[356,587,818,157],[425,579,821,164],[505,569,823,167],
- [611,562,824,166],[771,558,816,148],[915,576,800,118],[1078,597,775,92],
- [1193,616,747,70],[1305,621,724,54],[1402,636,707,40],[1480,640,703,31],[1577,658,688,18],[1620,672,672,0]
-],(x,y,w,c,s)=>{
- let dent=socket(x,y,137,668,11,-.1)+6*bell((x-132)/30)*bell((y-654)/6)-4*bell((x-78)/5)*bell((y-689)/7)
- let gill=0
- for(let g of [386,416,445,472,498]){
-  let slit=x-g+.0021*(y-687)**2
-  let scale=eased(608,643,y)*eased(789,752,y)
-  dent+=scale*(6.4*bell((slit+9)/8)-10.2*bell(slit/4.8))
-  gill+=scale*bell(slit/4)
- }
- let z=(w+dent)*s
- return [x,y,z,0,0,gill,x,y]
-},(add,blade,fluke,profile,width,parts)=>{
- blade(1,[[640,964,591,51],[727,899,540,30],[801,885,477,17],[854,881,452,8],[874,874,450,0]])
- blade(1,[[1230,1362,643,19],[1292,1332,608,10],[1325,1325,599,0]])
- blade(1,[[1311,1383,712,13],[1355,1379,735,6],[1377,1377,737,0]])
- blade(1,[[1450,1643,676,31],[1524,1655,619,23],[1620,1697,535,15],[1703,1735,483,7],[1745,1745,472,0]])
- blade(1,[[1450,1643,676,31],[1531,1665,740,22],[1610,1701,811,15],[1691,1734,858,6],[1734,1734,870,0]])
- blade(2,[[486,679,744,44,74],[508,648,760,34,134],[578,731,786,27,240],[671,790,827,19,326],[777,843,856,8,406],[862,862,870,0,447]],{twist:-10})
- blade(2,[[1095,1190,745,21,31],[1153,1209,769,14,81],[1220,1220,793,0,139]])
-})
-// The mandible, chin, cheek and melon share a continuous skin. Carve the
-// labial fold into the head, including its return across the front.
-const liv=buildAnimal('liv',livSkin,1085,337,2150,[
- [10,291,291,0],[12,252,341,34],[20,219,390,66],[34,195,422,92],
- [52,182,460,115],[78,169,501,138],[115,163,523,153],[190,156,539,170],
- [290,148,555,183],[410,143,566,195],[514,135,572,206],[639,129,573,212],
- [755,130,572,208],[909,138,567,189],[1072,149,551,166],[1205,154,522,140],
- [1310,165,488,121],[1434,186,459,108],[1500,201,445,98],[1560,204,425,90],
- [1610,221,408,82],[1711,248,391,68],[1820,280,359,49],[1915,305,350,31],[1965,319,341,13],[1991,331,331,0]
-],(x,y,w,c,s)=>{
- const seam=107+(692-20*bell((x-382)/103)+35*eased(402,516,x))/2.1
- let h=y-seam,j=eased(525,373,x)
- let dent=j*(14*bell(h/6)+4*bell(h/17)+10*eased(-1,12,h))
- let cheek=socket(x,y,496,360,11,-.085)+8*bell((y-333)/19)*bell((x-486)/71)
- let wrinkle=x+22*sin(y/52)
- cheek-=eased(410,560,x)*eased(795,651,x)*(3*bell((wrinkle-592)/7)+4*bell((wrinkle-623)/8)+2.7*bell((wrinkle-650)/10))
- let width=pow(abs(s),.72+.31*eased(520,1080,x))*(w+cheek-dent)
- return [x+dent*eased(163,26,x),y,Math.sign(s)*width,0,c,j*bell(h/3.6),x+eased(158,26,x)*(62+22*bell((y-460)/61)+.32*abs(width)),y]
-},(add,blade,fluke,profile,width)=>{
- // Only a few worn cusps clear the lip when the jaws rest together.
- for(let side of [-1,1])for(let [x,r,len,row] of [[111,8,6.1,1],[144,6,3.2,-1],[191,7,2.6,1],[227,9.1,6.8,1],[282,8.4,6.1,-1],[342,5.4,3.1,-1]]){
-   let lo=0,hi=.48
-   for(let i=0;i<16;i++){
-    let u=(lo+hi)/2
-    if(profile(u).x<x)lo=u
-    else hi=u
-   }
-   let {y:top,z:bottom}=profile(hi),w=width(hi).x
-   let seam=107+(692-20*bell((x-382)/103))/2.1
-   add(14,16,(u,b)=>{
-    let y=seam+row*lerp(-14,len,u)
-    let c=1-2*(y-top)/(bottom-top)
-    let radius=r*pow(1-u*u,.55)
-    let z=pow(1-c*c,.36)*(w-25+7.7*sin(PI*u*.86))+.64*radius*sin(b*tau)
-    return [x+radius*cos(b*tau)+2*u*u,y,side*z,4,u,cos(b*tau),x,y]
-   })
- }
- blade(1,[[1100,1441,202,64],[1192,1373,155,45],[1253,1346,119,25],[1305,1336,96,12],[1323,1323,93,0]])
- blade(2,[[670,845,425,51,131],[698,824,447,46,190],[729,881,484,36,247],[785,935,538,26,307],[846,956,587,17,354],[907,953,623,9,381],[940,940,632,0,387]],{twist:-12})
- fluke(1850,330,314)
-})
+const mega=buildAnimal('mega',giants,887,681,1725,megaSections,null,megaFins)
+const liv=buildLivyatan({grid,material,skin:livSkin.tex,portrait:headSkin.tex})
 
 const anim=[],landmarks={},individuals=[null]
 // Use chords spanning a fraction of a body length, not an instantaneous
@@ -2786,12 +2652,13 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const pelagicModels={white:whiteShark,hammer,tip:blacktip,squid}
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
 for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
 const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
 followStops.set(orca,'orca-close')
 followStops.set(dolphin,'dolphin')
-for(const [id,model] of Object.entries({whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
+for(const [id,model] of Object.entries({...pelagicModels,whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
 const annex=buildAnnex({grid,material,school,clown,ray,anemone,turtle})
 const world=new T.Scene()
@@ -3555,6 +3422,9 @@ function showInfo(info){
   const followed=watch?.family===info.model&&watch.specimen===info
   focus.textContent=followed?(info.model===orca?'무리 전체 보기':'복어와 만나는 장면 보기'):'이 개체 따라보기'
   focus.onclick=()=>lookAtAnimal(followed?(info.model===orca?'orca':'play'):stop,false,info)
+ }else if(Object.hasOwn(pelagicModels,stop)){
+  focus.textContent='이 개체 따라보기'
+  focus.onclick=()=>lookAtAnimal(stop,false,info)
  }else if(stop){
   const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
   focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
@@ -4163,7 +4033,7 @@ function revisit(view){
  const id=view.subject
  const follow=id&&(isMacro(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
-  id==='orca-close'||id==='play'||dens.has(id)||wreckResidents.has(id))
+  Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||dens.has(id)||wreckResidents.has(id))
  if(follow){
   lookAtAnimal(id,true)
  }else{
@@ -4506,10 +4376,15 @@ function aimAtPod(){
 function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
  if(watch.pan){
+  const firstPass=watch.pan instanceof PelagicLens&&watch.pan.last===null
   const pan=watch.pan.update(info,camera.position,t,camera.fov,camera.aspect)
   yaw=tarYaw=pan.yaw+s/R-.026
   pitch=tarPitch=clamp(-1.43,1.34,pan.pitch-.17)
   if(!pan.freeLens)zoomGoal=pan.zoom
+  if(firstPass&&!pan.freeLens){
+   zoom=camera.zoom=pan.zoom
+   camera.updateProjectionMatrix()
+  }
   if(pan.done)watch={still:true,openWater:true,family:watch.family,clear:watch.clear&&!!watch.family}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
@@ -4676,6 +4551,16 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   watch={specimen:playFish,play:true,family:dolphin,encounter:true,openWater:true}
   watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/(camera.aspect<.87?.303:.388)))
   setPaused(false);dirty=true;hints();return
+ }
+ if(Object.hasOwn(pelagicModels,id)){
+  const model=pelagicModels[id],candidates=bySize.filter(f=>f.model===model)
+  const pane=pelagicWindow(candidates,t,viewerAt,seabed,camera.aspect,preferred,field)
+  if(pane){
+   const {info}=pane
+   s=pane.station;offset=pane.offset
+   watch={specimen:info,family:model,clear:true,openWater:true,pan:new PelagicLens(t,reduced)}
+   dirty=true;hints();return
+  }
  }
  if(id==='orca-close'||id==='dolphin'){
   const killer=id==='orca-close'

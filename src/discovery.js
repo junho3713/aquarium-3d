@@ -67,6 +67,24 @@ export const programs=[
    shot('nudibranch','갯민숭달팽이의 주황빛 아가미',22),
    shot('moon-jelly','투명한 물결',16)
   ]
+ },
+ {
+  id:'open',title:'먼바다 유영',
+  description:'상어와 돌고래를 따라 헤엄치다 대왕오징어와 흰긴수염고래를 만나요.',
+  shots:[
+   shot('dolphin','수면을 가르는 큰돌고래',12),
+   shot('tuna','참다랑어의 초승달 꼬리',10),
+   shot('marlin','청새치의 긴 주둥이',10),
+   shot('tip','지느러미 끝의 검은 무늬',13),
+   shot('hammer','귀상어의 넓은 머리',13),
+   shot('white','백상아리의 다섯 아가미 틈',13),
+   shot('whaleshark','별을 수놓은 고래상어',13),
+   shot('manta','날개를 펼친 만타가오리',13),
+   shot('squid','대왕오징어의 두 긴 촉수',13),
+   shot('orca-close','범고래의 하얀 눈무늬',12),
+   shot('whale','혹등고래의 물결치는 가슴지느러미',13),
+   shot('blue','흰긴수염고래의 느린 유영',13)
+  ]
  }
 ]
 
