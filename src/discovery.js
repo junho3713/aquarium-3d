@@ -87,6 +87,22 @@ export const programs=[
    shot('whale','혹등고래의 물결치는 가슴지느러미',13),
    shot('blue','흰긴수염고래의 느린 유영',13)
   ]
+ },
+ {
+  id:'drift',title:'빛의 바다',
+  description:'해파리의 투명한 갓과 돌돌 말린 촉수, 빗판 위로 흐르는 무지갯빛을 만나요.',
+  shots:[
+   shot('moon-jelly','보름달물해파리의 네 잎 무늬',16),
+   shot('jelly-gallery','빛의 해파리관',11),
+   shot('spotted-pool','금빛과 푸른빛이 어우러지는 수조',14),
+   shot('spotted-jelly','라군해파리의 흰 점과 여덟 입팔',17),
+   shot('flower-pool','둥근 수조 속 해초 정원',14),
+   shot('flower-hat','꽃모자해파리의 돌돌 말린 촉수',22),
+   shot('comb-pool','물에 비친 작은 유리알',14),
+   shot('comb-jelly','여덟 줄의 빗판 위로 흐르는 빛',21),
+   shot('jelly','긴 촉수 사이로 스미는 햇살',15),
+   shot('medusa','심해를 밝히는 해파리',17)
+  ]
  }
 ]
 

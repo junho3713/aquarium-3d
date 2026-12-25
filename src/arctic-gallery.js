@@ -1,3 +1,5 @@
+import {cutSide} from './bloom-route.js'
+
 // The end bay of the Antarctic hall opens to the Arctic through a
 // short, lower corridor. Keep floors, lintels and roof transitions solid.
 const mid=28.76,door=26.825
@@ -9,6 +11,10 @@ export function arcticShell(outer,trim){
  outer(mid,6.4,39.03,14.62,.42,14.57)
  outer(mid,3.1,46.18,14.62,6.32,.26)
  for(const x of [21.55,35.97]){
+  if(x<30){
+   cutSide(outer,x,.23,31.745,46.315,6.26)
+   continue
+  }
   outer(x,3.1,39.03,.23,6.32,14.57)
   for(let j=0;j<6;j++)outer(x+(x>30?.163:-.163),1.83,32.19+2.728*j,.174,9.3,.198,trim)
  }
@@ -52,6 +58,14 @@ export function arcticHall({panel,scene,sign,metal,ink,ice,wood}){
   if(i%9===6)panel(x,5.89,34.66,.055,.036,4.31,peach,3)
  }
  for(const x of [21.71,35.81]){
+  if(x<30){
+   cutSide(panel,x,.094,31.99,37.175,6.1)
+   for(let i=0;i<31;i++){
+    const d=32.111+i*.164,h=d>33.15&&d<35.96?3.34:0
+    panel(x+.08,3.02+h*.5,d,.106,6.1-h,.073,metal,4)
+   }
+   continue
+  }
   panel(x,3.01,34.577,.094,6.2,5.17)
   for(let i=0;i<31;i++)panel(x+(x>30?-.08:.08),2.981,32.111+i*.164,.106,6.1,.073,metal,4)
  }

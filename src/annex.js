@@ -12,6 +12,8 @@ import {floodplain} from './floodplain.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
 import {moonJellies} from './moon-jellies.js'
+import {bloomShell,bloomHall,blooms} from './bloom-gallery.js'
+import {bloom,inBloom} from './bloom-route.js'
 import {microHabitat} from './macro-reef.js'
 import {microGlass} from './micro-display.js'
 import {shoreGlass,shoreX,shoreD} from './shore-cases.js'
@@ -45,10 +47,12 @@ export function reserveAnnex(seabed){
  cover(15.35,extension+10.32,extension+27.58,6.66,-18.80)
  cover(3.92,extension+26.77,extension+31.72,4.08,otterDoor)
  cover(13.20,extension+31.02,extension+45.59,6.37,-18.40)
+ cover(30.94,extension+32.12,extension+44.03,5.12,4.6)
+ cover(35.02,extension+32.93,extension+36.17,4.06,4.6)
 }
 
 // Physical placards are printed once, never updated in the animation loop.
-function sign(parent,x,y,d,width,height,title,english,accent,rotation=0){
+function sign(parent,x,y,d,width,height,title,english,accent,rotation=0,radius=0){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=Math.round(1024*height/width)
  const c=canvas.getContext('2d'),h=canvas.height
@@ -61,7 +65,9 @@ function sign(parent,x,y,d,width,height,title,english,accent,rotation=0){
  c.fillStyle=accent;c.fillText(english,512,h*.768,940)
  const map=new T.CanvasTexture(canvas)
  map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
- const o=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map}))
+ const geometry=radius?new T.CylinderGeometry(radius,radius,height,36,1,true,-width/(2*radius),width/radius):
+  new T.PlaneGeometry(width,height)
+ const o=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
  o.position.set(x,y,-d);o.rotation.y=rotation;parent.add(o)
 }
 
@@ -254,6 +260,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  exterior(outer,lip)
  riverShell(outer,lip)
  otterShell(outer,lip)
+ bloomShell(outer,lip)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -320,6 +327,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  riverHall({k,panel,scene,sign,metal,ink,light})
  otterHall({k,panel,scene,sign,metal,ink,light})
  flush(null,false,skin)
+ const lanternRoom=bloomHall({k,material,scene,sign})
 
  const tropical=new T.Group()
  scene.add(tropical)
@@ -424,6 +432,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
  const river=habitat(7,floodplain,4822,[V(-8.02,-.12,-8.04),V(8.02,6.14,.07)])
  const cove=habitat(8,otterCove,4119,[V(-6.03,-.12,-8.51),V(6.03,5.85,.04)])
+ const targets=new Map()
+ const jellyWindows=[0,1,2].map(i=>habitat(9,blooms(i,targets),81834+i,
+  i===1?[V(-1.56,.499,-1.56),V(1.56,3.81,1.56)]:[V(-2.63,.549,-1.93),V(2.63,3.34,.031)]))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
  const seagrass=habitat(2,microHabitat(1),147912,display)
  const sponges=habitat(2,microHabitat(-1),34607,display)
@@ -440,6 +451,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const opening=new T.Box3(V(-radius-.05,-.08,-extension-5.72),V(radius+.05,3.06,-extension-4.28))
  const iceDoor=new T.Box3(V(25.1,-.08,-extension-32.18),V(28.54,3.63,-extension-28.68))
  const coastDoor=new T.Box3(V(otterDoor-otterHalf-.13,-.08,-extension-31.68),V(otterDoor+otterHalf+.13,3.64,-extension-26.74))
+ const northDoor=x=>new T.Box3(V(x-.24,-.08,-extension-bloom.axis-bloom.half-.1),
+  V(x+.24,3.48,-extension-bloom.axis+bloom.half+.1))
+ const toCove=northDoor(bloom.doorWest),toFjord=northDoor(bloom.doorEast)
  // Keep extra clearance around the jambs and a short overlap for a
  // camera passing through a doorway, even at the edge of its frustum.
  const axis=extension+18.95,half=1.64,pad=.23
@@ -450,10 +464,11 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   const p=localEye.copy(eye.position).applyMatrix4(inverse)
   const view=frustum.planes?localView.copy(frustum):frustum
   if(view===localView)for(const plane of view.planes)plane.applyMatrix4(inverse,normal)
-  const atFjord=-p.z>extension+28.91&&p.x>21.68
-  const atCoast=-p.z>=extension+26.95&&p.x< -12.3
+  const atBloom=inBloom(p.x,-p.z-extension)
+  const atFjord=!atBloom&&-p.z>extension+28.91&&p.x>21.68
+  const atCoast=!atBloom&&-p.z>=extension+26.95&&p.x< -12.3
   const inRiver=p.x< -7.44&&p.x> -17.8&&-p.z>extension+10.95&&-p.z<extension+26.95
-  const indoors=atFjord||atCoast||inRiver||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
+  const indoors=atBloom||atFjord||atCoast||inRiver||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
   // Only the exterior shell remains at long range. Its fog reaches full
   // strength at 24 m. Keep another 16 m of clearance for oblique views
   // through the outer glass and a short overlap on the return journey.
@@ -482,11 +497,20 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
    // corner of the otter entrance. It must clear the end of this wall.
    const pastCorner=p.x<=riverPass.a||
     (p.x-riverPass.a)*(p.z-coastDoor.max.z)<=(p.x-coastDoor.min.x)*(p.z+axis+half)
-   cove(frustum,time,atCoast||inRiver&&pastCorner&&coastOpen)
-   river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a&&(!atCoast||coastOpen))
-   tropical.visible=!atFjord&&west<kelpPass.a&&east>riverPass.b
+   const westDoor=view.intersectsBox(toCove),eastDoor=view.intersectsBox(toFjord)
+   const northView=atBloom||atCoast&&westDoor||atFjord&&eastDoor
+   for(const window of jellyWindows)window(frustum,time,northView)
+   // The wall and glass also form the backdrop of each door when
+   // looking through an adjoining passage.
+   for(const object of lanternRoom)object.visible=atBloom||atCoast||atFjord||inRiver||p.x>23&&indoors
+   cove(frustum,time,atCoast||inRiver&&pastCorner&&coastOpen||atBloom&&westDoor)
+   // A diagonal through both jambs of the western link still reveals
+   // the Amazon pane, until the eye passes the end of the short link.
+   const upstream=atBloom&&p.x<bloom.west&&westDoor&&coastOpen
+   river(frustum,time+riverClock.offset,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
+   tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)
-   const mid=indoors&&!atFjord&&east>kelpPass.b&&west<polarPass.a
+   const mid=indoors&&!atFjord&&!atBloom&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)
    trench(frustum,time,mid)
    arrivals.update(shoreX-p.x,extension+shoreD['garden-eel']+p.z,time)
@@ -503,10 +527,10 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
    seagrass(frustum,time,seesCase(kelpPass))
    sponges(frustum,time,seesCase(riverPass))
    const open=view.intersectsBox(iceDoor)
-   polar(frustum,time,indoors&&(atFjord?open:east>polarPass.b))
-   fjord(frustum,time,indoors&&p.x>20.5&&(atFjord||open))
+   polar(frustum,time,indoors&&!atBloom&&(atFjord?open:east>polarPass.b))
+   fjord(frustum,time,atBloom?eastDoor:indoors&&p.x>20.5&&(atFjord||open))
   }
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
- return {root,origin,residents,prepare,riverClock,otterClock}
+ return {root,origin,residents,prepare,riverClock,otterClock,targets}
 }

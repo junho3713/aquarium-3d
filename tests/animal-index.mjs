@@ -3,9 +3,25 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {animals,animalTags,findAnimals} from '../src/animal-index.js'
 import {reefSpecies} from '../src/reef-gallery.js'
-import {stops} from '../src/annex-route.js'
+import {stops,section} from '../src/annex-route.js'
+import {bloomAnimals,bloomStops} from '../src/bloom-route.js'
 
 const ids=(...args)=>findAnimals(...args).map(a=>a.id)
+
+test('the map, stamps and guide agree on room numbers along the whole route',()=>{
+ const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
+ const route=html.slice(html.indexOf('<div class="itinerary"'),html.indexOf('<section id="themeList"'))
+ const views=[...route.matchAll(/<button data-view="([^"]+)"/g)].map(m=>m[1])
+ assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery'])
+ const mini=html.slice(html.indexOf('<aside id="wingMap"'),html.indexOf('<div id="area"'))
+ assert.match(mini,/data-view="jelly-gallery"/)
+ assert.match(route,/<i>09<\/i> <b>빛의 해파리관<\/b>/)
+ assert.deepEqual(ids('',9),bloomAnimals)
+ for(const id of Object.keys(bloomStops(0))){
+  const [x,d]=stops[id]
+  assert.equal(section({x,d}),9,id)
+ }
+})
 
 test('the guide crops a 288 × 192 frame for each animal in the photographed order',()=>{
  const sheet=readFileSync(new URL('../docs/assets/observations.webp',import.meta.url))
@@ -24,7 +40,8 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'wreck-moray lionfish crab lobster mega mosa',
   'liv moon-jelly seahorse nudibranch spider-crab cuttlefish',
   'garden-eel gentoo-pair king-family adelie seal-close angler',
-  'isopod medusa pirarucu arowana piranha otter-close'
+  'isopod medusa pirarucu arowana piranha otter-close',
+  'spotted-jelly flower-hat comb-jelly'
  ].join(' ').split(' '))
 })
 
@@ -33,7 +50,9 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
- assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8])
+ assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9])
+ assert.equal(animals.length,57)
+ for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
   assert.ok(views.has(a.id),a.id)
   if(a.room!==1&&a.room!==6)assert.ok(Object.hasOwn(stops,a.id),a.id)
@@ -47,7 +66,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
 
 test('every room and tag is browsable, and filters intersect without changing the catalogue',()=>{
  assert.deepEqual(findAnimals('   ',0,''),animals)
- for(const room of [1,2,3,4,5,6,7,8]){
+ for(const room of [1,2,3,4,5,6,7,8,9]){
   assert.deepEqual(findAnimals('',String(room)),animals.filter(a=>a.room===room))
  }
  for(const tag of animalTags){
@@ -72,8 +91,13 @@ test('English and Korean names, aliases and companions find the close observatio
   ['대왕고래','blue'],['KILLER wha','orca-close'],['고리 무늬','seal-close'],
   ['otter','otter-close'],['piraRUcu','pirarucu'],['red bellied','piranha']
  ])assert.deepEqual(ids(term),[id],term)
- assert.deepEqual(ids('해파리'),['jelly','moon-jelly','medusa'])
+ assert.deepEqual(ids('해파리'),['jelly','moon-jelly','medusa',...bloomAnimals])
+ assert.deepEqual(ids('jelly'),ids('해파리'))
  assert.deepEqual(ids('jelly fish'),ids('해파리'))
+ assert.deepEqual(ids('해파리',9,'무척추동물'),bloomAnimals)
+ assert.deepEqual(ids('mastigias papua'),['spotted-jelly'])
+ assert.deepEqual(ids('FLOWER-hat'),['flower-hat'])
+ assert.deepEqual(ids('comb jelly'),['comb-jelly'])
  assert.deepEqual(ids('바다 쐐기'),['jelly'])
  assert.deepEqual(ids('moon jelly'),['moon-jelly'])
  assert.deepEqual(ids('해파리',6),['medusa'])
@@ -83,6 +107,9 @@ test('Korean initials work with spacing, keyboard jamo and ambiguous matches',()
  assert.deepEqual(ids('ㅂ ㄱ ㄹ'),['orca-close'])
  assert.deepEqual(ids('ㄱㄷㅇ'),['garden-eel'])
  assert.deepEqual(ids('ㅊㅅㅊ'),['marlin'])
+ assert.deepEqual(ids('ㄹㄱㅎㅍㄹ'),['spotted-jelly'])
+ assert.deepEqual(ids('ㄲㅁㅈㅎㅍㄹ'),['flower-hat'])
+ assert.deepEqual(ids('ㅂㅎㅍㄹ',9),['comb-jelly'])
  assert.deepEqual(ids('ㅎㄷㄱㄹ'),['whale','clown'])
  assert.deepEqual(ids('ㅎㄷㄱㄹ',1,'물고기'),['clown'])
  assert.deepEqual(ids('범고래'.normalize('NFD')),['orca-close'])

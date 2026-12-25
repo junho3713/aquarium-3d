@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
+import {bloom,bloomAnimals,bloomSite} from '../src/bloom-route.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from '../src/macro-reef.js'
 
 // Use the real building, habitat transforms and camera. Only placard
@@ -31,6 +32,9 @@ const {root,prepare,residents}=building()
 const room=id=>residents.find(r=>r.model===id).o.parent
 const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle),otters=room('sea-otter')
 const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
+const bays=bloomAnimals.map(room)
+const tanks=[[bays[0],bloom.left,extension+bloom.back],[bays[1],bloom.x,extension+bloom.d],
+ [bays[2],bloom.right,extension+bloom.back]]
 const cases=[['seahorse',1,room('seahorse')],['nudibranch',-1,room('nudibranch')]]
 const pane=extension+caseD
 const structures=root.children.flatMap(g=>g.children.filter(o=>o.isMesh))
@@ -167,12 +171,52 @@ test('the entire cross-hall sightline survives both approaches to every jamb',()
  }
 })
 
+test('the north hall retains all three displays through the doors and across a full lap of the cylinder',()=>{
+ const d=extension+bloom.axis
+ const glimpses=[
+  [-14.87,...tanks[1]],[26.825,...tanks[1]],
+  [-11.23,...tanks[0]],[20.66,...tanks[2]],
+  [bloom.west+.6,otters,-18.4,extension+36.5],[bloom.east-.66,seals,28.76,extension+37.25]
+ ]
+ for(const [x,habitat,tx,td] of glimpses)for(let i=0;i<formats.length;i++)for(const edge of [-.96,0,.96]){
+  assert.equal(view(x,1.58,d,tx,td,i,edge,edge===0),false)
+  assert.ok(habitat.visible&&habitat.parent.visible,`lost view through door from ${x} toward ${tx}`)
+ }
+ const [flowers,tx,td]=tanks[1],r=bloom.r+.59
+ for(let i=0;i<36;i++){
+  const a=i*Math.PI/18
+  assert.equal(view(tx+r*Math.cos(a),1.58,td+r*Math.sin(a),tx,td,i%3,i%2?.96:-.96,true),false)
+  assert.ok(flowers.visible&&flowers.parent.visible)
+ }
+})
+
+test('the solid walls between the jelly gallery and the original exhibits block animation even with the target in frame',()=>{
+ const [flowers,tx,td]=tanks[1]
+ for(const id of ['amazon','penguins','kelp','moon-jelly']){
+  const [x,d]=stops[id]
+  for(let i=0;i<formats.length;i++){
+   view(x,1.58,d,tx,td,i)
+   for(const g of bays)assert.equal(g.visible,false,`jellies behind walls at ${id}`)
+  }
+ }
+ const [x,d]=stops['flower-pool']
+ for(const [g,gx,gd] of [[tropical,0,20.81],[polar,30.25,18.95],[river,-17.8,18.95],[kelp,16.22,24.45]]){
+  assert.equal(view(x,1.58,d,gx,extension+gd),false)
+  assert.equal(g.visible,false)
+ }
+ view(x,1.58,d,tx,td,1,0,true)
+ assert.ok(flowers.visible)
+ assert.ok(!bays[0].visible&&!bays[2].visible)
+})
+
 test('real glass stays in view from every tour waypoint, shortcut and far corner',()=>{
  const w=walkways
  const corners=[[w.river,w.riverFront],[w.river,w.riverBack],[w.kelp,w.front],[w.kelpEnd,w.back],
   [w.penguins,w.polarFront],[w.glass,w.polarBack],[w.arcticLeft,w.arcticFront],[w.arcticRight,w.arcticBack]]
  for(const [x,d] of [...circuit,...Object.values(stops),...corners]){
-  const [room,tx,td]=x< -12.3&&d>w.riverBack?[otters,x,extension+36.5]:
+  const bay=bloomSite(x,d-extension)
+  const [room,tx,td]=bay>=0?tanks[bay]:
+   x< -12.3&&d>w.riverBack?[otters,x,extension+36.5]:
    x< -7.71?[river,-17.8,d]:
    d>w.polarBack?[seals,x,extension+37.25]:
    x>20.6?[polar,30.25,d]:
@@ -197,6 +241,10 @@ test('diagonal lines of sight remain open across multiple passages and the north
   [24.58,17.14,12.2,24.45,kelp],
   [-15.1,20.287,30.25,17.512,polar],
   [-11.11,17.97,-17.45,36.5,otters],
+  // The view back through the timber boardwalk reaches the river
+  // before the eye passes out of the jelly gallery's west doorway.
+  [-12.1,35.26,-17.8,22,river],
+  [-12.39,34.55,-17.8,21,river],
   [25.96,33.1,30.25,22,polar],
   [27.64,27.63,25.03,37.25,seals]
  ]

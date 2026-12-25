@@ -4,6 +4,7 @@ import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {macroPoint,caseX,caseY,caseD} from '../src/macro-reef.js'
 import {extension,stops,walkways} from '../src/annex-route.js'
+import {bloom,bloomAnimals} from '../src/bloom-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
@@ -30,7 +31,7 @@ function galleries(){
  }
 }
 
-const {root,prepare,residents}=galleries()
+const {root,prepare,residents,targets}=galleries()
 const point=(x,y,d)=>root.localToWorld(new T.Vector3(x,y,-d))
 const eye={position:point(stops.kelp[0],1.58,stops.kelp[1])}
 const frame=(t,visible=true)=>prepare(eye,{intersectsBox:()=>visible},t)
@@ -283,6 +284,75 @@ test('otters and ripples share position, direction and individual meal timing',(
  assert.equal(mate.material.uniforms.otterPhase.value-lead.material.uniforms.otterPhase.value,10.91)
  frame(0,false)
  assert.equal(lead.parent.visible,false)
+ eye.position=previous
+})
+
+test('the north walk crosses both real doorways from the cove to the fjord with solid walls beside them',()=>{
+ const {otterLeft:west,arcticRight:east}=walkways,d=extension+bloom.axis
+ for(const offset of [-.716,0,.716])for(const h of [.34,1.58,2.46]){
+  assert.equal(cast(west,h,d+offset,[1,0,0],east-west),undefined,`blocked at ${d+offset}, height ${h}`)
+ }
+ for(const [x,dir,door] of [[west,1,bloom.doorWest],[east,-1,bloom.doorEast]]){
+  for(const side of [-1,1]){
+   const hit=cast(x,1.58,d+side*(bloom.half+.19),[dir,0,0],Math.abs(door-x)+.5)
+   assert.ok(hit&&!hit.object.material.transparent)
+   assert.ok(Math.abs(x+dir*hit.distance-door)<.45)
+  }
+ }
+ const seams=[bloom.doorWest,bloom.west,bloom.east,bloom.doorEast]
+ const samples=seams.flatMap(x=>[x-.03,x,x+.03])
+ for(let x=west;x<=east;x+=.72)samples.push(x)
+ for(const x of samples){
+  const floor=cast(x,1.58,d,[0,-1,0],1.62)
+  assert.ok(Math.abs(floor?.distance-1.58)<.004,'missing deck at '+x)
+  assert.ok(cast(x,1.58,d,[0,1,0],6)?.distance>1.05,'missing roof at '+x)
+ }
+})
+
+test('each jelly window has real glazing, with a walkable aisle all around the cylinder',()=>{
+ for(const centre of [bloom.left,bloom.right])for(const offset of [-2.45,0,2.45]){
+  for(const y of [.72,1.58,3.14]){
+   const pane=cast(centre+offset,y,extension+bloom.back-2,[0,0,-1],2.1)
+   assert.ok(pane?.object.material.transparent&&Math.abs(pane.distance-2)<.001)
+  }
+ }
+ const r=bloom.r+.59
+ for(let i=0;i<16;i++){
+  const a=2*Math.PI*(i+.17)/16,c=Math.cos(a),s=Math.sin(a)
+  const x=bloom.x+r*c,d=extension+bloom.d+r*s
+  for(const y of [.34,.71,1.58,3.71,4.23]){
+   const hit=cast(x,y,d,[-c,0,s],1)
+   const glass=y>.55&&y<3.79
+   assert.equal(hit?.object.material.transparent,glass)
+   if(glass)assert.ok(Math.abs(hit.distance-.59)<.001)
+  }
+  assert.ok(Math.abs(cast(x,1.58,d,[0,-1,0],1.62)?.distance-1.58)<.002)
+  assert.ok(cast(x,1.58,d,[0,1,0],5)?.distance>1)
+ }
+})
+
+test('jelly closeups find one moving subject per tank even after culling',()=>{
+ const previous=eye.position
+ const group=residents.filter(r=>r.room===9)
+ assert.deepEqual(new Set(group.map(r=>r.model)),new Set(bloomAnimals))
+ for(const id of bloomAnimals){
+  const [x,d]=stops[id]
+  eye.position=point(x,1.58,d)
+  const {info,aim}=targets.get(id),{o}=info
+  const featured=group.filter(r=>r.featuredBloom&&r.model===id)
+  assert.ok(featured.length===1&&featured[0]===info)
+  frame(0,false)
+  assert.equal(o.parent.visible,false)
+  const p=aim(37,new T.Vector3(),false)
+  const center=()=>o.position.clone().add(o.parent.position)
+  assert.ok(center().distanceTo(p)<info.length*.5)
+  const pose=center()
+  frame(37)
+  assert.ok(o.parent.visible&&pose.distanceTo(center())<1e-7)
+  frame(45)
+  assert.ok(pose.distanceTo(center())>.01)
+  assert.ok(Math.abs(center().x-x)<.2&&-center().z+extension>d)
+ }
  eye.position=previous
 })
 

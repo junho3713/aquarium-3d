@@ -59,7 +59,10 @@ export const animals=[
  entry(7,'pirarucu','피라루쿠','Arapaima',['물고기'],'Pirarucu','아라파이마'),
  entry(7,'arowana','실버아로와나','Silver arowana',['물고기'],'실버아로아나'),
  entry(7,'piranha','붉은배피라냐','Red-bellied piranha',['물고기','무리'],'피라니아'),
- entry(8,'otter-close','해달','Sea otter',['포유류'])
+ entry(8,'otter-close','해달','Sea otter',['포유류']),
+ entry(9,'spotted-jelly','라군해파리','Spotted lagoon jellyfish',['무척추동물'],'Mastigias papua','점박이해파리','Spotted jellyfish'),
+ entry(9,'flower-hat','꽃모자해파리','Flower hat jellyfish',['무척추동물']),
+ entry(9,'comb-jelly','빗해파리','Comb jelly',['무척추동물'],'Ctenophore','빗살해파리','Comb jellyfish')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

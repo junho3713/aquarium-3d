@@ -1,5 +1,6 @@
 import {R,first,step,distance,floorY} from './course.js'
 import {shoreD} from './shore-cases.js'
+import {bloom,bloomNames,bloomSite,bloomStops,inBloom,crossHall} from './bloom-route.js'
 
 // d increases away from the ring centre. The branch leaves a single
 // outer bay four spans past the wreck, between regular ring ribs.
@@ -29,6 +30,7 @@ export function deckY(x,d){
  return y+(floorY(toRing(x,d).s)-y)*(1-u*u*(3-2*u))
 }
 export const stops={
+ ...bloomStops(extension),
  gallery:[0,extension+5.98,0],
  'jelly-hall':[-4.48,extension+11.88,1.571,-.082],
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
@@ -75,12 +77,18 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
+ if(inBloom(x,d-extension))return 9
  if(x< -12.3&&d>=extension+26.95)return 8
  if(x< -7.7)return 7
  if(d>=extension+29.08&&x>21.6)return 5
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ const bay=bloomSite(x,d-extension)
+ if(bay>=0){
+  const across=Math.abs(x-bloom.x)<1.84
+  return x<bloom.west||x>bloom.east||!across&&d-extension<35?'해파리 회랑':bloomNames[bay]
+ }
  if(x< -12.3&&d>=extension+26.95)return d<walkways.otterFront?'해안 통로':'해달 수조'
  if(x< -7.7)return x< -11.75?'피라루쿠 수조':'강숲길'
  if(x>21.6&&d>walkways.polarBack)return d<walkways.arcticFront?'빙하 통로':'고리무늬물범 수조'
@@ -101,6 +109,7 @@ export function advance(p,turn,forward,right){
   let x=p.x+dx/n
   if(p.d<foyer)x=limit(-clearWidth,clearWidth,x)
   const w=walkways
+  if(crossHall(p,x,d,w,extension))continue
   if(p.x<=w.river&&p.d>w.riverBack){
    const inRoom=p.d>=w.otterFront
    p.x=inRoom?limit(w.otterLeft,w.otterRight,x):limit(w.coastLeft,w.coastRight,x)
@@ -142,50 +151,48 @@ export function advance(p,turn,forward,right){
 // and rear connection as the paths in the floor and visitor map.
 export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [-5.25,14.48],[-4.57,16.81],
- // Sweep across the long river window from the near bank and return
- // along a second line through the doorway, facing the island again.
+ // Sweep across the long river window and continue to the coast.
  [-5.64,18.71,1.21],[-9.68,18.71,.015],[-13.13,18.71,1.86],
  [-14.52,16.32,2.09],[-15.58,16.86,1.21],[-15.77,19.05,1.42],
- // Two parallel lines along the timber passage. Turn along the glass,
- // then take in the whole bay on the return past the bench.
+ // Turn along the glass, then take in the bay beside the bench.
  [-15.42,22.14,1.17],[-15.09,25.19,.223],[-15.09,29.13,0],[-15.09,33.04,.61],
  [-16.42,34.22,.64],[-18.43,34.54,.033],[-20.76,34.68,-.45],[-22.18,34.14,-.86],
- [-21.17,32.97,-.59],[-18.4,32.5,0],[-15.59,32.84,-.46],[-14.63,33.08,-2.39],
- [-14.63,29.13,-3.14],[-14.63,25.19,2.74],[-14.03,21.62,2.44],[-13.13,19.19,3.53],
- [-9.42,19.19,4.62],[-5.64,19.19,-1.57],[-2.58,18.32],[0,18.78],[2.58,18.32],
- // A third coordinate turns the visitor towards the exhibit while
- // walking past it. Follow the aisle on the way back to the island.
- [5.42,18.95,-1.57],[9.68,18.68,-.015],[12.72,18.95,-1.25],
- [14.28,19.44,-.36],[16.36,20.16,0],[17.26,21.78,-.51],
- [18.31,22.53,-1.54],[18.97,21.72,-1.64],[19.26,20.02,-1.91],
- [19.88,18.95,-1.36],[22,18.95,-1.57],[24.55,18.95,-1.57],
- [26.2,20.53,-1.66],[27.33,22.56,-1.38],[26.95,25.28,-.73],
- [26.825,28.62,0],[26.825,31.27,0],[26.825,33.74,-.19],
+ [-21.17,32.97,-.59],[-18.4,32.5,0],[-15.59,33.53,-.46],
+ // Walk the full north link. Pass the near side of the cylinder and
+ // circle it once before approaching the combs in the east window.
+ [-13.49,34.55,-1.42],[-11.23,34.55,-1.57],[-8.94,34.55,-.96],
+ [-6.29,36.18,-.361],[-5.36,38.38,-.246],[-4.32,40.13,0],
+ [-2.63,39.18,.6],[-.39,36.5,-1.16],[2.37,35.204,-.721],
+ [4.56,35.13,0],[6.25,35.84,.731],[7.25,37.73,1.57],
+ [6.41,39.68,2.375],[4.56,40.37,3.14],[2.69,39.58,-2.39],
+ [1.86,37.73,-1.57],[2.69,35.87,-.746],[4.56,34.68,-.46],
+ [7.86,34.46,-1.01],[11.73,36.24,-.39],[13.44,39.92,0],
+ [14.98,38.35,.44],[16.95,35.32,-.54],[18.67,34.55,-1.36],
+ [20.66,34.55,-1.57],[22.97,34.55,-1.27],[25.47,34.95,-.83],
  [28.87,34.66,0],[31.67,34.32,.391],[30.14,33.94,.927],
  [27.68,33.89,1.73],[26.77,33.67,2.56],[26.825,30.56,3.14],
  [26.825,27.27,3.14],[27.47,23.11,-2.11],[27.47,19.82,-1.47],[27.45,17.47,-1.78],
- [25.73,17.4,-2.03],[24.29,18.94,1.58],[20,18.95,1.57],
+ [25.73,17.4,-2.03],[24.29,18.94,1.58],[22,18.95,1.57],[19.88,18.95,1.57],
+ [19.26,20.02,-1.91],[18.97,21.72,-1.64],[18.31,22.53,-1.54],
+ [17.26,21.78,-.51],[16.36,20.16,0],[17.98,19.32,1.74],
  [18.65,18.34,2.53],[18.17,16.15,3.51],[18.56,15.39,4.62],
  [17.46,15.96,4.21],[16.69,17.02,3.24],[15.22,17.24,3.27],[13.6,18.13,2.56],[12.52,18.95,1.61],
- [9,18.95,1.57],[5.72,18.95,1.57],
+ [9.68,18.95,.015],[5.72,18.95,1.57],[2.58,18.32],[0,18.78],[2.58,18.32],
  [4.57,16.81],[5.25,14.48],[5.25,12.42],[4.78,9.91],[2.89,8.11]].map(([x,d,look])=>[x,d+extension,look])
+// Rejoin along an unobstructed line, including at the back of the
+// cylinder. Use the actual stride and jamb constraints on first entry only.
 export function nextStop(p){
  if(p.d<extension+6.8)return 0
  let best=Infinity,index=0
  for(let i=0;i<circuit.length;i++){
-  // Join on this side of the corridor, including at either end of the
-  // long acrylic. A direct line to a closer point might cross a wall.
-  if(p.x<=walkways.river){
-   if(p.d<=walkways.riverBack&&circuit[i][1]>walkways.riverBack)continue
-   if(p.d>=walkways.otterFront&&circuit[i][1]<walkways.otterFront)continue
-  }
-  // A straight join must start on the same side of the polar door.
-  if(p.x>21.6&&p.d>=walkways.arcticFront&&circuit[i][1]<walkways.arcticFront)continue
-  if(p.x>21.6&&p.d<=walkways.polarBack&&circuit[i][1]>walkways.polarBack)continue
   const [x,d]=circuit[i],r=hypot(p.x-x,p.d-d)
-  if(r<best){best=r;index=i}
+  if(r>=best)continue
+  const test={x:p.x,d:p.d}
+  advance(test,0,d-p.d,x-p.x)
+  if(hypot(x-test.x,d-test.d)>1e-6)continue
+  best=r;index=i
  }
- return best<.68?(index+1)%circuit.length:index
+ return best<.34?(index+1)%circuit.length:index
 }
 export function tour(p,dt){
  let [x,d]=circuit[p.next]

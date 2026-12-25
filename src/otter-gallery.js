@@ -1,4 +1,5 @@
 import {BoxGeometry,PlaneGeometry,TorusGeometry} from 'three'
+import {cutSide} from './bloom-route.js'
 
 // Coordinates are measured from the end of the tunnel, with d going
 // north. Keep the opening shared by both rooms and their exterior walls.
@@ -24,6 +25,10 @@ export function otterShell(outer,trim){
  outer(center,2.946,45.149,12.58,6.029,.267)
  for(const side of [-1,1]){
   const end=center+side*6.15
+  if(side>0){
+   cutSide(outer,end,.27,31.19,45.31,5.96)
+   continue
+  }
   outer(end,2.932,38.25,.27,6.034,14.096)
   for(let j=0;j<7;j++)outer(center+side*6.335,1.204,31.477+2.26*j,.165,9.65,.197,trim)
   for(const h of [.18,4.46,5.899])outer(center+side*6.35,h,38.25,.158,.111,14.08,trim)
@@ -121,10 +126,18 @@ function boardwalk({k,panel,metal}){
   const d=31.966+j*1.017
   panel(center,5.489,d,11.901,.221,.187,oak,6)
   panel(center,5.401,d+.108,11.797,.044,.034,bronze,4)
-  if(j%2===0)for(const side of [-1,1])post(k,panel,center+side*5.735,d,-side)
+  if(j%2===0)for(const side of [-1,1])if(side<0||j!==2)post(k,panel,center+side*5.735,d,-side)
  }
  for(const side of [-1,1]){
   const x=center+6*side
+  if(side>0){
+   cutSide(panel,x,.134,31.48,36.53,5.83,dark)
+   for(let j=0;j<22;j++){
+    const d=bay+(j-10.5)*.223,h=d>33.1&&d<35.99?3.34:0
+    panel(x-.092,2.839+h*.5,d,.091,5.701-h,.207,j%4===1?cedar:piling,6)
+   }
+   continue
+  }
   panel(x,2.864,bay,.134,5.901,5.043,dark)
   for(let j=0;j<22;j++)panel(x-side*.092,2.839,bay+(j-10.5)*.223,.091,5.701,.207,j%4===1?cedar:piling,6)
   for(const y of [.169,4.844]){

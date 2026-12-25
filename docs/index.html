@@ -136,16 +136,18 @@ body.quiet #course:not(:focus-within) .hit{pointer-events:none}
 #zone{color:#c6dce9;font-size:12px}
 .mapIcon{display:grid;justify-items:center;gap:2px;padding-left:11px;border-left:1px solid #ddefff40;font-size:10px;color:#a3efff}
 .mapIcon svg{width:17px;height:17px}
-#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:278px;aspect-ratio:276/138;border:1px solid #a0e9f632;border-radius:17px;background:#041725e8;transition:opacity .38s}
+#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:278px;aspect-ratio:276/178;border:1px solid #a0e9f632;border-radius:17px;background:#041725e8;transition:opacity .38s}
 #wingMap svg{width:100%;height:100%;pointer-events:none}
-#wingMap button{position:absolute;padding:0 4px;height:25%;min-width:0;font-size:12px;font-weight:600;color:#aff5ff;white-space:nowrap;transform:translateX(-50%)}
-#wingMap .north{left:37%}
-#wingMap .north{top:1%}#wingMap .south{bottom:0;left:37%;height:20%}
-#wingMap .west{top:58%;left:24%;color:#d3c0ff}#wingMap .east{top:58%;left:49%;color:#87ffdd}
-#wingMap .forest{top:52%;left:69%;color:#e7dd8f}#wingMap .trench{bottom:0;left:70%;height:21%;color:#adcffe}#wingMap .polar{top:61%;left:89%;color:#bbd9ff}
-#wingMap .arctic{left:72%;top:.5%;color:#a6f7ee;height:16%;font-size:11px}
-#wingMap .river{left:10%;top:55%;color:#c8df91}
-#wingMap .otters{left:22.3%;top:1%;color:#ffd39b;font-size:11px;height:17%}
+#wingMap button{position:absolute;padding:0 4px;height:19%;min-width:0;font-size:12px;font-weight:600;color:#aff5ff;white-space:nowrap;transform:translateX(-50%);text-shadow:0 1px 3px #00131d}
+#wingMap button:focus-visible{outline-offset:-1px}
+#wingMap .north{left:37%;top:31%;height:16%}#wingMap .south{bottom:0;left:37%;height:17%}
+#wingMap .west{top:67%;left:24%;color:#d3c0ff}#wingMap .east{top:67%;left:49%;color:#87ffdd}
+#wingMap .forest{top:61%;left:69%;color:#e7dd8f}#wingMap .trench{bottom:0;left:70%;height:17%;color:#adcffe}#wingMap .polar{top:69%;left:89%;color:#bbd9ff}
+#wingMap .river{left:10%;top:63%;color:#c8df91}
+#wingMap :is(.otters,.bloom,.arctic){top:0;height:14%;min-width:17%}
+#wingMap .otters{left:11%;color:#ffd39b}
+#wingMap .bloom{left:49%;color:#efceff}
+#wingMap .arctic{left:87%;color:#a6f7ee}
 body.quiet #wingMap:not(:focus-within){opacity:0;pointer-events:none}
 body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 #sideDoor,#dive{flex:none;height:32px;min-width:0;padding:0 8px;border:1px solid #7ce4ec66;background:#0350668a;color:#adf8ff;border-radius:6px;font-size:12px}
@@ -161,15 +163,14 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 @media(max-width:460px){
  #wingMap:not([hidden])+#area #locations{width:100%;justify-content:space-between}
  #area #nearby{font-size:12px;height:32px;gap:4px}
- #wingMap .river{font-size:9px}#wingMap .otters{font-size:9px}
- #wingMap .west{left:18%;top:75%;height:22%}
+ #wingMap :is(.river,.otters,.arctic){font-size:9px}
+ #wingMap .west{left:18%;top:80%;height:18%}
  #wingMap .east{left:47%}
- #wingMap .arctic{font-size:9px;left:69%}
 }
 @media(max-width:360px){#mainTag{display:none}#wingMap button{font-size:9px}#locations{font-size:12px}}
-#visitorMap{--step:clamp(121px,calc(25dvh - 44px),144px);--pane:#071e30;width:min(526px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);border:1px solid #abdcea40;color:var(--ink);border-radius:22px;padding:0;background:radial-gradient(ellipse at 24% 34%,#0a3c50,transparent 47%),var(--pane);box-shadow:0 22px 76px #0007;overscroll-behavior:contain}
+#visitorMap{--step:clamp(90px,calc(28dvh - 56px),132px);--pane:#071e30;width:min(570px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);border:1px solid #abdcea40;color:var(--ink);border-radius:22px;padding:0;background:radial-gradient(ellipse at 24% 34%,#0a3c50,transparent 47%),var(--pane);box-shadow:0 22px 76px #0007;overscroll-behavior:contain}
 #visitorMap::backdrop{background:#000d1b9e}
-#visitorMap header,#visitorMap footer{display:flex;align-items:center;justify-content:space-between;padding:18px 21px}
+#visitorMap header,#visitorMap footer{display:flex;align-items:center;justify-content:space-between;padding:15px 20px}
 #visitorMap :is(h2,p){margin:0}
 #visitorMap h2{font-size:20px;letter-spacing:-.05em}
 #visitorMap p{font-size:13px;color:#bad6e4;margin-top:3px}
@@ -178,10 +179,11 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 #visitorMap footer span{display:flex;align-items:center;gap:8px}
 #visitorMap footer span:first-child:before{content:"";width:8px;height:8px;background:#fff;border-radius:50%;box-shadow:0 0 0 3px #63eaff77}
 #visitCount:before,.visited .porthole:after{content:"";width:10px;height:5px;border-left:2px solid #7defc9;border-bottom:2px solid #7defc9;transform:rotate(-45deg) translateY(-1px)}
-.itinerary{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:var(--step);padding-bottom:6px}
-.itinerary button{position:relative;flex-flow:column;justify-content:flex-start;padding:9px 0 0;gap:3px;height:calc(var(--step) - 20px);outline-offset:-3px}
+.itinerary{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(7,calc(var(--step)*.5))}
+.itinerary .hallway{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;stroke:#81bdc9;stroke-width:2;stroke-dasharray:1 5}
+.itinerary button{grid-row:var(--row)/span 2;grid-column:var(--column);position:relative;flex-flow:column;justify-content:flex-start;padding:calc(var(--step)*.07) 0 0;gap:3px;height:var(--step);outline-offset:-3px;white-space:nowrap}
 .itinerary button:hover{background:none}
-.itinerary .porthole{display:grid;width:calc(var(--step) * .43);aspect-ratio:1;border-radius:50%;position:relative;margin-bottom:6px;background:radial-gradient(ellipse at 30% 14%,color-mix(in srgb,var(--room) 40%,#062330),#011729 90%);box-shadow:0 0 0 1px color-mix(in srgb,var(--room) 45%,transparent)}
+.itinerary .porthole{display:grid;width:calc(var(--step) * .43);aspect-ratio:1;border-radius:50%;position:relative;margin-bottom:3px;background:radial-gradient(ellipse at 30% 14%,color-mix(in srgb,var(--room) 40%,#062330),#011729 90%);box-shadow:0 0 0 1px color-mix(in srgb,var(--room) 45%,transparent)}
 .porthole svg{display:block;border-radius:50%;width:100%;height:100%;stroke:none}
 .visited .porthole:before,.visited .porthole:after{content:"";position:absolute;right:0;bottom:0}
 .visited .porthole:before{width:18px;height:18px;background:#082a36;border:1px solid #6cb899;border-radius:50%}
@@ -190,47 +192,69 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 .itinerary button:is(:hover,:focus-visible) .porthole{outline:2px solid var(--room);outline-offset:5px}
 .itinerary b{font-size:15px}
 .itinerary i,.itinerary small{font:600 12px/1 ui-monospace,monospace;color:var(--room)}
-.itinerary em{color:#bfdae4;font-size:12px;font-style:normal;white-space:nowrap}
-.itinerary button{height:calc(var(--step) - 6px)}
-.itinerary button[data-view=entry]{grid-row:1;grid-column:1}
-.itinerary button[data-view=entry] small{font-family:inherit;position:absolute;left:calc(50% + 32px);top:24px;color:#a3e8ff;font-size:10px;letter-spacing:-.05em}
-.itinerary [data-view=abyss]{grid-column:1;grid-row:2}
-.itinerary [data-view=amazon]{grid-column:1;grid-row:3}
-.itinerary [data-view=otters]{grid-column:1;grid-row:4}
-.itinerary button:is([data-view=gallery],[data-view=kelp],[data-view=penguins],[data-view=seals]){grid-column:2}
-.itinerary [data-view=entry] .porthole{box-shadow:0 0 0 1px #92e4ff,0 0 24px #67cfff65}
-.itinerary [data-view=entry][aria-current] .porthole{box-shadow:0 0 0 2px white,0 0 0 6px #7cecff45,0 0 23px #7cecff55}
-.toReef{position:absolute;left:50%;top:calc(var(--step) * .31);font-size:11px;color:#b3d6e8;transform:translate(-50%,-50%);white-space:nowrap}
-.toReef span{display:block;background:#082737;padding:3px 5px;border-radius:6px}
-.toReef:before{content:"";position:absolute;z-index:-1;top:50%;left:50%;border-top:2px dotted #85bec6;transform:translate(-50%,-50%);width:calc(var(--step) * 1.27)}
-.itinerary :is([data-view=gallery],[data-view=kelp],[data-view=penguins],[data-view=amazon],[data-view=entry]):after{content:"";position:absolute;top:calc(var(--step) - 3px);left:50%;border-left:2px dotted #85bec6;transform:translate(-50%,-50%);height:calc(var(--step) * .093)}
-@media(max-width:440px),(max-height:650px){
- #visitorMap{--step:122px}
- #visitorMap header,#visitorMap footer{padding:12px 14px}
- #visitorMap :is(em,small){font-size:11px}
- .itinerary button[data-view=entry] small{display:none}
+.itinerary em{color:#bfdae4;font-size:12px;font-style:normal;line-height:1.18;white-space:nowrap}
+.itinerary [data-view=otters]{--column:1;--row:1}
+.itinerary [data-view=jelly-gallery]{--column:2;--row:1}
+.itinerary [data-view=seals]{--column:3;--row:1}
+.itinerary [data-view=penguins]{--column:3;--row:3}
+.itinerary [data-view=amazon]{--column:1;--row:4}
+.itinerary [data-view=gallery]{--column:2;--row:4}
+.itinerary [data-view=kelp]{--column:3;--row:5}
+.itinerary [data-view=abyss]{--column:1;--row:6}
+.itinerary [data-view=entry]{--column:2;--row:6}
+.itinerary [data-view=entry] small{font-family:inherit;position:absolute;left:calc(50% + 36px);top:calc(var(--step)*.25);font-size:10px;letter-spacing:-.05em}
+.itinerary [data-view=entry]:not([aria-current]) .porthole{box-shadow:0 0 0 1px #92e4ff,0 0 24px #67cfff65}
+.toReef{position:absolute;left:calc(50% + 9px);top:calc(var(--step)*2.5);font-size:11px;color:#b3d6e8;transform:translateY(-50%);white-space:nowrap;pointer-events:none}
+@media(max-width:560px),(max-height:615px){
+ #visitorMap header,#visitorMap footer{padding:11px 14px}
  .itinerary b{font-size:14px}
- .toReef:before{width:36vw}
+ .itinerary :is(small,em){display:none}
+ .itinerary .porthole{margin-bottom:5px}
 }
-@media(max-width:350px){#visitorMap em{font-size:10px}.toReef{font-size:10px;padding-inline:3px}}
+@media(max-width:426px){
+ .itinerary b{font-size:13px}
+ .itinerary i{font-size:10px}
+ .toReef{font-size:10px}
+}
+@media(max-width:382px){
+ .itinerary i{position:absolute;left:calc(50% - var(--step)*.27);top:calc(var(--step)*.44);border-radius:5px;padding:2px 3px;background:var(--pane)}
+ .itinerary b{font-size:12px}
+}
+@media(max-height:510px){
+ #visitorMap{--step:clamp(54px,calc(28dvh - 32px),95px);max-height:calc(100dvh - 12px)}
+ #visitorMap header,#visitorMap footer{padding:4px 13px}
+ #visitorMap #mapHint{display:none}
+ #visitorMap #findLife{height:32px;margin-bottom:2px}
+ #visitorMap #closeMap,#visitorMap #switchThemes{height:32px}
+ .itinerary button{gap:0}
+ .itinerary b{font-size:12px}
+ .itinerary .porthole{margin-bottom:3px}
+ .itinerary .visited .porthole:before{right:-5px;bottom:-3px}
+ .itinerary .visited .porthole:after{right:-1px;bottom:4px}
+ .toReef{font-size:10px}
+}
 @media(prefers-reduced-motion:reduce){#wingMap,#area{transition:none}}
 #diveWatch{border:1px solid #b5d5ff55;background:#174268;color:#e4f4ff;height:32px;padding:0 9px;font-size:12px}
 @media(max-width:540px){
  #wingMap:not([hidden])+#area #sideDoor{display:none}
  #wingMap:not([hidden])+#area #diveWatch{flex:1;min-width:0;padding:0 5px;white-space:nowrap}
  #wingMap:not([hidden])+#area #nearby{border-left:0;max-width:100%;padding:0 3px}
- #wingMap .river{top:52%;left:10%;height:22%}
- #wingMap .arctic{top:3%}
- #wingMap .south{height:27%}
+ #wingMap .river{top:61%;left:10%;height:18%}
+ #wingMap .south{height:19%}
 }
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=3">
+<link rel="stylesheet" href="./guide.css?v=4">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
-<aside id="wingMap" hidden aria-label="아마존 침수림과 해달 만, 열대 바다관, 극지 수조 관람 경로">
-<svg viewBox="-54 0 276 138" aria-hidden="true">
+<aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 빛의 해파리관, 북극 물범관을 잇는 순환 경로">
+<svg viewBox="-54 -40 276 178" aria-hidden="true">
+ <path d="M-3 11H166" fill="none" stroke="#c6acec" stroke-width="4"/>
+ <rect x="7" y="-16.5" width="149" height="37.5" rx="6" stroke="#bfa2e8" fill="#302154"/>
+ <path d="M25 -15H50M112 -15H138" stroke="#f2c5ff" stroke-width="4"/>
+ <path d="M-2 11H165M37 11V-10M125 11V-10" stroke-width="2" stroke="#ab96da" stroke-opacity=".75" fill="none"/>
+ <circle cx="81" cy="-1" r="7.2" stroke="#ffc8eb" fill="#854b85"/>
  <path d="M33 43H-28" fill="none" stroke="#668d9d" stroke-width="4"/>
  <path d="M-29 27V22H-11V16" fill="none" stroke="#cca472" stroke-width="3"/>
  <rect x="-46" y="4" width="44" height="14" rx="4" stroke="#ffd39b" fill="#633e22"/>
@@ -246,7 +270,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <g id="wingMarker"><circle r="7" fill="#021c2f" stroke="#a9efff"/><path stroke="none" fill="white" d="M0 -9 5 5 0 2 -5 5Z"/></g>
 </svg>
 <button class="north" data-view="lagoon-hall" aria-label="가오리관으로 이동">가오리</button>
-<button class="west" data-view="jelly-hall" aria-label="해파리관으로 이동">해파리</button>
+<button class="west" data-view="jelly-hall" aria-label="보름달물해파리 수조로 이동">보름달</button>
 <button class="east" data-view="reef-hall" aria-label="산호초관으로 이동">산호초</button>
 <button class="forest" data-view="kelp" aria-label="다시마 숲으로 이동">다시마 숲</button>
 <button class="trench" data-view="trench" aria-label="일본거미게 수조로 이동">거미게</button>
@@ -254,6 +278,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <button class="arctic" data-view="seals" aria-label="북극 물범관으로 이동">물범관</button>
 <button class="river" data-view="amazon" aria-label="아마존 침수림으로 이동">아마존</button>
 <button class="otters" data-view="otters" aria-label="해달 만으로 이동">해달</button>
+<button class="bloom" data-view="jelly-gallery" aria-label="빛의 해파리관으로 이동">빛의 해파리관</button>
 <button class="south" data-view="ring-return" aria-label="해저 터널로 돌아가기">← 터널</button>
 </aside>
 <div id="area">
@@ -291,8 +316,12 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <div id="lifeResults" role="list" aria-label="관찰 지점"></div>
  <div id="lifeEmpty" hidden><b></b><p></p></div>
 </section>
-<div class="itinerary">
- <span class="toReef"><span>74m 통로</span></span>
+<div class="itinerary" role="group" aria-label="전시관 안내도. 열대 바다관에서 양쪽으로 갈라진 길은 해달 만과 북극 물범관 사이의 빛의 해파리관에서 만나요.">
+ <svg class="hallway" viewBox="0 0 300 350" preserveAspectRatio="none" aria-hidden="true">
+  <path vector-effect="non-scaling-stroke" d="M50 28.5H250M50 96V178.5H181Q200 178.5 200 197V211Q200 228.5 220 228.5H250M250 96V128.5M250 196V228.5"/>
+  <path vector-effect="non-scaling-stroke" stroke="#87e0e9" d="M150 246V278.5H50"/>
+ </svg>
+ <span class="toReef">74m 통로</span>
  <button data-view="entry" style="--room:#89ebff">
   <small>메인 코스</small>
   <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -391,6 +420,27 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
   </svg></span>
   <span><i>08</i> <b>해달 만</b></span><em>해달의 식사 시간</em>
  </button>
+ <button data-view="jelly-gallery" style="--room:#ebc0ff">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <defs>
+    <radialGradient id="bloomSea" cx=".38" cy=".28" r=".78"><stop stop-color="#6b459f"/><stop offset=".75" stop-color="#1e2452"/><stop offset="1" stop-color="#091930"/></radialGradient>
+    <linearGradient id="bloomBell" x1="0" x2=".32" y2="1"><stop stop-color="#f7fdff"/><stop offset=".48" stop-color="#c795f9"/><stop offset="1" stop-color="#ff8fbf"/></linearGradient>
+   </defs>
+   <circle cx="50" cy="50" r="50" fill="url(#bloomSea)"/>
+   <g transform="rotate(16 50 50)" fill="none" stroke-linecap="round">
+    <g stroke="#c6adff" stroke-width="2">
+     <path d="M23 41q-9 11 1 18t1 17M74 44q13 13-1 20t1 23M32 38q-7 10 2 17t0 14q-10 10 1 18M64 44q10 7 0 18t0 13"/>
+     <path d="M42 43q-8 9 1 15t-1 15M56 43q10 7 0 17T54 85" stroke="#ffbedc" stroke-width="5" opacity=".8"/>
+     <path d="M49 43q-7 7 1 15T45 80" stroke="#fbecff" stroke-width="2.8"/>
+    </g>
+    <path fill="url(#bloomBell)" fill-opacity=".78" stroke="#fff0fd" stroke-width="1.75" d="M19 44C19 5 81 5 81 44Q77 50 70 45Q65 50 59 46Q51 52 43 46Q36 50 30 45Q22 49 19 44Z"/>
+    <path stroke="#fff3ff" stroke-width="1.8" d="M21 43Q50 36 79 43M30 43Q31 21 49 15Q69 22 70 43M44 45Q40 28 49 15Q59 25 57 45"/>
+    <path stroke="#ffbeac" stroke-width="3" d="M19 45l-5 6m64-5 6 4M23 41l-7-4m59 2 6-4"/>
+   </g>
+   <g fill="#bceffa"><circle cx="14" cy="31" r="1.5"/><circle cx="79" cy="19" r="1.6"/><circle cx="89" cy="64" r="2"/><circle cx="65" cy="82" r="1.4"/></g>
+  </svg></span>
+  <span><i>09</i> <b>빛의 해파리관</b></span><em>라군 · 꽃모자 · 빗해파리</em>
+ </button>
 </div>
 <section id="themeList" hidden>
  <button data-program="calm">
@@ -439,6 +489,26 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <path d="M12 55Q31 62 56 52M33 66Q50 65 62 58" fill="none" stroke="#86d7f8" opacity=".46"/>
   </svg>
  </button>
+ <button data-program="drift">
+  <svg viewBox="0 0 76 76" aria-hidden="true" style="background:radial-gradient(ellipse at 68% 28%,#35539a,#142254 56%,#07132f)">
+   <g transform="rotate(22 41 36)">
+    <g fill="none" stroke="#f2bcff">
+     <path stroke-width="3.7" d="M33 28q-6 6 0 10t-3 12M41 28q-6 5 0 10t-4 16M50 28q-7 7 0 12t-4 7"/>
+     <path stroke-width="1.2" d="M28 30q-5 5 0 11t-6 11q-9 1-9 8M37 32q-5 5 0 10t-1 16q-5 4 0 9M55 28q-4 7 1 12t-3 14q-4 7 4 8"/>
+    </g>
+    <path d="M22 31C21 5 61 2 61 30C56 36 47 30 42 33Q34 28 22 31Z" fill="#c9a9ff" opacity=".8" stroke="#ffd6f6"/>
+    <path d="M24 30Q42 25 60 30" stroke="#fff1fe" stroke-width="2"/>
+    <g fill="#fff7e5">
+     <circle cx="28" cy="23" r="1.3"/><circle cx="34" cy="19" r="1.7"/><circle cx="42" cy="16" r="1.6"/><circle cx="40" cy="23" r="1.5"/><circle cx="48" cy="19" r="1.7"/><circle cx="55" cy="23" r="1.2"/>
+    </g>
+   </g>
+   <g transform="rotate(-24 16 48)" stroke="#9cefff">
+    <path fill="#8abadb" d="M7 46Q8 38 16 38T25 46Q16 50 7 46Z"/>
+    <path d="M11 47q4 7 1 11M17 48q4 5 1 11M21 47q4 5 0 8"/>
+   </g>
+   <g fill="#b3f4ff"><circle cx="17" cy="21" r="1.2"/><circle cx="13" cy="28" r=".7"/><circle cx="66" cy="48" r="1.3"/><circle cx="56" cy="59" r=".8"/><circle cx="62" cy="54" r=".64"/></g>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -465,6 +535,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-calm">잔잔한 바다</option><option value="film-life">생물의 하루</option><option value="film-history">시간 여행</option>
  <option value="film-small">작은 바다</option>
  <option value="film-open">먼바다 유영</option>
+ <option value="film-drift">빛의 바다</option>
 </optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
@@ -473,7 +544,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="ruin">수중 유적</option><option value="armillary">청동 혼천의</option><option value="canyon">해저 협곡</option>
 </optgroup>
 <optgroup label="02 열대 바다관">
- <option value="gallery">중앙 수조</option><option value="jelly-hall">해파리관</option><option value="moon-jelly">보름달물해파리 가까이 보기</option>
+ <option value="gallery">중앙 수조</option><option value="jelly-hall">보름달물해파리 수조</option><option value="moon-jelly">보름달물해파리 가까이 보기</option>
  <option value="reef-hall">산호초관</option><option value="lagoon-hall">가오리관</option>
  <option value="seahorses">해마의 숲</option><option value="seahorse">해마 가까이 보기</option>
  <option value="sponge-reef">갯민숭달팽이 수조</option><option value="nudibranch">갯민숭달팽이 가까이 보기</option>
@@ -503,6 +574,12 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </optgroup>
 <optgroup label="08 해달 만">
  <option value="otters">해달 만</option><option value="otter-close">해달의 식사 시간</option>
+</optgroup>
+<optgroup label="09 빛의 해파리관">
+ <option value="jelly-gallery">빛의 해파리관 입구</option>
+ <option value="spotted-pool">라군해파리 수조</option><option value="spotted-jelly">라군해파리 가까이 보기</option>
+ <option value="flower-pool">꽃모자해파리 수조</option><option value="flower-hat">꽃모자해파리 가까이 보기</option>
+ <option value="comb-pool">빗해파리 수조</option><option value="comb-jelly">빗해파리 가까이 보기</option>
 </optgroup>
 <optgroup label="해적선 생태계">
  <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
@@ -544,7 +621,15 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <button id="reset" title="처음 위치 (R)" aria-label="처음 위치"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
 <button id="full" title="전체 화면 (F)" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 <button id="help" title="조작법 (?)" aria-label="조작법" aria-expanded="false" aria-controls="keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3h.01"/></svg></button>
-<div id="keys" tabindex="0" hidden><b>조작법</b><p>왼쪽 위 안내도를 열면 원하는 전시관으로 이동할 수 있어요. 방문한 곳에는 체크 표시가 남아요.</p><p>메인 코스인 해저 터널의 74m 지점에서 바깥쪽 유리 통로로 들어가면 열대 바다관에 도착해요. 미니맵의 민트색 고리로 통로 앞까지 이동할 수 있어요.</p><p>중앙 수조 왼쪽은 해파리관, 오른쪽은 산호초관이에요. 두 길이 만나는 가오리관에서 양옆으로 작은 수조가 있어요. 오른쪽 통로에서는 해마를, 왼쪽 통로에서는 갯민숭달팽이를 찾아보세요. 오른쪽 길을 따라가면 다시마 숲과 펭귄관이 이어져요. 다시마 숲에서 뒤로 돌면 일본거미게 수조를 볼 수 있어요. 펭귄관 끝 빙하 통로는 북극 물범관으로 이어져요. 가오리관에서 왼쪽으로 가면 아마존 침수림이에요. 침수림 끝의 나무 산책로를 따라가면 해달 만이 나와요. 심해 관측소는 해저 터널의 협곡에서 찾아보세요.</p><p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p><p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
+<div id="keys" tabindex="0" hidden><b>조작법</b><p>왼쪽 위 안내도를 열면 원하는 전시관으로 이동할 수 있어요. 방문한 곳에는 체크 표시가 남아요.</p>
+<p>메인 코스인 해저 터널의 74m 지점에서 바깥쪽 유리 통로로 들어가면 열대 바다관에 도착해요. 미니맵의 민트색 고리로 통로 앞까지 이동할 수 있어요.</p>
+<p>중앙 수조 왼쪽에는 보름달물해파리 수조가 있고 오른쪽에는 산호초관이 있어요. 두 길이 만나는 가오리관에서 양옆으로 작은 수조가 있어요. 오른쪽 통로에서는 해마를, 왼쪽 통로에서는 갯민숭달팽이를 찾아보세요.</p>
+<p>오른쪽 길을 따라가면 다시마 숲과 펭귄관이 이어져요. 다시마 숲에서 뒤로 돌면 일본거미게 수조를 볼 수 있어요. 펭귄관 끝 빙하 통로는 북극 물범관으로 이어져요.</p>
+<p>가오리관에서 왼쪽으로 가면 아마존 침수림이에요. 침수림 끝의 나무 산책로를 따라가면 해달 만이 나와요.</p>
+<p>해달 만과 북극 물범관 사이에는 빛의 해파리관이 있어요. 세 수조를 따라 걸으면 반대편으로 나와 한 바퀴 돌 수 있어요.</p>
+<p>심해 관측소는 해저 터널의 협곡에서 찾아보세요.</p>
+<p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
+<p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
 <p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="photoTools" role="group" aria-label="관람 사진">
@@ -582,4 +667,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </dialog>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
 <div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=lagoon57"></script></html>
+<script src="./scene.js?v=lagoon58"></script></html>
