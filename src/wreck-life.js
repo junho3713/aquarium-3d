@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from 'three'
 import {shapes} from './marine-forms.js'
+import {crab,lobster,shellColor,shellMotion,walkCycle,deckLight} from './crustaceans.js'
 
 const {PI,sin,cos,pow}=Math
 
@@ -28,58 +29,6 @@ function lionfish(k){
  }
 }
 
-function crab(k){
- const {rod,V}=k,{oval,joint}=shapes(k)
- const red=[.69,.215,.095],plate=[.534,.191,.106],tip=[1,.784,.473]
- oval(0,.074,0,.108,.068,.157,plate,5,0,26)
- for(let j=0;j<11;j++)oval(.082,.098,(j-5)*.022,.016,.016,.013,red,5,0,9)
- for(const side of [-1,1]){
-  const P=(x,y,z)=>V(x,y,z*side)
-  for(let i=0;i<4;i++){
-   const x=.041-i*.037,b=P(x*1.93,.111,.214-i*.011),c=P(x*2.71,.006,.285-.017*i)
-   joint(P(x,.075,.095),b,c,.019,red,6+i)
-   oval(...b,.016,.015,.016,tip,5,0,8)
-  }
-  rod(P(.061,.107,.061),P(.083,.139,.074),.012,red,5)
-  oval(...P(.083,.139,.074),.014,.014,.014,[.027,.019,.018],5)
-  joint(P(.055,.06,.096),P(.109,.081,.202),P(.177,.109,.146),.03,plate,10)
-  oval(...P(.166,.115,.141),.044,.042,.049,red,10)
-  for(const dir of [-1,1]){
-   const a=P(.178,.114+dir*.018,.135),b=P(.208,.119+dir*.029,.104)
-   rod(a,b,.022,red,10,.014,7)
-   rod(b,P(.222,.125+dir*.014,.081),.014,tip,10,.002,7)
-  }
- }
-}
-
-function lobster(k){
- const {V,line,rod}=k,{oval,joint,eye}=shapes(k)
- const shell=[.512,.19,.096],edge=[.971,.562,.218],claw=[.737,.221,.107]
- oval(.022,.105,0,.164,.085,.095,shell,5,0,20)
- for(let i=0;i<6;i++){
-  const x=-.094-.036*i,r=.089-.006*i
-  oval(x,.104-.008*i,0,.056,r*.83,r,shell,5,.24)
-  oval(x-.017,.101-.008*i,0,.025,r*.897,r*1.053,edge,5,.24)
- }
- for(const side of [-1,1]){
-  const P=(x,y,z)=>V(x,y,z*side)
-  eye(.144,.143,side*.052,.015,side,[.68,.37,.17],5)
-  for(let i=0;i<4;i++){
-   const x=.107-.049*i
-   joint(P(x,.082,.048),P(x-.023,.096,.134),P(x-.061,.004,.193),.012,claw,6+i)
-   oval(...P(-.339,.033,i*.026),.077-.005*i,.011,.026,claw,5,.14)
-  }
-  line([P(.144,.135,.034),P(.246,.221,.096),P(.463,.264,.181),P(.633,.217,.286)],.0049,edge,11,15)
-  rod(P(.094,.068,.061),P(.167,.07,.159),.023,shell,10,.028,8)
-  rod(P(.167,.07,.159),P(.276,.056,.13),.026,claw,10,.018,9)
-  oval(...P(.282,.052,.131),.093,.041,.061,claw,10,.046,17)
-  for(const dir of [-1,1]){
-   const p=P(.392,.062,.11+.037*dir)
-   rod(P(.307,.049,.132+dir*.023),p,.029,claw,10,.018,8)
-   rod(p,P(.429,.074,.103+.014*dir),.018,edge,10,.002,7)
-  }
- }
-}
 const pigment=`
  float type=U.x;
  vec2 uv=L.xy+L.z*vec2(.32,.53);
@@ -91,10 +40,6 @@ const pigment=`
  }else if(abs(type-3.)<.1){
   float dots=length(fract(uv*62.)-.5);
   col=mix(vec3(.209,.061,.042),B,smoothstep(.13,.23,dots))*(.71+.24*sin(length(L)*148.));
- }else if(type>4.5){
-  col*=.46+.81*m+.38*step(.88,n(122.*uv));
-  col+=vec3(.097,.068,.044)*smoothstep(.32,.76,m)*top;
-  col+=vec3(.199,.128,.052)*pow(1.-abs(dot(norm,rd)),2.);
  }
  col*=vec3(.92,1.,1.)*(.59+.31*facing+.23*top+.21*caustic(P,2.6));
  col+=.14*pow(max(dot(reflect(rd,norm),sun),0.),8.);
@@ -104,15 +49,6 @@ const motion=`
  if(U.x<4.5){
   p.z+=sin(4.24*t+11.*p.x)*.54*pow(max(.0,-p.x),2.);
   if(U.x>2.5&&U.x<3.5)p.y+=.17*abs(p.z)*sin(2.69*t+3.*abs(p.z));
- }else if(U.x>5.5&&U.x<9.5){
-  float phase=t*4.1+U.x*1.67+sign(p.z);
-  float foot=1.-smoothstep(.007,.113,p.y);
-  p.y+=.017*foot*max(0.,sin(phase));
-  p.z+=.018*foot*cos(phase);
- }else if(U.x>9.5&&U.x<10.5){
-  p.y+=.019*smoothstep(.105,.253,p.x)*sin(t*1.73+4.*p.z);
- }else if(U.x>10.5){
-  p.z+=.083*smoothstep(.2,.58,p.x)*sin(2.63*t+sign(p.z));
  }
 `
 
@@ -123,8 +59,8 @@ export function wreckLife(k,anim,residents){
  const up=V(0,1,0)
  const poses=[
   ['lionfish',lionfish,.62,V(4.69,2.747,2.98),-2.72],
-  ['crab',crab,.57,V(.83,1.481,2.658),-1.43],
-  ['lobster',lobster,.85,hull(-3.02,.325,1,.466),-.398]
+  ['crab',crab,.57,V(.83,1.481,2.658),walkCycle.crab[2]],
+  ['lobster',lobster,.85,hull(-3.02,.325,1,.466),walkCycle.lobster[2]]
  ]
  for(const [id,,,at] of poses){
   if(id==='lionfish')continue
@@ -139,11 +75,18 @@ export function wreckLife(k,anim,residents){
   }
   for(const sign of [-1,1])k.rod(V(at.x+sign*w*.36,at.y-.476,at.z-.56),V(at.x+sign*w*.36,at.y-.089,at.z+.18),.048,[.173,.153,.116],5)
  }
- k.flush(frame)
+ const deck=k.material(deckLight,'',{},{
+  toDeck:{value:frame.clone().invert()},
+  crabBase:{value:poses[1][3]},lobsterBase:{value:poses[2][3]},
+  crabGait:{value:walkCycle.crab},lobsterGait:{value:walkCycle.lobster}
+ },'uniform mat4 toDeck;uniform vec3 crabBase,lobsterBase;uniform vec4 crabGait,lobsterGait;')
+ k.flush(frame,true,deck)
  const tilt=new Quaternion().setFromRotationMatrix(frame),p=new Vector3()
  for(const [id,build,length,at,heading] of poses){
   build(k)
-  const o=k.flush(null,false,mat)
+  const gait=walkCycle[id]
+  const shader=gait?k.material(shellColor,shellMotion,{},{gait:{value:gait}},'uniform vec4 gait;','uniform vec4 gait;'):mat
+  const o=k.flush(null,false,shader)
   const base=o.position.clone(),turn=o.quaternion.clone()
   const world=at.clone().applyMatrix4(frame).applyQuaternion(turn).add(base)
   const info={model:id,length,o,exhibit:true,world}
@@ -157,8 +100,7 @@ export function wreckLife(k,anim,residents){
     p.y+=.188*sin(.84*time)
     p.z+=.261*cos(.395*time)
     yaw+=.32*cos(.395*time)
-   }else if(id==='crab')p.x+=.379*sin(.429*time)
-   else p.x+=.139*sin(.308*time)
+   }else p.x+=gait[0]*sin(gait[1]*time)
    o.position.copy(p.applyMatrix4(frame).applyQuaternion(turn)).add(base)
    o.quaternion.setFromAxisAngle(up,yaw)
    if(id!=='lionfish')o.quaternion.premultiply(tilt)
