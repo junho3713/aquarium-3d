@@ -2,7 +2,8 @@ import {R,first,step,distance,floorY} from './course.js'
 import {shoreD} from './shore-cases.js'
 import {bloom,bloomNames,bloomSite,bloomStops,inBloom,crossHall} from './bloom-route.js'
 
-import {spiralName,spiralStops} from './spiral-route.js'
+import {spiral,spiralName,spiralStops} from './spiral-route.js'
+import {bay,bayStops,bayWalk,inBay} from './meadow-route.js'
 
 // d increases away from the ring centre. The branch leaves a single
 // outer bay four spans past the wreck, between regular ring ribs.
@@ -34,6 +35,7 @@ export function deckY(x,d){
 export const stops={
  ...bloomStops(extension),
  ...spiralStops(extension),
+ ...bayStops(extension),
  gallery:[0,extension+5.98,0],
  'jelly-hall':[-4.48,extension+11.88,1.571,-.082],
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
@@ -81,6 +83,7 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
+ if(inBay(x,d-extension,spiral.right))return 11
  if(inBloom(x,d-extension))return d>extension+bloom.back?10:9
  if(x< -12.3&&d>=extension+26.95)return 8
  if(x< -7.7)return 7
@@ -88,11 +91,12 @@ export function section({x,d}){
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(inBay(x,d-extension,spiral.right))return x<bay.left?'해초길':'듀공 수조'
  if(d>extension+bloom.back)return spiralName(x,d-extension)
- const bay=bloomSite(x,d-extension)
- if(bay>=0){
+ const jellyCase=bloomSite(x,d-extension)
+ if(jellyCase>=0){
   const across=Math.abs(x-bloom.x)<1.84
-  return x<bloom.west||x>bloom.east||!across&&d-extension<35?'해파리 회랑':bloomNames[bay]
+  return x<bloom.west||x>bloom.east||!across&&d-extension<35?'해파리 회랑':bloomNames[jellyCase]
  }
  if(x< -12.3&&d>=extension+26.95)return d<walkways.otterFront?'해안 통로':'해달 수조'
  if(x< -7.7)return x< -11.75?'피라루쿠 수조':'강숲길'
@@ -175,7 +179,7 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [2.23,34.33,.69],[.073,35.23,.316],[0,38.54,0],[0,40.86,0],
  [0,43.07,0],[0,45.15,-.074],[.37,47.24,-.04],[.74,49.12,.108],
  [2.39,48.04,.49],[4.56,46.14,0],[6.73,48.04,-.49],
- [8.45,49.11,-.09],[9.12,47.34,.21],[9.12,45.12,1.59],
+ [8.45,49.11,-.09],...bayWalk,[9.12,47.34,2.54],[9.12,45.12,2.84],
  [9.12,42.89,3.017],[9.12,40.72,3.18],[9.15,38.23,3.91],
  [10.01,36.58,4.71],[11.73,36.24,-.39],[13.44,39.92,0],
  [14.98,38.35,.44],[16.95,35.32,-.54],[18.67,34.55,-1.36],

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
+import {bay,bayNext,bayViews} from './meadow-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -522,6 +523,7 @@ uniforms.iceFields={value:skin('./assets/glacier-bay.jpg',2172,724).tex}
 uniforms.fjordSky={value:skin('./assets/fjord.jpg',1774,887).tex}
 uniforms.forestSky={value:skin('./assets/floodplain.jpg',2172,724).tex}
 uniforms.coveSky={value:skin('./assets/cypress-cove.jpg',2172,724).tex}
+uniforms.meadowBay={value:skin('./assets/seagrass-bay.jpg',2172,724).tex}
 uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
 uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
 uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254).tex}
@@ -2805,6 +2807,10 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(bayViews.includes(wing?.view)){
+  if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
+  return .41
+ }
  if(wing?.view==='eagle-ray')return max(.45,min(1,camera.aspect*1.16))
  if(watch?.family&&!watch.encounter)return .54
  if(wing?.view==='flower-pool')return clamp(.51,.925,camera.aspect*1.56)
@@ -2844,6 +2850,7 @@ function habitatZoom(){
  if(wing.view==='eagle-ray')return watchLagoon()
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
+  if(target.meadow&&!reduced)return bayZoom()
   const [distance,height,width]=reduced?target.still:target.tracking
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
  }
@@ -2981,6 +2988,8 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ ['dugong',['듀공','아래로 굽은 넓은 주둥이로 모래에 뿌리내린 해초를 뜯어요. 주둥이 앞쪽을 따라가다 보면 가는 수염과 콧구멍이 보여요. 숨을 쉴 때는 코끝을 수면 위로 내밀어요.']],
+ ['rabbitfish',['흰점독가시치','해초가 무성한 얕은 바다에 사는 물고기예요. 몸 옆에 흰 점이 흩어져 있고 아가미 뒤쪽에는 커다란 검은 점이 있어요.']],
  ...shelfNotes,
  ['chambers',['껍데기 속 30개의 방','앵무조개는 자라면서 껍데기 입구 쪽에 더 큰 방을 만들어요. 자신은 가장 바깥 방에 살고, 안쪽 방에 든 액체와 기체로 물에 뜨는 정도를 조절해요.','전시물 지름']],
  ['armillary',['청동 혼천의','고대 바닷속을 상상해 만든 전시물이에요. 기울어진 축을 따라 해와 달이 움직여요. 야간 조명에서는 가운데 구와 별 모양 눈금이 빛나요.','지름']],
@@ -3146,6 +3155,11 @@ function showInfo(info){
   const close=wing?.view==='chambers'
   focus.textContent=close?'전시실 전체 보기':'단면 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'spirals':'chambers')
+ }else if(info.room===11){
+  const id=info.model==='dugong'&&annex.targets.get(wing?.view)?.meadow?wing.view:info.model
+  const next=id===wing?.view?bayNext(id):id
+  focus.textContent=bayLabels[next]
+  focus.onclick=()=>lookAtAnimal(next)
  }else if(annex.targets.has(info.model)){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
@@ -3359,9 +3373,15 @@ const diveWatch=$('diveWatch')
 const sealPoint=new Float64Array(11)
 const otterPoint=new Float64Array(5)
 const bloomPoint=v()
+const bayLabels={meadow:'수조 전체 보기',dugong:'듀공 따라보기',graze:'해초 뜯는 모습','surface-breath':'숨 고르는 모습',rabbitfish:'흰점독가시치'}
 const windowFor=new Map([...bloomAnimals.map((id,i)=>[id,bloomWindows[i]]),
+ ...bayViews.slice(1).map(id=>[id,'meadow']),
  ...spiralAnimals.map((id,i)=>[id,spiralWindows[i]]),['chambers','spirals']])
+function facingMeadow(){
+ return wing.x>7.96&&abs(wing.d-extension-bay.axis)<bay.half&&-sin(yaw-branchYaw)>.68
+}
 function northExhibit(){
+ if(section(wing)===11)return bayNext(wing.view)
  if(section(wing)===10&&abs(wing.x-spiral.centre)<1.53)return 'chambers'
  if(section(wing)===10)return spiralAnimals[+(wing.x>spiral.centre)]
  return bloomAnimals[bloomSite(wing.x,wing.d-extension)]
@@ -3378,11 +3398,22 @@ function watchLagoon(){
 function nearLagoon(){
  return wing&&abs(wing.x)<6.46&&wing.d>=extension+17.11&&section(wing)===2
 }
+function bayZoom(){
+ const [,h,w]=annex.targets.get(wing.view).tracking
+ return clamp(baseZoom(),12,2*Math.tan(camera.fov*PI/360)*wing.focusRange*min(1/h,camera.aspect/w))
+}
 function watchBloom(){
- const p=annex.targets.get(wing.view).aim(t,bloomPoint,reduced)
+ const target=annex.targets.get(wing.view)
+ const p=target.aim(t,bloomPoint,reduced)
+ if(target.meadow&&!reduced)wing.x=clamp(bay.left+.82,bay.right-.82,p.x)
  const dx=wing.x-p.x,dd=extension-p.z-wing.d
  tarYaw=branchYaw+Math.atan2(dx,dd)
- tarPitch=Math.atan2(p.y-eye,Math.hypot(dx,dd))-.17
+ const dy=p.y-eye-(wing.lift||0)
+ tarPitch=Math.atan2(dy,Math.hypot(dx,dd))-.17
+ if(target.meadow&&!reduced){
+  wing.focusRange=Math.hypot(dx,dy,dd)
+  if(!wing.freeLens)zoomGoal=bayZoom()
+ }
 }
 function watchOtter(){
  const p=floatingOtter(t+annex.otterClock.offset,false,otterPoint)
@@ -3444,6 +3475,8 @@ diveWatch.onclick=()=>{
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))
  if(wing&&section(wing)>=9){
+  if(section(wing)===11)return lookAtAnimal(bayNext(wing.view))
+  if(section(wing)===10&&facingMeadow())return lookAtAnimal('meadow')
   const id=northExhibit()
   lookAtAnimal(wing.view===id?windowFor.get(id):id)
  }else if(nearLagoon())lookAtAnimal(wing.view==='eagle-ray'?'lagoon-hall':'eagle-ray')
@@ -3514,6 +3547,7 @@ function updateArea(){
  const room=wing?(atBloom||abs(wing.x)>=11.72?section(wing):2):dive?6:1
  updateVenue(room)
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
+ if(room===10&&facingMeadow())name='해초 초원 입구'
  const micro=nearCase()
  if(micro&&(isShore(micro)?-sin(yaw-branchYaw):cos(yaw-branchYaw))>.51)name=caseNames[micro]
  else if(wing&&!atBloom&&wing.x>11.7&&wing.x<20.68){
@@ -3537,6 +3571,8 @@ function updateArea(){
   const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
   const text=dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
+   room===11?bayLabels[bayNext(wing.view)]+' →':
+   room===10&&facingMeadow()?'해초 초원으로 →':
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
    room===10&&northExhibit()==='chambers'?(wing.view==='chambers'?'전시실 전체 보기':'단면 가까이 ↗'):
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
@@ -3555,9 +3591,9 @@ function updateArea(){
   const angle=yaw-branchYaw
   const depth=wing.d-extension
   const arctic=section(wing)===5
-  const row=atBloom?12+(wing.x-4.56)*.055-(depth-34.55)*4.1:
+  const row=room===11?-42.61-(depth-bay.axis)*3.32:atBloom?12+(wing.x-4.56)*.055-(depth-34.55)*4.1:
    atCove?23-(depth-26.95)*1.56:arctic?17.3-(depth-32.2)*1.83:wing.x< -11.75?46-(depth-18.95)*2.78:wing.x>=23.4?50-(depth-18.95)*2.78:depth<7.46?110-14.316*(wing.d-threshold)/(extension+7.46-threshold):130-depth*4.6
-  const col=atBloom?-2.4+(wing.x+12.4)*4.936:atCove?-24+(wing.x-coveX)*3.6:arctic?185+(wing.x-27.36)*3.37:48+wing.x*5.18
+  const col=room===11?116.86+(wing.x-spiral.right)*4.47:atBloom?-2.4+(wing.x+12.4)*4.936:atCove?-24+(wing.x-coveX)*3.6:arctic?185+(wing.x-27.36)*3.37:48+wing.x*5.18
   const transform='translate('+col+' '+row+') rotate('+(-angle*180/PI)+')'
   if(marker.getAttribute('transform')!==transform)marker.setAttribute('transform',transform)
  }
@@ -3813,6 +3849,7 @@ function captureView(){
  const title=$('nearby').textContent||area
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
+ if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  const normal=renderer.getPixelRatio()
  const originalScale=bubbleScale.value
@@ -3844,6 +3881,10 @@ function revisit(view){
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||dens.has(id)||wreckResidents.has(id))
  if(follow){
+  if(annex.targets.get(id)?.meadow){
+   const age=view.meadowTime
+   annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
+  }
   lookAtAnimal(id,true)
  }else{
   s=view.s;offset=view.offset
@@ -4016,7 +4057,7 @@ function frame(now){
  }
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(wing?.lift&&(auto||!wing.view)){
-  wing.lift=wing.lift<.001?0:wing.lift*exp(-dt*4)
+  wing.lift=abs(wing.lift)<.001?0:wing.lift*exp(-dt*4)
   dirty=true
  }
  if(abs(zoomGoal-zoom)>.00001){
@@ -4308,6 +4349,13 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    yaw=tarYaw;pitch=tarPitch
   }
   if(annex.targets.has(id)){
+   const target=annex.targets.get(id)
+   if(target.meadow){
+    if(reduced)wing.d=annexStops.meadow[1]
+    if(id==='graze'&&!reduced)wing.lift=-.646
+    if(id==='surface-breath'&&!reduced)wing.lift=1.095
+    if(!fromPhoto&&!preferred)annex.meadowClock.offset=target.cue-(id==='surface-breath'&&!paused&&!reduced?3.28:0)-t
+   }
    watchBloom()
    yaw=tarYaw;pitch=tarPitch
   }

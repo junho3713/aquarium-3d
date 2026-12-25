@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,areaName,circuit,extension,nextStop,section,stops,tour} from '../src/annex-route.js'
+import {bay} from '../src/meadow-route.js'
 import {bloom} from '../src/bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from '../src/spiral-route.js'
 
@@ -71,7 +72,11 @@ function stride(p,step){
  assert.ok(Number.isFinite(tour(p,dt)))
  close(hypot(p.x-x,p.d-d),dt*1.22)
  if(p.d>exit&&p.d<inner)assert.ok(spiral.doors.some(axis=>abs(p.x-axis)<half+1e-7))
- if(p.d>=inner)assert.ok(p.x>=left&&p.x<=right&&p.d<=back)
+ if(p.d>=inner){
+  if(p.x<=right)assert.ok(p.x>=left&&p.d<=back)
+  else if(p.x<bay.left+.61)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6+1e-7)
+  else assert.ok(p.d>=extension+bay.front+.61&&p.d<=extension+bay.glass-.62&&p.x<=bay.right-.61)
+ }
  if(p.d<=exit)assert.ok(hypot(p.x-bloom.x,p.d-extension-bloom.d)>=bloom.r+.59-1e-7)
 }
 
@@ -103,12 +108,13 @@ test('the guided visit enters from the west, reaches both windows, and returns e
  const [west,east]=spiral.doors,p={x:west,d:exit-.13}
  p.next=nextStop(p)
  const rooms=[section(p)],labels=new Set(),seen=new Set()
- for(let i=0;i<1200;i++){
+ for(let i=0;i<3500;i++){
   stride(p,i)
   const id=section(p)
   if(id!==rooms.at(-1)){
    rooms.push(id)
-   assert.ok(abs(p.x-(id===10?west:east))<half)
+   if(id===11||rooms.at(-2)===11)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6)
+   else assert.ok(abs(p.x-(id===10?west:east))<half)
   }
   if(id===10){
    labels.add(areaName(p))
@@ -117,9 +123,9 @@ test('the guided visit enters from the west, reaches both windows, and returns e
     if(hypot(x-p.x,d-p.d)<1.6)seen.add(name)
    }
   }
-  if(rooms.length===3&&p.d<exit-.3)break
+  if(rooms.length===5&&p.d<exit-.3)break
  }
- assert.deepEqual(rooms,[9,10,9])
+ assert.deepEqual(rooms,[9,10,11,10,9])
  assert.ok(p.d<exit-.3)
  assert.deepEqual([...seen],spiralAnimals)
  assert.deepEqual(labels,new Set(['나선의 바다 통로','껍데기 단면',...names]))

@@ -133,7 +133,7 @@ test('one full tour enters from the west, circles once, exits east and returns v
  p.next=nextStop(p)
  const visits=new Set(),rooms=[section(p)]
  let sweep=0
- for(let i=0;i<6300&&visits.size<circuit.length;i++){
+ for(let i=0;i<8400&&visits.size<circuit.length;i++){
   const x=p.x-cx,d=p.d-cd
   step(p,i)
   visits.add(p.next)
@@ -145,7 +145,7 @@ test('one full tour enters from the west, circles once, exits east and returns v
   }
  }
  assert.equal(visits.size,circuit.length)
- assert.deepEqual(rooms,[8,9,10,9,5,4,3,2,7,8])
+ assert.deepEqual(rooms,[8,9,10,11,10,9,5,4,3,2,7,8])
  // Include the entry/exit arcs, excluding distant crossings of the same axis.
  assert.ok(sweep>1.8*PI&&sweep<2.6*PI,`angular sweep ${sweep}`)
 })

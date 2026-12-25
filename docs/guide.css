@@ -41,7 +41,7 @@
 #lifeResults:not([hidden]){display:grid;gap:20px 15px;grid-template-columns:repeat(4,minmax(0,1fr));overflow-y:auto;scrollbar-color:#306475 transparent;padding:3px var(--inset) 22px;overscroll-behavior:contain;scroll-padding-block:8px;align-content:start}
 #lifeResults article{position:relative}
 #lifeResults article>button:first-child{flex-direction:column;align-items:flex-start;gap:3px;padding:0 0 3px;width:100%;height:auto;text-align:left;outline-offset:3px}
-#lifeResults button:first-child>span{position:relative;width:100%;aspect-ratio:3/2;display:block;background-image:url(./assets/observations.webp?v=8);background-color:#103345;background-repeat:no-repeat;border-radius:12px;box-shadow:inset 0 0 0 1px #b1dded30;margin-bottom:5px}
+#lifeResults button:first-child>span{position:relative;width:100%;aspect-ratio:3/2;display:block;background-image:url(./assets/observations.webp?v=9);background-color:#103345;background-repeat:no-repeat;border-radius:12px;box-shadow:inset 0 0 0 1px #b1dded30;margin-bottom:5px}
 #lifeResults :is(button:hover,button:focus-visible)>span{box-shadow:0 0 0 2px #9defe8}
 #lifeResults button:first-child:hover{background:transparent;color:var(--accent)}
 #lifeResults small,#lifeResults b{margin-inline:2px}

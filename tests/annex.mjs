@@ -99,7 +99,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
   [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
   const p={x,d},zones=new Set(),visited=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<7000;i++){
+  for(let i=0;i<8800;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))

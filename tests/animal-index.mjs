@@ -12,7 +12,7 @@ test('the map, stamps and guide agree on room numbers along the whole route',()=
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
  const route=html.slice(html.indexOf('<div class="itinerary"'),html.indexOf('<section id="themeList"'))
  const views=[...route.matchAll(/<button data-view="([^"]+)"/g)].map(m=>m[1])
- assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals'])
+ assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals','meadow'])
  const mini=html.slice(html.indexOf('<aside id="wingMap"'),html.indexOf('<div id="area"'))
  assert.match(mini,/data-view="jelly-gallery"/)
  assert.match(route,/<i>09<\/i> <b>빛의 해파리관<\/b>/)
@@ -48,7 +48,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'isopod medusa pirarucu arowana piranha otter-close',
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
-  'wrasse sea-urchin'
+  'wrasse sea-urchin dugong rabbitfish'
  ].join(' ').split(' '))
 })
 
@@ -57,8 +57,8 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
- assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10])
- assert.equal(animals.length,68)
+ assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11])
+ assert.equal(animals.length,70)
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
   assert.ok(views.has(a.id),a.id)
@@ -73,7 +73,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
 
 test('every room and tag is browsable, and filters intersect without changing the catalogue',()=>{
  assert.deepEqual(findAnimals('   ',0,''),animals)
- for(const room of [1,2,3,4,5,6,7,8,9,10]){
+ for(const room of [1,2,3,4,5,6,7,8,9,10,11]){
   assert.deepEqual(findAnimals('',String(room)),animals.filter(a=>a.room===room))
  }
  for(const tag of animalTags){

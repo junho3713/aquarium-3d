@@ -22,7 +22,8 @@ const shots={
  barreleye:[1.4,1.32,.507,.51], 'vampire-squid':[5.48,1.14,.514,.535],
  lanternfish:[0,1.18,.5,.53],
  'sea-fan':[0,1.08], 'blue-star':[0,1.115], 'tree-worms':[2,1.54,.5,.474],
- wrasse:[7.38,1.461], 'sea-urchin':[0,1.1]
+ wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
+ dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49]
 }
 
 function preview(sheet){

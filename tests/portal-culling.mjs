@@ -5,6 +5,7 @@ import {buildAnnex} from '../src/annex.js'
 import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
 import {bloom,bloomAnimals,bloomSite} from '../src/bloom-route.js'
 import {spiral,spiralAnimals} from '../src/spiral-route.js'
+import {bay as meadow,inBay} from '../src/meadow-route.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from '../src/macro-reef.js'
 
 // Use the real building, habitat transforms and camera. Only placard
@@ -217,7 +218,12 @@ test('real glass stays in view from every tour waypoint, shortcut and far corner
   [w.penguins,w.polarFront],[w.glass,w.polarBack],[w.arcticLeft,w.arcticFront],[w.arcticRight,w.arcticBack]]
  for(const [x,d] of [...circuit,...Object.values(stops),...corners]){
   const bay=bloomSite(x,d-extension)
-  const [room,tx,td]=bay>=0&&d>extension+bloom.back?spirals[+(x>spiral.centre)]:bay>=0?tanks[bay]:
+  // Midway down the narrow passage the grazing window is behind the
+  // east jamb. The west jamb still reveals the inner edge of the ammonites.
+  const [room,tx,td]=inBay(x,d-extension,spiral.right)?
+    x>=meadow.left-1?[residents.find(r=>r.model==='dugong').o.parent,meadow.x,extension+meadow.glass]:
+     [spirals[1][0],spiral.windows[1]-1.75,extension+spiral.back]:
+   bay>=0&&d>extension+bloom.back?spirals[+(x>spiral.centre)]:bay>=0?tanks[bay]:
    x< -12.3&&d>w.riverBack?[otters,x,extension+36.5]:
    x< -7.71?[river,-17.8,d]:
    d>w.polarBack?[seals,x,extension+37.25]:

@@ -1,3 +1,5 @@
+import {crossBay} from './meadow-route.js'
+
 // Two short passages through the rear wall of the jelly hall. On the
 // return trip the same jambs lead to opposite sides of the central drum.
 export const spiral={
@@ -28,6 +30,7 @@ const clamp=(lo,hi,n)=>Math.min(hi,Math.max(lo,n))
 export function passSpirals(p,x,d,offset,exit){
  const inner=offset+spiral.front+.59
  if(p.d>=inner){
+  if(crossBay(p,x,d,offset,spiral.right))return true
   // Return only between the posts. Stop before the lit wall on either side.
   p.x=clamp(spiral.left+.61,spiral.right-.61,x)
   const axis=spiral.doors[+(p.x>spiral.centre)]

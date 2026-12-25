@@ -1,0 +1,84 @@
+import {Vector3} from 'three'
+const {atan2,cos,sin,max,min,hypot,tanh}=Math
+export const dugongLength=2.74,dugongPeriod=68
+export const mouth=[.434,-.1262,0],nostrils=[.442,.05212,0]
+export const grazeAt=4.6,breathAt=25.4
+
+// Horizontal Hermite track through the near feeding lane and the deep
+// return. Velocity stays nonzero even while the nostrils skim the surface.
+// seconds, x, z, dx/dt, dz/dt, centre height, dy/dt, pitch, pitch rate
+const keys=[
+ [0,-3.1,-2.14,.31,0,1.04,-.094,-.234,.008],
+ [3,-2.17,-2.14,.29,0,.852,0,-.221,0],
+ [15,1.33,-2.14,.293,0,.852,0,-.221,0],
+ [17,1.964,-2.14,.365,0,.89,.074,-.086,.126],
+ [20,3.163,-2.194,.382,-.042,1.57,.43,.477,.147],
+ [23,4.073,-2.405,.224,-.086,3.174,.491,.641,-.044],
+ [25,4.415,-2.591,.139,-.099,3.763,.124,.535,-.11],
+ [26.26,4.589,-2.735,.151,-.128,3.913,.113,.397,-.116],
+ [28.85,5.182,-3.308,.307,-.312,3.548,-.326,-.327,-.143],
+ [32.4,5.797,-4.917,-.072,-.508,2.337,-.282,-.407,.057],
+ [36,4.839,-6.311,-.439,-.223,1.78,-.036,-.012,.085],
+ [42,1.741,-6.763,-.54,.042,2.275,.12,.185,-.009],
+ [48,-1.731,-6.397,-.562,.033,2.804,.041,.026,-.063],
+ [53,-4.381,-6.041,-.454,.192,2.53,-.068,-.106,.031],
+ [57,-5.614,-4.608,-.082,.444,2.551,-.018,.032,-.026],
+ [60,-5.41,-3.296,.211,.381,2.248,-.211,-.359,-.103],
+ [64,-4.273,-2.337,.29,.102,1.53,-.136,-.309,.032]
+]
+keys.push([dugongPeriod,...keys[0].slice(1)])
+const ease=(lo,hi,u)=>{
+ const a=max(0,min(1,(u-lo)/(hi-lo)))
+ return a*a*(3-2*a)
+}
+function sample(t,out,pitch){
+ let i=1
+ while(t>keys[i][0])i++
+ const a=keys[i-1],b=keys[i],dt=b[0]-a[0],u=(t-a[0])/dt
+ function point(j,k){
+  const mix=u*u*(3-2*u)
+  return a[j]+mix*(b[j]-a[j])+dt*u*(1-u)*((1-u)*a[k]-u*b[k])
+ }
+ function speed(j,k){
+  return 6*u*(1-u)*(b[j]-a[j])/dt+(1-u)*(1-3*u)*a[k]+u*(3*u-2)*b[k]
+ }
+ const dx=speed(1,3),dz=speed(2,4)
+ out.set(point(1,3),point(5,6),point(2,4))
+ if(pitch)pitch.z=point(7,8)
+ return atan2(-dz,dx)
+}
+const probe=new Vector3()
+const wrapped=t=>t-dugongPeriod*Math.floor(t/dugongPeriod)
+export function dugongPose(t,o,graze,body,nose){
+ const age=wrapped(t)
+ const yaw=sample(age,o.position,probe)
+ const pitchBase=probe.z
+ const feed=ease(1.74,3.24,age)*(1-ease(15,16.9,age))
+ const gulp=ease(24.37,25.06,age)*(1-ease(26.12,26.86,age))
+ // Average heading over a tail stroke. A beam following the path bends
+ // continuously at the shoulder even at the seam of the lap.
+ const next=sample(wrapped(t+1.02),probe),futureX=probe.x,futureZ=probe.z
+ const prev=sample(wrapped(t-1.02),probe)
+ const distance=hypot(probe.x-futureX,probe.z-futureZ)
+ const curve=1.384*tanh(1.93*atan2(sin(prev-next),cos(prev-next))/max(.61,distance))
+ const pitch=pitchBase+feed*(.009*cos(4.23*age)+.006*sin(2.07*age))
+ const roll=.084*curve+.035*sin(age*Math.PI*12/dugongPeriod)*(1-gulp)
+ o.rotation.set(roll,yaw,pitch,'YZX')
+ o.scale.setScalar(dugongLength)
+ function anchor(out,[x,y,z]){
+  out.set(x,y,z).multiplyScalar(dugongLength).applyQuaternion(o.quaternion).add(o.position)
+ }
+ anchor(probe,nostrils)
+ // Only the top of the muzzle breaks through the surface.
+ const cap=4.512-.031*(1-gulp)
+ if(probe.y>cap)o.position.y-=probe.y-cap
+ anchor(nose,nostrils)
+ anchor(probe,mouth)
+ graze.set(probe.x,probe.y,probe.z,feed)
+ body.set(o.position.x,o.position.y,o.position.z,yaw)
+ const uniforms=o.material.uniforms
+ uniforms.curvature.value=curve
+ uniforms.feeding.value=feed
+ uniforms.breath.value=gulp*ease(4.465,4.49,nose.y)
+ return age
+}

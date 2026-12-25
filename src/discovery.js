@@ -23,14 +23,16 @@ export const programs=[
  },
  {
   id:'life',title:'생물의 하루',
-  description:'해달의 식사부터 펭귄의 다이빙까지 가까이서 지켜봐요.',
+  description:'해초를 뜯는 듀공과 조개 먹는 해달, 다이빙하는 펭귄을 가까이서 지켜봐요.',
   shots:[
-   shot('amazon','물에 잠긴 아마존 숲',13),
+   shot('amazon','물에 잠긴 아마존 숲',10),
    shot('pirarucu','피라루쿠의 숨 고르기',13),
-   shot('moray','곰치와 청소새우',25),
+   shot('moray','곰치와 청소새우',20),
+   shot('graze','해초를 뜯는 듀공',12),
+   shot('surface-breath','수면 위로 내민 코끝',9),
    shot('otter-close','조개 먹는 해달',16),
-   shot('king-family','솜털 보송한 아기 왕펭귄',14),
-   shot('gentoo-pair','젠투펭귄의 인사',20),
+   shot('king-family','솜털 보송한 아기 왕펭귄',11),
+   shot('gentoo-pair','젠투펭귄의 인사',18),
    shot('penguin-dive','펭귄의 다이빙',30),
    shot('seal-close','물범이 숨 쉬는 순간',41)
   ]

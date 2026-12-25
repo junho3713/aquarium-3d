@@ -1,0 +1,59 @@
+// East of the shell displays, beyond the back of the arctic tank.
+// Same d-axis as bloom and spiral. Front glass is the z=0 plane of the tank.
+export const bay={
+ left:16.35,right:33.45,x:24.9,front:46.81,glass:54.02,end:62.57,
+ axis:48.34,half:1.255,head:3.24,height:5.43,water:4.48
+}
+export const bayViews=['meadow','dugong','graze','surface-breath','rabbitfish']
+export function bayStops(extension){
+ const a=bay.x,d=bay.glass+extension
+ return {
+  'meadow-entry':[8.24,bay.axis+extension,-Math.PI/2,-.024],
+  meadow:[a,d-6.27,0,-.088],
+  dugong:[a,d-2.83,0,-.18],
+  graze:[a,d-1.53,0,-.43],
+  'surface-breath':[a,d-2.04,0,.046],
+  rabbitfish:[a,d-.685,0,-.489]
+ }
+}
+export function bayNext(id){
+ return bayViews[(bayViews.indexOf(id)+1)%bayViews.length]
+}
+const clamp=(a,b,n)=>Math.min(b,Math.max(a,n))
+export function inBay(x,d,edge){
+ return d>=bay.front&&x>edge
+}
+// Clamp each wall in the direction of the crossing. An oblique stride
+// sliding along a wall may still line up with the passage on the next step.
+export function crossBay(p,x,d,extension,edge){
+ const west=edge-.61,east=bay.left+.61
+ const mid=bay.axis+extension,half=bay.half-.6
+ const open=Math.abs(d-mid)<=half+1e-8
+ if(p.x<=west&&(!open||x<=west))return false
+ if(p.x>=east&&(!open||x>=east)){
+  p.x=clamp(east,bay.right-.61,x)
+  p.d=clamp(extension+bay.front+.61,extension+bay.glass-.62,d)
+ }else{
+  p.x=x
+  p.d=clamp(mid-half,mid+half,d)
+ }
+ return true
+}
+
+// The two ends and the outer shell use identical dimensions. There is no
+// panel behind the open throat at either end of the corridor.
+export function bayOpening(panel,x,front,end,h,width){
+ const lo=bay.axis-bay.half,hi=bay.axis+bay.half
+ panel(x,h/2,(front+lo)/2,width,h,lo-front)
+ panel(x,h/2,(end+hi)/2,width,h,end-hi)
+ panel(x,(h+bay.head)/2,bay.axis,width,h-bay.head,bay.half*2)
+}
+export const bayWalk=[
+ [9.46,48.37,-1.037],[11.42,48.34,-1.57],[14.36,48.34,-1.57],
+ [16.67,48.34,-1.57],[18.98,48.54,-1.03],[21.61,49.41,-.69],
+ [24.26,50.64,-.158],[25.15,52.27,.04],[27.63,52.12,.383],
+ [30.19,50.72,.75],[30.77,48.8,.79],[28.04,47.94,.414],
+ [24.92,47.86,0],[21.41,47.94,-.19],[18.38,48.21,.83],
+ [16.67,48.34,1.57],[13.77,48.34,1.57],[11.42,48.34,1.57],
+ [9.47,48.34,1.89]
+]
