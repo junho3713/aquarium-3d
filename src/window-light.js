@@ -21,7 +21,7 @@ export const waterShadow=`
 `
 
 export function windowLight(){
- const patch=new Vector3(),sun=new Vector3()
+ const patch=new Vector3(),sun=new Vector3(-.53,.71,-.46).normalize()
  const target=new WebGLRenderTarget(resolution,resolution,{
   generateMipmaps:true,minFilter:LinearMipmapLinearFilter
  })
@@ -49,11 +49,15 @@ export function windowLight(){
   scene.add(proxy)
   casters.push({source,proxy})
  }
- function render(renderer,eye,mood){
+ function aim(eye,mood){
+  patch.z=0
   // Same two skylights for caustics, shading, and the cast silhouettes.
   const gallery=MathUtils.smoothstep((eye.x-50)/Math.max(1,Math.hypot(eye.x-50,eye.z)),.18,.84)
   sun.set(-.53+1.25*gallery+.12*mood.x+.08*mood.y,
    .71+.01*gallery-.28*mood.x+.38*mood.y,-.46+.05*gallery+.2*mood.x-.17*mood.y).normalize()
+ }
+ function render(renderer,eye,mood){
+  aim(eye,mood)
   const dx=sun.x/sun.y,dz=sun.z/sun.y
   // Anchor the coarser mip levels to the same world grid when walking.
   const snap=texel*8
@@ -80,5 +84,5 @@ export function windowLight(){
   renderer.render(scene,camera)
   renderer.setRenderTarget(prev)
  }
- return {uniforms,add,render}
+ return {uniforms,add,aim,render}
 }

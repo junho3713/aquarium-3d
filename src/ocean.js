@@ -21,7 +21,10 @@ import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
-import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
+import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
+import {finishSurface,sharkFace,fieldDetail} from './field-detail.js'
+import {coralGarden} from './coral-garden.js'
+import {finishTurtle} from './turtle-detail.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews} from './deep-sea.js'
 import {portraitZoom} from './wreck-life.js'
@@ -214,8 +217,8 @@ void main(){
   float high=smoothstep(.15,.95,rd.y+.3*max(0.,dot(sun,rd)));
   float intensity=dot(col,vec3(.27,.6,.13));
   vec3 sunset=col*vec3(1.15,.73,.71)+vec3(.92,.236,.048)*intensity*(.12+high);
-  vec3 night=col*vec3(.23,.396,.67)*(.8+.27*high);
-  night+=vec3(.08,.4,.61)*smoothstep(.52,1.11,intensity);
+  vec3 night=col*vec3(.295,.443,.68)*(.81+.22*high);
+  night+=vec3(.066,.225,.343)*smoothstep(.53,1.14,intensity);
   #ifdef PRIVATEER
   // Warm local light at the quarter gallery, picked out in the night preset.
   vec3 aLamp=L-vec3(3.59,3.23,-10.19),bLamp=L-vec3(7.07,4.04,-9.43);
@@ -234,6 +237,7 @@ void main(){
   // Preserve warm strips when the ambient tank switches to night.
   float lamp=step(.95,B.r)*(1.-step(1.3,B.r));
   night=mix(night,col*vec3(.91,.82,.71),max(lamp,.44*B.z));
+  night+=vec3(.57,.31,.126)*courtesy;
   #endif
   gl_FragColor=vec4(col+(sunset-col)*mood.x+(night-col)*mood.y,alpha);
  }
@@ -274,19 +278,35 @@ const hard=material(`
  float shade=passingShade(P)*(1.-B.z);
  float l=caustic(P,2.45)*(1.-.94*shade);
  float w=fb((P.xz-sun.xz*P.y)*1.06+t*.12);
- float m=.37+.92*w+.47*l;
- vec3 light=vec3(.41,.82,1.)*(l*.27+smoothstep(.51,.74,w)*.23);
+ float m=.43+.81*w+.31*l;
+ float courtesy=0.;
+ vec3 light=vec3(.39,.77,.98)*(l*.21+smoothstep(.51,.74,w)*.167);
  if(B.r<.1){
- float shadow=abs(fract((q.x-4.64+1.58+sin(x*.91)*.42)/5.269+.5)-.5);
+ // Project the ribs onto the floor along the current skylight.
+ float arc=(st.x-1.2)/50.;
+ float height=.96+sqrt(max(0.,(2.55+B.y)*(2.55+B.y)-x*x));
+ float along=dot(vec2(sin(arc),-cos(arc)),sun.xz)*height/sun.y;
+ float shadow=abs(fract((q.x-4.64+along)/5.236+.5)-.5);
  float ao=smoothstep(0.,.7,2.24+B.y-abs(x));
- float seam=min(abs(fract(q.x/1.55+.5)-.5),abs(fract((x+.75)/1.5)-.5));
- vec3 base=vec3(.27,.35,.406)*(.73+.54*marb+grain*.24);
- base*=.81+.19*smoothstep(.0,.0025,seam);
- col=(base*m+light*.84)*(.45+.55*ao);
- col+=vec3(.38,.57,.67)*pow(1.-abs(rd.y),4.)*(.5+.55*w);
- col*=.79+.21*smoothstep(.003,.046,shadow);
+ vec2 tile=vec2(q.x/1.55,x/1.5+.5);
+ vec2 width=max(fwidth(tile),vec2(.001));
+ vec2 joint=abs(fract(tile+.5)-.5);
+ vec2 grout=1.-smoothstep(vec2(.0002),vec2(.003)+width*.58,joint);
+ grout*=min(vec2(1.),.008/width);
+ float terrazzo=n(floor(tile)+vec2(182.,.6));
+ float chips=texture(randomMap,q*.222).g;
+ vec3 base=vec3(.221,.286,.324)*(.69+.45*marb+grain*.22+.147*terrazzo+.13*chips);
+ col=(base*m+light*.87)*(.47+.53*ao);
+ col+=vec3(.298,.49,.59)*pow(1.-abs(rd.y),4.)*(.44+.54*w+.24*terrazzo);
+ col*=1.-.49*max(grout.x,grout.y);
+ col*=.68+.32*smoothstep(.009,.062,shadow);
  col*=1.-vec3(.53,.47,.405)*shade;
- col+=vec3(.61,.51,.32)*.4*exp(-pow((abs(x)-2.07-B.y)*50.,2.));
+ float edge=abs(x)-B.y;
+ // Gently broken reflection of the recessed skirting light.
+ float sideRay=dot(rd.xz,vec2(cos(arc),sin(arc)))*sign(x);
+ float mirror=edge+.127*sideRay/max(.12,-rd.y)+.019*grain+.023*(marb-.5);
+ courtesy=(.21*exp(-5.*abs(edge-2.26))+.42*exp(-24.*abs(mirror-2.25)))*(.77+.28*chips);
+ col+=vec3(.91,.766,.538)*.49*exp(-abs(edge-2.07)*93.);
  }else if(B.r<.3){
  float seam=min(abs(fract(q.x/1.48+.5)-.5),abs(fract(h*1.9)-.5));
  float streak=fb(q*vec2(8.,1.1));
@@ -295,8 +315,10 @@ const hard=material(`
  col*=.61+.39*smoothstep(0.,.004,seam);
  col*=.43+.57*smoothstep(0.,.19,h)*smoothstep(.0,.125,.96-h);
  col*=1.-.34*shade;
- float bulb=length(vec2(mod(q.x+2.2,4.4)-2.2,h-.29));
- col+=vec3(.76,.87,.86)*.35*exp(-bulb*6.);
+ float along=50.*atan(-P.z,50.-P.x);
+ float bulb=length(vec2(mod(along-1.8+2.2124,4.4248)-2.2124,h-.29));
+ courtesy=(.29*exp(-abs(h-.124)*9.5)+.51*exp(-bulb*5.4))*smoothstep(-.014,.091,h);
+ col+=vec3(.75,.84,.87)*.18*exp(-bulb*6.);
  }else if(B.r<.9){
  float refl=dot(reflect(rd,norm),sun);
  float fres=pow(1.-abs(dot(rd,norm)),3.);
@@ -310,7 +332,7 @@ const hard=material(`
  col+=grain*.052;
  col*=1.-.29*shade;
  col+=vec3(.09,.18,.22)*smoothstep(.986,1.,abs(dot(norm,normalize(vec3(.84,.51,.15)))));
- }else if(B.r<1.1)col=mix(vec3(.87,1.,1.),vec3(1.,.814,.54),depthMix);
+ }else if(B.r<1.1)col=mix(vec3(.986,.911,.765),vec3(1.,.814,.54),depthMix);
  else if(B.r<1.3)col=vec3(1.,.86,.61);
  else if(B.r<1.5){
   float concrete=fb(P.xz*3.41+P.y*2.4)+grain*.36;
@@ -320,6 +342,7 @@ const hard=material(`
  }else if(B.r<1.7)col=vec3(.047,.072,.09)+vec3(.13,.17,.2)*pow(1.-abs(dot(norm,rd)),3.)+grain*.038;
  else col=vec3(.4,.24,.136)*(.58+.38*top+.32*fb(P.xz*vec2(15.,2.)));
  if(B.r<.95){
+  col+=vec3(.84,.618,.347)*courtesy;
   col*=1.-.76*B.z;
   col+=vec3(.36,.215,.091)*(.31+.68*depthMix+.8*B.z)*exp(-3.5*abs(2.17+B.y-abs(x)))*exp(-2.2*abs(h-.19));
   col+=vec3(.11,.082,.048)*B.z*max(0.,1.-abs(h));
@@ -330,12 +353,16 @@ const hard=material(`
 hard.defines={WALKWAY:1}
 hard.vertexShader='attribute float deckHeight; varying float localFloor;\n'+hard.vertexShader
 const glass=material(`
- float spec=pow(1.-abs(dot(norm,rd)),3.);
+ float spec=pow(sat(1.-abs(dot(norm,rd))),3.);
  vec3 r=reflect(rd,norm);
  float shine=pow(sat(dot(normalize(r),sun)),18.);
  float s=fb(P.xz*.8+P.y);
- col=vec3(.19,.68,.84)*(.13+s*.46)+vec3(.5,.87,1.)*shine;
- alpha=min(.64,.036+spec*.69+.13*shine);
+ // Faint internal reflection of the two curved lights in the acrylic.
+ float ridge=abs(abs(dot(norm,rd))-.385+.017*(s-.5));
+ float trim=exp(-108.*ridge)+.31*exp(-138.*abs(ridge-.019));
+ trim*=smoothstep(.1,.74,abs(norm.y));
+ col=vec3(.19,.68,.84)*(.15+s*.46)+vec3(.5,.87,1.)*shine+vec3(.49,.596,.61)*trim;
+ alpha=min(.57,.028+spec*.62+.12*shine+.109*trim);
 `,'',{transparent:true,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
 const stone=[],tubeRadius=2.55,base=.96
@@ -506,7 +533,17 @@ const deepURL='./assets/oceanic.png'
 const loading=[],loader=new T.TextureLoader()
 function skin(url,w,h){
  let tex
- loading.push(new Promise((resolve,reject)=>{tex=loader.load(url,img=>{$("loaded").value++;resolve(img)},undefined,reject)}))
+ loading.push(new Promise((resolve,reject)=>{
+  const done=img=>{$("loaded").value++;resolve(img)}
+  const preferred=url.replace(/\.png$/,'.webp')
+  tex=loader.load(preferred,done,undefined,error=>{
+   if(preferred===url){reject(error);return}
+   // Uniforms already share this Texture. Fall back in place during deploys.
+   loader.load(url,original=>{
+    tex.image=original.image;tex.needsUpdate=true;done(tex)
+   },undefined,reject)
+  })
+ }))
  tex.flipY=false;tex.anisotropy=4
  return {tex,w,h}
 }
@@ -861,6 +898,7 @@ const textures=new Map()
 function coat(map,kind){
  let key=map.tex.uuid+kind
  if(textures.has(key))return textures.get(key)
+ const sharkAtlas=kind==='shark'&&map===twins
  const cetacean=['whale','blue'].includes(kind)
  let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,blue:.66,whale:.89,oar:2.74}[kind]
  let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,blue:.071,whale:.099,oar:.086}[kind]
@@ -940,6 +978,7 @@ function coat(map,kind){
  }
  `:''}
  ${underside}
+ ${sharkAtlas?sharkFace:''}
  float shine=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.45,1.,-.34)))),15.);
  float rim=pow(1.-abs(dot(norm,rd)),3.);
  float k=caustic(P,1.54);
@@ -950,6 +989,7 @@ function coat(map,kind){
  col=base*vec3(.855,.97,1.06)*illum*(.94+(.16+facing*.82)*k);
  col+=vec3(.43,.83,.98)*(.18*rim+.31*shine)*(.42+.58*top);
  col+=vec3(.08,.17,.23)*(.24+.37*top);
+ ${sharkAtlas||kind==='reef'?fieldDetail(sharkAtlas):''}
  float dist=max(.0,d-3.)*${cetacean?'.81':'1.'};
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
   col=bounceLight(col,norm,rd);
@@ -991,7 +1031,9 @@ function coat(map,kind){
 // upper and lower contour and the half-width perpendicular to the flank.
 function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
  let [x0,y0,len]=origin,parts=[],small=kind==='reef'||kind==='puff'
+ const grids=[]
  function add(n,m,fun){
+ grids.push([n,m])
  let coords=[],flags=[]
  let g=grid(n,m,(a,b)=>{
  let [x,y,z=0,f=0,l=0,d=0,tx=x,ty=y]=fun(a,b)
@@ -1040,7 +1082,8 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
   const mark=parts.length;custom(add)
   if(jaw)for(const g of parts.slice(mark))g.userData.jaw=1
  }
- return [jaw?rigShark(parts,jaw):mergeGeometries(parts),coat(map,kind)]
+ const geometry=jaw?rigShark(parts,jaw):mergeGeometries(parts)
+ return [finishSurface(geometry,grids),coat(map,kind)]
 }
 
 
@@ -1735,7 +1778,7 @@ function cruise(center,reach,rate,phase,seed,garden=false){
  }
 }
 const whites=[
- sharkRoute(-4.63,4.64,1,-.202,0,currentPhase,true),
+ sharkRoute(-3.75,4.64,1,-.202,0,currentPhase,true),
  sharkRoute(77.43,4.15,1,-.202+tau/3,2.97,currentPhase,true),
  sharkRoute(152.8,3.79,1,-.202+2*tau/3,5.36,currentPhase,true)
 ]
@@ -1846,27 +1889,38 @@ const reefMat=material(`
  float b=fb(uvB*18.+a*3.8);
  float c=texture(randomMap,uv*.36).r;
  vec2 faces=P.xz+vec2(P.y*.52,P.y*.83);
- float pores=fb(faces*89.+uvB*24.+a*1.4);
- float ridge=abs(fb(uvB*8.+faces*3.+b)-.48);
- vec3 rough=ns(uvB*25.+a*2.).rgb-.5;
- float h=(b*.57+pores*.34+ridge*.84)*.019;
- vec3 dx=dFdx(P),dy=dFdy(P),r=cross(dy,norm),q=cross(norm,dx);
- float det=dot(dx,r);
- vec3 relief=(r*dFdx(h)+q*dFdy(h))*sign(det)/max(abs(det),1.e-9);
- vec3 nn=normalize(norm+rough*.38-clamp(relief,vec3(-.36),vec3(.36)));
+ // Project the pores on two planes. A single oblique projection smears
+ // into long stripes on near-parallel facets and changes with the view.
+ vec3 rockA=habitatTex(vec2(1.),uvB*.81+.035*a);
+ vec3 rockB=habitatTex(vec2(1.),P.zy*vec2(.96,.79)+P.x*vec2(.27,.61)+.034*b);
+ vec3 stone=mix(rockA,rockB,smoothstep(.13,.88,abs(norm.x)));
+ float pores=valueOf(stone);
+ float ridge=abs(n(uvB*8.+faces*3.+b)-.48);
+ vec3 nn=microNormal(P,norm,.004*b+.007*pores+.003*ridge);
  float y=sat(nn.y);
- float oc=.47+.53*smoothstep(-2.2,2.1,P.y);
+ float oc=.56+.44*smoothstep(-2.2,2.1,P.y);
  float passing=passingShade(P);
  float l=caustic(P,1.8)*(1.-.91*passing);
  float k=sat(dot(nn,sun));
- float moss=smoothstep(.75,1.02,a+.25*y);
- vec3 albedo=mix(B,B*vec3(1.02,1.24,.76)+vec3(.03,.042,0.),moss);
- float shade=(.31+.41*y+.51*k)*(.36+.6*a+.41*b+.22*(c-.5));
- col=albedo*shade*oc*vec3(.95,1.05,1.23)*(.36+1.22*b);
- col*=.75+.43*pores+.3*ridge;
- col+=albedo*(.14+k)*l*1.41*oc;
- col+=vec3(.025,.093,.13)*pow(1.-abs(dot(norm,rd)),2.)*y;
- if(B.r>B.g*1.1){col+=B*vec3(.36,.28,.18)*(.43+.63*k);}
+ float moss=smoothstep(.64,1.06,a+.18*y);
+ float living=step(1.5,abs(U.x))+step(U.x,-.5);
+ vec3 albedo=mix(B*(.7+.89*stone),B*vec3(.89,1.09,.81)+vec3(.031,.03,.003),moss*.83);
+ albedo=mix(albedo,B*(.8+.39*b),living);
+ float shade=(.48+.35*y+.48*k)*(.54+.32*a+.38*b+.14*(c-.5));
+ col=albedo*shade*oc*vec3(.98,1.,1.085)*(.63+.51*b+.27*pores);
+ col+=albedo*(.12+.61*k)*min(l,1.5)*oc;
+ col+=vec3(.031,.073,.091)*pow(sat(1.+dot(nn,rd)),2.)*(.31+.69*y);
+ col+=living*albedo*vec3(.31,.238,.196)*(.57+.47*sat(dot(-nn,sun)));
+ if(U.x>2.5){
+  // Growth bands recede into the darker spaces between plates.
+  float grain=n(uvB*224.+uv*157.);
+  float lip=smoothstep(.965,1.,U.y);
+  float grooves=cos(91.*U.y+3.4*a+1.4*grain);
+  float occlusion=smoothstep(.16,1.,U.y);
+  col*=vec3(.95,.91,.86)*(.55+.31*occlusion+.147*grain+.06*grooves);
+  col+=lip*vec3(.116,.095,.069)*(.57+.67*grain);
+  col+=vec3(.092,.082,.067)*smoothstep(.62,.89,grain)*occlusion;
+ }
  col=bounceLight(col,nn,rd)*(1.-.32*passing);
  col=mist(col,rd,d)+rays(rd,d);
 `,`
@@ -1909,7 +1963,7 @@ function branchMesh(p,size,baseColor,fan){
  for(let i=0;i<5;i++){
  let angle=tau*i/5,r=width*(j?.69:1)
  xyz.push(...(j?b:a).clone().addScaledVector(right,r*cos(angle)).addScaledVector(fwd,r*sin(angle)))
- tint.push(...col);uv.push(fan?-1:0,fan?(j?b.y:a.y):0)
+ tint.push(...col);uv.push(fan?-1:2,fan?(j?b.y:a.y):0)
  if(j){let k=base+i,l=base+(i+1)%5;indices.push(k,l,l+5,l+5,k+5,k)}
  }}
  if(n>0){
@@ -1933,6 +1987,8 @@ function shelf(p,r,col){
  return v(x*cos(k),r*(thick+a*a*.19+.04*a*sin(5*k)+.023*sin(11*k)*a+.145*cos(k)*a),x*sin(k))
  })
  geo.translate(...p)
+ const uv=geo.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,3,sin(PI*uv.getY(i)))
  reefParts.push(paint(geo,(x,y,z,i)=>mul(col,i>=180?.57:i>=120?1.14:.94)))
 }
 // One outcrop per batch, shared by the rotated copies. Keep the indexed
@@ -1996,7 +2052,17 @@ for(let j=0;j<7;j++){
  for(let k=0;k<5;k++){
  let xx=range(-.68,.68),zz=range(-.69,.69),size=range(.42,1.17),y=h-.1-(xx*xx+zz*zz)*1.17
  let a=p.clone().add(v(w*xx,0,w*zz));a.y=y-.24
- rock(a,size,.71*size,size*.87,pick(algae),3)
+ const stone=pick(algae)
+ rock(a,size,.71*size,size*.87,stone,3)
+ // Tie outlying caps into the parent outcrop without moving the
+ // deterministic branches and shelves above them.
+ if(xx*xx+zz*zz>.26){
+  const saved=seed,foot=a.clone().lerp(p,.19)
+  const rise=(a.y-p.y)*.64
+  foot.y=a.y-rise+.14*size
+  rock(foot,size*.77,rise+.22*size,size*.73,stone,1)
+  seed=saved
+ }
  a.y+=.45*size
  if(k%3===0){
  let col=pick(coralColors)
@@ -2157,13 +2223,39 @@ const nests=patches.map((home,i)=>{
  const oldSeed=seed
  const {x,y,z}=center
  const h=(y+4.66)*.5
- rock(v(x,y-h-.14,z),.424,h,.415,algae[i%5],4)
+ if(i===0){
+  const k=kit({mesh,material,grid},null,4288)
+  const garden=coralGarden({k,material,center,side})
+  seabed.add(garden)
+  garden.geometry.computeBoundingBox()
+  reefWindows.push({batch:garden,center,bounds:garden.geometry.boundingBox.clone()})
+  rnd();rnd() // Keep the upper ledge unchanged.
+ }else rock(v(x,y-h-.14,z),.424,h,.415,algae[i%5],4)
+ if(i===0){
+  // Keep a narrow core under the host. The side colonies overlap
+  // it at their roots, leaving the fronts of the shells unobscured.
+  const tangent=v(sin(home/R),0,-cos(home/R)),out=v(-cos(home/R),0,-sin(home/R))
+  const collar=(dx,dy,dz)=>center.clone().addScaledVector(tangent,dx).addScaledVector(out,dz).add(v(0,dy,0))
+  rock(collar(0,-.28,-.055),.333,.324,.29,algae[4],4)
+  for(let j=0;j<5;j++){
+   const along=(j-2)*.14,lift=-.319+.071*sin(j*3.95)
+   rock(collar(along,lift,.158),.157,.157,.147,algae[(j+3)%5],3)
+   const color=[[.693,.288,.122],[.714,.365,.169],[.614,.403,.155],[.63,.262,.149],[.46,.265,.228]][j]
+   if(j%2===0){
+    for(let l=0;l<4;l++){
+     const shelfX=along+.052*sin(2.8*l+j)
+     shelf(collar(shelfX,lift+.037*l,.291+.037*sin(l+j)),.131-l*.015+.02*sin(j+5*l),color)
+    }
+   }else branchMesh(collar(along,lift+.028,.292),.193+.044*cos(7*j),[.754,.529,.314],true)
+  }
+ }else{
  rock(v(x,y-.24,z),.48,.30,.476,algae[(i+2)%5],4)
  for(let j=0;j<8;j++){
   const a=j*2.4,r=.29+.047*sin(j*2.17)
   shelf(v(x+r*cos(a),y-.197-.22*(j%3),z+r*sin(a)),.13+.048*sin(j),coralColors[(i+j)%6])
  }
- rock(v(x,y-.062,z),.338,.084,.34,algae[(i+1)%5],3)
+ }
+ rock(v(x,y-.062,z),i?.338:.278,.084,i?.34:.268,algae[(i+1)%5],3)
  const ledge=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
  reefParts.length=0
  seed=oldSeed
@@ -2423,72 +2515,7 @@ function greenTurtle(){
   p.y+=w*(.018+.009*sin(.32*cycle)-effort*.006*sin(cycle-.65));
   p.z+=w*.019*sin(.46*cycle);
  }`
- const mat=material(`
- vec4 pattern=texture(turtleSkin,U);
- vec3 base=mix(vec3(.39,.34,.19),pattern.rgb,pattern.a);
- float grain=fb(L.xz*105.+L.y*73.);
- vec3 ivory=vec3(.88,.811,.643)*(.77+.29*grain);
- float ao=1.,gloss=.06;
- if(B.x<1.5){
-  float line=abs(fract((L.x+.13)*9.+.2*abs(L.z)+grain*.037)-.5);
-  float seam=min(abs(L.z+.002*sin(L.x*91.)),min(line*.1,abs(abs(L.z)-.161+.57*L.x*L.x)));
-  ivory*=.79+.21*smoothstep(.0,.005,seam);
-  float tone=dot(base,vec3(.35,.51,.14));
-  float moss=fb(L.xz*12.+grain*.048);
-  float patina=fb(L.xz*43.+vec2(1.72,5.3)*moss);
-  float weather=clamp(moss*.92+patina*.67-.2,.0,1.);
-  float depth=1.-smoothstep(.7,8.,B.z);
-  // Temper bright atlas seams and variegate the keratin with olive and amber.
-  float amber=smoothstep(.15,.81,tone);
-  vec3 horn=mix(vec3(.194,.156,.101),vec3(.65,.478,.276),amber);
-  vec3 olive=mix(vec3(.118,.145,.079),vec3(.44,.438,.264),amber);
-  base=mix(mix(horn,olive,weather),base,.19);
-  base=mix(base,vec3(.264,.227,.143),.69*smoothstep(.44,.73,base.b));
-  base*=.82+.34*patina+.14*grain;
-  base=mix(base,vec3(.122,.109,.071),.68*depth);
-  base=mix(base,ivory*.67,.42*(1.-smoothstep(.013,.11,abs(B.y))));
-  col=mix(ivory,base,smoothstep(-.21,-.015,B.y));
-  ao=.75+.25*smoothstep(-.43,.45,B.y);
-  float relief=(tone*.19+grain*.22+patina*.34-depth*.37)*.0013;
-  vec3 dx=dFdx(P),dy=dFdy(P),r=cross(dy,norm),q=cross(norm,dx);
-  float det=dot(dx,r);
-  norm=normalize(norm-clamp((r*dFdx(relief)+q*dFdy(relief))*sign(det)/max(abs(det),1.e-10),vec3(-.15),vec3(.15)));
-  gloss=.11+.105*patina;
-  col+=vec3(.102,.138,.143)*pow(sat(dot(reflect(rd,norm),normalize(vec3(-.05,1.,.1)))),6.)*(.55+patina);
- }else if(B.x<2.5){
-  vec3 cheek=texture(chelonia,U).rgb;
-  float brow=smoothstep(.67,.985,B.y)*smoothstep(.30,.352,L.x)*(1.-smoothstep(.431,.481,L.x));
-  vec3 crown=texture(turtleSkin,vec2(.861+(L.x-.411)*.78,.495-abs(L.z)*.78)).rgb;
-  col=mix(cheek,crown,brow*.82);
-  ao=.58+.42*smoothstep(.22,.35,L.x);
-  vec2 socket=(U*1254.-vec2(840.,505.));
-  socket.y-=socket.x*.27;
-  gloss=.042+.53*(1.-smoothstep(.57,1.,length(socket/vec2(86.,46.))));
- }else{
-  vec3 folded=texture(chelonia,vec2(.044+.041*sin(L.x*104.+L.y*52.),.46+.16*B.y)).rgb;
-  float edge=1.-smoothstep(.035,.39,abs(B.y));
-  float root=1.-smoothstep(.24,.45,B.z);
-  base=mix(base,folded,max(.66*edge,root));
-  base=mix(base,vec3(.39,.355,.235),.15);
-  col=mix(mix(ivory,base,.23),base,smoothstep(-.62,.38,B.y));
-  ao=.45+.55*smoothstep(.12,.46,B.z);
-  if(B.x>4.5)ao=.72;
- }
- float ca=caustic(P,1.57);
- float light=sat(dot(norm,sun));
- float skyLight=.5+.5*norm.y;
- col*=ao*(vec3(.287,.435,.49)+vec3(.41,.44,.38)*skyLight+.36*light+(.092+.65*light)*ca);
- col+=vec3(.42,.71,.75)*gloss*pow(sat(dot(reflect(rd,norm),sun)),23.);
- col+=vec3(.08,.23,.26)*pow(1.-abs(dot(norm,rd)),3.)*(.34+skyLight*.43);
- col=mix(col,vec3(.031,.297,.381),.083);
- col=bounceLight(col,norm,rd);
- #ifdef KELP_FOREST
-  col=mix(col*vec3(1.36,1.22,1.03)+vec3(.05,.074,.053)*skyLight,vec3(.018,.38,.335),.12+.16*smoothstep(5.,13.,d));
- #else
-  col=mist(col,rd,d)+rays(rd,d)*.59;
- #endif
- `,flapping,{},{turtleSkin:{value:turtleMap.tex},chelonia:{value:headMap.tex}},'uniform sampler2D turtleSkin,chelonia;')
- return [mergeGeometries(parts),mat]
+ return finishTurtle(parts,material,flapping,turtleMap.tex,headMap.tex)
 }
 const turtle=greenTurtle(),turtleCenters=[]
 turtle[0].userData.naturalScale=true
@@ -3269,6 +3296,10 @@ let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
  if(wing||(!watch&&s===entrance&&facingDoor()))return min(1,max(.63,camera.aspect*1.26))
+ if(!watch&&!dive&&camera.aspect<.82&&abs(distance(s,0))<4.4){
+  const narrow=1-eased(.38,.82,camera.aspect)
+  return 1-.309*narrow*(1-eased(0,4.4,abs(distance(s,0))))
+ }
  if(!watch&&s===wreckStation)return wreckZoom(camera.aspect,camera.fov)
  // Preserve the pod's full horizontal spread on portrait screens.
  if(watch?.specimen?.model!==orca)return 1
@@ -3354,7 +3385,7 @@ function draw(){
   if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
    giantSquid.o.userData.jet.commit()
   skylight.render(renderer,camera.position,lighting.value)
- }
+ }else skylight.aim(camera.position,lighting.value)
  renderer.render(world,camera)
  updateArea()
 }
@@ -3404,6 +3435,7 @@ book.set('spider-crab',['일본거미게','거친 등딱지 아래로 긴 다리
 book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])
 book.set('crab',['바위게','갑판 바깥쪽의 부러진 판자를 따라 옆걸음으로 이동해요. 양쪽 집게가 조금씩 다른 박자로 움직입니다.','너비'])
 book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
+book.set('clam',['대왕조개','산호 아래를 보면 주름진 껍데기 사이로 푸른 살이 펼쳐져요. 물결을 따라 살짝 움직이는 가장자리와 작은 점무늬를 찾아보세요.','껍데기 길이'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
@@ -3462,6 +3494,7 @@ function identify(x,y){
   let id=pixels[i*4]+256*pixels[4*i+1],r=(i%7-3)**2+(Math.floor(i/7)-3)**2
   if(id&&r<dist){key=id;dist=r}
  }
+ if(key===4094||key===4095)return {model:'clam',length:key===4094?.735:.526}
  return key>=4096?{model:fishCloud,length:crowdLengths[key-4096]}:individuals[key]
 }
 function showInfo(info){
@@ -3482,7 +3515,7 @@ function showInfo(info){
   focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
  }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
- const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭'].includes(note)?note:'몸길이'
+ const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이'].includes(note)?note:'몸길이'
  $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
@@ -3806,11 +3839,18 @@ function walk(state){
 }
 function reset(){
  wing=null
+ windowAim=null
  dive=null;portal.textContent='심해로 ↓'
  trip=null
  clearHunts()
  showInfo(null);showHelp(false);zoomGoal=1
  walk(false);s=t=glide=vx=vz=offset=yaw=pitch=tarYaw=tarPitch=0;dirty=true
+ openingView()
+}
+function openingView(){
+ zoom=zoomGoal=baseZoom()
+ yaw=tarYaw=.149*(1-eased(.49,.92,camera.aspect))
+ camera.zoom=zoom;camera.updateProjectionMatrix()
 }
 $('walk').onclick=()=>walk(!auto)
 $('pause').onclick=()=>setPaused(!paused)
@@ -4417,6 +4457,11 @@ function lookAtAnimal(id){
  }else if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
  else if(id==='bait'){
   s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45
+ }else if(id==='clam'){
+  const home=patches[0],focus=eased(.7,1.52,camera.aspect)
+  s=home-.83+.62*focus;offset=1.72
+  target=loc(home-.89+.86*focus,3.56,floorY(home)+1.05+.126*focus)
+  zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(2.62,2.06*camera.aspect+.27))
  }else if(id==='reefFish'){
   s=first+.5*step;target=loc(8.25,4.19,2.43);offset=.53
  }else if(id==='white'){
@@ -4491,7 +4536,7 @@ function lookAtAnimal(id){
  dirty=true;hints()
 }
 $('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.selectedIndex=0;e.target.blur()}
-setPaused(paused);resize()
+setPaused(paused);resize();openingView()
 // Compile the programs while the skin files load, including species that
 // start outside the first view. Upload the maps before starting the clock.
 Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(world,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{

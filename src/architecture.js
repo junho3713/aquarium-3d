@@ -54,6 +54,9 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   strip(x,-.1,x,.92,.2);strip(x,.92,side*2.69,.92,.5)
   strip(side*2.69,.92,side*2.69,-3.8,.2)
   strip(x,.035,x-side*.018,.04,.5);strip(x,.86,x-side*.02,.876,.5)
+  // Recessed lamp with a narrow brushed-steel lip.
+  strip(x-side*.012,.111,x-side*.012,.132,1.2)
+  strip(x-side*.012,.132,x-side*.029,.14,.5)
   for(const [offset,y,r] of [[2.27,.94,.042],[2.53,.97,.032],[2.635,.965,.042],[2.26,.064,.013]]){
    solid(grid(1200,8,(a,b)=>deck(side<0?railStation(a):a*C,side*offset+r*cos(b*2*PI),y+r*sin(b*2*PI))),.5)
   }
