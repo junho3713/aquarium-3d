@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {kit} from './landscapes.js'
-import {isopod,carapace,isopodPath,steps,medusa,jellySkin,pulse,jet,squidSkin} from './deep-fauna.js'
+import {isopod,carapace,isopodPath,steps,medusa,jellySkin,pulse} from './deep-fauna.js'
+import {deepSquidSkin,deepJet} from './giant-squid.js'
 import {angler,anglerMotion,anglerSkin,esca} from './angler.js'
 
 const {PI,sin,cos,pow,min,max,hypot}=Math, turn=2*PI
@@ -393,7 +394,7 @@ export function deepSea({grid,material,t,scale,squid}){
  const fish=register(k.flush(null,false,material(anglerSkin,anglerMotion)),'angler',1.43)
  isopod(k)
  const bug=register(k.flush(null,false,material(carapace,steps,{},{},'',isopodPath)),'isopod',.68)
- const mantle=mesh(squid[0],material(squidSkin,jet,{},{},'','attribute vec3 rest;'))
+ const mantle=mesh(squid[0],material(deepSquidSkin,deepJet,{},{},'','attribute vec3 rest; attribute vec3 restNormal;'))
  register(mantle,squid,10.1)
  mantle.scale.setScalar(10.1)
  medusa(k)

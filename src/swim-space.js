@@ -1,4 +1,5 @@
 import {floorY,expansion} from './course.js'
+import {poseSunfish} from './sunfish.js'
 import {Vector3,Quaternion} from 'three'
 
 const {floor,min,max,sqrt,abs,sin,cos}=Math
@@ -220,6 +221,7 @@ function poseVolumes(b,o,time){
       const u=.5-x,q=max(0,u-stroke[2])
       p.z+=stroke[1]*(q*q+.009)*sin(phase-stroke[3]*u)
     }else if(kind==='turtle'&&ball.local.flipper!==null)flap(p,ball.local.flipper,scale,time)
+    else if(kind==='mola')poseSunfish(p,scale,time)
     else if(kind==='ray'){
       const a=abs(z)/1.79,tail=max(0,-x)
       p.y+=.758*a*a*sin(time*1.19-2.7*a+x*.72+o.position.x*.11)+spine.z*tail*tail*.13

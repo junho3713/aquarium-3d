@@ -106,3 +106,45 @@ export const sandBody=`
  col*=oc*(1.-.33*passing)*(1.-.52*shade)*(1.-bedContact(P));
  col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
 `
+
+// Light on the two sides of a canyon shelf is quite different. Mineral
+// layers follow world space across the overlapping blocks and buttresses.
+export const canyonStone=`
+  vec3 q=P*vec3(.81,1.02,.83);
+  vec3 stone=surfaceScan(vec2(0.),q+.025*broad,norm);
+  vec3 crust=surfaceScan(vec2(0.,1.),q*1.21+.014*moss,norm);
+  float vein=valueOf(stone),pores=valueOf(crust);
+  float drift=fb(vec2(.49*P.x+.77*P.z,P.y*.43)+broad*.45);
+  float beds=sin(9.81*P.y+1.76*P.x-.63*P.z+4.2*drift+1.23*pores);
+  float erosion=smoothstep(.66,1.,beds)*smoothstep(.29,.67,broad);
+  float algae=smoothstep(.48,.77,.54*drift+.17*top+.37*moss);
+  float lichen=smoothstep(.52,.715,.33*pits+.29*pores+.48*broad+.044*top);
+  albedo=(.318+1.67*stone)*B*vec3(1.23,1.03,.91);
+  albedo=mix(albedo,(.49+crust)*vec3(.332,.201,.184),.83*lichen);
+  albedo=mix(albedo,stone*vec3(.387,.514,.277),algae*.71);
+  albedo*=.831+.32*drift+.14*pits-.35*erosion;
+  if(kind>.18)albedo*=.49;
+  relief=.028*vein+.013*pores+.004*pits-.014*erosion;
+`
+
+export const crustLife=`
+  float grain=n(uv*81.+2.26*pits);
+  float shell=smoothstep(.62,.859,grain);
+  albedo*=.74+.42*moss+.125*grain;
+  relief=.0021*grain+.0028*shell;
+  if(kind>2.05){
+   cover=.625+.4*U.y;
+   if(kind<2.17){
+    float lip=smoothstep(.932,1.,U.y);
+    albedo*=.912+.075*sin(61.*U.y+2.3*grain);
+    albedo+=vec3(.291,.253,.167)*lip+.143*shell;
+   }else if(kind<2.3){
+    albedo*=vec3(1.09,1.043,.902)*(.802+.218*grain);
+    albedo+=vec3(.079,.048,.021)*smoothstep(.86,.985,U.y);
+   }else{
+    float dots=smoothstep(.581,.734,n(uv*91.1+1.73*moss));
+    albedo=mix(albedo,vec3(.816,.719,.527),.45*dots);
+    relief+=.004*dots;
+   }
+  }
+`

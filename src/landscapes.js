@@ -3,10 +3,12 @@ import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUt
 import {C,R,step,first,floorY} from './course.js'
 import {galleon as wreck} from './galleon.js'
 import {ravine} from './ravine.js'
+import {marineGLSL,canyonStone,crustLife} from './coastal-surface.js'
+import {foliose} from './reef-colonies.js'
 import {wreckLife} from './wreck-life.js'
 
 const {PI,sin,cos,max,min,abs}=Math
-const turn=PI*2,vec=(...a)=>new T.Vector3(...a)
+const vec=(...a)=>new T.Vector3(...a)
 const site={wreck:first+9.5*step,canyon:first+38.5*step}
 export const pointsOfInterest=Object.keys(site)
 const ease=(a,b,v)=>{const x=max(0,min(1,(v-a)/(b-a)));return x*x*(3-2*x)}
@@ -91,9 +93,9 @@ export function kit(api,station,seed){
  function box(x,y,z,w,h,d,c,k=1,ao=1){
   return add(new T.BoxGeometry(w,h,d).translate(x,y,z),c,k,ao)
  }
- function rod(a,b,r,c,k=1,r2=r,n=8){
+ function rod(a,b,r,c,k=1,r2=r,n=8,buried=false){
   const v=b.clone().sub(a),m=a.clone().lerp(b,.5)
-  const geo=new T.CylinderGeometry(r2,r,v.length(),n,1)
+  const geo=new T.CylinderGeometry(r2,r,v.length(),n,1,buried)
   geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),v.normalize())).translate(...m)
   return add(geo,c,k)
  }
@@ -126,12 +128,16 @@ export function kit(api,station,seed){
  function colony(x,y,z,size,fan=false){
   const color=pick(colors)
   if(!fan){
+   // Each whorl starts on the same trunk. Profile rows wrap over the
+   // edge and back to the centre, including when looking from below.
+   let prev=V(x,y-size*.23,z)
    for(let k=0;k<5;k++){
     const r=size*roll(.31,.7)*(1-.076*k),a=roll(-.54,.54)
-    add(grid(18,3,(u,v)=>{
-     const t=u*turn,D=r*v*(1+.11*sin(t*5+a*9)+.074*sin(t*7+.72))
-     return V(x+r*a+D*cos(t),y+size*k*.091+r*v*(.27*v+.12*sin(t*3+3*a)),z+D*sin(t)+size*.13*k)
-    }),tint(color,roll(.75,1.27)),2,(x,y,z,i)=>.49+.18*Math.floor(i/19))
+    const at=V(x+r*a,y+size*k*.113,z+size*.091*k)
+    const geo=foliose(grid,at,r,a*8+k*.461,.187*a,15,4)
+    add(geo,tint(color,roll(.76,1.22)),2.11,(x,y,z,i)=>geo.attributes.uv.getY(i))
+    rod(prev,at,size*.074,tint(color,.69),2,size*.063,5,true)
+    prev=at
    }
    return
   }
@@ -161,7 +167,7 @@ export function kit(api,station,seed){
  const hullSpace={value:new T.Matrix4()}
  const objects=[],mat=station==null?null:station===site.wreck?
   material(surface,clothDrift,{defines:{PRIVATEER:1}},{hullSpace},'','uniform mat4 hullSpace;'):
-  material(surface,clothDrift)
+  material(surface,clothDrift,{defines:{RAVINE:1}},{},marineGLSL)
  return {material,add,box,rod,line,ring,blob,colony,flush,V,grid,rnd,roll,pick,tint,objects}
 }
 
@@ -217,8 +223,12 @@ const surface=`
  float pits=fb(uv*31.+2.07*moss);
  float salt=texture(randomMap,uv*.42).b;
  vec3 albedo=B;
+ float cover=U.y;
  float relief=pits*.012+.0029*salt;
  if(kind<.5){
+  #ifdef RAVINE
+  ${canyonStone}
+  #else
   // Oblique cross-sampling avoids stretching the stone grain on overhangs.
   vec2 alt=vec2(L.z-.53*L.x,L.y+L.x*.61-.41*L.z);
   float swell=fb(alt*1.14);
@@ -235,6 +245,7 @@ const surface=`
   float wear=smoothstep(.624,.824,.41*pits+.15*salt+.31*broad+.13*moss+.056*top);
   albedo=mix(albedo,vec3(.565,.585,.47),wear*.55);
   relief+=.035*plates+.102*moss-.029*fissure;
+  #endif
  }else if(kind<1.5){
   float streak=fb(uv*vec2(9.8,1.2)+.37*broad);
   float oxide=.36*broad+.36*moss+.20*streak+.08*salt;
@@ -247,7 +258,7 @@ const surface=`
   albedo*=.74+.43*streak+.24*(broad-.46);
   relief+=.015*damaged+.016*limestone;
  }else if(kind<2.5){
-  albedo*=.92+.79*pits;
+  ${crustLife}
  } else if(kind<4.5){
   albedo*=.62+.76*moss;
  }else if(kind<6.5){
@@ -339,7 +350,7 @@ const surface=`
  vec3 dx=dFdx(P),dy=dFdy(P),cx=cross(dy,norm),cy=cross(norm,dx);
  float determinant=dot(dx,cx);
  vec3 grad=(cx*dFdx(relief)+cy*dFdy(relief))*sign(determinant)/max(1.e-8,abs(determinant));
- vec3 normalRock=normalize(norm-clamp(grad,vec3(-.48),vec3(.48)));
+ vec3 normalRock=normalize(norm-grad*inversesqrt(1.+4.93*dot(grad,grad)));
  float up=sat(normalRock.y),sunlit=sat(dot(normalRock,sun));
  float pool=smoothstep(-8.,2.7,P.y);
  float highLight=caustic(P,1.62)*(1.-.88*passingShade(P));
@@ -349,7 +360,11 @@ const surface=`
  // Recessed timber and iron in the gun ports receive very little skylight.
  glint*=smoothstep(.12,.98,U.y)*(1.-.62*moss);
  #endif
- col=albedo*lightFactor*U.y*vec3(.87,1.08,1.21)*(.7+.42*pool);
+ col=albedo*lightFactor*cover*vec3(.87,1.08,1.21)*(.7+.42*pool);
+ if(kind>1.5&&kind<2.5)col+=albedo*(.152+.142*pool)*vec3(1.12,.846,.732)*cover;
+ #ifdef RAVINE
+ if(kind<.5)col+=albedo*(.21+.13*sat(normalRock.z))*cover;
+ #endif
  col+=vec3(.29,.57,.73)*glint*(kind>0.5?.21:.086);
  col*=.71+.45*pits+.105*salt;
  if(kind>4.5&&kind<7.5)col+=albedo*vec3(.149,.113,.08)*sat(U.y);

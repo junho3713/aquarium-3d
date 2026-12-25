@@ -73,8 +73,10 @@ export const programs=[
   description:'상어와 돌고래를 따라 헤엄치다 대왕오징어와 흰긴수염고래를 만나요.',
   shots:[
    shot('dolphin','수면을 가르는 큰돌고래',12),
+   shot('bait','은빛으로 일렁이는 전갱이 떼',13),
    shot('tuna','참다랑어의 초승달 꼬리',10),
    shot('marlin','청새치의 긴 주둥이',10),
+   shot('mola','위아래로 물을 젓는 개복치',12),
    shot('tip','지느러미 끝의 검은 무늬',13),
    shot('hammer','귀상어의 넓은 머리',13),
    shot('white','백상아리의 다섯 아가미 틈',13),
