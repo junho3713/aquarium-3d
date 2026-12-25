@@ -2,11 +2,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {programs,cue} from '../src/discovery.js'
+import {tourLighting} from '../src/theme-player.js'
 import {divePeriod} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
 
 const length=p=>p.shots.reduce((seconds,s)=>seconds+s.duration,0)
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-10,`${x} versus ${y}`)
+
+test('night programme restores the visitor’s lighting unless changed by hand',()=>{
+ const night=programs.find(p=>p.id==='night')
+ const settings=night.shots.map(s=>s.light)
+ assert.deepEqual(settings,['dusk',...Array(11).fill('night'),'day'])
+ assert.ok(night.shots.find(s=>s.id==='barreleye').duration>16+2.32)
+ assert.ok(night.shots.find(s=>s.id==='vampire-squid').duration>24+2.32)
+ let mode='night',changes=[]
+ const lights=tourLighting(()=>mode,v=>{mode=v;changes.push(v)})
+ for(const light of settings)lights.cue(light)
+ lights.finish()
+ assert.deepEqual(changes,['dusk','night','day','night'])
+ for(const shot of programs.find(p=>p.id==='calm').shots)lights.cue(shot.light)
+ lights.finish()
+ assert.equal(changes.length,4)
+ lights.cue('dusk')
+ mode='day';lights.manual()
+ lights.cue('night')
+ assert.equal(mode,'day')
+ lights.finish()
+ assert.equal(mode,'day')
+ lights.cue('night')
+ assert.equal(mode,'night')
+ lights.finish()
+ assert.equal(mode,'day')
+})
 
 test('programs use existing stops without restarting the tunnel clock',()=>{
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')

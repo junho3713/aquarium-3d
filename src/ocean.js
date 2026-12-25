@@ -58,10 +58,11 @@ import {ruinBatches} from './ruin-batches.js'
 import {ashlar,drum} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
-import {themePlayer} from './theme-player.js'
+import {themePlayer,tourLighting} from './theme-player.js'
 import {finishTurtle} from './turtle-detail.js'
 import {ringMap} from './map.js'
-import {deepSea,deepViews} from './deep-sea.js'
+import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
+import {twilightViews,twilightZoom} from './twilight.js'
 import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
 import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
@@ -280,6 +281,15 @@ void main(){
   vec3 sunset=col*vec3(1.15,.73,.71)+vec3(.92,.236,.048)*intensity*(.12+high);
   vec3 night=col*vec3(.295,.443,.68)*(.81+.22*high);
   night+=vec3(.066,.225,.343)*smoothstep(.53,1.14,intensity);
+  #ifdef OPEN_SEA
+  // Grazing moonlight through the surface, and a weak blue bounce from
+  // the water below. Preserve fine markings against backlit water.
+  float horizon=pow(1.-sat(dot(-rd,norm)),2.44);
+  float edgeLight=sat(.41+.58*norm.y-.21*dot(norm.xz,sun.xz));
+  vec3 moon=vec3(.201,.538,.833)*horizon*edgeLight;
+  night+=moon*(.38+.38*intensity)+vec3(.136,.296,.342)*col*(.71+.43*abs(norm.y));
+  night+=vec3(.006,.022,.034)*(.56+.41*norm.y);
+  #endif
   #ifdef ARMILLARY
   night+=accent*vec3(.78,.57,.52)*exp(-.049*d);
   #endif
@@ -2595,7 +2605,9 @@ anim.push(time=>{
  }
 })
 
-anim.push(plankton(scene,bySize.filter(i=>i.o.userData.course||[dolphin,ray,manta,tuna,marlin,turtle].includes(i.model)),uniforms,bubbleScale,canyonWake))
+const nightSwimmers=bySize.filter(i=>i.o.userData.course||[dolphin,ray,manta,tuna,marlin,turtle].includes(i.model))
+for(const {o} of nightSwimmers)o.material.defines.OPEN_SEA=1
+anim.push(plankton(scene,nightSwimmers,uniforms,bubbleScale,canyonWake))
 // Hunts use simulation time. Pausing freezes the jaw, pursuit and school.
 const hunters=individuals.filter(i=>i?.jaw)
 const predators={white:whiteShark,tip:blacktip,hammer,mega}
@@ -2884,6 +2896,7 @@ function habitatZoom(){
  return max(baseZoom(),factor*min(1,camera.aspect*1.14))
 }
 function abyssZoom(){
+ if(Object.hasOwn(twilightViews,dive))return twilightZoom(dive,camera.aspect,camera.fov)
  const factor=deepViews[dive][3]
  const tangent=Math.tan(camera.fov*PI/360)
  if(dive==='isopod')return clamp(1,5,factor*min(1.077,camera.aspect*tangent))
@@ -3014,6 +3027,9 @@ book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 �
 book.set('nautilus',['앵무조개','눈 아래 깔때기로 물을 뿜고 미끄러지듯 헤엄쳐요. 가느다란 촉수가 90개도 넘어요. 껍데기 안쪽은 여러 개의 작은 방으로 나뉘어 있어요.','껍데기 지름'])
 book.set('ammonite',['암모나이트','약 6,600만 년 전 멸종한 두족류예요. 껍데기에 새겨진 갈비뼈 같은 굴곡을 살펴보세요. 살아 있을 때의 색과 팔 모양은 상상해 복원했어요.','껍데기 지름'])
 book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
+book.set('barreleye',['통안어','입 위의 작은 검은 점은 콧구멍이에요. 투명한 머릿속의 초록색 눈이 위를 보다가 몸을 세울 때 앞으로 돌아가요.','몸길이'])
+book.set('vampire-squid',['흡혈오징어','여덟 팔 사이의 막을 펼치면 작은 가시처럼 생긴 돌기가 보여요. 가느다란 실을 뻗어 물속에 가라앉는 유기물인 마린 스노를 모아요.','몸길이'])
+book.set('lanternfish',['샛비늘치류','머리부터 배를 따라 이어지는 푸른 점이 발광기관이에요. 많은 종이 밤이면 먹이를 찾아 얕은 곳으로 올라와요.','몸길이'])
 book.set('moon-jelly',['보름달물해파리','투명한 갓 안에 말발굽 모양 무늬가 네 개 보여요. 가장자리의 짧은 촉수와 입 아래로 늘어진 주름진 팔을 살펴보세요.','우산 지름'])
 book.set('spotted-jelly',['라군해파리','흰 점이 수놓인 갓 아래로 여덟 갈래의 입팔이 달려 있어요. 몸속에 사는 작은 조류가 햇빛으로 만든 양분을 나눠 받아요.','우산 지름'])
 book.set('flower-hat',['꽃모자해파리','갓에 돌돌 말린 촉수를 찾아보세요. 푸른빛을 받으면 끝부분에 형광빛이 돌아요. 해초 곁에 머물던 개체가 살며시 떠오르기도 해요.','우산 지름'])
@@ -3313,15 +3329,22 @@ function confine(){
 }
 const lightMode=$('lightMode')
 let targetLight=vec()
+function setLight(mode){
+ lightMode.value=mode
+ targetLight.set(Number(mode==='dusk'),Number(mode==='night'))
+ updateSound();dirty=true
+}
+const tourLights=tourLighting(()=>lightMode.value,setLight)
 lightMode.onchange=()=>{
- targetLight.set(Number(lightMode.value==='dusk'),Number(lightMode.value==='night'))
- updateSound()
- lightMode.blur();dirty=true;hints()
+ tourLights.manual()
+ setLight(lightMode.value)
+ lightMode.blur();hints()
 }
 function zoomLimit(){
  if(watch?.family&&!watch.encounter)return 5.18
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
- if(dive||wing)return 5
+ if(dive)return 14
+ if(wing)return 5
  if(watch?.savedZoom)return max(3.35,watch.savedZoom)
  if(watch?.study)return watch.feature?22:14
  if(watch?.pan||watch?.still)return 3.35
@@ -3421,6 +3444,7 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
+ if(dive)return lookAtAnimal(nextDeepView(dive))
  if(wing&&section(wing)>=9){
   const id=northExhibit()
   lookAtAnimal(wing.view===id?windowFor.get(id):id)
@@ -3506,12 +3530,14 @@ function updateArea(){
  const atCove=wing&&section(wing)===8
  const atRiver=wing&&wing.x< -11.75&&!atCove&&!atBloom
  const atLagoon=nearLagoon()&&cos(yaw-branchYaw)>.44
- const atPool=atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atPool=dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
-  const text=atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
+  const next=dive&&nextDeepView(dive)
+  const text=dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
+   atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
    room===10&&northExhibit()==='chambers'?(wing.view==='chambers'?'전시실 전체 보기':'단면 가까이 ↗'):
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
    micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
@@ -3546,12 +3572,17 @@ function updateArea(){
  }
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  const inGallery=wing&&wing.d>extension+5.3
+ const deepTarget=dive==='lantern-school'?'lanternfish':dive
  for(let info of inGallery?annex.residents:dive?observatory.residents:highlights){
    if(!info.o.visible||!info.o.parent?.visible||!book.has(info.model))continue
    if(inGallery&&info.room!==room)continue
-   delta.setFromMatrixPosition(info.o.matrixWorld).sub(camera.position)
+   if(dive)delta.copy(info.o.position)
+   else delta.setFromMatrixPosition(info.o.matrixWorld).sub(camera.position)
    let distance=delta.length(),cosine=dir.dot(delta.normalize())
    if(cosine<.86||distance>(wing?11:32))continue
+   // The giant squid can pass behind a much smaller subject. Prefer the
+   // subject while it stays on axis, and release it on a manual pan.
+   if(dive&&deepTarget===info.model&&cosine>.995){best=info;break}
    const value=(cosine-.85)*Math.sqrt(info.length/distance)*(info===nearby?1.18:1)
    if(value>score){score=value;best=info}
  }
@@ -3833,7 +3864,7 @@ const themes=themePlayer({
   zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
  },
  play(){setPaused(false);hints()},
- paused:()=>paused,reduced
+ paused:()=>paused,reduced,lights:tourLights
 })
 const album=photoAlbum({
  capture:captureView,revisit,
@@ -3988,7 +4019,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
+  const leaving=zoom>5&&!dive&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -4537,13 +4568,10 @@ setPaused(paused);resize();openingView()
 Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(world,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
  const params=new URLSearchParams(location.search),view=params.get('view')
- if(params.get('light')==='night'){
-  lightMode.value='night'
-  lighting.value.set(0,1)
-  targetLight.copy(lighting.value)
- }
+ if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
  if(params.has('tour'))themes.start(params.get('tour'))
  else if(view&&view!=='guide'&&!view.startsWith('film-')&&Array.from($('stops').options).some(o=>o.value===view))lookAtAnimal(view)
+ lighting.value.copy(targetLight)
  last=performance.now();frame(last);$('loading').hidden=true;hints()
  if(view==='guide'&&!params.has('tour'))guide.open()
 }).catch(error=>{

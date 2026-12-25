@@ -18,7 +18,9 @@ const shots={
  'seal-close':[0,2.18,.505,.51], angler:[0,1.37], isopod:[2,1.015],
  medusa:[3,1.062], pirarucu:[0,1.5], arowana:[0,1.52], piranha:[2,1.57],
  'spotted-jelly':[0,1.045], 'flower-hat':[3,1.075], 'comb-jelly':[0,1.09],
- 'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063]
+ 'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063],
+ barreleye:[1.4,1.32,.507,.51], 'vampire-squid':[5.48,1.14,.514,.535],
+ lanternfish:[0,1.18,.5,.53]
 }
 
 function preview(sheet){

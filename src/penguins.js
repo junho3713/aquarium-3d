@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {polarLighting,polarSky,polarLight} from './polar-night.js'
 
 const {PI,sin,cos,abs,atan2}=Math
 const turn=2*PI,level=1.85
@@ -224,11 +225,8 @@ const rock=`
   col=mix(vec3(.53,.747,.829),coast,horizon);
   col=mix(col,skyBlue,smoothstep(.537,.769,v));
   if(mood.y>.001){
-   float curve=.364+.094*sin(u*4.7+t*.069)+.043*cos(9.7*u+t*.107);
-   float streak=fb(vec2(98.*u-12.*v+t*.24,2.25*v));
-   float veil=exp(-abs(v-curve)*(v<curve?33.:6.3))*(.36+.91*streak)*smoothstep(.212,.383,v);
-   float star=smoothstep(.941,.998,n(vec2(u,v)*652.))*smoothstep(.29,.58,v);
-   col=mix(col,col*.42+vec3(.115,1.39,.546)*veil+vec3(.249,.073,.271)*veil*streak+star,mood.y);
+   vec2 angles=vec2(u,asin(clamp(v,-1.,1.)));
+   col=mix(col,moonlit(col,angles,uv),mood.y);
   }
  }else if(floor(U.x+.5)==3.){
   float fracture=fb(q*vec2(6.4,1.1)+.74*stripe);
@@ -257,6 +255,13 @@ const rock=`
   col*=vec3(.22,.722,.891)*(.62+.46*h+.81*ripple);
   col=mix(col,waterTint,.245+.414*smoothstep(30.5,33.12,L.x));
   col+=vec3(.052,.265,.298)*(ripple+shaft);
+ }else if(mood.y>.001&&floor(U.x+.5)!=2.){
+  float az=atan(L.z+18.95,L.x-26.45);
+  float iceEdge=pow(sat(1.+dot(rd,norm)),2.41);
+  vec3 wash=polarWash(az,g,iceEdge);
+  float catchLight=.047+.203*top+.069*iceEdge;
+  vec3 lit=col*vec3(.996,.84,.657)+wash*catchLight*(.59+.71*col);
+  col=mix(col,lit,mood.y);
  }
 `
 const surface=`
@@ -265,6 +270,12 @@ const surface=`
  float bend=fb(L.xz*vec2(8.,4.8)+rip*4.2);
  col=mix(vec3(.116,.552,.647),vec3(.818,.971,1.),.34*bend+.56*glint+.29*U.x);
  alpha=.255+.46*glint+.285*U.x;
+ if(mood.y>.001){
+  float az=atan(rd.z,rd.x)+.0886+.486*rip.y;
+  vec3 glass=polarWash(az,bend,glint);
+  vec3 lit=col*vec3(.862,.678,.523)+glass*(.644+.31*bend+.181*glint);
+  col=mix(col,lit,mood.y);
+ }
 `
 const tide=`
  p.y+=.014*sin(8.8*p.x+2.65*t+1.84*p.z)+.019*sin(4.7*p.z-t*2.31+.55*p.x);
@@ -333,10 +344,11 @@ function shore(k,material){
   const x=roll(30.44,35.64),z=roll(-28.8,-9.16),r=roll(.018,.19)
   blob(x,.087,z,r*1.31,r*.65,r,tint(slate,roll(.52,1.54)),1,0)
  }
- flush(null,false,material(rock,'',{},{},detail+'uniform sampler2D iceFields;'))
+ const lamps=polarLighting(true)
+ flush(null,false,material(rock,'',{},lamps,detail+'uniform sampler2D iceFields;'+polarSky))
  add(grid(42,116,(u,v)=>V(30.264+10.88*u,level,-28.922+19.944*v)),snow,0)
  add(grid(116,1,(u,v)=>V(30.264,level+.026*(v-.5),-28.922+19.944*u)),snow,1)
- const water=flush(null,false,material(surface,tide,{transparent:true,depthWrite:false,forceSinglePass:true}))
+ const water=flush(null,false,material(surface,tide,{transparent:true,depthWrite:false,forceSinglePass:true},lamps,polarLight))
  water.renderOrder=2
 }
 

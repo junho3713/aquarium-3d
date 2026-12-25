@@ -249,7 +249,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=6">
+<link rel="stylesheet" href="./guide.css?v=7">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤 두 통로는 나선의 바다로 이어져요.">
@@ -405,7 +405,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <path fill="#dfd3f9" d="M57 63 76 72 83 67 82 59 76 65 73 57 69 64 66 60Zm0-2L74 45 75 53 70 51 70 57 66 55Z"/>
    <circle cx="55" cy="47" r="6" fill="#240e47"/><circle cx="57" cy="45" r="2" fill="white"/>
   </svg></span>
-  <span><i>06</i> <b>심해 관측소</b></span><em>초롱아귀 · 열수 분출공</em>
+  <span><i>06</i> <b>심해 관측소</b></span><em>통안어 · 흡혈오징어</em>
  </button>
  <button data-view="amazon" style="--room:#c4df82">
   <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
@@ -544,6 +544,16 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <g fill="#b3f4ff"><circle cx="17" cy="21" r="1.2"/><circle cx="13" cy="28" r=".7"/><circle cx="66" cy="48" r="1.3"/><circle cx="56" cy="59" r=".8"/><circle cx="62" cy="54" r=".64"/></g>
   </svg>
  </button>
+ <button data-program="night">
+  <svg viewBox="0 0 76 76" aria-hidden="true" style="background:radial-gradient(ellipse at 40% 65%,#146288,#102956 57%,#080e29)">
+   <path fill="#fff4c7" d="M33 9A15 15 0 1 0 51 31A16 16 0 0 1 33 9"/>
+   <path fill="#d7fffe" d="M50 10l1.4 5L56 16l-4.6 1.2L50 22l-1.2-4.8L44 16l4.8-1zM18 26l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+   <path fill="#69eacc" d="M0 49Q16 42 31 46T76 39V45Q59 54 36 49T0 54Z"/>
+   <path fill="#061932" d="M0 54Q17 46 31 50T76 45V76H0Z"/>
+   <path stroke="#7dceff" d="M23 55h11m-6 4h10m-14 5h7m10-11h4m-9 3h4M51 61q6-4 13-3"/>
+   <g fill="#b2fcff"><circle cx="59" cy="28" r="1"/><circle cx="12" cy="40" r="1"/><circle cx="49" cy="35" r=".7"/></g>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -571,6 +581,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-small">작은 바다</option>
  <option value="film-open">먼바다 유영</option>
  <option value="film-drift">빛의 바다</option>
+ <option value="film-night">밤의 수족관</option>
 </optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
@@ -601,6 +612,8 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </optgroup>
 <optgroup label="06 심해 관측소">
  <option value="abyss">심해 관측소</option><option value="angler">초롱아귀</option>
+ <option value="barreleye">통안어</option><option value="vampire-squid">흡혈오징어</option>
+ <option value="lantern-school">샛비늘치 무리</option><option value="lanternfish">샛비늘치류 가까이 보기</option>
  <option value="isopod">대왕등각류</option><option value="medusa">심해 해파리</option><option value="vents">열수 분출공</option>
 </optgroup>
 <optgroup label="07 아마존 침수림">
@@ -670,7 +683,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <p>가오리관에서 왼쪽으로 가면 아마존 침수림이에요. 침수림 끝의 나무 산책로를 따라가면 해달 만이 나와요.</p>
 <p>해달 만과 북극 물범관 사이에는 빛의 해파리관이 있어요. 세 수조를 따라 걸으면 반대편으로 나와 한 바퀴 돌 수 있어요.</p>
 <p>빛의 해파리관 뒤쪽 두 통로는 나선의 바다로 이어져요. 살아 있는 앵무조개와 가상으로 복원한 암모나이트를 나란히 관찰해 보세요.</p>
-<p>심해 관측소는 해저 터널의 협곡에서 찾아보세요.</p>
+<p>협곡에서 심해로 내려가면 통안어와 흡혈오징어를 만날 수 있어요. 위쪽 화살표 옆의 생물 이름을 누르면 다음 장면으로 넘어가요.</p>
 <p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
 <p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
@@ -710,4 +723,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </dialog>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
 <div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=spirals60"></script></html>
+<script src="./scene.js?v=twilight61"></script></html>

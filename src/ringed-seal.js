@@ -313,6 +313,10 @@ const coat=`
  vec3 deep=col*vec3(.734,.982,1.055)*(.921+.447*ca);
  deep=mix(deep,vec3(.013,.371,.486),.025+.215*smoothstep(2.7,9.4,d));
  col=mix(col,deep,water);
+ // Snow and a moving ceiling of water bounce faint green light into
+ // the pool. Keep the coat legible against the darker fjord wall.
+ col+=mood.y*(col*vec3(.61,.47,.29)+vec3(.072,.17,.183)*rim*(.55+.41*sky));
+ col+=mood.y*water*vec3(.087,.146,.114)*light*ca;
 `
 
 export function buildRingedSeal({k,material,group,residents}){

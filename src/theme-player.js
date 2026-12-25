@@ -1,8 +1,27 @@
 import {programs,cue} from './discovery.js'
 
+// Automatic lighting belongs to the current programme. A visitor changing
+// the lamp keeps that choice across subsequent cuts and on exit.
+export function tourLighting(read,apply){
+ let saved=null,manual=false
+ function finish(){
+  if(saved!==null&&!manual)apply(saved)
+  saved=null;manual=false
+ }
+ return {
+  finish,
+  manual(){manual=true},
+  cue(light){
+   if(!light||manual)return
+   if(saved===null)saved=read()
+   if(light!==read())apply(light)
+  }
+ }
+}
+
 // The controls operate the live 3D world. A change of viewpoint happens
 // only under the opaque part of the fade, never by interpolating through glass.
-export function themePlayer({select,play,paused,reduced}){
+export function themePlayer({select,play,paused,reduced,lights}){
  const $=id=>document.getElementById(id)
  const map=$('visitorMap'),menu=$('themeList'),toggle=$('switchThemes')
  const title=$('mapTitle'),hint=$('mapHint'),mapTitle=title.textContent,mapHint=hint.textContent
@@ -55,7 +74,10 @@ export function themePlayer({select,play,paused,reduced}){
  function openShot(current){
   index=current.index
   changing=true
-  try{select(current.shot.id)}finally{changing=false}
+  try{
+   lights.cue(current.shot.light)
+   select(current.shot.id)
+  }finally{changing=false}
   const position=(index+1)+' / '+program.shots.length
   caption.querySelector('small').textContent=program.title+'  ·  '+position
   caption.querySelector('strong').textContent=current.shot.title
@@ -65,6 +87,7 @@ export function themePlayer({select,play,paused,reduced}){
   const p=programsById.get(id)
   if(!p)return
   if(map.open)map.close()
+  lights.finish()
   program=p;index=-1;time=0;transition=null
   play()
   const current=cue(program,0)
@@ -73,6 +96,7 @@ export function themePlayer({select,play,paused,reduced}){
  }
  function stop(){
   if(!program||changing)return false
+  lights.finish()
   program=null;transition=null;index=-1
   fade(0)
   bar.hidden=true

@@ -21,8 +21,8 @@ export const animals=[
  entry(1,'mola','개복치','Ocean sunfish',['물고기'],'Mola mola'),
  entry(1,'puff','복어','Pufferfish',['물고기'],'가시복','Blowfish'),
  entry(1,'oar','산갈치','Oarfish',['물고기']),
- entry(1,'squid','대왕오징어','Giant squid',['무척추동물']),
- entry(1,'octopus','대왕문어','Giant Pacific octopus',['무척추동물','위장']),
+ entry(1,'squid','대왕오징어','Giant squid',['무척추동물'],'두족류'),
+ entry(1,'octopus','대왕문어','Giant Pacific octopus',['무척추동물','위장'],'두족류'),
  entry(1,'jelly','바다쐐기해파리','Sea nettle',['무척추동물'],'발광 해파리','Sea nettle jellyfish'),
  entry(1,'clown','흰동가리','Clownfish',['물고기','산호초'],'니모','Nemo','클라운피시','클라운피쉬'),
  entry(1,'blue-tang','블루탱','Blue tang',['물고기','산호초'],'도리','Dory','팔레트탱'),
@@ -47,7 +47,7 @@ export const animals=[
  entry(2,'seahorse','해마','Seahorse',['물고기']),
  entry(2,'nudibranch','갯민숭달팽이','Nudibranch',['무척추동물'],'바다달팽이','갯민달팽이','Sea slug'),
  entry(3,'spider-crab','일본거미게','Japanese spider crab',['무척추동물'],'스파이더킹크랩','스파이더크랩','Spider king crab'),
- entry(3,'cuttlefish','넓적갑오징어','Broadclub cuttlefish',['무척추동물','위장'],'넙적갑오징어'),
+ entry(3,'cuttlefish','넓적갑오징어','Broadclub cuttlefish',['무척추동물','위장'],'넙적갑오징어','두족류'),
  entry(3,'garden-eel','가든일','Garden eel',['물고기','무리'],'정원장어','정원뱀장어'),
  entry(4,'gentoo-pair','젠투펭귄','Gentoo penguin',['조류','무리'],'젠토펭귄'),
  entry(4,'king-family','왕펭귄','King penguin',['조류','무리'],'킹펭귄','임금펭귄'),
@@ -65,7 +65,10 @@ export const animals=[
  entry(9,'comb-jelly','빗해파리','Comb jelly',['무척추동물'],'Ctenophore','빗살해파리','Comb jellyfish'),
  entry(2,'eagle-ray','점무늬 가오리','Spotted eagle ray',['물고기','산호초'],'매가오리','점박이가오리','가오리관'),
  entry(10,'nautilus','앵무조개','Chambered nautilus',['무척추동물'],'노틸러스','두족류'),
- entry(10,'ammonite','암모나이트','Ammonite',['무척추동물','고대 생물'],'암모나잇','두족류','가상 복원')
+ entry(10,'ammonite','암모나이트','Ammonite',['무척추동물','고대 생물'],'암모나잇','두족류','가상 복원'),
+ entry(6,'barreleye','통안어','Barreleye fish',['물고기'],'투명 머리','Macropinna microstoma','배럴아이'),
+ entry(6,'vampire-squid','흡혈오징어','Vampire squid',['무척추동물'],'흡혈귀오징어','흡혈문어','지옥흡혈오징어','두족류','Vampyroteuthis infernalis','발광'),
+ entry(6,'lanternfish','샛비늘치류','Lanternfish',['물고기','무리'],'샛비늘치','Diaphus','발광')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

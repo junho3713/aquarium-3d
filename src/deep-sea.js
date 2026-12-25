@@ -3,6 +3,7 @@ import {kit} from './landscapes.js'
 import {isopod,carapace,isopodPath,steps,medusa,jellySkin,pulse} from './deep-fauna.js'
 import {deepSquidSkin,deepJet} from './giant-squid.js'
 import {angler,anglerMotion,anglerSkin,esca} from './angler.js'
+import {twilight,twilightViews} from './twilight.js'
 
 const {PI,sin,cos,pow,min,max,hypot}=Math, turn=2*PI
 
@@ -13,8 +14,12 @@ export const deepViews={
  angler:[-.67,.069,-3.4,2.094],
  isopod:[.827,-1.421,-2.96,4.6],
  medusa:[1.06,.465,-4.02,2.32],
- vents:[2.53,-.36,-5.8,1.54]
+ vents:[2.53,-.36,-5.8,1.54],
+ ...twilightViews
 }
+
+const route=['abyss','barreleye','vampire-squid','lantern-school','lanternfish','medusa','angler','isopod','vents']
+export const nextDeepView=id=>route[(route.indexOf(id)+1)%route.length]
 
 const cells=76
 const bottom=(x,z)=>-2.19+.043*sin(2.32*x+.25*z)*cos(4.16*z)+.071*sin(z+.34*x)
@@ -188,7 +193,10 @@ const deepWater=`
   float fill=pow(sat(dot(direction,normalize(vec3(.48,.13,-1.)))),15.);
   float overhead=smoothstep(-.48,.91,direction.y);
   vec3 dark=vec3(.001,.013,.027)+vec3(.002,.036,.061)*overhead;
-  return dark+turbidity*(vec3(.003,.101,.154)*key+vec3(.006,.072,.102)*fill);
+  float haze=pow(sat(dot(direction,normalize(vec3(.38,.65,1.)))),4.);
+  float glow=pow(sat(dot(direction,normalize(vec3(-1.,.09,.37)))),7.);
+  return dark+turbidity*(vec3(.003,.101,.154)*key+vec3(.006,.072,.102)*fill+
+   vec3(.001,.081,.133)*haze+vec3(.002,.063,.082)*glow);
  }
 `
 const mineral=`
@@ -353,7 +361,11 @@ function particles(scene,k,t,scale,lure){
      float nearLens=1.-smoothstep(.26,1.78,dist);
      float falloff=(1.-smoothstep(5.5,11.6,dist))*smoothstep(.31,.92,dist);
      float shimmer=.88+.12*cos(1.27*t+11.*seed);
-     diam*=3.93+9.71*nearLens;
+     // A long lens resolves the subject, not every drifting flake in
+     // front of it. Broaden and dim foreground scatter in the macro views.
+     float detail=smoothstep(5.,12.,projectionMatrix[1][1]);
+     falloff*=1.-detail*(.47+.49*nearLens);
+     diam*=(3.93+9.71*nearLens)*(1.-.71*detail);
      hue=vec4(.68,.84,.92,(.156+.46*seed*seed)*falloff*shimmer*(1.-.86*nearLens));
     }else{
      p=lure;diam=184.+13.*sin(t*2.5);
@@ -423,7 +435,9 @@ export function deepSea({grid,material,t,scale,squid}){
  const lure=k.V()
  smokers(scene,k,t,scale)
  particles(scene,k,t,scale,lure)
+ const drift=twilight({k,material,mesh,register})
  function animate(time){
+  drift(time)
   const a=time*.31
   const cruise=.081*time-.182-.009*cos(1.95*time)
   mantle.position.set(9.6*sin(cruise),3.16+.262*sin(.47*time),-9.6*cos(cruise))

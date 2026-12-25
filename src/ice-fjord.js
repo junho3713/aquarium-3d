@@ -2,6 +2,7 @@
 // Coordinates are relative to the gallery, with d along the viewing axis.
 const {PI,cos,sin,abs,max,min,pow}=Math
 import {breathPeriod} from './seal-time.js'
+import {polarLighting,polarSky,polarLight} from './polar-night.js'
 const tau=PI*2,level=2.42
 const mid=28.76
 const slate=[.241,.282,.335],snow=[.873,.931,.969],silt=[.434,.479,.49]
@@ -23,7 +24,7 @@ const sky=`
   return texture(fjordSky,clamp(uv,.002,.998)).rgb;
  }
 `
-const coast=sky+`
+const coast=sky+polarSky+`
  uniform sampler2D plumage;
  vec3 plate(float ice,vec2 uv){
   vec2 mirror=1.-abs(mod(uv,2.)-1.);
@@ -39,11 +40,9 @@ const shore=`
   float cloud=fb(rd.xz*5.1+vec2(.005*t,rd.y*13.));
   vec3 highSky=vec3(.194,.374,.532)+vec3(.323,.319,.315)*cloud;
   col=mix(peaks,highSky,smoothstep(.631,.862,a.y));
-  if(mood.y>.01){
-   // Faint stars appear only in the clear part of the evening sky.
-   vec2 field=rd.xz*261.;
-   float star=smoothstep(.931,.992,n(field));
-   col=col*(1.-.377*mood.y)+star*smoothstep(.46,.76,a.y)*mood.y;
+  if(mood.y>.001){
+   vec2 uv=vec2(1.-abs(mod(.5+.5*a.x,2.)-1.),.859-a.y);
+   col=mix(col,moonlit(col,a,uv),mood.y);
   }
  }else{
   float depth=smoothstep(37.4,45.84,-L.z);
@@ -101,6 +100,14 @@ const shore=`
    col=mix(col,sea,haze);
    col+=vec3(.109,.286,.278)*(shafts+.427*ca)*(.612+.359*h);
    if(kind==4.)col+=vec3(.069,.223,.265)*h;
+  }else if(mood.y>.001){
+   // Anchor the light on the ice in cove coordinates. Only its
+   // specular edge changes when a visitor moves along the glass.
+   float az=atan(L.x-28.76,-L.z-33.32);
+   vec3 wash=polarWash(az,crust,rim);
+   float catchLight=.039+.181*top+.064*wet+.055*rim;
+   vec3 lit=col*vec3(.98,.822,.661)+wash*catchLight*(.56+.68*col);
+   col=mix(col,lit,mood.y);
   }
  }
 `
@@ -142,6 +149,11 @@ const water=`
  }
  col+=foam*vec3(.42,.527,.616);
  alpha=min(1.,alpha+foam*.33);
+ if(mood.y>.001){
+  vec3 glass=polarWash(a.x+.432*rip.y,ridge,streak);
+  vec3 lit=col*vec3(.796,.644,.527)+glass*(.54+.41*ridge+.213*streak);
+  col=mix(col,lit,mood.y);
+ }
 `
 
 const bottom=(x,d)=>.097+.024*sin(d*2.81-.96*x)+.017*sin(x*2.325+d*1.42)
@@ -300,12 +312,12 @@ function surfaceAndSnow(k,material,params){
  const surface=flush(null,false,material(
   'if(U.x>1.5){'+powder+'}else{'+water+'}',
   'if(U.x>1.5){'+drift+'}else{'+ripple+'}',
-  {transparent:true,depthWrite:false,forceSinglePass:true},params,sky))
+  {transparent:true,depthWrite:false,forceSinglePass:true},params,sky+polarLight))
  surface.renderOrder=2
 }
 
 export function iceFjord({k,material,annexYaw=0}){
- const params={fjordAxis:{value:[cos(annexYaw),sin(annexYaw)]}}
+ const params={fjordAxis:{value:[cos(annexYaw),sin(annexYaw)]},...polarLighting()}
  ridge(k)
  k.flush(null,false,material(shore,pack,{},params,coast))
  surfaceAndSnow(k,material,params)

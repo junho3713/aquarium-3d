@@ -1,6 +1,7 @@
 // Durations are simulation seconds. The camera changes, the main animal
 // clock keeps running, and every programme can start at any point in a cycle.
 const shot=(id,title,duration)=>({id,title,duration})
+const moonlit=(id,title,duration,light='night')=>({...shot(id,title,duration),light})
 export const programs=[
  {
   id:'calm',title:'잔잔한 바다',
@@ -105,6 +106,25 @@ export const programs=[
    shot('comb-jelly','여덟 줄의 빗판 위로 흐르는 빛',21),
    shot('jelly','긴 촉수 사이로 스미는 햇살',15),
    shot('medusa','심해를 밝히는 해파리',17)
+  ]
+ },
+ {
+  id:'night',title:'밤의 수족관',
+  description:'노을에서 아침까지, 물살에 반짝이는 플랑크톤과 극지의 오로라를 따라가요.',
+  shots:[
+   moonlit('manta','노을 아래 펼쳐진 두 날개',12,'dusk'),
+   moonlit('dolphin','돌고래 꼬리 뒤로 번지는 푸른빛',12),
+   moonlit('ray','물살에 반짝이는 플랑크톤',13),
+   moonlit('wreck','난파선에 남은 등불',12),
+   moonlit('armillary','바닷속 해와 달',12),
+   moonlit('angler','어둠 속의 작은 미끼',12),
+   moonlit('barreleye','위를 보던 초록색 눈이 돌아가는 순간',19),
+   moonlit('vampire-squid','흡혈오징어의 빛나는 팔과 가느다란 실',27),
+   moonlit('lantern-school','밤에 떠오르는 샛비늘치 무리',10),
+   moonlit('lanternfish','별처럼 이어진 발광기관',12),
+   moonlit('penguins','남극의 달빛과 펭귄 무리',12),
+   moonlit('seals','오로라 아래의 고리무늬물범',14),
+   moonlit('whale','아침 햇살 속 혹등고래',12,'day')
   ]
  }
 ]
