@@ -24,6 +24,8 @@ import {ringMap} from './map.js'
 import {deepSea,deepViews} from './deep-sea.js'
 import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
+import {buildAnnex,annexYaw,passageCut,tunnelCamera} from './annex.js'
+import {entrance,threshold,nearDoorLimit,areaName,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
@@ -254,6 +256,7 @@ sky.renderOrder=2
 
 // Tunnel, honed stone, stainless steel, acrylic and lighting
 const hard=material(`
+ ${passageCut}
  vec2 st=U;
  float x=radial(P);
  float h=P.y-localFloor;
@@ -319,6 +322,7 @@ const hard=material(`
 hard.defines={WALKWAY:1}
 hard.vertexShader='attribute float deckHeight; varying float localFloor;\n'+hard.vertexShader
 const glass=material(`
+ ${passageCut}
  float spec=pow(1.-abs(dot(norm,rd)),3.);
  vec3 r=reflect(rd,norm);
  float shine=pow(sat(dot(normalize(r),sun)),18.);
@@ -2755,7 +2759,13 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
+const annex=buildAnnex({grid,material,school,clown,ray,anemone,scene})
+let wing=null
 let dive=null
+for(const info of annex.residents){
+ info.annex=true
+ info.o.userData.pickId=individuals.push(info)-1
+}
 for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(fish)-1
 for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
 if(mosa)kinds.set(mosa,'mosa')
@@ -3216,6 +3226,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(wing)return min(1,max(.63,camera.aspect*1.26))
  if(!watch&&s===wreckStation)return wreckZoom(camera.aspect,camera.fov)
  // Preserve the pod's full horizontal spread on portrait screens.
  if(watch?.specimen?.model!==orca)return 1
@@ -3282,21 +3293,28 @@ function draw(){
  }else if(watch)trackHunt()
  confine()
  uniforms.depthMix.value=depth01(s)
- camera.position.copy(viewerAt(s,offset))
+ if(wing)camera.position.set(wing.x,eye,-wing.d).applyAxisAngle(upAxis,annexYaw).add(annex.origin)
+ else camera.position.copy(viewerAt(s,offset))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
- sky.position.copy(camera.position)
- if(!watch?.specimen)viewBounds()
+ const doorway=(wing||abs(distance(s,entrance))<15)&&annex.prepare(camera,!!wing)
  uT.value=t
- for(let f of anim)f(t)
- updateArea()
- // The caustic map is independent of the viewer. Keep it when looking
- // around while paused or drawing multiple times at the same timestamp.
+ // Both tanks use the same animated caustics, including direct annex links.
  if(t!==lightTime){
   renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
   lightTime=t
  }
+ if(wing&&!doorway){
+  annex.draw(renderer,t,false)
+  updateArea()
+  return
+ }
+ sky.position.copy(camera.position)
+ if(!watch?.specimen)viewBounds()
+ for(let f of anim)f(t)
  skylight.render(renderer,camera.position,lighting.value)
- renderer.render(scene,camera)
+ renderer.render(scene,wing?tunnelCamera(camera):camera)
+ if(doorway)annex.draw(renderer,t,true)
+ updateArea()
 }
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
@@ -3339,7 +3357,7 @@ book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
- if(o.userData.course||info.model===ray||info.model===turtle||info.model===dolphin)skylight.add(o)
+ if(!info.annex&&(o.userData.course||info.model===ray||info.model===turtle||info.model===dolphin))skylight.add(o)
  o.onBeforeRender=()=>{
   // The main, shadow and ID passes share the same individual's pose.
   if(info.model===moray){
@@ -3374,12 +3392,12 @@ for(let info of individuals.slice(1)){
  }
 }
 function identify(x,y){
- const cam=camera.clone(),w=innerWidth,h=innerHeight
+ const cam=(wing?annex.camera:camera).clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
- const current=dive?observatory.scene:scene
+ const current=wing?annex.scene:dive?observatory.scene:scene
  const skip=current.children.filter(o=>o.visible&&((o.material?.transparent&&!o.userData.pickId)||!o.material?.uniforms?.picking))
  const prev=renderer.getRenderTarget()
- if(!dive&&canyonWake.visible)skip.push(canyonWake)
+ if(current===scene&&canyonWake.visible)skip.push(canyonWake)
  try{
   skip.forEach(o=>o.visible=false);picking.value=1
   renderer.setRenderTarget(pickTarget);renderer.render(current,cam)
@@ -3549,7 +3567,7 @@ $('help').onclick=()=>showHelp(help.hidden)
 function confine(){
  // Keep a shoulder clearance from the rail even on the outside of a turn.
  const width=walkHalfWidth(s)
- offset=clamp(-width,width,offset)
+ offset=clamp(-width,nearDoorLimit(s,width),offset)
 }
 const lightMode=$('lightMode')
 let targetLight=vec()
@@ -3559,15 +3577,31 @@ lightMode.onchange=()=>{
  lightMode.blur();dirty=true;hints()
 }
 function zoomLimit(){
- if(dive)return 5
+ if(dive||wing)return 5
  if(watch?.specimen?.portrait)return 36
  const model=watch?.specimen?.model
  const minFov=model===clown?16:watch?.reef?14:model===puffer?19:model===tuna?30:45
  return Math.tan(camera.fov*PI/360)/Math.tan(minFov*PI/360)
 }
-const highlights=individuals.slice(1).filter(i=>!i.exhibit&&(i.length>1||i.model===turtle||i.model===puffer||i.model===clown))
+const highlights=individuals.slice(1).filter(i=>!i.annex&&!i.exhibit&&(i.length>1||i.model===turtle||i.model===puffer||i.model===clown))
 const portal=$('dive')
 const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck').station
+const sideDoor=$('sideDoor'),wingMap=$('wingMap'),marker=$('wingMarker')
+let entering=false
+sideDoor.onclick=()=>{
+ if(entering){entering=false;return}
+ if(wing){lookAtAnimal('wreck');return}
+ if(!facingDoor()){lookAtAnimal('passage');return}
+ if(reduced){lookAtAnimal('gallery');return}
+ // Follow the very same threshold as manual movement. Let the visitor
+ // take over at any point with the keyboard, pad or a look gesture.
+ if(abs(distance(s,entrance))>.07||abs(sin(yaw+.026+PI/2))>.02)lookAtAnimal('passage')
+ walk(false);glide=vx=vz=0
+ tarPitch=-.152;tarYaw=yaw=-.026-PI/2
+ zoomGoal=baseZoom();entering=true
+}
+for(const btn of wingMap.querySelectorAll('button'))btn.onclick=()=>lookAtAnimal(btn.dataset.view)
+function facingDoor(){return cos(yaw+.026+PI/2)>.79}
 for(const btn of wreckLinks.querySelectorAll('button'))btn.onclick=()=>lookAtAnimal(btn.dataset.view)
 portal.onclick=()=>lookAtAnimal(dive?'canyon':'abyss')
 let nearby=null
@@ -3581,7 +3615,7 @@ const updateMap=ringMap($('course'),target=>{
  trip={from:s,ds,angle,turn:Math.atan2(sin(exit-target/R-angle),cos(exit-target/R-angle)),
        height:pitch,side:offset,time:0,duration:reduced?0:.55+Math.sqrt(abs(ds))*.215}
  zoomGoal=1;glide=vx=vz=0;dirty=true;hints()
-})
+},()=>lookAtAnimal('passage'))
 function transit(dt){
  if(!trip)return
  const m=trip
@@ -3594,27 +3628,40 @@ function transit(dt){
  dirty=true
 }
 function updateArea(){
- const name=dive?'심해 관측소':zones[zoneIndex(s)].name
+ const name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
+ const entranceNear=!dive&&!watch&&!trip&&abs(distance(s,entrance))<4.6
+ if(sideDoor.hidden===!!(wing||entranceNear))sideDoor.hidden=!(wing||entranceNear)
+ const label=entering?'이동 중지':wing?'터널로':facingDoor()?'별관 입장':'별관 입구 ↗'
+ if(sideDoor.textContent!==label)sideDoor.textContent=label
+ if(wingMap.hidden===!!wing){
+  $('course').hidden=!!wing
+  wingMap.hidden=!wing
+ }
+ if(wing){
+  const angle=yaw+.026+PI/2
+  marker.setAttribute('transform','translate('+(62+wing.x*5.54)+' '+(122-wing.d*5.1)+') rotate('+(-angle*180/PI)+')')
+ }
  const hidden=!dive&&abs(distance(s,first+38.5*step))>4
  if(portal.hidden!==hidden)portal.hidden=hidden
- const showWreck=!dive&&!watch&&!trip&&!auto&&abs(distance(s,wreckStation))<2.75
+ const showWreck=!wing&&!facingDoor()&&!dive&&!watch&&!trip&&!auto&&abs(distance(s,wreckStation))<2.75
  if(wreckLinks.hidden===showWreck)wreckLinks.hidden=!showWreck
- updateMap(s,yaw)
+ if(!wing)updateMap(s,yaw)
  if($('zone').textContent!==name){
   $('zone').textContent=name
   updateSound()
  }
- let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
- for(let info of dive?observatory.residents:highlights){
+ const eyeCam=wing?annex.camera:camera
+ let best=null,score=0,dir=eyeCam.getWorldDirection(v()),delta=v()
+ for(let info of wing?annex.residents:dive?observatory.residents:highlights){
    if(!info.o.visible||!book.has(info.model))continue
-   delta.copy(info.o.position).sub(camera.position)
+   delta.copy(info.o.position).sub(eyeCam.position)
    let distance=delta.length(),cosine=dir.dot(delta.normalize())
-   if(cosine<.86||distance>32)continue
+   if(cosine<.86||distance>(wing?11:32))continue
    const value=(cosine-.85)*Math.sqrt(info.length/distance)*(info===nearby?1.18:1)
    if(value>score){score=value;best=info}
  }
  if(watch?.specimen)best=watch.specimen
- if(insideGate(s))best=null
+ if(insideGate(s)||(!wing&&entranceNear&&facingDoor())||(wing&&wing.d<5.3))best=null
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
   $('nearby').textContent=nearby?book.get(nearby.model)[0]:''
@@ -3641,7 +3688,9 @@ function gateSpeed(at){
  return 1-eased(gateHalf+.1,gateHalf+2,Math.min(...gates.map(g=>abs(distance(at,g)))))
 }
 function walk(state){
+ entering=false
  if(state&&dive)lookAtAnimal('canyon')
+ if(state&&wing)wing.next=nextStop(wing)
  trip=null
  if(state)watch=null
  auto=state;$('walk').setAttribute('aria-pressed',state)
@@ -3649,11 +3698,12 @@ function walk(state){
  if(state){
  
  glide=0;vx=vz=0;setPaused(false)
- yaw=Math.atan2(sin(yaw),cos(yaw));tarYaw=tarPitch=0;joining=true
+ yaw=Math.atan2(sin(yaw),cos(yaw));tarYaw=0;tarPitch=wing?-.17:0;joining=true
  }
  hints()
 }
 function reset(){
+ wing=null
  dive=null;portal.textContent='심해로 ↓'
  trip=null
  clearHunts()
@@ -3673,7 +3723,7 @@ if(!$('full').hidden){
  })
 }
 let vx=0,vz=0,stickX=0,stickZ=0,joining=false,contact=null
-function move(ds){trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
+function move(ds){entering=false;trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
 const pad=$('pad')
 function dragPad(e){
  if(e.pointerId!==contact)return
@@ -3684,8 +3734,18 @@ function dragPad(e){
 pad.onpointerdown=e=>{contact=e.pointerId;pad.setPointerCapture(contact);move(0);dragPad(e)}
 pad.onpointermove=dragPad
 pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(contact===e.pointerId){stickX=stickZ=0;contact=null;$('knob').style.transform=''}}
+const upAxis=v(0,1,0)
 function travel(f,r){
  if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
+ if(wing){
+  if(stepInside(wing,yaw+.026+PI/2,f,r)){
+   const back=toRing(wing.x,wing.d)
+   const correction=(back.s-entrance)/R
+   s=back.s;offset=back.offset;wing=null
+   yaw+=correction;tarYaw+=correction;showInfo(null);hints()
+  }
+  dirty=true;return
+ }
  // Integrate world-space movement, then constrain the eye to the tunnel cross-section.
  let a=.026+yaw-s/R
  let dx=-sin(a)*f+cos(a)*r,dz=-cos(a)*f-sin(a)*r
@@ -3694,6 +3754,15 @@ function travel(f,r){
  let turn=Math.atan2(sin(next-u),cos(next-u))
  s+=R*turn;yaw+=turn;tarYaw+=turn
  offset=R-Math.hypot(xx-R,zz)
+ if(abs(distance(s,entrance))<1.4){
+  const here=fromRing(s,offset)
+  if(here.d>=threshold&&abs(here.x)<=1.12){
+   const correction=distance(entrance,s)/R
+   s=entrance;offset=0;wing=here
+   yaw+=correction;tarYaw+=correction
+   zoomGoal=baseZoom();showInfo(null);hints()
+  }
+ }
  confine()
  dirty=true
 }
@@ -3720,7 +3789,7 @@ canvas.onpointermove=e=>{
  if(Math.hypot(e.clientX-old.x0,e.clientY-old.y0)>5)old.moved=true
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
- else if(old.moved){trip=null;watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
+ else if(old.moved){entering=false;trip=null;watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
 }
 canvas.onlostpointercapture=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 canvas.onpointerup=e=>{
@@ -3752,6 +3821,8 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='Slash')showHelp(help.hidden)
  if(e.code==='Escape'){
+  entering=false
+  if(wing&&card.hidden&&help.hidden){lookAtAnimal('wreck');return}
   if(dive&&card.hidden&&help.hidden)lookAtAnimal('canyon')
   if(trip&&insideGate(s,.5)){s=openStation(s);dirty=true}
   trip=null;watch=null;showInfo(null);showHelp(false)
@@ -3801,16 +3872,23 @@ function frame(now){
  const dt=advance?pace:min(elapsed,.046)
  if(advance){
   t+=dt
-  if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
+  if(auto&&wing){
+   const heading=tour(wing,dt)-.026-PI/2
+   tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
+  }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
   sampleLoad(elapsed)
  }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
- if(f||r){watch=null;trip=null}
+ if(f||r){entering=false;watch=null;trip=null}
  transit(dt)
  const running=key('ShiftLeft')||key('ShiftRight')
  let speed=(running?3.8:1.97)/max(1,Math.hypot(f,r))
- if(!auto){
+ if(entering){
+  const remaining=annexStops.gallery[1]-(wing?wing.d:offset)
+  travel(min(remaining,dt*min(2.45,1.2+remaining*1.9)),0)
+  if(wing&&wing.d>=annexStops.gallery[1]-.001)entering=false
+ }else if(!auto){
  let k=1-exp(-dt*14)
  vz=lerp(vz,f*speed,k);vx=lerp(vx,r*speed,k)
  if(abs(vz)+abs(vx)+abs(glide)>.0005)travel(vz*dt+glide*k,vx*dt)
@@ -3860,7 +3938,7 @@ function broadside(time){
 }
 // Only a requested close-up seeks in time. During a walk the observer
 // stays in control and all encounters play out on the current timeline.
-const largeSwimmers=individuals.slice(1).filter(i=>i.length>2)
+const largeSwimmers=individuals.slice(1).filter(i=>i.length>2&&i.basePath)
 function chooseHunt(model){
  const big=model===mega,fast=model===blacktip
  const tempo=big?1.42:fast?.76:1
@@ -4106,12 +4184,22 @@ function dolphinWindow(time){
  return view
 }
 function lookAtAnimal(id){
- windowAim=null;watch=null
+ windowAim=null;watch=null;wing=null
  dive=Object.hasOwn(deepViews,id)?id:null
  portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='passage'||Object.hasOwn(annexStops,id)){
+  s=entrance
+  const [x,d,heading]=annexStops[id]||[0,-1.23,0]
+  if(id==='passage')offset=d
+  else wing={x,d}
+  yaw=tarYaw=heading-.026-PI/2
+  pitch=tarPitch=id==='passage'?-.232:-.152
+  zoomGoal=baseZoom()
+  dirty=true;hints();return
+ }
  if(dive){
   const [x,y,z,factor]=deepViews[id]
   s=viewScene('canyon').station
@@ -4259,7 +4347,7 @@ $('stops').onchange=e=>{let id=e.target.value;if(id)lookAtAnimal(id);e.target.se
 setPaused(paused);resize()
 // Compile the programs while the skin files load, including species that
 // start outside the first view. Upload the maps before starting the clock.
-Promise.all([ready,renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
+Promise.all([ready,renderer.compileAsync(annex.scene,camera),renderer.compileAsync(observatory.scene,camera),renderer.compileAsync(scene,camera),renderer.compileAsync(pass,flat)]).then(([textures])=>{
  for(const tex of textures)renderer.initTexture(tex)
  const params=new URLSearchParams(location.search),view=params.get('view')
  if(params.get('light')==='night'){
