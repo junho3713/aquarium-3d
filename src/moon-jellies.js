@@ -165,7 +165,7 @@ export function moonJellies({k,material,mesh,residents,motion}){
    const jet=.031*size*sin(cycle)
    const h=(y<1.24||y>2.93)?.165:.286
    o.position.set(-x+.126*cos(a)-jet*sin(lean),y+h*sin(a)+jet*cos(lean),
-    -d+.252*sin(.853*a+seed)+jet*sin(roll))
+    -(7.82+(d-7.88)*.797)+.193*sin(.853*a+seed)+jet*sin(roll))
    o.rotation.set(roll,seed+.616*sin(.458*a),lean,'ZXY')
   }
   update(0)

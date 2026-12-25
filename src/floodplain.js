@@ -1,0 +1,147 @@
+import * as T from 'three'
+import {buildForest} from './flood-forest.js'
+import {buildRiverFish,riverPass,riverPeriod,gulpAt} from './pirarucu.js'
+import {buildShoal} from './river-shoal.js'
+
+const width=16,depth=8,level=2.48
+// Parallax is carried by the live foreground trees. The distant bank
+// wraps around the three rear walls, with an amber submerged portion.
+const distant=`
+ uniform sampler2D forestSky;
+ vec3 bank(vec3 p){
+  // Continue the canopy across the ceiling with a second spatial
+  // coordinate. The wall and ceiling meet on the same texture row.
+  float roof=smoothstep(5.81,6.09,p.y)*(1.+p.z*.125)*(1.-abs(p.x)*.125);
+  float longitude=atan(p.x,4.3-p.z);
+  vec2 uv=vec2(.478+longitude*.431,.962-.145*(p.y-2.38)-.39*roof);
+  uv=clamp(uv,.003,.997);
+  return texture(forestSky,uv).rgb;
+ }
+`
+const wall=`
+ float crown=smoothstep(2.37,2.6,L.y);
+ float shadow=smoothstep(.04,2.77,L.y);
+ float edge=1.-smoothstep(6.2,8.1,abs(L.x));
+ float misty=smoothstep(2.42,4.072,L.y);
+ float net=fb(vec2(L.x+.54*L.z+.542*L.y,.163*L.y)*1.76+vec2(.013*t,0.));
+ vec3 wet=mix(vec3(.028,.118,.109),vec3(.207,.377,.293),shadow);
+ float shaft=pow(sat(net+.063),3.);
+ wet+=vec3(.351,.312,.128)*shaft*shadow;
+ vec3 air=mix(bank(L)*vec3(1.135,1.089,1.04),vec3(.833,.837,.618),.103*misty);
+ float sky=exp(-.063*pow(abs(L.x+4.53),2.))*smoothstep(2.26,5.41,L.y);
+ air+=vec3(.317,.281,.164)*sky;
+ col=mix(wet,air,crown)*(.52+.48*edge);
+`
+const waveBody=`
+ uniform vec4 disturbance;
+ float ripple(vec2 point){
+  float age=disturbance.w;
+  float dist=length(point-disturbance.xy);
+  float delta=dist-max(.0,age)*.771;
+  return (.042*sin(16.*delta)-.013*cos(24.*delta))*exp(-8.2*delta*delta)
+      *smoothstep(-.08,.16,age)*(1.-smoothstep(.13,2.83,age));
+ }
+`
+const surface=`
+ vec3 ray=normalize(riverRay);
+ vec2 q=L.xz;
+ vec2 a=wave(q*1.77);
+ vec2 r=q+vec2(.061,.019)*t;
+ vec2 b=ns(r*7.+a*.9).rg-.5;
+ float near=length(q-disturbance.xy);
+ float radial=ripple(q);
+ float fade=smoothstep(.0,.95,near);
+ vec2 normal=a*.121+.050*b+.24*radial*normalize(q-disturbance.xy+.0001);
+ float glint=pow(sat(.59+normal.x*1.93+normal.y*3.43),6.);
+ vec3 mirror=reflect(ray,normalize(vec3(normal.x,1.,normal.y)));
+ vec3 reflection=bank(vec3(q.x+mirror.x*6.,2.95+mirror.y*3.+1.87*normal.x,-7.2+normal.y*3.));
+ vec3 golden=vec3(.812,.869,.627);
+ float ca=texture(lightMap,r*.169+normal*.172).r;
+ float shine=smoothstep(.0,.62,ca);
+ float beam=pow(sat(.47+.47*cos(q.x*1.67+q.y*1.22+2.79*a.x)),2.);
+ col=mix(vec3(.053,.251,.206),reflection,.424)+golden*(.098+.23*shine+.37*glint+.114*beam);
+ col+=vec3(.941,.944,.792)*abs(radial)*6.7;
+ col+=golden*disturbance.z*exp(-near*7.8)*(.25+.7*shine);
+ alpha=.324+.333*glint+.19*shine+.094*(1.-fade);
+`
+const chop=`
+ riverRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;
+ riverRay=riverRay*mat3(modelMatrix);
+ p.y+=.008*sin(3.4*p.x+4.8*p.z+.81*t)+.006*cos(4.1*p.z-.78*t)+ripple(p.xz);
+`
+// A column of suspended organic particles catches the light. A handful of
+// golden flecks glimmer above water in the evening. One batched geometry.
+function motes(k,material){
+ const {grid,add,roll,V}=k
+ for(let i=0;i<738;i++){
+  const x=roll(-7.66,7.66),y=i<660?roll(.437,2.39):roll(2.78,5.37),z=roll(-7.61,-.32)
+  const size=(i<660?.007:.021)*roll(.36,1.02)
+  add(grid(1,1,(u,v)=>V(x+(u-.5)*size,y+(v-.5)*size,z)),
+    (x,y,z,i)=>[i%2,Math.floor(i/2),size],y<2.5?0:1,roll(0,6.283))
+ }
+ const sprite=material(`
+  float r=length(B.xy-.5);
+  float moodGlow=U.x>.5?.1+.57*mood.x+.88*mood.y:.64;
+  float glitter=.5+.5*cos(2.439*t+U.y*7.211);
+  col=mix(vec3(.746,.812,.55),vec3(.951,.903,.468),U.x);
+  alpha=(1.-smoothstep(.08,.5,r))*(.23+.72*glitter)*moodGlow;
+ `,`
+  float h=t*(.213+.072*cos(U.y));
+  p.y+=.051*sin(h+U.y);
+  p.x+=.124*sin(.62*h+2.71*U.y);
+  p.z+=.093*cos(h+U.y);
+ `,{transparent:true,depthWrite:false,forceSinglePass:true,blending:T.AdditiveBlending})
+ k.flush(null,false,sprite).renderOrder=2
+}
+
+export function floodplain({group,k,material,motion,residents}){
+ group.position.set(-17.8,0,-18.95)
+ group.rotation.y=Math.PI/2
+ const {grid,add,V}=k
+ add(new T.PlaneGeometry(width,6.1).translate(0,3.05,-depth),[1,1,1],1)
+ for(const sign of [-1,1])add(new T.PlaneGeometry(depth,6.1).rotateY(Math.PI/2).translate(8*sign,3.05,-4),[1,1,1],1)
+ add(new T.PlaneGeometry(width,depth).rotateX(Math.PI/2).translate(0,6.092,-4),[1,1,1],2)
+ k.flush(null,false,material(wall,'',{},{},distant))
+ const points=buildForest({k,material})
+ buildRiverFish({group,k,material,motion,residents,points})
+ buildShoal({group,k,material,motion,residents})
+ const disturbance=new T.Vector4()
+ const skin=material(surface,chop,{transparent:true,depthWrite:false,forceSinglePass:true},
+  {disturbance:{value:disturbance}},distant+waveBody+'varying vec3 riverRay;',waveBody+'varying vec3 riverRay;')
+ add(grid(124,64,(u,v)=>V(width*(u-.5),level,-depth*v)),[1,1,1],0)
+ k.flush(null,false,skin).renderOrder=3
+ motes(k,material)
+ shafts(k,material)
+ const start=riverPass(gulpAt)
+ motion.push(time=>{
+  const cycle=(time-gulpAt)/riverPeriod
+  const elapsed=(cycle-Math.floor(cycle+.5))*riverPeriod
+  const lip=riverPass(time)
+  const lock=T.MathUtils.smoothstep(elapsed,.09,.331)
+  disturbance.set(lip[0]+lock*(start[0]-lip[0]),lip[2]+lock*(start[2]-lip[2]),lip[3],elapsed+.114)
+ })
+}
+
+function shafts(k,material){
+ const {add,grid,V,roll}=k
+ // Narrow pools of light crossing the bank at different depths. Their
+ // actual triangles are depth-tested against the animals and the trees.
+ for(let i=0;i<26;i++){
+  const x=i<12?roll(-5.86,-2.91):i<18?roll(-.72,.395):roll(1.37,4.12)
+  const z=roll(-7.4,-3.34),r=roll(.043,.413),energy=roll(.37,1)
+  add(grid(1,1,(u,v)=>{
+   const drop=1-v
+   return V(x+3.5*drop+(u-.5)*r*(1+drop*1.72),.127+5.96*v,z+drop*2.63)
+  }),(_x,_y,_z,j)=>[j%2,Math.floor(j/2),energy],0,roll(0,6.28))
+ }
+ const light=material(`
+  float beam=pow(sat(sin(3.14159*B.x)),2.4);
+  float wavy=n(L.xz*vec2(2.,1.)+vec2(.13*t,0.));
+  float wet=1.-smoothstep(2.44,2.53,L.y);
+  float boundary=smoothstep(.09,2.17,L.y)*smoothstep(.0,1.41,6.08-L.y);
+  float depth=sat(abs(dot(rd,norm)));
+  col=mix(vec3(1.,.88,.453),vec3(.583,.89,.755),wet);
+  alpha=beam*B.z*boundary*depth*(.067+.083*wavy+.026*sin(.62*t+U.y))*(1.-.74*mood.y);
+ `,'',{transparent:true,depthWrite:false,forceSinglePass:true,blending:T.AdditiveBlending})
+ k.flush(null,false,light).renderOrder=2
+}

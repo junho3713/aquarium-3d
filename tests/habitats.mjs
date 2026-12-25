@@ -5,6 +5,8 @@ import {buildAnnex} from '../src/annex.js'
 import {extension,stops,walkways} from '../src/annex-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
+import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
+import {shoalCenter} from '../src/river-shoal.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -189,6 +191,67 @@ test('three ringed seals share a mesh, turn smoothly, surface and dive clear of 
  assert.ok(breathing>120&&breathing<324)
  eye.position=previous
 })
+test('west aisle runs from the tropical lagoon to the full-width Amazon pane',()=>{
+ for(const d of [walkways.near,stops.amazon[1],walkways.far]){
+  for(const y of [.35,1.58,2.25]){
+   const hit=cast(-4.55,y,d,[-1,0,0],15)
+   assert.ok(hit?.object.material.transparent)
+   assert.ok(Math.abs(hit.distance-13.25)<.002)
+  }
+  for(let x=-4.55;x>=walkways.riverGlass;x-=.42){
+   const floor=cast(x,1.58,d,[0,-1,0],1.62)
+   assert.ok(floor&&floor.distance<=1.581)
+  }
+ }
+ for(const d of [walkways.riverFront,walkways.riverBack]){
+  const hit=cast(-15.34,1.58,d,[-1,0,0],3)
+  assert.ok(hit?.object.material.transparent&&Math.abs(hit.distance-2.46)<.002)
+ }
+ const jellies=residents.filter(r=>r.model==='moon-jelly')
+ assert.equal(jellies.length,21)
+ for(let i=0;i<600;i++){
+  frame(i/8)
+  for(const {o} of jellies)assert.ok(-o.position.z+.415*o.scale.x<17.17)
+ }
+})
+
+test('river closeups and rings match real poses through the breath and the return turn',()=>{
+ const river=residents.filter(r=>r.room===7)
+ const hero=river.find(r=>r.model==='pirarucu').o
+ const small=river.filter(r=>r.model==='piranha')
+ const silver=river.filter(r=>r.model==='arowana')
+ assert.equal(small.length,18)
+ assert.equal(silver.length,2)
+ assert.equal(new Set(small.map(r=>r.o.geometry)).size,1)
+ const previous=eye.position
+ eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
+ const water=hero.parent.children.find(o=>o.material.uniforms.disturbance)
+ assert.ok(water)
+ let surface=0
+ for(let i=0;i<riverPeriod*24;i++){
+  const time=i/24
+  frame(time)
+  const lip=riverPass(time)
+  const splash=water.material.uniforms.disturbance.value
+  assert.equal(splash.z,lip[3])
+  if(lip[1]>2.48){
+   surface++
+   assert.ok(Math.abs(time-gulpAt)<.61)
+   assert.ok(lip[3]>.5)
+  }
+  assert.ok(hero.position.distanceTo(new T.Vector3(...riverCenter(time)))<1e-7)
+  assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1)))<1e-7)
+  assert.ok(small[7].o.position.distanceTo(new T.Vector3(...shoalCenter(time)))<1e-7)
+  for(const {o} of small)assert.ok(o.position.z< -3.87&&o.position.z> -5.21&&o.position.y>.49&&o.position.y<1.2)
+ }
+ assert.ok(surface>2&&surface<24)
+ frame(0,false)
+ assert.equal(hero.parent.visible,false)
+ frame(gulpAt)
+ assert.ok(hero.parent.visible&&water.material.uniforms.disturbance.value.z>.99)
+ eye.position=previous
+})
+
 test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{
  const species=new Set(residents.filter(r=>r.room===4).map(r=>r.model))
  assert.deepEqual(species,new Set(['penguin','adelie','king-chick','king-penguin']))

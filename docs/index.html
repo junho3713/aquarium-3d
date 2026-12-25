@@ -136,14 +136,15 @@ body.quiet #course:not(:focus-within) .hit{pointer-events:none}
 #zone{color:#c6dce9;font-size:12px}
 .mapIcon{display:grid;justify-items:center;gap:2px;padding-left:11px;border-left:1px solid #ddefff40;font-size:10px;color:#a3efff}
 .mapIcon svg{width:17px;height:17px}
-#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:232px;aspect-ratio:220/130;border:1px solid #a0e9f632;border-radius:17px;background:#041725e8;transition:opacity .38s}
+#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:278px;aspect-ratio:276/138;border:1px solid #a0e9f632;border-radius:17px;background:#041725e8;transition:opacity .38s}
 #wingMap svg{width:100%;height:100%;pointer-events:none}
 #wingMap button{position:absolute;padding:0 4px;height:25%;min-width:0;font-size:12px;font-weight:600;color:#aff5ff;white-space:nowrap;transform:translateX(-50%)}
-#wingMap .north,#wingMap .south{left:22%}
+#wingMap .north{left:37%}
 #wingMap .north{top:1%}#wingMap .south{bottom:0;left:37%;height:20%}
-#wingMap .west{top:55%;left:10%;color:#d3c0ff}#wingMap .east{top:55%;left:34%;color:#87ffdd}
-#wingMap .forest{top:53%;left:61%;color:#e7dd8f}#wingMap .trench{bottom:0;left:70%;height:21%;color:#adcffe}#wingMap .polar{top:61%;left:86%;color:#bbd9ff}
-#wingMap .arctic{left:64%;top:.5%;color:#a6f7ee;height:16%;font-size:11px}
+#wingMap .west{top:58%;left:24%;color:#d3c0ff}#wingMap .east{top:58%;left:49%;color:#87ffdd}
+#wingMap .forest{top:52%;left:69%;color:#e7dd8f}#wingMap .trench{bottom:0;left:70%;height:21%;color:#adcffe}#wingMap .polar{top:61%;left:89%;color:#bbd9ff}
+#wingMap .arctic{left:72%;top:.5%;color:#a6f7ee;height:16%;font-size:11px}
+#wingMap .river{left:10%;top:55%;color:#c8df91}
 body.quiet #wingMap:not(:focus-within){opacity:0;pointer-events:none}
 body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 #sideDoor,#dive{flex:none;height:32px;min-width:0;padding:0 8px;border:1px solid #7ce4ec66;background:#0350668a;color:#adf8ff;border-radius:6px;font-size:12px}
@@ -159,7 +160,10 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 @media(max-width:460px){
  #wingMap:not([hidden])+#area #locations{width:100%;justify-content:space-between}
  #area #nearby{font-size:12px;height:32px;gap:4px}
- #wingMap .west{left:12%}
+ #wingMap .river{top:24%;left:11%;font-size:9px}
+ #wingMap .west{left:19%}
+ #wingMap .east{left:47%}
+ #wingMap .arctic{font-size:9px;left:69%}
 }
 @media(max-width:360px){#mainTag{display:none}#wingMap button{font-size:9px}#locations{font-size:12px}}
 #visitorMap{--step:clamp(121px,calc(25dvh - 44px),144px);--pane:#071e30;width:min(526px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);border:1px solid #abdcea40;color:var(--ink);border-radius:22px;padding:0;background:radial-gradient(ellipse at 24% 34%,#0a3c50,transparent 47%),var(--pane);box-shadow:0 22px 76px #0007;overscroll-behavior:contain}
@@ -190,13 +194,14 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 .itinerary [data-view=entry] .porthole{width:calc(var(--step) * .74)}
 .itinerary small{font-family:inherit;margin-bottom:12px}
 .itinerary [data-view=entry] b{font-size:18px}
-.itinerary [data-view=abyss]{grid-column:1;grid-row:3/5;padding-top:calc(var(--step) * .42);height:calc(var(--step) * 1.82)}
-.itinerary [data-view=abyss] .porthole{width:calc(var(--step) * .62)}
-.itinerary button:not([data-view=abyss],[data-view=entry]){grid-column:2;height:calc(var(--step) - 9px)}
+.itinerary :is([data-view=abyss],[data-view=amazon]){height:calc(var(--step) - 8px)}
+.itinerary [data-view=abyss]{grid-column:1;grid-row:3}
+.itinerary [data-view=amazon]{grid-column:1;grid-row:4}
+.itinerary button:not([data-view=abyss],[data-view=entry],[data-view=amazon]){grid-column:2;height:calc(var(--step) - 9px)}
 .toReef,.toDeep{position:absolute;font-size:11px;color:#b3d6e8;transform:translate(-50%,-50%);white-space:nowrap}
 .toReef span,.toDeep span{display:block;background:#082737;padding:3px 5px;border-radius:6px}
 .toReef{left:50%;top:calc(var(--step) * .5)}
-.toDeep{left:25%;top:calc(var(--step) * 2.03)}
+.toDeep{left:25%;top:calc(var(--step) * 1.854)}
 .toReef:before,.toDeep:before,.itinerary :is([data-view=gallery],[data-view=kelp],[data-view=penguins]):after{content:"";position:absolute;z-index:-1;top:50%;left:50%;border-left:2px dotted #85bec6;transform:translate(-50%,-50%);height:calc(var(--step) * .38)}
 .toReef:before{border-left:0;border-top:2px dotted #85bec6;width:calc(var(--step) * 1.4);height:0;transform:translate(-50%,-50%) rotate(-19deg)}
 .itinerary :is([data-view=gallery],[data-view=kelp],[data-view=penguins]):after{top:calc(var(--step) - 3px);height:calc(var(--step) * .093);z-index:auto}
@@ -211,11 +216,22 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 @media(max-width:350px){#visitorMap em{font-size:10px}.toReef,.toDeep{font-size:10px;padding-inline:3px}}
 @media(prefers-reduced-motion:reduce){#wingMap,#area{transition:none}}
 #diveWatch{border:1px solid #b5d5ff55;background:#174268;color:#e4f4ff;height:32px;padding:0 9px;font-size:12px}
+@media(max-width:540px){
+ #wingMap:not([hidden])+#area #sideDoor{display:none}
+ #wingMap:not([hidden])+#area #diveWatch{flex:1;min-width:0;padding:0 5px;white-space:nowrap}
+ #wingMap:not([hidden])+#area #nearby{border-left:0;max-width:100%;padding:0 3px}
+ #wingMap .river{top:1%}
+ #wingMap .arctic{top:3%}
+ #wingMap .south{height:27%}
+}
 </style>
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
-<aside id="wingMap" hidden aria-label="열대 바다관에서 북극 물범관까지 관람 경로">
-<svg viewBox="0 0 220 130" aria-hidden="true">
+<aside id="wingMap" hidden aria-label="아마존 침수림과 열대 바다관, 극지 수조 관람 경로">
+<svg viewBox="-54 0 276 138" aria-hidden="true">
+ <path d="M33 43H-28" fill="none" stroke="#668d9d" stroke-width="4"/>
+ <rect x="-44" y="20" width="30" height="54" rx="5" stroke="#a1be81" fill="#364c29"/>
+ <path d="M-44 22V72" stroke="#c8df91" stroke-width="4"/>
  <path d="M48 110V96M48 96a28 27 0 1 1 .01 0M49 42Q68 43 73 52M64 43H187" fill="none" stroke="#668d9d" stroke-width="4"/>
  <circle cx="48" cy="68" r="13.6" fill="#096da6" stroke="#65dcee"/>
  <rect x="108" y="24" width="47" height="46" rx="5" stroke="#93b9a2" fill="#1b423d"/>
@@ -232,6 +248,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <button class="trench" data-view="trench" aria-label="일본거미게 수조로 이동">거미게</button>
 <button class="polar" data-view="penguins" aria-label="펭귄관으로 이동">펭귄관</button>
 <button class="arctic" data-view="seals" aria-label="북극 물범관으로 이동">물범관</button>
+<button class="river" data-view="amazon" aria-label="아마존 침수림으로 이동">아마존</button>
 <button class="south" data-view="ring-return" aria-label="해저 터널로 돌아가기">← 터널</button>
 </aside>
 <div id="area">
@@ -321,6 +338,18 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
   </svg></span>
   <span><i>06</i> <b>심해 관측소</b></span><em>초롱아귀 · 열수 분출공</em>
  </button>
+ <button data-view="amazon" style="--room:#c4df82">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#96d286" opacity=".55" d="M5 48Q8 14 29 10q7 29-24 38M18 5q20-2 34 15Q27 26 18 5M96 36Q73 35 63 13q22-2 33 23"/>
+   <path fill="#86dcbd" opacity=".37" d="M0 50Q23 46 51 50T100 50v47H0Z"/>
+   <path fill="#d6e7c1" d="M12 52Q22 37 43 39Q68 38 79 53L92 46 90 64 78 58Q62 66 46 65L50 75 33 64Q12 64 12 52Z"/>
+   <path fill="#657849" d="M12 52Q29 28 65 43L79 53Q34 42 12 56Z"/>
+   <path fill="#ff8453" d="M91 45q-2 8-1 20L76 58q-5 9-25 10l10-8 6-17q9 1 12 10Z"/>
+   <path stroke="#8e5537" stroke-width="2" fill="none" d="M58 44q7 9 0 18m8-16q6 7 0 14m7-12q5 6 0 11"/>
+   <circle cx="22" cy="50" r="3" fill="#1a2e20"/>
+  </svg></span>
+  <span><i>07</i> <b>아마존 침수림</b></span><em>피라루쿠 · 아로와나</em>
+ </button>
 </div>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
 </dialog>
@@ -359,6 +388,11 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="abyss">심해 관측소</option><option value="angler">초롱아귀</option>
  <option value="isopod">대왕등각류</option><option value="medusa">심해 해파리</option><option value="vents">열수 분출공</option>
 </optgroup>
+<optgroup label="07 아마존 침수림">
+ <option value="river-entry">침수림 입구</option><option value="amazon">아마존 침수림</option>
+ <option value="pirarucu">피라루쿠의 숨 고르기</option>
+ <option value="arowana">실버아로와나</option><option value="piranha">붉은배피라냐 무리</option>
+</optgroup>
 <optgroup label="해적선 생태계">
  <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
  <option value="lobster">바닷가재</option><option value="wreck-moray">해적선 곰치</option>
@@ -396,4 +430,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </nav>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
 <div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=reef43"></script></html>
+<script src="./scene.js?v=forest44"></script></html>

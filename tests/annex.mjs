@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {architecture} from '../src/architecture.js'
 import {Seabed,SwimSpace,smallBody} from '../src/swim-space.js'
-import {entrance,threshold,centre,tankRadius,fromRing,toRing,extension,foyer,clearWidth,inMouth,radius,deckY,heading,stops,advance,areaName,nextStop,tour} from '../src/annex-route.js'
+import {entrance,threshold,centre,tankRadius,fromRing,toRing,extension,foyer,clearWidth,inMouth,radius,deckY,heading,stops,advance,areaName,nextStop,tour,section,walkways,circuit} from '../src/annex-route.js'
 import {C,R,floorY,walkHalfWidth} from '../src/course.js'
 import {viewScene} from '../src/landscapes.js'
 import {reserveAnnex,annexYaw} from '../src/annex.js'
@@ -70,22 +70,48 @@ test('long strides stop at the tank, side walls and both doorposts',()=>{
   close(q.d,foyer)
  }
 })
+test('the west corridor opens only at the rear aisle and the Amazon window stops long strides',()=>{
+ const w=walkways,west=PI/2
+ for(const [end,sign] of [[w.riverFront,-1],[w.riverBack,1]]){
+  const p={x:stops['river-entry'][0],d:sign<0?w.near-.12:w.far+.12}
+  advance(p,west,38,0);close(p.x,-w.hall)
+  advance(p,0,stops.amazon[1]-p.d,0)
+  advance(p,west,2,0)
+  assert.equal(section(p),7)
+  assert.equal(areaName(p),'강숲길')
+  advance(p,0,24*sign,0);close(p.d,sign<0?w.near:w.far)
+  advance(p,west,19,0);close(p.x,w.riverGlass)
+  assert.equal(areaName(p),'피라루쿠 수조')
+  advance(p,0,19*sign,0);close(p.d,end)
+  advance(p,west,-20,0);close(p.x,w.river)
+  advance(p,0,stops.amazon[1]-p.d,0)
+  advance(p,west,-12,0)
+  assert.equal(section(p),2)
+  assert.equal(areaName(p),'가오리관')
+ }
+})
 test('automatic tour can join from all shortcuts and circles safely at variable frame rates',()=>{
+ const w=walkways
  for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,foyer],[-7.16,extension+20.22],
+  [w.riverGlass,w.riverFront],[w.riverGlass,w.riverBack],[w.river,w.riverFront],[w.river,w.riverBack],
+  [w.river+.01,w.near],[w.river+.01,w.far],[-w.hall-.01,w.near],[-w.hall-.01,w.far],
   [23.94,extension+10.04],[23.94,extension+27.86],[29.68,extension+10.04],[29.68,extension+27.86],
   [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
-  const p={x,d},zones=new Set()
+  const p={x,d},zones=new Set(),visited=new Set()
   p.next=nextStop(p)
   for(let i=0;i<4760;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
-   assert.ok(hypot(p.x-before.x,p.d-before.d)<=1.22*dt+.00001)
+   // A clipped step indicates that the tour tried to cut through a jamb.
+   close(hypot(p.x-before.x,p.d-before.d),1.22*dt)
    assert.ok(hypot(p.x,p.d-centre)>=tankRadius+.59-1e-8)
    assert.ok(p.d>=threshold)
    zones.add(areaName(p))
+   visited.add(p.next)
   }
-  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
+  assert.equal(visited.size,circuit.length,'incomplete lap from '+x+','+d)
+  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','강숲길','피라루쿠 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
  }
 })
 test('the through aisle connects both habitats without cutting through a wall',()=>{
@@ -156,6 +182,7 @@ test('swimmers receive the outer walkway and building roofs as solid terrain',()
  const angle=entrance/R,base=floorY(entrance)
  let time=0
  for(const [near,far,half,top,mid=0] of [[3,14,radius,2.92],[14.5,41,11.42,5.08],
+  [extension+10.74,extension+27.19,7.36,6.62,-18.8],
   [extension+8.55,extension+29.35,9.27,7.62,32.31],
   [extension+31.85,extension+46.31,7.31,6.61,28.76]]){
   for(let d=near;d<=far;d+=.47)for(const x of [mid-half,mid,mid+half]){

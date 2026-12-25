@@ -1,0 +1,556 @@
+import * as T from 'three'
+import {anatomy,section} from './anatomy.js'
+
+const {PI,sin,cos,exp,sqrt,max,min,floor}=Math
+const tau=2*PI,segments=24
+const vector=()=>new T.Vector3()
+const vectors=()=>Array.from({length:segments+1},vector)
+const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
+
+export const riverPeriod=36,gulpAt=5.6
+const fish=[
+ // Length, straight half-span, turning radius, near pass, period, phase.
+ [2.84,4.978,.903,-1.398,riverPeriod,0],
+ [.99,4.81,.479,-4.039,34,.136],
+ [.88,4.81,.479,-4.039,34,.636]
+]
+
+function rig(){
+ return {spine:vectors(),axes:vectors(),pose:new T.Vector4(),center:vector()}
+}
+
+// Follow a continuous track with tangent, semicircular turns. Each joint
+// samples the path behind the head and keeps its rest distance from the
+// preceding vertebra, so even a hard turn preserves length and girth.
+function swim({spine,axes,pose,center},index,time){
+ const [length,span,r,near,period,shift]=fish[index]
+ const silver=index!==0
+ const clock=(time-gulpAt)/period+shift
+ const cycle=clock-floor(clock+.5),angle=tau*cycle
+ const elapsed=cycle*period
+ const half=2*span+PI*r
+ const at=2*half*(cycle-(silver?0:.039)*sin(angle))
+ const wave=time*(silver?3.63+index*.13:2.513)+index
+ const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
+ pose.set(wave,gulp,silver?1:0,length)
+ const step=length/segments
+ const rigid=3
+ for(let j=0;j<=segments;j++){
+  if(j>0&&j<rigid)continue
+  const u=j/segments,q=at-length*u
+  const lap=floor((q+span)/half)
+  const s=q-lap*half
+  const dir=lap%2===0?1:-1
+  const a=max(0,s-span)/r
+  const stride=(silver?.102:.079)*(1-.41*sin(a)**2)
+  const beat=sin(wave-u*7.54)+.113*sin(wave*1.6-u*8.)
+  const bend=length*stride*(.032-.121*u+1.089*u*u)*beat
+  const x=dir*(min(s,span)+(r+bend)*sin(a))
+  const z=near-r+dir*(r+bend)*cos(a)
+  let y
+  if(silver){
+   y=(index===1?2.051:1.645)+.094*sin(angle*3-.48*u)+.028*sin(wave*.44-u*3.)
+  }else{
+   // Raise the snout first. The body follows in a shallower arc, then
+   // flattens out after the jaw closes and the mantle of water returns.
+   const cruise=1.318+.149*sin(2*angle-.933*u)+.077*cos(angle*5-u*2.4)
+   const offset=elapsed-2.773*u
+   const heave=exp(-offset*offset/9.81)
+   y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave
+  }
+  const p=spine[j].set(x,y,z)
+  if(!j)continue
+  const prev=spine[j===rigid?0:j-1]
+  p.sub(prev).setLength(j===rigid?step*rigid:step).add(prev)
+  if(j===rigid)for(let i=1;i<rigid;i++)spine[i].lerpVectors(spine[0],p,i/rigid)
+ }
+ center.copy(spine[segments/2])
+ for(let i=0;i<=segments;i++){
+  // Keep the whole cranium rigid, even during the breathing pass.
+  const left=i<=rigid?0:i-1,right=i<=rigid?rigid:min(i+1,segments)
+  axes[i].subVectors(spine[left],spine[right]).normalize()
+ }
+ for(const p of spine)p.sub(center).multiplyScalar(1/length)
+}
+
+const cursor=rig()
+export function riverCenter(time,index=0){
+ swim(cursor,index,time)
+ return cursor.center.toArray()
+}
+
+// Camera target at the centre of the moving upper lip. The fourth
+// component is the opening fraction for the matching surface disturbance.
+export function riverPass(time){
+ swim(cursor,0,time)
+ const {center,spine,axes,pose}=cursor
+ const f=axes[0],l=fish[0][0],j=pose.y
+ const n=1/sqrt(f.x*f.x+f.z*f.z)
+ const a=.118*j,c=cos(a),s=sin(a)
+ const x=.105*c-.028*s-.113,y=.105*s+.028*c
+ return [
+  center.x+l*(spine[0].x+f.x*x-f.y*f.x*n*y),
+  center.y+l*(spine[0].y+f.y*x+y/n),
+  center.z+l*(spine[0].z+f.z*x-f.y*f.z*n*y),
+  j
+ ]
+}
+function shadow(state,index,points){
+ for(let j=0;j<3;j++)points[index*3+j].copy(state.spine[3+j*8])
+  .multiplyScalar(fish[index][0]).add(state.center)
+}
+
+const joints=`
+ uniform vec3 riverSpine[25];
+ uniform vec3 riverAxis[25];
+ uniform vec4 riverPose;
+ varying vec3 riverNormal,riverSight;
+ varying float height;
+ mat2 swivel(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+`
+const flex=`
+ float part=floor(U.x+.5);
+ float dist=.5-p.x;
+ float silver=riverPose.z;
+ float strokeTime=riverPose.x;
+ if(part==1.||part==3.||part==14.||part==2.||part==4.||part==15.||part==17.||part==18.){
+  float upper=(part==1.||part==3.||part==14.)?1.:0.;
+  float gape=riverPose.y;
+  float action=mix(-.364,.118,upper)*gape;
+  if(part==18.)action=mix(-.364,.118,B.x)*gape;
+  float loss=1.-smoothstep(.078,.119,dist);
+  mat2 joint=swivel(action*loss);
+  vec2 pivot=vec2(.387,0.);
+  p.xy=pivot+joint*(p.xy-pivot);
+  norm.xy=joint*norm.xy;
+  if(part==17.)p.z+=.0028*sin(strokeTime+L.x*113.)*B.x;
+ }else if(part==5.||part==6.){
+  float beat=sin(strokeTime*.843+sign(p.z)*.93-.8*B.y);
+  p.z+=sign(p.z)*B.y*B.y*(.017*beat+.008*riverPose.y);
+  p.y+=.012*B.y*sin(strokeTime+.513);
+  norm.y+=.091*beat*norm.z;
+ }else if(part>=7.&&part<=9.){
+  p.z+=.0068*B.y*B.y*sin(1.19*strokeTime-19.*dist);
+ }else if(part==10.){
+  p.z+=sign(p.z)*.0026*B.y*(.5+.5*sin(1.21*strokeTime));
+ }
+ float station=clamp(dist*24.,0.,24.);
+ int i=min(23,int(station));
+ float v=station-float(i);
+ vec3 tangent=normalize(mix(riverAxis[i],riverAxis[i+1],v));
+ vec3 lateral=normalize(vec3(-tangent.z,0.,tangent.x));
+ vec3 up=cross(lateral,tangent);
+ mat3 frame=mat3(tangent,up,lateral);
+ p=mix(riverSpine[i],riverSpine[i+1],v)+frame*vec3(p.x-(.5-station/24.),p.y,p.z);
+ norm=normalize(frame*norm);
+ riverNormal=norm;
+ riverSight=((modelMatrix*vec4(p,1.)).xyz-cameraPosition)*mat3(modelMatrix);
+ height=p.y*riverPose.w;
+`
+
+// Stations from the snout to the caudal peduncle, in body lengths.
+// Height and breadth are independent so the larger species has a broad,
+// armoured head while the silver fish remains laterally compressed.
+const giant=[
+ [.119,.061,-.061,.056],[.147,.067,-.071,.061],[.195,.074,-.083,.071],
+ [.263,.083,-.093,.078],[.342,.088,-.095,.079],[.432,.087,-.089,.075],
+ [.529,.078,-.078,.064],[.621,.066,-.066,.052],[.701,.055,-.052,.038],
+ [.782,.042,-.038,.025],[.844,.032,-.029,.018],[.891,.031,-.023,.015],
+ [.913,.022,-.015,.008],[.926,.007,-.002,.001]
+]
+const silverfish=[
+ [.119,.071,-.071,.044],[.148,.074,-.081,.045],[.194,.074,-.091,.044],
+ [.239,.073,-.093,.041],[.321,.066,-.084,.037],[.408,.059,-.071,.032],
+ [.502,.051,-.057,.026],[.606,.041,-.044,.021],[.723,.03,-.031,.016],
+ [.839,.018,-.018,.011],[.923,.02,-.014,.008],[.941,.005,-.002,.001]
+]
+
+// A monotone horizontal coordinate lets the operculum and fin sockets
+// query the exact profile of the flank on which they sit.
+function at(rows,s){
+ let i=1
+ while(i<rows.length-1&&rows[i][0]<s)i++
+ const u=min(1,max(0,(s-rows[i-1][0])/(rows[i][0]-rows[i-1][0])))
+ const h=u*u*(3-2*u)
+ return rows[i].map((b,j)=>{
+  const a=rows[i-1][j],l=rows[max(0,i-2)][j],r=rows[min(rows.length-1,i+1)][j]
+  return a+(b-a)*h+.5*u*(1-u)*((1-u)*(b-l)-u*(r-a))
+ })
+}
+
+function body(k,silver){
+ const {grid,V,add}=k,{surface,sweep}=anatomy(k)
+ const rows=silver?silverfish:giant
+ const axis=(s,angle,pad=0)=>{
+  const [,hi,lo,width]=at(rows,s),c=cos(angle),b=sin(angle)
+  const groove=.00116*sin(6*angle+3*s)*sin(2*angle)*.5
+  return V(.5-s,.5*(hi+lo+c*(hi-lo)),b*(width+pad+groove))
+ }
+ const bodyRings=silver?82:116,sides=silver?36:54
+ surface(bodyRings,sides,(t,a)=>axis(.119+(rows.at(-1)[0]-.119)*t,a),
+  (_x,_y,_z,i)=>{
+   const a=tau*floor(i/(bodyRings+1))/sides
+   return [cos(a),Math.abs(sin(a)),0]
+  },0)
+
+ const cheek=silver?
+  [[0,.047,.001,.002,.004],[.009,.046,.006,.013,.017],[.024,.039,.017,.028,.023],
+   [.051,.023,.037,.046,.031],[.082,.009,.056,.058,.039],[.119,0,.071,.071,.044]]:
+  [[0,.028,.001,.002,.008],[.008,.028,.005,.011,.021],[.023,.024,.015,.026,.029],
+   [.044,.018,.025,.041,.037],[.074,.008,.041,.053,.046],[.099,.002,.054,.058,.053],
+   [.119,0,.061,.061,.056]]
+ function jaw(s,side,upper,pad=0){
+  const [,lip,high,low,w]=at(cheek,s)
+  const gap=.0011*(1-ease(.082,.119,s))
+  const inset=upper?.008*(1-ease(.0,.072,s)):0
+  const tip=upper?ease(0,.019,s):ease(0,.009,s)
+  const spread=.001+tip*(w-.001)
+  const a=(side-.5)*PI
+  const y=lip+(upper?high*cos(a)+gap:-low*cos(a)-gap)
+  return V(.5-s-inset,y,sin(a)*(spread+pad))
+ }
+ for(const upper of [true,false]){
+  const n=37,m=24
+  add(grid(n,m,(u,v)=>jaw(.119*u,v,upper)),
+   (x,y,z,i)=>[cos(PI*(floor(i/(n+1))/m-.5))*(upper?1:-1),0,0],upper?1:2)
+  // Interior roof and muscular floor stay closed against the lip when
+  // the lower jaw pivots down to admit air.
+  add(grid(19,12,(u,v)=>{
+   const s=.12*u
+   const q=jaw(s,1,upper)
+   q.z*=2*v-1;q.y+=(upper?1:-1)*.006*sin(PI*v)*sin(PI*u)
+   return q
+  }),(_x,_y,_z,i)=>[(i%20)/19,floor(i/20)/12,0],upper?3:4)
+  const lip=[]
+  for(let i=0;i<=28;i++){
+   const a=PI*i/28,s=.113*(1-sin(a))
+   const pt=jaw(s,i<=14?0:1,upper,.0002)
+   lip.push([...pt,.00057+.00213*sin(a)**.56,.0018])
+  }
+  sweep(lip,[upper?.22:.74,.18,.07],upper?14:15,7,1)
+ }
+ // A narrow membrane closes the rear corner of the mouth during the gulp.
+ for(const side of [-1,1]){
+  add(grid(10,5,(u,v)=>{
+   const a=jaw(.058+.059*u,side>0?1:0,false),b=jaw(.058+.059*u,side>0?1:0,true)
+   a.lerp(b,v);a.z*=.93
+   return a
+  }),(_x,_y,_z,i)=>[floor(i/11)/5,0,0],18)
+
+  // A raised, overlapping gill cover with a ragged bronze trailing edge.
+  const rim=(u,v)=>{
+   const theta=side*(.457+2.23*u)
+   const arc=sin(PI*u)
+   const s=.122+.009*cos(PI*u)+v*(.033+.034*arc)
+   return axis(s,theta,.00032+.0041*v*arc)
+  }
+  add(grid(35,11,rim),(_x,_y,_z,i)=>[(i%36)/35,floor(i/36)/11,0],10)
+  const lip=[]
+  for(let i=0;i<=18;i++){
+   const t=i/18
+   lip.push([...rim(t,.972),.00038+.00106*sin(PI*t)])
+  }
+  sweep(lip,[.3,.3,.3],16,5,1)
+
+  const eye=silver?[.071,.041,.0178]:[.064,.025,.0087]
+  const [s,y,r]=eye
+  const [,lipY,h,_low,w]=at(cheek,s)
+  const width=w*sqrt(1-((y-lipY)/h)**2)
+  // Scale the orbit depth independently of its diameter. The arowana's
+  // broad bony socket must remain shallower than the exposed cornea.
+  const eyeX=.5-s,eyeZ=side*(width-.0024)
+  const globe=(radius,tag,depth,thickness=.674)=>{
+   const g=new T.SphereGeometry(1,24,15).scale(radius,radius,radius*thickness)
+   g.rotateY(side*.247)
+   if(silver)g.rotateX(-side*.326)
+   g.translate(eyeX,y,eyeZ+side*depth)
+   add(g,(x,y0,z)=>[(x-eyeX)/r,(y0-y)/r,(z-eyeZ)/r],tag)
+  }
+  globe(1.324*r,12,-.0026,silver?.382:.674)
+  globe(r,11,silver?.00178:.00117)
+  const brow=[]
+  for(let i=0;i<=16;i++){
+   const a=PI*(i/16*1.22-.131)
+   const X=eyeX+1.26*r*cos(a),Y=y+1.21*r*sin(a)
+   const Z=eyeZ+side*(.115*r-.32*(X-eyeX)-.149*(Y-y))
+   brow.push([X,Y,Z,.0019+.0012*sin(PI*i/16)])
+  }
+  sweep(brow,[0,0,0],12,7,1)
+  for(const i of [0,1]){
+   const s=.025+.013*i
+   const p=jaw(s,side>0?.783:.217,true)
+   const g=new T.SphereGeometry(1,9,6).scale(.0028,.0017,.0019).translate(...p)
+   add(g,[.023,.02,.016],13)
+  }
+  if(silver){
+   // The pair of tapered barbels project from the lower jaw only.
+   sweep([[.485,.041,side*.011,.0023],[.501,.051,side*.016,.002],
+    [.521,.056,side*.022,.0016],[.551,.07,side*.035,.00018]],
+    (x)=>[max(0,x-.486)/.065,.36,.26],17,6,4)
+  }
+ }
+}
+
+function fins(k,silver){
+ const {grid,V,add}=k
+ // A ray runs from [root station, height, half-width] to the matching
+ // point on the distal contour. The ribbed membrane follows those rays.
+ function web(rows,finRay,part,side=1){
+  const bands=finRay*3,n=part===9?11:8
+  const g=grid(bands,n,(u,v)=>{
+   const [s,y,z,end,tip,w]=section(rows,u)
+   const ripple=sin(tau*finRay*u)
+   const length=v*(1-.014*v*(1-cos(tau*finRay*u)))
+   const fold=.00117*ripple*v
+   const sweep=sin(v*PI)
+   return V(.5-s-length*(end-s)-.0034*sweep,
+    y+(tip-y)*length+(part<7?fold+.006*sweep:0),
+    side*(z+(w-z)*length+fold+(part<7?.007:.001)*sweep))
+  })
+  add(g,(_x,_y,_z,i)=>[(i%(bands+1))/bands,floor(i/(bands+1))/n,finRay],part)
+ }
+ for(const s of [-1,1]){
+  web(silver?[
+   [.172,-.024,.04,.231,-.031,.106],[.185,-.027,.036,.337,-.056,.109],
+   [.196,-.032,.037,.402,-.083,.096],[.217,-.043,.035,.348,-.092,.078],
+   [.23,-.048,.031,.272,-.084,.068]
+  ]:[
+   [.169,-.019,.059,.208,-.014,.098],[.181,-.022,.063,.267,-.028,.125],
+   [.198,-.031,.065,.323,-.064,.129],[.211,-.041,.058,.301,-.083,.113],
+   [.226,-.05,.055,.265,-.088,.086]
+  ],13,5,s)
+  web(silver?[
+   [.381,-.068,.01,.464,-.096,.03],[.411,-.062,.013,.561,-.103,.042],
+   [.439,-.059,.012,.513,-.078,.03]
+  ]:[
+   [.498,-.067,.012,.558,-.098,.036],[.521,-.066,.013,.613,-.099,.056],
+   [.549,-.061,.015,.604,-.084,.042],[.563,-.056,.014,.589,-.071,.026]
+  ],7,6,s)
+ }
+ web(silver?[
+  [.573,.036,0,.593,.047,0],[.618,.031,0,.652,.075,0],[.696,.025,0,.752,.066,0],
+  [.791,.014,0,.846,.051,0],[.865,.009,0,.928,.041,0],[.916,.009,0,.944,.022,0]
+ ]:[
+  [.627,.057,0,.639,.071,0],[.668,.055,0,.692,.091,0],[.714,.043,0,.763,.084,0],
+  [.787,.034,0,.846,.069,0],[.851,.023,0,.902,.06,0],[.886,.022,0,.914,.035,0]
+ ],29,7)
+ web(silver?[
+  [.459,-.055,0,.481,-.064,0],[.494,-.051,0,.545,-.095,0],
+  [.585,-.039,0,.637,-.09,0],[.688,-.028,0,.74,-.071,0],
+  [.804,-.014,0,.865,-.054,0],[.89,-.008,0,.939,-.038,0],[.924,-.009,0,.953,-.018,0]
+ ]:[
+  [.641,-.052,0,.667,-.069,0],[.684,-.046,0,.737,-.087,0],
+  [.754,-.034,0,.829,-.071,0],[.817,-.024,0,.891,-.056,0],
+  [.875,-.016,0,.916,-.024,0]
+ ],silver?33:22,8)
+ web(silver?[
+  [.887,.014,0,.914,.029,0],[.912,.014,0,.968,.041,0],[.927,.008,0,.997,.028,0],
+  [.933,-.001,0,1,.001,0],[.932,-.006,0,.996,-.024,0],
+  [.918,-.011,0,.969,-.032,0],[.892,-.012,0,.936,-.027,0]
+ ]:[
+  [.873,.019,0,.895,.032,0],[.889,.023,0,.939,.052,0],[.9,.016,0,.979,.054,0],
+  [.911,.009,0,.997,.029,0],[.912,.003,0,1,.003,0],[.912,-.006,0,.994,-.029,0],
+  [.9,-.014,0,.974,-.045,0],[.893,-.018,0,.934,-.047,0],[.874,-.016,0,.891,-.028,0]
+ ],19,9)
+}
+
+const skin=`
+ uniform vec4 riverPose;
+ uniform vec3 riverCenter;
+ varying vec3 riverNormal,riverSight;
+ varying float height;
+
+ // A point is covered by two staggered rows of cycloid scales. Select
+ // the nearest free edge, then keep coordinates relative to its centre.
+ // This produces an overlap, including the small crescent of red pigment.
+ vec4 scaleAt(vec2 p){
+  float row=floor(p.y);
+  vec4 best=vec4(2.,0.,0.,0.);
+  for(int j=0;j<2;j++){
+   float line=row+float(j);
+   float v=p.y-line;
+   float cap=.716*sqrt(max(0.,1.-v*v*1.791));
+   float u=cap-p.x+.5*mod(line,2.);
+   float border=fract(u);
+   if(abs(v)<.744&&border<best.x){
+    best=vec4(border,cap-border,v,n(vec2(floor(u),line)));
+   }
+  }
+  return best;
+ }
+`
+
+const colour=`
+ float kind=floor(U.x+.5);
+ float silver=riverPose.z;
+ float s=.5-L.x;
+ float y=L.y;
+ float waterHeight=riverCenter.y+height;
+ vec2 uv=L.xy+vec2(.213,.697)*abs(L.z);
+ float marble=fb(uv*34.);
+ float grain=n(uv*877.);
+ float dapple=n(uv*136.);
+ float raw=mix(1.,.59,silver);
+ float luster=.096;
+ float cavity=1.;
+ float relief=.00016*grain;
+ float fleck=0.;
+ vec3 back=mix(vec3(.096,.167,.129),vec3(.291,.341,.279),silver);
+ vec3 side=mix(vec3(.396,.463,.326),vec3(.817,.812,.684),silver);
+ vec3 belly=mix(vec3(.683,.647,.494),vec3(.918,.887,.817),silver);
+ if(kind==0.){
+  float latitude=atan(B.x,max(.001,B.y));
+  float fade=smoothstep(.228,.932,s);
+  vec2 tile=vec2(s*mix(43.3,30.1,silver),latitude*mix(4.7,2.84,silver));
+  tile.x+=.327*B.x+.067*(dapple-.5)+.029*sin(16.*s);
+  tile.y+=.106*sin(16.*s+latitude*.73)+.074*(marble-.5);
+  vec4 scale=scaleAt(tile);
+  float jitter=scale.w;
+  float contour=scale.x;
+  float distanceToRoot=length(scale.yz*vec2(1.,.954));
+  float aa=clamp(max(length(dFdx(tile)),length(dFdy(tile))),.014,.67);
+  float legibility=1.-smoothstep(.331,.741,aa);
+  float overlap=1.-smoothstep(.014,.055+aa*.44,contour);
+  float lip=1.-smoothstep(.046,.098+aa*.49,abs(contour-.106));
+  float rings=.5+.5*cos(94.*distanceToRoot+7.5*dapple);
+  float lateral=1.-smoothstep(.025,.125+aa*.21,abs(latitude-.052));
+  float sunward=smoothstep(-.47,.814,B.x);
+  float under=1.-smoothstep(-.954,-.173,B.x+.067*marble);
+  col=mix(mix(side,back,sunward),belly,under);
+  col*=.84+.19*marble+.135*grain;
+  col+=vec3(.013,.069,.051)*smoothstep(-.21,.631,B.x)*raw;
+  // The shoulder remains olive. Individual vermilion borders become
+  // more numerous and wider towards the dorsal and caudal fins.
+  float area=smoothstep(.259,.897,s+.083*B.x+.123*(marble-.52));
+  float blush=smoothstep(.13,.381,area+jitter*.29-.104);
+  float width=(.051+.359*area)*(.59+.653*jitter);
+  float crescent=1.-smoothstep(width-.027,width+.044+.25*aa,contour);
+  float crimson=blush*crescent*(1.-smoothstep(.677,.964,abs(B.x)))*(1.-silver);
+  crimson*=.75+.32*legibility;
+  vec3 red=mix(vec3(.54,.061,.026),vec3(1.13,.278,.078),.68*jitter+.24*grain);
+  col=mix(col,red,sat(crimson));
+  col=mix(col,vec3(.61,.115,.031),area*.082*raw);
+  col+=vec3(.136,.096,.048)*lip*(1.-crimson)*legibility;
+  col*=1.+legibility*(.34*(jitter-.5)+.104*(rings-.5)-.431*overlap-.175*lateral*overlap);
+  relief+=legibility*(.00164*(1.-distanceToRoot)-.00132*overlap+.00023*rings);
+  fleck=(.1+.83*jitter)*smoothstep(.277,.711,distanceToRoot)*legibility;
+  luster=.237+.494*silver;
+  // Occlusion at the trailing edge of the operculum and in the lee of
+  // the pectoral fin. Avoid a painted black outline around the fin base.
+  vec2 underFin=vec2((s-.251)/.087,(y+.031-.367*(.238-s))/.038);
+  cavity=1.-.426*exp(-dot(underFin,underFin))-.21*(1.-smoothstep(.165,.199,s));
+  col*=1.-.183*smoothstep(.71,.918,s)*smoothstep(.3,.75,abs(B.x));
+ }else if(kind==1.||kind==2.||kind==10.||kind==12.||kind==16.){
+  float plate=fb(uv*vec2(42.,92.)+.11*marble);
+  float channel=smoothstep(.071,.12,abs(plate-.483));
+  float pits=smoothstep(.774,.943,n(uv*461.));
+  float shade=smoothstep(-.055,.043,y);
+  col=mix(belly,mix(side,back,.638),shade);
+  col*=.723+.183*channel+.272*grain-.281*pits;
+  col+=vec3(.086,.064,.017)*smoothstep(.441,.661,marble);
+  relief+=.00083*plate-.00068*pits;
+  luster=.213+.161*silver;
+  if(kind==10.){
+   float fold=.5+.5*cos(6.2*B.y+16.4*B.x+2.11*marble);
+   float border=smoothstep(.93,.995,B.y);
+   col*=.79+.28*fold+.13*B.y;
+   col+=vec3(.225,.145,.063)*border;
+   col+=vec3(.133,.021,.01)*smoothstep(.71,.946,B.y)*smoothstep(.56,.972,B.x);
+   relief+=.0016*fold;
+  }else if(kind==12.)col*=.47+.369*grain;
+  else if(kind==16.)col*=.583;
+ }else if(kind==11.){
+  // A convex cornea, narrow copper iris and a dark central pupil.
+  float r=length(B.xy);
+  float spoke=.5+.5*cos(43.*atan(B.y,B.x+.00001)+.94*grain);
+  float ring=smoothstep(.471,.552,r)*(1.-smoothstep(.777,.94,r));
+  vec3 iris=mix(vec3(.777,.322,.064),vec3(.807,.647,.225),silver);
+  col=vec3(.015,.018,.014)+iris*ring*(.63+.271*spoke+.297*grain);
+  col+=vec3(.141,.204,.176)*smoothstep(.38,.933,reflect(rd,norm).y);
+  col+=vec3(.413,.257,.116)*exp(-abs(r-.563)*67.);
+  luster=.978;
+ }else if(kind==3.||kind==4.||kind==18.){
+  float edge=pow(abs(2.*B.y-1.),2.);
+  col=mix(vec3(.123,.043,.038),vec3(.551,.222,.129),edge*.482+.24*grain);
+  col*=.43+.57*riverPose.y;
+ }else if(kind==13.){
+  col=vec3(.029,.027,.017);
+ }else if(kind==14.||kind==15.||kind==17.){
+  col=mix(vec3(.341,.229,.138),belly,.129+.592*B.x);
+  col*=.78+.393*grain;
+  luster=.381;
+ }else{
+  float finRay=B.z*B.x;
+  float rib=.5+.5*cos(6.283185*finRay);
+  float shaft=smoothstep(.691,.974,rib);
+  float edge=smoothstep(.834,.994,B.y);
+  vec3 amber=mix(vec3(.204,.192,.104),vec3(.764,.349,.128),.341+.393*B.y);
+  vec3 velvet=mix(vec3(.168,.086,.059),vec3(.731,.169,.069),smoothstep(.311,.732,marble));
+  vec3 pigment=mix(amber,velvet,step(6.5,kind));
+  vec3 platinum=mix(vec3(.236,.269,.182),vec3(.826,.668,.371),.21+.53*B.y+.223*dapple);
+  col=mix(pigment,platinum,silver)*(.737+.291*grain+.316*rib);
+  col+=vec3(.167,.132,.064)*shaft;
+  col=mix(col,vec3(.085,.095,.031),edge*.394);
+  relief+=.00091*rib;
+  cavity=.646+.354*smoothstep(.0,.4,B.y);
+ }
+ // Directional light stays fixed in tank space through the entire turn.
+ // Transport the fine relief's world-space slopes to that same frame.
+ vec3 tankN=normalize(riverNormal),view=normalize(riverSight);
+ if(dot(tankN,view)>0.)tankN=-tankN;
+ vec3 bumped=microNormal(P,norm,relief);
+ vec3 key=normalize(vec3(-.53,.81,-.31));
+ float sunlit=sat(dot(key,tankN)+.618*dot(bumped-norm,sun));
+ float skyLight=.5+.5*tankN.y;
+ float rim=pow(sat(1.+dot(tankN,view)),2.24);
+ vec3 reflection=reflect(view,tankN);
+ float spec=pow(sat(dot(reflection,key)),kind==11.?54.:22.);
+ float warm=pow(sat(dot(reflection,normalize(vec3(.84,.38,.281)))),11.);
+ float glow=smoothstep(.52,.93,reflection.y);
+ float ca=caustic(P,2.02);
+ float branch=fb(P.xz*.964+P.y*.468+.12*wave(P.xz*.817));
+ float light=.618+.249*branch+.242*smoothstep(.539,.783,branch);
+ float shade=.874+.126*smoothstep(.36,2.29,waterHeight);
+ col*=vec3(.54,.591,.497)+vec3(.377,.334,.241)*skyLight+.611*sunlit*light;
+ col*=cavity*(.816+.458*ca+.211*light)*shade;
+ col+=vec3(.937,.971,.723)*(luster*spec+.117*rim*skyLight);
+ col+=vec3(.992,.722,.373)*warm*(.081+.217*luster);
+ col+=vec3(.687,.794,.613)*glow*luster*(.438+.524*fleck);
+ col+=vec3(.427,.681,.631)*fleck*rim*(.41+.423*silver);
+ float fog=smoothstep(1.21,8.99,d);
+ vec3 river=mix(vec3(.057,.174,.133),vec3(.267,.363,.188),smoothstep(.41,2.53,waterHeight));
+ col=mix(col*vec3(.993,1.,.923),river,.027+(.171+.085*silver)*fog);
+`
+
+export function buildRiverFish({k,group,material,residents,motion,points}){
+ let arowana
+ fish.forEach(([length],i)=>{
+  const state=rig()
+  const uniforms={
+   riverSpine:{value:state.spine},riverAxis:{value:state.axes},
+   riverPose:{value:state.pose},riverCenter:{value:state.center}
+  }
+  const surface=material(colour,flex,{},uniforms,skin,joints)
+  let o
+  if(i===2){
+   o=new T.Mesh(arowana,surface)
+   group.add(o)
+  }else{
+   body(k,i>0)
+   fins(k,i>0)
+   o=k.flush(null,false,surface)
+   if(i===1)arowana=o.geometry
+   // A turning tail can move outside the straight rest bounds.
+   o.geometry.boundingSphere=new T.Sphere(vector(),.634)
+  }
+  o.scale.setScalar(length)
+  residents.push({o,model:i?'arowana':'pirarucu',length})
+  const update=time=>{
+   swim(state,i,time)
+   o.position.copy(state.center)
+   if(points)shadow(state,i,points)
+  }
+  update(0)
+  motion.push(update)
+ })
+}

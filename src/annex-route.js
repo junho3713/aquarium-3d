@@ -29,10 +29,15 @@ export function deckY(x,d){
 }
 export const stops={
  gallery:[0,extension+5.98,0],
- 'jelly-hall':[-4.48,extension+12.94,1.571,-.082],
- 'moon-jelly':[-6.94,extension+12.94,1.571,-.056,1.94],
+ 'jelly-hall':[-4.48,extension+11.88,1.571,-.082],
+ 'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
  'reef-hall':[4.37,extension+12.9,-1.65],
  'lagoon-hall':[0,extension+17.94,0],
+ 'river-entry':[-3.64,extension+18.95,Math.PI/2,.008],
+ amazon:[-13.77,extension+18.95,Math.PI/2,-.055],
+ pirarucu:[-15.87,extension+18.95,Math.PI/2,-.116,1.49,.39],
+ arowana:[-16.52,extension+18.95,Math.PI/2,-.077,4.82,.22],
+ piranha:[-16.72,extension+18.95,Math.PI/2,-.323,3.76,0],
  'kelp-entry':[4.73,extension+18.95,-Math.PI/2],
  kelp:[16.22,extension+19.22,0,.016],
  trench:[16.22,extension+17.41,Math.PI,-.207],
@@ -45,9 +50,10 @@ export const stops={
  seals:[28.76,extension+33.32,0,-.148,1,.621],
  'seal-close':[28.36,extension+35.72,0,-.17,2.05,.605]
 }
-// The two observation rooms open onto one continuous east-west walk.
+// The observation rooms open onto one continuous east-west walk.
 // Walking boundaries are inset from the glass and the door jambs.
 export const walkways={
+ riverGlass:-17.13,river:-12.37,riverFront:extension+11.57,riverBack:extension+26.33,
  hall:7.16,kelp:12.22,kelpEnd:20.14,penguins:23.94,glass:29.68,
  front:extension+13.91,back:extension+23.85,
  polarFront:extension+10.04,polarBack:extension+27.86,
@@ -56,10 +62,12 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
+ if(x< -7.7)return 7
  if(d>=extension+29.08&&x>21.6)return 5
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(x< -7.7)return x< -11.75?'피라루쿠 수조':'강숲길'
  if(x>21.6&&d>walkways.polarBack)return d<walkways.arcticFront?'빙하 통로':'고리무늬물범 수조'
  if(x>23.4)return '펭귄 수조'
  if(x>20.68)return '극지 통로'
@@ -85,12 +93,14 @@ export function advance(p,turn,forward,right){
    p.d=limit(aligned?w.polarFront:w.arcticFront,w.arcticBack,d)
    continue
   }
-  if(p.d>=w.near&&p.d<=w.far)p.x=limit(-w.hall,w.glass,x)
+  if(p.d>=w.near&&p.d<=w.far)p.x=limit(w.riverGlass,w.glass,x)
+  else if(p.x<=w.river)p.x=limit(w.riverGlass,w.river,x)
   else if(p.x>=w.penguins)p.x=limit(w.penguins,w.glass,x)
   else if(p.x>=w.kelp)p.x=limit(w.kelp,w.kelpEnd,x)
   else p.x=limit(-w.hall,w.hall,x)
-  if(p.x>w.hall){
-   if(p.x>=w.penguins)p.d=limit(w.polarFront,p.x>=w.iceLeft&&p.x<=w.iceRight?w.arcticBack:w.polarBack,d)
+  if(abs(p.x)>w.hall){
+   if(p.x<=w.river)p.d=limit(w.riverFront,w.riverBack,d)
+   else if(p.x>=w.penguins)p.d=limit(w.polarFront,p.x>=w.iceLeft&&p.x<=w.iceRight?w.arcticBack:w.polarBack,d)
    else if(p.x>=w.kelp&&p.x<=w.kelpEnd)p.d=limit(w.front,w.back,d)
    else p.d=limit(w.near,w.far,d)
    continue
@@ -109,7 +119,13 @@ export function advance(p,turn,forward,right){
 // A closed centreline for the optional walking tour, with the same fork
 // and rear connection as the paths in the floor and visitor map.
 export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
- [-5.25,14.48],[-4.57,16.81],[-2.58,18.32],[0,18.78],[2.58,18.32],
+ [-5.25,14.48],[-4.57,16.81],
+ // Sweep across the long river window from the near bank and return
+ // along a second line through the doorway, facing the island again.
+ [-5.64,18.71,1.21],[-9.42,18.71,1.57],[-13.13,18.71,1.86],
+ [-14.52,16.32,2.09],[-15.58,16.86,1.21],[-15.77,19.05,1.42],
+ [-15.21,21.39,1.83],[-14.03,21.62,2.44],[-13.13,19.19,3.53],
+ [-9.42,19.19,4.62],[-5.64,19.19,-1.57],[-2.58,18.32],[0,18.78],[2.58,18.32],
  // A third coordinate turns the visitor towards the exhibit while
  // walking past it. Follow the aisle on the way back to the island.
  [5.42,18.95,-1.57],[9,18.95,-1.57],[12.72,18.95,-1.25],
