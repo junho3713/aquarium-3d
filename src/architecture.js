@@ -1,5 +1,7 @@
 import {C,R,gates,gateLength,gateHalf,halls,panels,step,first,hall,expansion,floorY,distance} from './course.js'
 
+import {entrance,radius,toRing,deckY,extension} from './annex-route.js'
+
 // Floors and wall caps translate laterally. The circular roof must instead
 // grow around its spring line, with no gap where it meets the cap.
 export function architecture({T,stone,paint,grid,mesh,glass,loc}){
@@ -26,8 +28,14 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   g.setAttribute('tint',new T.Float32BufferAttribute(color,3))
   stone.push(g)
  }
+ // Terminate only the outside parapet at the new junction. The inside
+ // wall remains a complete circle. Sample the floor without any cut.
+ function railStation(a){
+  const half=R*Math.asin(radius/(R+2.27))
+  return entrance+half+a*(C-2*half)
+ }
  function strip(x,y,u,h,k){
-  const g=grid(1200,1,(a,b)=>deck(a*C,x+(u-x)*b,y+(h-y)*b)),uv=g.attributes.uv
+  const g=grid(1200,1,(a,b)=>deck(x<0&&k!==0?railStation(a):a*C,x+(u-x)*b,y+(h-y)*b)),uv=g.attributes.uv
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*C+1.2,uv.getY(i)*Math.hypot(x-u,y-h))
   solid(g,k)
  }
@@ -47,9 +55,10 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   strip(side*2.69,.92,side*2.69,-3.8,.2)
   strip(x,.035,x-side*.018,.04,.5);strip(x,.86,x-side*.02,.876,.5)
   for(const [offset,y,r] of [[2.27,.94,.042],[2.53,.97,.032],[2.635,.965,.042],[2.26,.064,.013]]){
-   solid(grid(1200,8,(a,b)=>deck(a*C,side*offset+r*cos(b*2*PI),y+r*sin(b*2*PI))),.5)
+   solid(grid(1200,8,(a,b)=>deck(side<0?railStation(a):a*C,side*offset+r*cos(b*2*PI),y+r*sin(b*2*PI))),.5)
   }
   for(let s=1.8;s<C;s+=C/71){
+   if(side<0&&abs(distance(s,entrance))<radius)continue
    box(s,x-side*.02,.29,.048,.17,.246,.6)
    box(s,x-side*.049,.29,.016,.103,.188,1)
   }
@@ -92,7 +101,78 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   box(s,side*2.184,.372,.178,.08,2.49,1.6)
   box(s,side*2.08,.36,.024,.032,2.39,1.2)
  }
+ // The two barrel vaults share a curved rim. Parameterise it by the
+ // branch angle, so both pieces have exactly the same boundary vertices.
+ const segments=64,last=extension+5.59,base=.96
+ function joint(angle){
+  const x=radius*cos(angle),h=radius*sin(angle)
+  const r=R+Math.sqrt(2.55**2-h*h)
+  return {x,h,d:Math.sqrt(r*r-x*x)-R,s:entrance+R*Math.asin(x/r)}
+ }
+ const half=R*Math.asin(radius/(R+2.55))
+ function glazing(g){mesh(g,glass).renderOrder=5}
  for(let i=0;i<20;i++){
-  mesh(grid(68,64,(a,b)=>vault((i+a)*C/20,b*PI)),glass).renderOrder=5
+  const start=i*C/20,end=(i+1)*C/20
+  if(start>entrance||end<entrance){
+   glazing(grid(68,64,(a,b)=>vault((i+a)*C/20,b*PI)))
+   continue
+  }
+  for(const [lo,hi] of [[start,entrance-half],[entrance+half,end]]){
+   glazing(grid(Math.ceil((hi-lo)*5),64,(a,b)=>vault(lo+a*(hi-lo),b*PI)))
+  }
+  glazing(grid(segments,64,(a,b)=>{
+   const edge=joint(PI*(1-a))
+   return vault(edge.s,b*(PI-Math.asin(edge.h/2.55)))
+  }))
+ }
+ function point(x,d,y){
+  const {s,offset}=toRing(x,d)
+  return loc(s,offset,deckY(x,d)+y)
+ }
+ glazing(grid(segments,44,(u,v)=>{
+  const {x,h,d}=joint(u*PI)
+  return point(x,d+(last-d)*v,base+h)
+ }))
+ // Continue the polished floor and rail profiles all the way out to
+ // the gallery. The first cross-section follows the outer deck edge.
+ const branchDeck=grid(38,54,(u,v)=>{
+  const x=(u-.5)*2*radius,edge=Math.sqrt((R+2.32)**2-x*x)-R
+  // Tuck the first centimetres under the chord of the ring mesh.
+  return v===0?point(x,edge-.025,-.001):point(x,edge+v*(last-edge),0)
+ })
+ const uv=branchDeck.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i)*(last-2.3),(uv.getX(i)-.5)*2*radius)
+ solid(branchDeck,-1)
+ for(const side of [-1,1]){
+  const face=radius-.14
+  function trim(x,y,w,h,k){
+   const g=grid(54,1,(u,v)=>point(side*(x+v*(w-x)),2.2+u*(last-2.2),y+v*(h-y)))
+   const uv=g.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*(last-2.2),uv.getY(i)*Math.hypot(w-x,h-y))
+   solid(g,k)
+  }
+  trim(face,-.16,face,.91,.2)
+  trim(face,.91,radius+.12,.91,.5)
+  trim(radius+.12,.91,radius+.12,-5.6,.2)
+  trim(face-.018,.071,face-.018,.091,1)
+  for(const x of [face,radius,radius+.08]){
+   solid(grid(54,10,(u,v)=>point(side*(x+.04*cos(2*PI*v)),2.2+u*(last-2.2),.938+.04*sin(2*PI*v))),.5)
+  }
+  const cheek=new T.BoxGeometry(.42,1.11,.56)
+  const verts=cheek.attributes.position
+  for(let j=0;j<verts.count;j++)verts.setXYZ(j,...point(side*(radius+verts.getX(j)),2.42+verts.getZ(j),.394+verts.getY(j)))
+  cheek.computeVertexNormals()
+  solid(cheek,.5)
+ }
+ function hoop(depth,width,k){
+  solid(grid(segments,10,(u,v)=>{
+   const a=u*PI,r=radius+width*cos(v*2*PI)
+   return point(r*cos(a),(depth??joint(a).d)+width*sin(v*2*PI),base+r*sin(a))
+  }),k)
+ }
+ hoop(null,.085,.5)
+ for(const d of [5.45,8.65,11.85,14.98]){
+  hoop(d,.055,.5)
+  hoop(d-.078,.014,.5)
  }
 }

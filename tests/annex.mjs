@@ -1,28 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Vector3} from 'three'
-import {entrance,threshold,centre,tankRadius,fromRing,toRing,nearDoorLimit,stops,advance,areaName,nextStop,tour} from '../src/annex-route.js'
+import * as T from 'three'
+import {architecture} from '../src/architecture.js'
+import {Seabed,SwimSpace,smallBody} from '../src/swim-space.js'
+import {entrance,threshold,centre,tankRadius,fromRing,toRing,extension,foyer,clearWidth,inMouth,radius,deckY,heading,stops,advance,areaName,nextStop,tour} from '../src/annex-route.js'
 import {C,R,floorY,walkHalfWidth} from '../src/course.js'
 import {viewScene} from '../src/landscapes.js'
-import {tunnelCamera,annexYaw} from '../src/annex.js'
+import {reserveAnnex,annexYaw} from '../src/annex.js'
 import {trackFor} from '../src/music.js'
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`)
 const {abs,hypot,PI,cos,sin}=Math
 
-test('one doorway at the wreck, with consistent coordinates after either lap',()=>{
- close(entrance,viewScene('wreck').station)
+test('the entrance extends out of the ring with a continuous pose and floor on either lap',()=>{
+ assert.ok(entrance-viewScene('wreck').station>18)
+ close(annexYaw,heading+.026-entrance/R)
  for(const lap of [-1,0,1]){
-  for(let side=-1.12;side<1.13;side+=.07){
+  for(let side=-clearWidth;side<=clearWidth;side+=.07){
    const {s,offset}=toRing(side,threshold)
+   assert.ok(offset< -walkHalfWidth(s))
+   assert.ok(inMouth(s+C*lap,offset))
    const p=fromRing(s+C*lap,offset)
    close(p.x,side);close(p.d,threshold)
+   close(deckY(p.x,p.d),floorY(s))
+   close(deckY(p.x,9),floorY(entrance))
   }
   for(let gap=-C/2;gap<C/2;gap+=.16){
-   const s=entrance+gap+lap*C,width=walkHalfWidth(s)
-   const edge=nearDoorLimit(s,width)
-   if(abs(gap)>2.6)close(edge,width)
-   if(abs(gap)>1.27&&abs(gap)<1.96)assert.ok(edge<1.4)
+   const s=entrance+gap+lap*C
+   assert.ok(fromRing(s,-walkHalfWidth(s)).d<threshold)
+   if(abs(gap)>2)assert.equal(inMouth(s,0),false)
   }
  }
 })
@@ -30,7 +36,7 @@ test('both branches reach the same rear tank, then the original doorway',()=>{
  for(const dir of [-1,1]){
   const p={x:0,d:threshold}
   const move=(f,r)=>assert.equal(advance(p,0,f,r),false)
-  move(5.7,0)
+  move(extension+5.7,0)
   assert.equal(areaName(p),'별관 중앙홀')
   move(0,5*dir);move(6,0)
   const hall=dir<0?'해파리관':'산호초관'
@@ -39,7 +45,7 @@ test('both branches reach the same rear tank, then the original doorway',()=>{
   assert.equal(areaName(p),'가오리관')
   move(0,-5*dir);move(-5,0)
   assert.notEqual(areaName(p),hall)
-  move(-6,0);move(0,5*dir);move(-5,0)
+  move(-6,0);move(0,5*dir);move(-extension-5,0)
   assert.equal(areaName(p),'연결 통로')
   assert.equal(advance(p,PI,1,0),true)
   close(toRing(p.x,p.d).s,entrance)
@@ -52,16 +58,16 @@ test('long strides stop at the tank, side walls and both doorposts',()=>{
  for(const side of [-1,1]){
   const q={x:0,d:3}
   advance(q,0,0,side*7)
-  close(q.x,side*1.12)
-  advance(q,0,5,side*9)
+  close(q.x,side*clearWidth)
+  advance(q,0,extension+5,side*9)
   advance(q,0,26,side*26)
-  close(q.d,20.22);close(q.x,side*7.16)
+  close(q.d,extension+20.22);close(q.x,side*7.16)
   assert.equal(advance(q,0,-30,0),false)
-  close(q.d,5.97)
+  close(q.d,foyer)
  }
 })
 test('automatic tour can join from all shortcuts and circles safely at variable frame rates',()=>{
- for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,5.97],[-7.16,20.22]]){
+ for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,foyer],[-7.16,extension+20.22]]){
   const p={x,d},zones=new Set()
   p.next=nextStop(p)
   for(let i=0;i<1600;i++){
@@ -76,21 +82,63 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
   for(const name of ['해파리관','산호초관','가오리관','별관 중앙홀'])assert.ok(zones.has(name),name)
  }
 })
-test('exit hides the near reef and keeps the wreck aligned even at an angle',()=>{
- const a=entrance/R,origin=new Vector3(R*(1-cos(a)),floorY(entrance),-R*sin(a))
- const point=(x,d)=>new Vector3(x,1.58,-d).applyAxisAngle(new Vector3(0,1,0),annexYaw).add(origin)
- for(const [x,d] of [[0,5.98],[-2,9],[3,13],[0,17.8]]){
-  const camera=new PerspectiveCamera(60,1.75,.035,85)
-  camera.position.copy(point(x,d))
-  camera.lookAt(point(0,threshold))
-  camera.updateMatrixWorld()
-  const projected=tunnelCamera(camera)
-  const wreck=point(0,-13.4),original=wreck.clone().project(camera)
-  const screen=wreck.project(projected)
-  close(original.x,screen.x);close(original.y,screen.y)
-  assert.ok(abs(screen.z)<1)
-  assert.ok(point(0,threshold+.5).project(projected).z< -1)
-  assert.ok(point(0,threshold-.1).project(projected).z> -1)
+// Use the same geometry factory contract as the renderer. Inspect the
+// real triangles from both sides, including the old inner-wall location.
+test('ring glass and rails are open only at the single outer junction',()=>{
+ const glass=new T.MeshBasicMaterial({side:T.DoubleSide}),stone=[],panes=[]
+ const grid=(n,m,fn)=>{
+  const g=new T.PlaneGeometry(1,1,n,m),attr=g.attributes.position
+  for(let i=0;i<attr.count;i++)attr.setXYZ(i,...fn((i%(n+1))/n,Math.floor(i/(n+1))/m))
+  return g
+ }
+ const loc=(s,x,y)=>new T.Vector3(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
+ architecture({T,stone,grid,loc,glass,mesh(g,m){
+  const o=new T.Mesh(g,m);panes.push(o);return o
+ }})
+ const solids=stone.map(g=>new T.Mesh(g,glass))
+ const walls=[...solids,...panes]
+ const at=(s,h,d,side,limit,meshes=walls)=>{
+  const origin=loc(s,-d,floorY(s)+h)
+  const dir=new T.Vector3(-cos(s/R),0,-sin(s/R)).multiplyScalar(side)
+  return new T.Raycaster(origin,dir,0,limit).intersectObjects(meshes,false)
+ }
+ for(const h of [.58,1.5,2.52]){
+  assert.equal(at(entrance,h,0,1,13).length,0)
+  for(const s of [viewScene('wreck').station,entrance,entrance-4,entrance+4]){
+   assert.ok(at(s,h,0,-1,3).length>0)
+   if(s!==entrance)assert.ok(at(s,h,0,1,3).length>0)
+  }
+ }
+ const side=new T.Vector3(sin(entrance/R),0,-cos(entrance/R))
+ for(let d=1;d<extension+5.58;d+=.11){
+  const p=loc(entrance,-d,floorY(entrance)+1.58)
+  const floor=new T.Raycaster(p,new T.Vector3(0,-1,0),0,1.59).intersectObjects(solids,false)
+  assert.ok(floor.length&&abs(floor[0].distance-1.58)<.003,'continuous floor at '+d)
+  if(d<2.8)continue
+  const roof=new T.Raycaster(p,new T.Vector3(0,1,0),0,1.37)
+  assert.ok(roof.intersectObjects(panes,false).length>0,'roof at '+d)
+  for(const sign of [-1,1]){
+   const ray=new T.Raycaster(p,side.clone().multiplyScalar(sign),0,2)
+   assert.ok(ray.intersectObjects(panes,false).length,'side glazing at '+d)
+  }
+ }
+})
+
+test('swimmers receive the outer walkway and building roofs as solid terrain',()=>{
+ const seabed=new Seabed(-4.6,R)
+ reserveAnnex(seabed);seabed.bake()
+ const water=new SwimSpace(seabed,R,.96,2.735,8.75,true)
+ const angle=entrance/R,base=floorY(entrance)
+ let time=0
+ for(const [near,far,half,top] of [[3,14,radius,2.92],[14.5,41,11.42,5.08]]){
+  for(let d=near;d<=far;d+=.47)for(const x of [-half,0,half]){
+   const fish=new T.Object3D(),body=smallBody(.62)
+   fish.position.set(R-(R+d)*cos(angle)+x*sin(angle),base+1,-(R+d)*sin(angle)-x*cos(angle))
+   assert.ok(seabed.at(fish.position.x,fish.position.z)>base+top-.02)
+   water.begin(++time)
+   water.place(body,fish)
+   for(const q of body.balls)assert.ok(q.y-q.r>=base+top-.05)
+  }
  }
 })
 test('habitats respect manual music, ambience and nighttime settings',()=>{
@@ -98,6 +146,6 @@ test('habitats respect manual music, ambience and nighttime settings',()=>{
   const [x,d]=pos,zone=areaName({x,d})
   for(const mode of ['water','reef2','abyss'])assert.equal(trackFor(mode,zone,'day'),mode)
   assert.equal(trackFor('auto',zone,'night'),'abyss')
-  assert.equal(trackFor('auto',zone,'day'),x<0||d>17?'abyss':'reef')
+  assert.equal(trackFor('auto',zone,'day'),x<0||d>extension+17?'abyss':'reef')
  }
 })

@@ -2,40 +2,26 @@ import * as T from 'three'
 import {kit} from './landscapes.js'
 import {medusa,pulse,jellySkin} from './deep-fauna.js'
 import {R,floorY} from './course.js'
-import {entrance,threshold,centre,tankRadius} from './annex-route.js'
+import {entrance,extension,radius,centre as island,tankRadius} from './annex-route.js'
 
 const {PI,sin,cos}=Math,a=entrance/R
-export const annexYaw=-PI*.5-a
+const centre=island-extension
+export const annexYaw=PI*.5-a
 const origin=new T.Vector3(R*(1-cos(a)),floorY(entrance),-R*sin(a))
-const axis=new T.Vector3(0,1,0)
-// When looking back through the exit, render only the ring side of
-// the threshold. Otherwise reef and fish between the two cameras show
-// up in the dry passage. Replace the near plane in a separate camera,
-// preserving the horizontal and vertical projection at oblique angles.
-const outward=new T.Vector3(-cos(a),0,-sin(a))
-const exitPlane=new T.Plane(outward,threshold+.04-outward.dot(origin))
-const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4()
-const through=new T.PerspectiveCamera()
-export function tunnelCamera(eye){
- if(exitPlane.distanceToPoint(eye.position)>=-eye.near)return eye
- eye.updateMatrixWorld()
- plane.copy(exitPlane).applyMatrix4(eye.matrixWorldInverse)
- clip.set(...plane.normal,plane.constant)
- corner.set(Math.sign(clip.x),Math.sign(clip.y),1,1).applyMatrix4(eye.projectionMatrixInverse)
- const span=clip.dot(corner)
- if(span<=.001)return eye
- clip.multiplyScalar(2/span)
- through.copy(eye,false)
- const p=through.projectionMatrix.elements
- p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1;p[14]=clip.w
- through.projectionMatrixInverse.copy(through.projectionMatrix).invert()
- return through
+// Feed the actual roof footprints into the same height field as coral
+// and rock. Subdivisions keep rotated rectangles tight in the raster.
+export function reserveAnnex(seabed){
+ function cover(width,start,end,top){
+  const g=new T.PlaneGeometry(width,end-start,Math.ceil(width*3),Math.ceil((end-start)*3))
+  g.rotateX(-PI/2).translate(0,top,-(start+end)/2)
+  const cap=new T.Mesh(g)
+  cap.position.copy(origin);cap.rotation.y=annexYaw
+  seabed.add(cap)
+  g.dispose()
+ }
+ cover(2*(radius+.15),2,extension+5.6,.96+radius+.19)
+ cover(23.48,extension+4.16,extension+32.07,5.095)
 }
-export const passageCut=`
- vec3 deltaPortal=P-vec3(${origin.toArray().join(',')});
- vec2 aperture=mat2(${-sin(a)},${cos(a)},${cos(a)},${sin(a)})*deltaPortal.xz;
- if(abs(aperture.x)<1.38&&aperture.y>1.68&&aperture.y<3.1&&deltaPortal.y<2.54)discard;
-`
 
 // Physical placards are printed once, never updated in the animation loop.
 function sign(parent,x,y,d,width,height,title,english,accent,rotation=0){
@@ -57,15 +43,15 @@ function sign(parent,x,y,d,width,height,title,english,accent,rotation=0){
 
 const interior=`
  float id=floor(U.x+.5);
- float h=P.y;
- vec2 fd=vec2(P.x,-P.z);
+ float h=L.y;
+ vec2 fd=vec2(L.x,-L.z);
  float radius=length(fd-vec2(0.,13.4));
  float lamp=exp(-abs(radius-2.8)*.79);
  float g=fb(P.xz*3.+P.y);
  float rough=n((P.xy+P.z*vec2(.86,.53))*284.);
  float w=fb(P.xz*1.3+P.y+wave(P.xz*.6)*.57);
- vec3 pool=mix(vec3(.31,.136,.465),vec3(.067,.451,.448),smoothstep(-5.,5.,P.x));
- float side=smoothstep(3.,8.,abs(P.x))*(1.-smoothstep(4.2,6.8,abs(fd.y-13.4)));
+ vec3 pool=mix(vec3(.31,.136,.465),vec3(.067,.451,.448),smoothstep(-5.,5.,L.x));
+ float side=smoothstep(3.,8.,abs(L.x))*(1.-smoothstep(4.2,6.8,abs(fd.y-13.4)));
  vec3 spill=pool*side+vec3(.066,.36,.51)*(lamp+.65*smoothstep(16.,21.,fd.y));
  if(id==1.){
   vec2 tile=abs(fract(fd*vec2(.84,.84)+.5)-.5);
@@ -94,7 +80,7 @@ const interior=`
   col=B*(.63+.31*g+.22*top+.17*rough)+.33*spill;
   col+=vec3(.364,.557,.633)*pow(sat(1.+dot(rd,norm)),3.);
  }else if(id==5.){
-  float u=abs(P.x)>8.?P.z:P.x;
+  float u=abs(L.x)>8.?L.z:L.x;
   float ray=fb(vec2(u*.61+h*.258+.091*t,h*.112));
   float light=pow(sat(ray+.074),3.)*(.28+.76*smoothstep(.55,4.,h));
   col=B*(.26+.59*smoothstep(.62,4.2,h)+.84*light+.22*w);
@@ -114,6 +100,12 @@ const interior=`
   float lampPool=pow(sat(.55+.45*cos(P.x*2.42+P.z*1.53+2.*rip.x)),3.);
   col=B*(.35+.38*folds+.46*shine+lampPool*(.26+.84*shine));
   col+=vec3(.41,.64,.77)*glints*(.24+.6*lampPool);
+ }else if(id==10.){
+  float oxide=fb(L.xy*1.66+L.z);
+  float ca=caustic(P,1.8);
+  col=B*(.52+.38*oxide+.23*rough+.39*top+.3*ca);
+  col+=vec3(.084,.245,.267)*smoothstep(.58,.87,w)*(.25+ca);
+  col=mix(col,water(rd)+rays(rd,26.),smoothstep(3.,24.,d));
  }else if(id==6.){
   // Ribbed ceiling, timber soffits and diffused cyan pools.
   col=B*(.64+.5*g)+spill*(.11+.18*w);
@@ -131,7 +123,7 @@ const reefSkin=`
  if(U.x<.5)col*=.41+stone*1.59;
  else col=B*(.54+.69*diffuse+.23*rough)*ripples*vec3(1.56,1.13,.96);
  col*=.92+.28*caustic(P,2.);
- col*=vec3(.72,.9,1.)*(.67+.35*smoothstep(.38,1.42,P.y))*U.y;
+ col*=vec3(.72,.9,1.)*(.67+.35*smoothstep(.38,1.42,L.y))*U.y;
  col=mix(col,vec3(.013,.305,.386),.23*smoothstep(3.,10.,d));
 `
 const acrylic=`
@@ -143,8 +135,10 @@ const acrylic=`
  alpha=.082+.274*rim+.101*band+.062*streak;
 `
 
-export function buildAnnex({grid,material,school,clown,ray,anemone,scene:main}){
- const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+export function buildAnnex({grid,material,school,clown,ray,anemone}){
+ const root=new T.Group(),scene=new T.Group()
+ root.position.copy(origin);root.rotation.y=annexYaw
+ scene.position.z=-extension;root.add(scene)
  const mesh=(g,m)=>{const o=new T.Mesh(g,m);scene.add(o);return o}
  const k=kit({mesh,grid,material},null,8859)
  const {V,add,box,rod,blob,roll,flush}=k
@@ -154,36 +148,56 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,scene:main}){
  const ring=(y,r,height,color,id=2)=>add(new T.CylinderGeometry(r,r,height,96,1,true).translate(0,y,-centre),color,id)
  const slab=(y,r,height,color,id=2)=>add(new T.CylinderGeometry(r,r,height,96).translate(0,y,-centre),color,id)
  const skin=material(interior)
- // A single framed opening shares the ring's floor, tangent and eye height.
- const front=new T.Group()
- front.position.copy(origin);front.rotation.y=annexYaw;main.add(front)
+ // Both the shell and the exhibits sit at their actual world positions.
+ // Seen through neighbouring ring panes, the gallery is an enclosed
+ // structure on the seabed, joined to the last rib of the glass walkway.
+ const hull=new T.Group()
+ hull.position.z=-extension;root.add(hull)
+ const seaSteel=[.105,.233,.279],lip=[.238,.409,.451]
+ const outer=(x,y,d,w,h,l,c=seaSteel)=>panel(x,y,d,w,h,l,c,10)
+ outer(0,-2.79,18.23,22.96,5.52,27.59)
+ outer(0,4.88,18.23,23.09,.39,27.72)
+ outer(0,2.32,31.87,22.96,4.85,.29)
  for(const side of [-1,1]){
-  panel(1.55*side,1.29,2.13,.39,2.66,1.02,metal)
-  panel(1.374*side,1.27,1.605,.052,2.54,.05,light,3)
-  panel(1.58*side,1.23,1.609,.174,2.44,.07,ink)
+  outer(side*11.36,2.32,18.16,.29,4.85,27.45)
+  outer(side*(11.5+radius)/2,2.32,4.92,11.5-radius,4.85,1.03)
+  outer(side*4.925,2.23,5.48,5.93,4.46,.23,ink)
+  for(let i=0;i<6;i++){
+   const x=side*(2.17+i*1.82)
+   outer(x,1.12,4.38,.226,7.44,.25,lip)
+   outer(x,1.12,4.23,.069,7.44,.061,metal)
+  }
+  for(let j=0;j<9;j++)outer(side*11.565,1.04,5.04+3.2*j,.21,7.55,.26,lip)
+  for(const h of [-.19,.23,3.76,4.47])outer(side*6.74,h,4.32,9.5,.132,.22,lip)
+  panel(side*4.88,.136,5.616,5.89,.031,.021,light,3)
  }
- panel(0,2.694,2.13,3.47,.43,1.07,ink)
- panel(0,2.486,1.58,2.77,.042,.05,light,3)
- // A low sill bridges the slope of the ring to the level gallery floor.
- panel(0,-.034,1.706,2.73,.111,.3,metal,4)
- const facade=flush(null,false,skin)
- front.add(facade)
- sign(front,0,2.696,1.553,2.31,.375,'별관  ↑','J E L L I E S     /     C O R A L     /     R A Y S','#81ecea')
- // The first 3.8 m are a shaded passage through the tank wall.
- panel(0,-.08,3.65,2.84,.16,3.9,ink,1)
- panel(0,2.615,3.65,2.84,.19,3.9,ink,6)
+ // The entry tunnel meets an arched opening, without a rectangular
+ // panel or a painted view covering the main tank.
+ for(const depth of [4.38,5.598]){
+  add(grid(64,1,(u,v)=>{
+   const a=u*PI,height=.96+radius*sin(a)
+   return V(radius*cos(a),height+v*(4.73-height),-depth)
+  }),depth<5?seaSteel:ink,depth<5?10:2)
+ }
+ outer(0,4.38,4.31,4.06,.25,.23,lip)
+ add(grid(64,12,(u,v)=>V(radius*cos(u*PI),.96+radius*sin(u*PI),-4.32-v*1.29)),metal,4)
  for(const side of [-1,1]){
-  panel(1.47*side,1.25,3.65,.2,2.56,3.9)
-  panel(1.352*side,.18,3.65,.035,.026,3.9,light,3)
-  panel(1.343*side,.89,3.65,.072,.06,3.9,metal,4)
-  panel(1.318*side,2.44,3.65,.06,.035,3.9,light,3)
-  for(let i=0;i<6;i++)panel(1.356*side,1.27,2.05+i*.64,.022,2.24,.035,metal)
-  panel(side*4.83,2.24,5.49,6.91,4.48,.22)
-  panel(side*4.83,.136,5.616,6.88,.031,.021,light,3)
+  panel(side*(radius-.075),.45,5.04,.167,.93,1.17)
+  panel(side*(radius-.075),.93,5.04,.17,.046,1.17,metal,4)
  }
- panel(0,3.53,5.48,2.77,2.05,.24)
- panel(0,2.47,5.62,2.78,.05,.03,light,3)
- sign(scene,0,2.86,5.642,2.68,.5,'해저 터널  ↑','T U N N E L     /     E X I T','#90e8f8',PI)
+ for(const d of [4.32,5.61])add(grid(64,10,(u,v)=>{
+  const r=radius+.088*cos(2*PI*v)
+  return V(r*cos(u*PI),.96+r*sin(u*PI),-d+.087*sin(2*PI*v))
+ }),lip,4)
+ // A suspended wayfinding blade leaves the junction open at eye height.
+ const blade=5.45-extension
+ panel(0,2.472,blade,1.68,.345,.069,ink)
+ for(const side of [-1,1])rod(V(side*.61,2.56,-blade),V(side*.61,2.836,-blade),.014,metal,4)
+ sign(hull,0,2.472,blade-.039,1.65,.32,'별관  ↑','G A L L E R Y','#96edda')
+ sign(hull,0,2.472,blade+.039,1.65,.32,'원형 터널  ↑','M A I N   L O O P','#96edda',PI)
+ sign(hull,0,3.835,4.35,2.55,.504,'해파리 · 산호초 · 가오리','A Q U A R I U M     G A L L E R Y','#80dce1')
+ sign(hull,0,3.348,5.627,2.62,.53,'원형 터널  ↑','M A I N    L O O P','#90e8f8',PI)
+ hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
  // into three separate habitats, with all four bases below the sightline.
@@ -337,40 +351,19 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,scene:main}){
  ring(2.08,tankRadius,2.99,light,7)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
- // A depth-only surround occludes the second scene everywhere except
- // inside the actual opening. It cannot obscure objects in the tunnel.
- const surround=new T.Group(),mask=new T.MeshBasicMaterial({colorWrite:false})
- for(const [x,y,w,h] of [[-41.35,0,80,160],[41.35,0,80,160],[0,-40,2.7,80],[0,42.5,2.7,80]]){
-  const o=new T.Mesh(new T.PlaneGeometry(w,h),mask)
-  o.position.set(x,y,-threshold+.012);o.renderOrder=-100
-  surround.add(o)
+ // Cull only things hidden behind the solid end of the gallery.
+ // All visible geometry shares the same camera and depth buffer.
+ const opening=new T.Box3(V(-radius,0,-extension-5.72),V(radius,3,-extension-4.28))
+ root.updateMatrixWorld()
+ opening.applyMatrix4(root.matrixWorld)
+ const localEye=V()
+ function prepare(eye,frustum,time){
+  const p=root.worldToLocal(localEye.copy(eye.position))
+  const indoors=-p.z>extension+5.38&&Math.abs(p.x)<8
+  const sightline=frustum.intersectsBox(opening)
+  scene.visible=indoors||sightline
+  if(scene.visible)for(const move of motion)move(time)
+  return !indoors||sightline
  }
- scene.add(surround)
- const doorway=new T.Box3(V(-1.39,0,-1.77),V(1.39,2.55,-1.59))
- const frustum=new T.Frustum(),proj=new T.Matrix4()
- function prepare(eye,inside){
-  camera.copy(eye,false)
-  camera.position.sub(origin).applyAxisAngle(axis,-annexYaw)
-  // Do not render over the ring when looking along the outside of a jamb.
-  if(!inside&&camera.position.z< -threshold+.06&&Math.abs(camera.position.x)>1.17)return false
-  camera.rotation.set(eye.rotation.x,eye.rotation.y-annexYaw,0,'YXZ')
-  camera.updateMatrixWorld()
-  // From the sides of the gallery the solid return wall hides the exit.
-  if(inside&&-camera.position.z>5.6&&Math.abs(camera.position.x)>1.4+(-camera.position.z-5.6)*.72){
-   surround.visible=false
-   return false
-  }
-  frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  surround.visible=!inside
-  return frustum.intersectsBox(doorway)
- }
- function draw(renderer,t,overlay){
-  for(const move of motion)move(t)
-  const previous=renderer.autoClear
-  try{
-   if(overlay){renderer.autoClear=false;renderer.clearDepth()}
-   renderer.render(scene,camera)
-  }finally{renderer.autoClear=previous}
- }
- return {scene,camera,residents,prepare,draw,origin}
+ return {root,origin,residents,prepare}
 }
