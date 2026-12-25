@@ -59,8 +59,9 @@ export function studyWindow(candidates,time,viewer,terrain,nests=[]){
 // angular tracker does not amplify the last few millimetres of avoidance.
 // A near-constant lens during each stroke avoids a breathing background.
 export class StudyCamera{
- constructor(id){
+ constructor(id,feature=false){
   this.id=id
+  this.feature=feature
   this.dir=new Vector3()
   this.last=null
  }
@@ -71,12 +72,12 @@ export class StudyCamera{
   const d=dir.length()
   const tall=id==='mola'||id==='jelly'
   const fast=id==='marlin'||id==='tuna'
-  const fill=id==='oar'?.68:id==='marlin'?.61:id==='tuna'?.39:tall?.43:id==='puff'?.41:.5
+  const fill=this.feature?.56:id==='oar'?.68:id==='marlin'?.61:id==='tuna'?.39:tall?.43:id==='puff'?.41:.5
   const height=tall?(id==='jelly'?2.5:1.38):id==='turtle'?.86:.74
   const fit=2*d*tan(fov*PI/360)/length*min(.73/height,aspect*min(.76,fill+.32*max(0,1.52-aspect)))
   if(id==='jelly')dir.y-=.65*length
   const yaw=atan2(-dir.x,-dir.z),pitch=atan2(dir.y,hypot(dir.x,dir.z))
-  const lens=clamp(1,fast?3.28:14,fit)
+  const lens=clamp(1,this.feature?22:fast?3.28:14,fit)
   if(this.last===null||aspect!==this.aspect||time<this.last){
    this.yaw=yaw;this.pitch=pitch;this.zoom=lens
   }else{

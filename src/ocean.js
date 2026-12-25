@@ -8,6 +8,7 @@ import {studyWindow,StudyCamera} from './study-camera.js'
 import {buildBaleen} from './baleen-detail.js'
 import {fishLOD} from './mesh-lod.js'
 import {sceneryCulling} from './view-culling.js'
+import {reefIndices} from './reef-indices.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -22,12 +23,18 @@ import {tunaCourse,tunaWindow} from './tuna.js'
 import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
-import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
+import {reefLife,cleanerPose,cleaning} from './reef-life.js'
+import {clownfishMotion} from './clownfish-motion.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
 import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
 import {finishSurface,sharkFace,fieldDetail} from './field-detail.js'
+import {reefBody,reefBreath,reefFace} from './reef-face.js'
+import {oarfish} from './oarfish.js'
+import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
+import {finWeb} from './reef-fins.js'
+import {reefPaddles,reefPaddleSkin,reefPaddleStroke} from './reef-paddles.js'
 import {coralGarden} from './coral-garden.js'
 import {cleaningLedge} from './cleaning-ledge.js'
 import {armillary,armillaryMotion,armillaryZoom} from './armillary.js'
@@ -950,8 +957,8 @@ function coat(map,kind){
  let key=map.tex.uuid+kind
  if(textures.has(key))return textures.get(key)
  const sharkAtlas=kind==='shark'&&map===twins
- let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,oar:2.74}[kind]
- let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,oar:.086}[kind]
+ let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7}[kind]
+ let amplitude={shark:.104,reef:.154,mola:.016,puff:.032}[kind]
  // Use local cross-section angle instead of projecting the flank photo beneath the animal.
  let underside=kind==='shark'?`
  float station=.50-L.x;
@@ -1000,6 +1007,7 @@ function coat(map,kind){
    if(edge.a>skin.a)skin=edge;
  }
  vec3 base=skin.rgb;
+ ${kind==='reef'?reefPaddleSkin:''}
  ${kind==='puff'?`
  if(B.r>2.5){
    vec3 root=mix(base,vec3(.23,.158,.076),.48);
@@ -1019,7 +1027,7 @@ function coat(map,kind){
  col=base*vec3(.855,.97,1.06)*illum*(.94+(.16+facing*.82)*k);
  col+=vec3(.43,.83,.98)*(.18*rim+.31*shine)*(.42+.58*top);
  col+=vec3(.08,.17,.23)*(.24+.37*top);
- ${sharkAtlas||kind==='reef'?fieldDetail(sharkAtlas):''}
+ ${sharkAtlas?fieldDetail:kind==='reef'?reefSkin+reefFace:''}
  float dist=max(.0,d-3.);
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
   col=bounceLight(col,norm,rd);
@@ -1028,8 +1036,9 @@ function coat(map,kind){
  `,`
  float len=length(modelMatrix[0].xyz);
  float phase=t*${freq.toFixed(2)}*(.92+.12*sin(44.*len))+len*188.+.37*sin(t*.99+len*22.);
+ ${kind==='reef'?reefBreath:''}
  float u=.5-p.x;
- float arg=phase-u*${kind==='oar'?'11.2':'5.5'};
+ float arg=phase-u*5.5;
  float amp=${amplitude.toFixed(3)};
  ${kind==='reef'||kind==='puff'?'arg+=stroke.x; amp*=stroke.y;':''}
  ${kind==='shark'?'arg+=attack.z; amp*=1.+attack.y*.63;':''}
@@ -1045,14 +1054,14 @@ function coat(map,kind){
  p.z+=stroke.z*trail*trail;
  norm.x-=2.*stroke.z*trail*norm.z;
  `:''}
- ${kind==='shark'?jawMotion:`
+ ${kind==='shark'?jawMotion:kind==='reef'?reefPaddleStroke:`
  ${kind==='puff'?'if(B.r<2.5){':''}
- p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':kind==='reef'?'.052':'.019'};
+ p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
  ${kind==='puff'?'}':''}
  `}
  ${kind==='mola'?'p.z+=B.b*.131*sin(phase-abs(p.y)*1.5);':''}
- ${kind==='oar'?'p.z+=.028*sin(5.*t-u*21.)*u;p.x+=.008*sin(arg*2.);':''}
+ ${kind==='reef'?'if(B.r<.5)B.g=.47+.46*sin(len*142.);':''}
  `,{alphaToCoverage:true},{pattern:{value:map.tex}},'uniform sampler2D pattern;')
  if(kind==='shark')jawUniforms(mat)
  textures.set(key,mat);return mat
@@ -1081,6 +1090,11 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
  }
  let jaw
  if(kind==='shark')jaw=sharkBody(add,parts,line,surface,x0,y0,len,map===tip?'tip':y0>500?'hammer':'white',168,36)
+ else if(kind==='reef'){
+  reefBody(add,x0,line,width)
+  finWeb(add,x0,spline)
+  reefPaddles(add,x0,line,width)
+ }
  else add(small?33:104,small?18:44,surface)
  for(let [start,end,weight=0] of fins){
  let front=spline(start),rear=spline(end)
@@ -1173,33 +1187,8 @@ const puffer=specimen(rare,'puff',[1156,535,720],[
 ],[[[[1026,524,111],[1088,483,112],[1111,535,114]],[[1026,572,110],[1088,589,117],[1111,535,114]],62,1]])
 
 const whale=buildBaleen({grid,material,map:pelagic,kind:'whale'})
-const ribbon=specimen(pelagic,'oar',[1090,622,2160],[
-[20,635,645,2],[67,596,662,36],[168,582,675,39],[384,591,677,35],[958,606,659,27],[1488,622,650,20],[1940,638,645,4],[2130,638,640,1]],[
-[[[45,597],[201,551],[942,581],[1506,604],[2121,637]],[[51,611],[209,607],[941,615],[1506,632],[2121,641]]],
-[[[46,590],[144,491],[326,472],[501,518]],[[95,594],[157,529],[321,492],[501,518]]]
-])
-const school=[]
-function reefFish(x,y,rows,tail,details,arms=[]){
- school.push(specimen(atlas,'reef',[x,y,604],rows,[tail,...details],arms))
-}
-reefFish(323,233,[[27,259,274,1],[67,200,313,37],[153,137,351,59],[268,104,363,65],[373,129,334,51],[465,207,262,20],[503,218,242,4]],
- [[[451,231],[553,196],[613,166],[612,230]],[[452,240],[547,264],[611,299],[612,230]]],
- [[[[119,166],[202,85],[312,74],[438,122],[496,185]],[[148,165],[208,126],[312,126],[442,165],[496,185]]],[[[245,342],[372,380],[501,268]],[[252,349],[378,319],[501,268]]]],[[[[174,276,59],[246,210,58]],[[194,290,58],[233,282,63],[246,210,58]],32,1]])
-reefFish(938,237,[[644,279,286,2],[718,274,291,14],[758,244,304,29],[822,148,333,55],[917,84,351,66],[1011,72,362,57],[1086,177,317,27],[1114,229,264,9]],
- [[[1100,231],[1210,167],[1229,244]],[[1102,263],[1193,325],[1229,244]]],
- [[[[831,158],[931,51],[1112,70],[1123,215]],[[858,180],[968,117],[1052,118],[1123,215]]],[[[850,328],[1014,384],[1130,380],[1121,275]],[[863,303],[1031,311],[1107,302],[1121,275]]]])
-reefFish(319,619,[[20,636,659,2],[54,602,678,34],[131,558,700,56],[247,528,711,67],[359,538,690,57],[458,591,650,23],[509,603,648,11]],
- [[[476,605],[557,572],[612,531],[589,629]],[[475,639],[549,672],[615,716],[589,629]]],
- [[[[145,575],[249,490],[409,514],[474,578]],[[164,567],[274,539],[394,559],[474,578]]],[[[341,680],[467,714]],[[444,647],[467,714]]],[[[206,700],[282,759]],[[256,699],[282,759]]]])
-reefFish(936,615,[[635,632,651,2],[700,566,691,47],[801,524,707,58],[905,509,714,55],[1004,559,659,36],[1089,601,619,12],[1121,605,616,5]],
- [[[1072,605],[1157,560],[1234,496]],[[1102,618],[1165,594],[1234,496]]],
- [[[[1085,606],[1156,636],[1236,741]],[[1091,619],[1158,681],[1236,741]]],[[[862,524],[969,452]],[[1043,580],[958,490],[969,452]]],[[[876,685],[993,762]],[[1065,629],[976,711],[993,762]]]])
-reefFish(318,1010,[[21,1043,1064,2],[81,968,1110,38],[152,912,1141,61],[266,863,1159,75],[400,872,1118,55],[468,982,1052,16],[503,995,1040,9]],
- [[[458,992],[589,944],[617,1026]],[[465,1044],[593,1099],[617,1026]]],
- [[[[146,938],[274,839],[470,841],[532,878]],[[231,945],[388,938],[478,965],[532,878]]],[[[264,1120],[412,1190],[521,1151]],[[374,1086],[465,1064],[521,1151]]]])
-reefFish(949,1020,[[655,1065,1081,3],[706,1018,1105,36],[825,886,1160,57],[945,853,1172,68],[1060,888,1129,47],[1126,997,1054,13]],
- [[[1112,1008],[1211,939],[1235,1019]],[[1115,1046],[1210,1110],[1235,1019]]],
- [[[[758,934],[891,821],[1062,855],[1130,988]],[[831,947],[979,894],[1091,972],[1130,988]]],[[[921,1144],[1082,1189],[1140,1104]],[[1003,1108],[1101,1025],[1140,1104]]]])
+const ribbon=oarfish({grid,material,texture:pelagic.tex})
+const school=reefOutlines.map(([x,y,rows])=>specimen(atlas,'reef',[x,y,604],rows))
 
 // Broad rostrum, short flippers, a low dorsal fin and a notched fluke.
 const blueWhale=buildBaleen({grid,material,map:blueSkin,kind:'blue'})
@@ -1665,7 +1654,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // School lanes stay within 2.4 m of their nominal ring station. A
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
  if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
-    ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray)||
+    ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o)||
     (watch?.openWater&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
@@ -1739,7 +1728,7 @@ const manta=reefManta({T,grid,paint,material,animal})
 const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
  grid,paint,material,ellip,tube,atlas:newSkin.tex
 })
-const {octopus,anemone,cleaner}=reefLife({grid,paint,material,ellip,tube})
+const {octopus,anemone,cleaner}=reefLife({grid,paint,material})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>{
   const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
@@ -1846,12 +1835,20 @@ for(let i=0;i<11;i++){
   info.o.geometry=swelling.geometry
  }
 }
+const featuredReef=new Map()
 function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let common=rnd()*6
  for(let i=0;i<count;i++){
  let ph=i*2.39996+common,a=sqrt(i/count),dl=range(-.34,.34)
  let z=spread*(.9*cos(ph)*a+dl),y=spread*(.77*sin(ph)*a+.48*dl),ds=spread*(i/count-.5)*5.3
  let size=len*range(.69,1.08)
+ const feature=reefSpecies[id]
+ if(!i&&!featuredReef.has(feature.id)){
+  const pane=reefPortrait(id,loc)
+  const info=swimmer(school[id],feature.size,pane.route,.025*sin(ph),feature.id,{home:pane.station,speed:0})
+  featuredReef.set(feature.id,{...pane,info})
+  continue
+ }
  if((id===0||id===1||id===4||id===5)&&i%4!==3){
   const home=s0+ds*.58
   swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph),'',{home,speed:0})
@@ -2175,6 +2172,7 @@ forum.rotation.y=PI*.5;forum.position.z=-6.85
 const court=courtLight(forum,renderer)
 relief.courtMask.value=court.target.texture
 seabed.add(forum,blocks.reduce((n,g)=>n+g.index.count,0))
+const reefDetail=reefIndices(reefWindows,forum)
 const cullScenery=sceneryCulling(scene.children.filter(o=>o===forum||o.material===hard||o.material===glass),sky.geometry.parameters.radius)
 blocks.length=shafts.length=0
 let octopusPerch
@@ -2239,6 +2237,19 @@ const nests=patches.map((home,i)=>{
  }
  }
  rock(v(x,y-.062,z),i?.338:.278,.084,i?.34:.268,algae[(i+1)%5],3)
+ if(!i){
+  // Leave the near lip irregular. Keep its moss and half-buried
+  // plates low enough for the fish to shelter over the oral disc.
+  for(let j=0;j<12;j++){
+   const angle=j*2.4
+   const a=v(x+.27*sin(angle),y-.15-.053*cos(angle*3),z+.25*cos(angle))
+   rock(a,.107+.029*sin(7*angle),.077,.132,algae[(j+2)%5],2)
+   if(j%3!==1){
+    const c=[[.42,.26,.17],[.41,.31,.22],[.49,.212,.181],[.376,.284,.233]][j%4]
+    for(let h=0;h<3;h++)shelf(a.clone().add(v(.063*sin(angle),.039+h*.021,.071*cos(angle))),.094-h*.015,c)
+   }
+  }
+ }
  const ledge=mesh(mergeReef(),reefMat)
  seed=oldSeed
  // Collision columns have hemispherical caps. Keep their summit at the root.
@@ -2590,38 +2601,16 @@ for(let i=0;i<24;i++){
 }
 
 const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
-// Layer the fish at each reef patch so they can turn independently.
-const neighbors=[[.11,0,0,0],[.092,-.284,.116,.141],[.08,.28,.232,-.113],
- [.086,-.144,.304,-.196],[.098,.164,.354,.199]]
-for(const [i,home] of patches.entries()){
- const {center,side,ledge}=nests[i]
- const count=i===0?5:i<11?3:2
- const hidden=new Float32Array(count)
- let lastVisit=-Infinity
+// Each family keeps its own feeding patches even when startled.
+for(const [i,{center,side,ledge}] of nests.entries()){
+ const family=clownfishMotion(center,side,i)
  anim.push(time=>{
   const dist=center.distanceToSquared(camera.position)
   ledge.visible=dist<28**2
-  if(dist>13**2)return
-  let nearest=Infinity
-  for(const animal of visitors){
-   if(!animal.o.visible)continue
-   const d=center.distanceToSquared(animal.o.position)
-   if(d<36)nearest=min(nearest,sqrt(d)-min(.86,animal.length*.11))
-  }
-  for(let j=0;j<count;j++)hidden[j]=shelter(hidden[j],nearest,time-lastVisit,j)
-  lastVisit=time
+  if(dist<=13**2)family.update(time,visitors)
  })
- for(let j=0;j<count;j++){
-  const phase=i*2.49+j*1.78
-  const [size,along,lane,depth]=neighbors[j]
-  swimmer(clown,size,time=>{
-   const a=time*(.68+.035*j)+phase+.16*sin(1.26*time+phase)
-   const hide=hidden[j],roam=1-.76*hide
-   const arc=home+(.147*roam*sin(a)+along*(1-.46*hide))
-   const x=side*(3.32+expansion(home)+(lane-.165)*(1-.37*hide)+.116*roam*cos(a))
-   const y=lerp(.36+depth*.48,.159+j*.01,hide)
-   return loc(arc,x,center.y+y+roam*(.038*sin(a+.51)+.009*sin(2.33*time+phase)))
-  },.018*cos(phase),!i&&!j?'clown':'')
+ for(const [j,route] of family.routes.entries()){
+  swimmer(clown,route.size,route,route.tilt,!i&&!j?'clown':'')
  }
 }
 // Marlin cruise alone. Tuna hold staggered positions on the same curved
@@ -2812,6 +2801,7 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
+for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
 const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
 for(const [id,model] of Object.entries({whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
@@ -2994,6 +2984,7 @@ anim.push(time=>{
  cullScenery(camera.position,frustum)
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
+ reefDetail(camera,renderer.domElement?.height)
  for(let g of schools){
    // Keep the overhead and offshore schools in long-lens shots while
    // leaving the first lane clear for the full duration of the pass.
@@ -3304,7 +3295,7 @@ function baseZoom(){
 function reefZoom(){
  const model=watch.specimen.model,den=model===moray
  const tan=Math.tan(camera.fov*PI/360)
- if(model===clown)return clamp(1,zoomLimit(),tan*min(2.81,camera.aspect/.333))
+ if(model===clown)return clamp(1,zoomLimit(),tan*min(3.31,camera.aspect/.32))
  const shot=watch.specimen.portrait
  if(shot){
   const dist=watch.reef.distanceTo(viewerAt(s,offset))
@@ -3439,8 +3430,7 @@ const book=new Map([
  [puffer,['복어','위협을 받으면 물을 삼켜 몸을 부풀려요. 돌고래와 만나는 장면에서는 가시복처럼 등과 배의 가시가 일어나는 모습도 볼 수 있어요.']],
  [ribbon,['산갈치','가늘고 긴 은빛 몸 위로 붉은 등지느러미가 이어져요. 이 지느러미를 물결처럼 움직여 헤엄칩니다.']],
  [fishCloud,['전갱이류','무리를 지어 움직이며 이웃한 물고기와 간격과 진행 방향을 맞춥니다.']],
- ...school.map((m,i)=>[m,[['나비고기류','줄무늬 나비고기류','은빛 전갱이류','노랑꼬리 전갱이류','주황빛 산호초 물고기','파란 산호초 물고기'][i],
- i<2?'납작한 몸과 뾰족한 주둥이가 산호 틈에서 먹이를 찾는 데 유리합니다.':i<4?'갈라진 꼬리지느러미로 물을 밀어 빠르게 헤엄칩니다.':'산호와 바위 사이를 오가며 먹이를 찾고 몸을 숨깁니다.']])
+ ...school.map((model,i)=>[model,[reefSpecies[i].name,reefSpecies[i].fact]])
 ])
 book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 몸을 돌릴 때 네 개의 물갈퀴가 서로 다른 각도로 기울고 꼬리지느러미가 옆으로 휘는 모습을 살펴보세요. 피부색과 움직임은 상상해 복원했어요.','추정 복원'])
 book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나는 미끼가 달렸어요. 몸을 가만히 둔 채 미끼와 지느러미를 흔드는 모습을 살펴보세요.','가상 전시'])
@@ -3718,7 +3708,7 @@ function zoomLimit(){
  if(wing&&(isMacro(wing.view)||wing.view==='saved'&&nearCase()))return 16
  if(dive||wing)return 5
  if(watch?.savedZoom)return max(3.35,watch.savedZoom)
- if(watch?.study)return 14
+ if(watch?.study)return watch.feature?22:14
  if(watch?.pan||watch?.still)return 3.35
  if(watch?.specimen?.portrait)return 36
  const model=watch?.specimen?.model
@@ -3902,6 +3892,7 @@ function updateArea(){
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(watch?.specimen)best=watch.specimen
  if(watch?.dial)best=skyDial
+ if(watch?.restingFish)best=watch.restingFish
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
@@ -4543,8 +4534,8 @@ function followFish(id){
   const score=(insideGate(arc+lead,3.35)?-100:approach?-10:0)+abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
   if(score>best){
    best=score
-   watch=small?{specimen:f}:{specimen:f,lead,direction,clear:true,openWater:true,pan:new StudyCamera(id)}
-   if(small)watch.reef=nests[0].center.clone().add(v(0,.245,0))
+   watch=small?{specimen:f,openWater:true}:{specimen:f,lead,direction,clear:true,openWater:true,pan:new StudyCamera(id)}
+   if(small)watch.reef=nests[0].center.clone().add(v(0,.185,0))
    s=small?first+.5*step:openStation(arc+lead)
   }
  }
@@ -4711,19 +4702,28 @@ function lookAtAnimal(id,fromPhoto=false){
  }
  if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
  if(studyModels.has(id)){
-  const candidates=bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish)
-  const pane=studyWindow(candidates,t,viewerAt,seabed,nests)
+  const feature=featuredReef.has(id)
+  const pane=featuredReef.get(id)??studyWindow(bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish),t,viewerAt,seabed,nests)
   if(pane){
    const {info,station}=pane
    s=station;offset=pane.offset
-   const pan=new StudyCamera(id)
-   watch={specimen:info,study:true,clear:true,openWater:true,pan}
+   const pan=new StudyCamera(id,feature)
+   watch={specimen:info,study:true,clear:true,openWater:true,feature,quiet:feature,pan}
    if(reduced){
     const p=info.route(t)
     pan.update({o:{position:p},length:info.length},viewerAt(s,offset),t,camera.fov,camera.aspect)
     zoomGoal=max(1,pan.zoom*.62)
     watch={still:true,study:true,openWater:true,keep:info.model}
-    windowAim={info,point:p.clone()}
+    if(feature){
+     const side=Math.sign(offset)
+     // Frame the complete oval for visitors who prefer a still camera.
+     const mid=loc(s,side*3.94,floorY(s)+reefSpecies.find(q=>q.id===id).height)
+     const d=mid.sub(viewerAt(s,offset))
+     yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
+     pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
+     zoomGoal=watch.savedZoom=max(.6,Math.tan(camera.fov*PI/360)*min(2.4,camera.aspect*1.52))
+     watch.feature=true;watch.restingFish=info
+    }else windowAim={info,point:p.clone()}
    }
    dirty=true;hints();return
   }

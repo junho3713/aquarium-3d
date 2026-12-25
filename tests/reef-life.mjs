@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D,Vector3} from 'three'
-import {cleanerPose,cleaning,shelter} from '../src/reef-life.js'
+import {cleanerPose,cleaning} from '../src/reef-life.js'
 
 test('the cleaner enters only when the mouth is held open and leaves before closing',()=>{
  let visits=0,inside=false
@@ -34,20 +34,4 @@ test('the cleaner follows the eel’s moving lips in local coordinates',()=>{
    assert.ok(Math.abs(lip.z-.019+.028*Math.sin(.53*t+.491*4))<.001)
   }
  }
-})
-
-test('clownfish pause in cover, dive faster than they return, and stagger their response',()=>{
- const run=(fps,index,distance,initial)=>{
-  let x=initial
-  for(let i=0;i<fps/2;i++)x=shelter(x,distance,1/fps,index)
-  return x
- }
- const hidden=run(60,0,.71,0),leaving=run(60,0,4,1)
- assert.ok(hidden>.95&&leaving>.5)
- assert.ok(run(60,4,.71,0)<hidden)
- assert.ok(run(60,4,4,1)<leaving)
- for(const fps of [30,120])assert.ok(Math.abs(run(fps,0,.71,0)-hidden)<1e-6)
- assert.equal(shelter(hidden,4,0,0),hidden)
- assert.equal(shelter(hidden,4,5,0),0)
- assert.equal(shelter(0,.62,-3,0),1)
 })

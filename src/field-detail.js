@@ -79,17 +79,8 @@ export const sharkFace=`
 
 // Keep the iris texture. Suppress reflected caustics on the pupil and
 // project the sky reflection onto the lens using the local atlas frame.
-export function fieldDetail(white){
- const frame=white?`
+export const fieldDetail=`
  vec3 irisAt=vec3(147.,235.,9.5);
- `:`
- vec2 facePx=U*1254.;
- vec3 irisAt;
- if(facePx.y<421.)irisAt=facePx.x<628.?vec3(106.,197.,19.5):vec3(782.,241.,17.);
- else if(facePx.y<800.)irisAt=facePx.x<628.?vec3(94.,612.,20.):vec3(693.,610.,18.);
- else irisAt=facePx.x<628.?vec3(79.,1011.,22.):vec3(728.,1040.,20.);
- `
- return frame+`
  vec2 irisUV=(facePx-irisAt.xy)/irisAt.z;
  vec2 du=dFdx(facePx),dv=dFdy(facePx);
  vec3 tx=dFdx(P),ty=dFdy(P);
@@ -110,5 +101,4 @@ export function fieldDetail(white){
   lens+=vec3(.129,.184,.199)*gloss;
   col=mix(col,lens,focus*(1.-smoothstep(.72,1.13,rEye)));
  }
- `
-}
+`

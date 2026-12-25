@@ -330,7 +330,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   o.scale.setScalar(model===ray||model===anemone?size:size/span.x)
   if(model===ray)o.userData.spine=new T.Vector4()
   o.position.set(x,y,-d)
-  residents.push({o,model,length:model===ray?size*span.z:model===anemone?.526*size:size})
+  residents.push({o,model,length:model===ray?size*span.z:model===anemone?span.x*size:size})
   return o
  }
  const discs=Array.from({length:3},()=>new T.Vector4())
