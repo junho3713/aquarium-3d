@@ -1,0 +1,145 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {buildAnnex} from '../src/annex.js'
+import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
+
+// Use the real building, habitat transforms and camera. Only placard
+// printing, GPU programs and animals borrowed from the main tank are stubs.
+const grid=(n,m,fn)=>{
+ const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position
+ for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(i%(n+1)/n,Math.floor(i/(n+1))/m))
+ return g
+}
+const material=(_,__,opts,uniforms={})=>new T.ShaderMaterial({side:T.DoubleSide,...opts,uniforms})
+const model=()=>[new T.BoxGeometry(1,.25,.25),material()]
+const turtle=model()
+function building(){
+ const old=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){}})})}
+ try{
+  return buildAnnex({grid,material,school:Array.from({length:6},model),
+   clown:model(),anemone:model(),ray:model(),turtle})
+ }finally{
+  if(old===undefined)delete globalThis.document
+  else globalThis.document=old
+ }
+}
+
+const {root,prepare,residents}=building()
+const room=id=>residents.find(r=>r.model===id).o.parent
+const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle)
+const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
+const structures=root.children.flatMap(g=>g.children.filter(o=>o.isMesh))
+const camera=new T.PerspectiveCamera(60,1,.035,85),frustum=new T.Frustum()
+const point=(x,y,d)=>new T.Vector3(x,y,-d).applyMatrix4(root.matrixWorld)
+const axis=extension+18.95
+const formats=[[16/9,60],[.43,79],[3.76,69]]
+let tick=0
+
+// The target should survive even at the left or right edge of the screen.
+// Ray tests against the actual structure are independent of the visibility
+// code and exclude inhabitants behind the glazing.
+function view(x,y,d,tx,td,format=0,edge=0,checkGlass=false){
+ const [aspect,fov]=formats[format],target=point(tx,y,td)
+ camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
+ camera.position.copy(point(x,y,d))
+ camera.lookAt(target)
+ camera.rotateY(Math.atan(edge*aspect*Math.tan(fov*Math.PI/360)))
+ camera.updateMatrixWorld()
+ frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ assert.ok(frustum.containsPoint(target))
+ if(checkGlass){
+  const ray=new T.Raycaster(camera.position,target.clone().sub(camera.position).normalize(),0,camera.position.distanceTo(target)+.15)
+  const hit=ray.intersectObjects(structures,false)[0]
+  assert.ok(hit?.object.material.transparent,`blocked aperture at (${x},${y},${d}) toward (${tx},${td})`)
+ }
+ const before=frustum.clone()
+ const main=prepare(camera,frustum,tick++/60)
+ assert.deepEqual(frustum.planes,before.planes)
+ return main
+}
+
+test('the forward tropical view no longer runs the main simulation or the rooms behind the side walls',()=>{
+ for(const [x,d] of [stops.gallery,stops['reef-hall'],stops['jelly-hall']]){
+  for(let i=0;i<formats.length;i++){
+   const tx=x===0?0:Math.sign(x)*7.86
+   assert.equal(view(x,1.58,d,tx,x===0?extension+10.78:d,i,0,true),false)
+   assert.equal(tropical.visible,true)
+   for(const g of [river,kelp,trench,polar,seals])assert.equal(g.visible,false)
+  }
+ }
+})
+
+test('the distant ring only sees the exterior while both approaches keep the view through the side glass',()=>{
+ const far=fromRing(0,0)
+ for(const i of [0,1,2]){
+  // Look straight at the entrance, even though the opening is well within
+  // the underwater fog. The solid building must still hide the seabed.
+  assert.equal(view(far.x,1.58,far.d,0,extension+4.3,i),true)
+  assert.equal(tropical.parent.visible,false)
+  assert.ok(structures.some(o=>o.parent!==tropical.parent&&o.parent.visible))
+  for(const delta of [-21,-11,-3,0,3,11,21]){
+   const near=fromRing(entrance+delta,-1.3)
+   assert.equal(view(near.x,1.58,near.d,0,extension+5,i,.82),true)
+   assert.ok(tropical.visible&&tropical.parent.visible)
+  }
+ }
+})
+
+test('the tunnel remains visible looking back through the entrance, also from oblique views',()=>{
+ for(const x of [-1.34,0,1.34])for(const y of [.34,1.58,2.17])for(const edge of [-.94,0,.94]){
+  assert.equal(view(x,y,extension+6.1,.7*x,extension+2.3,2,edge),true)
+  assert.equal(view(x,y,extension+3.96,.7*x,extension+10.78,1,edge),true)
+  assert.ok(tropical.visible&&tropical.parent.visible)
+ }
+})
+
+test('the entire cross-hall sightline survives both approaches to every jamb',()=>{
+ const {riverGlass,glass,near,far}=walkways
+ for(let j=0;j<=320;j++){
+  const x=riverGlass+(glass-riverGlass)*j/320
+  for(const d of [near,axis,far])for(const target of [-17.8,30.25]){
+   const y=[.36,1.58,2.39][j%3],edge=[-.95,0,.95][Math.floor(j/3)%3]
+   view(x,y,d,target,d,j%3,edge,j%80===0)
+   assert.ok((target<0?river:polar).visible,`lost pane at ${x}, ${d} looking towards ${target}`)
+  }
+ }
+})
+
+test('real glass stays in view from every tour waypoint, shortcut and far corner',()=>{
+ const w=walkways
+ const corners=[[w.river,w.riverFront],[w.river,w.riverBack],[w.kelp,w.front],[w.kelpEnd,w.back],
+  [w.penguins,w.polarFront],[w.glass,w.polarBack],[w.arcticLeft,w.arcticFront],[w.arcticRight,w.arcticBack]]
+ for(const [x,d] of [...circuit,...Object.values(stops),...corners]){
+  const [room,tx,td]=x< -7.71?[river,-17.8,d]:
+   d>w.polarBack?[seals,x,extension+37.25]:
+   x>20.6?[polar,30.25,d]:
+   x>11.76?(d<axis?[trench,x,extension+13.35]:[kelp,x,extension+24.45]):
+   x>7.71?[polar,30.25,d]:
+   d>extension+17?[tropical,x,extension+20.81]:
+   Math.abs(x)>2?[tropical,Math.sign(x)*7.86,d]:
+   [tropical,0,extension+10.78]
+  for(let i=0;i<3;i++){
+   view(x,[.71,1.58,2.28][i],d,tx,td,i,[.935,0,-.935][i],i===1)
+   assert.ok(room.visible&&room.parent.visible,`lost window at ${x}, ${d}`)
+  }
+ }
+})
+
+test('diagonal lines of sight remain open across multiple passages and the northern turn',()=>{
+ const glimpses=[
+  [-2.5,16.25,-17.8,20.4,river],
+  [2.9,16.99,30.25,21.19,polar],
+  [-14,17.42,0,20.81,tropical],
+  [27.6,17.71,0,20.81,tropical],
+  [24.58,17.14,12.2,24.45,kelp],
+  [-15.1,20.287,30.25,17.512,polar],
+  [25.96,33.1,30.25,22,polar],
+  [27.64,27.63,25.03,37.25,seals]
+ ]
+ for(const [x,d,tx,td,habitat] of glimpses)for(let i=0;i<3;i++){
+  view(x,1.35,extension+d,tx,extension+td,i,[.92,0,-.92][i],true)
+  assert.ok(habitat.visible)
+ }
+})

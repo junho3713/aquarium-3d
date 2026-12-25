@@ -40,17 +40,30 @@ import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
- let xyz=[],uv=[],ii=[],geo=new T.BufferGeometry()
- for(let y=0;y<=m;y++)for(let x=0;x<=n;x++){
- let i=xyz.length/3;xyz.push(...fn(x/n,y/m));uv.push(x/n,y/m)
- if(x*y)ii.push(i-n-2,i-n-1,i,i-n-2,i,i-1)
+ const count=(n+1)*(m+1),geo=new T.BufferGeometry()
+ const xyz=new Float32Array(3*count),uv=new Float32Array(2*count)
+ const ii=count>65535?new Uint32Array(6*n*m):new Uint16Array(6*n*m)
+ let i=0,j=0
+ for(let y=0;y<=m;y++)for(let x=0;x<=n;x++,i++){
+  const p=fn(x/n,y/m)
+  if(p.isVector3)p.toArray(xyz,i*3)
+  else xyz.set(p,i*3)
+  uv[i*2]=x/n;uv[i*2+1]=y/m
+  if(x*y){
+   ii[j++]=i-n-2;ii[j++]=i-n-1;ii[j++]=i
+   ii[j++]=i-n-2;ii[j++]=i;ii[j++]=i-1
+  }
  }
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ii);geo.computeVertexNormals();return geo
+ geo.setAttribute('position',new T.BufferAttribute(xyz,3))
+ geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+ geo.setIndex(new T.BufferAttribute(ii,1))
+ geo.computeVertexNormals()
+ return geo
 }
 function paint(geo,col=white){
- const p=geo.attributes.position,arr=[]
- for(let i=0;i<p.count;i++)arr.push(...(typeof col==='function'?col(p.getX(i),p.getY(i),p.getZ(i),i):col))
- geo.setAttribute('tint',new T.Float32BufferAttribute(arr,3));return geo
+ const p=geo.attributes.position,arr=new Float32Array(3*p.count)
+ for(let i=0;i<p.count;i++)arr.set(typeof col==='function'?col(p.getX(i),p.getY(i),p.getZ(i),i):col,i*3)
+ geo.setAttribute('tint',new T.BufferAttribute(arr,3));return geo
 }
 function mesh(g,m,parent=scene){let o=new T.Mesh(g,m);parent.add(o);return o}
 function tex(){
@@ -1621,7 +1634,7 @@ function swimPitch(size,y){
  const limit=2.45/size
  return limit*Math.tanh(angle/limit)
 }
-function swimmer(model,size,route,tilt=0,name=''){
+function swimmer(model,size,route,tilt=0,name='',lane=null){
  let o=mesh(...model)
  // World units are metres. Measure the neutral pose before scaling.
  const geo=o.geometry
@@ -1658,7 +1671,10 @@ function swimmer(model,size,route,tilt=0,name=''){
  anim.push(t=>{
  // In dedicated shots, do not simulate unrelated traffic crossing
  // the viewing pane. Ordinary swimming and free look keep all lanes.
- if((watch?.specimen?.portrait&&model!==moray)||
+ // School lanes stay within 2.4 m of their nominal ring station. A
+ // 44 m arc still clears the 28 m viewing radius on the inside bend.
+ if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
+    ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray)||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
   return
@@ -1848,7 +1864,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let size=len*range(.69,1.08)
  if((id===0||id===1||id===4||id===5)&&i%4!==3){
   const home=s0+ds*.58
-  swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph))
+  swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph),'',{home,speed:0})
   continue
  }
  swimmer(school[id],size,t=>{
@@ -1864,7 +1880,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
  const depth=max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)
  return skirtTurtles(loc(s,x,passWreck(arc,x,depth)),h+y)
- },.06*sin(ph))
+ },.06*sin(ph),'',{home:s0+ds,speed})
  }
 }
 shoal(2,33,-1,9.2,3.15,5.66,-.68,.526,1.24)
@@ -1940,8 +1956,10 @@ const reefMat=material(`
  }
 `,{}, {},'',reefCurrent)
 const reefParts=[],reefWindows=[],seabed=new Seabed(-4.6,R)
+const rockForms=new Map()
 function rock(p,w,h,z,color,detail=3){
- let geo=new T.IcosahedronGeometry(1,detail+1),arr=geo.attributes.position,phase=range(0,50)
+ if(!rockForms.has(detail))rockForms.set(detail,new T.IcosahedronGeometry(1,detail+1))
+ const geo=rockForms.get(detail).clone(),arr=geo.attributes.position,phase=range(0,50)
  let r=range(-.36,.36)
  for(let i=0;i<arr.count;i++){
  let x=arr.getX(i),y=arr.getY(i),b=arr.getZ(i)
@@ -1949,10 +1967,12 @@ function rock(p,w,h,z,color,detail=3){
  arr.setXYZ(i,x*w*d,(y*d*.91+.09*sin(3*y)+x*r)*h,z*b*d)
  }
  geo.rotateY(phase).translate(...p);geo.computeVertexNormals()
- let ns=geo.attributes.normal
+ const ns=geo.attributes.normal,n=v(),pt=v(),axis=v()
  for(let i=0;i<arr.count;i++){
- let n=v().fromBufferAttribute(ns,i),pt=v().fromBufferAttribute(arr,i).sub(p)
- n.lerp(v(pt.x/(w*w),pt.y/(h*h),pt.z/(z*z)).normalize(),.51).normalize();ns.setXYZ(i,...n)
+  n.fromBufferAttribute(ns,i)
+  pt.fromBufferAttribute(arr,i).sub(p)
+  n.lerp(axis.set(pt.x/(w*w),pt.y/(h*h),pt.z/(z*z)).normalize(),.51).normalize()
+  ns.setXYZ(i,n.x,n.y,n.z)
  }
  reefParts.push(paint(geo,(x,y,z)=>mul(color,.72+.29*(y-p.y)/h+.15*sin(x*6+z)*cos(z*7))))
 }
@@ -1996,16 +2016,21 @@ function shelf(p,r,col){
 }
 // One outcrop per batch, shared by the rotated copies. Keep the indexed
 // coral fans and shelves intact for rendering and for the height field.
-function reefPatch(j,side,ridge=false){
- for(const part of reefParts){
-  if(!part.index){
-   const index=new Uint16Array(part.attributes.position.count)
-   for(let k=0;k<index.length;k++)index[k]=k
-   part.setIndex(new T.BufferAttribute(index,1))
-  }
- }
- const geo=mergeGeometries(reefParts).translate(-R,0,0)
+function ensureIndex(part){
+ if(part.index)return part
+ const count=part.attributes.position.count
+ const index=count>65535?new Uint32Array(count):new Uint16Array(count)
+ for(let k=0;k<count;k++)index[k]=k
+ return part.setIndex(new T.BufferAttribute(index,1))
+}
+function mergeReef(){
+ for(const part of reefParts)ensureIndex(part)
+ const geo=mergeGeometries(reefParts)
  reefParts.length=0
+ return geo
+}
+function reefPatch(j,side,ridge=false){
+ const geo=mergeReef().translate(-R,0,0)
  // Open a sightline through the inner reef where the long animals pass.
  // Scale the high outcrops and their attached corals together, before
  // rasterizing the terrain used by swimming and the camera.
@@ -2021,7 +2046,12 @@ function reefPatch(j,side,ridge=false){
   const channel=side>0&&(abs(s-64)<22||ridge&&(abs(s-halls[0])<37||abs(s-halls[1])<51))
   const deep=channel||(side<0&&((s>48&&s<282)||(!ridge&&s>C-16)))||Math.abs(s-halls[0])<24||Math.abs(s-halls[1])<26
   if(deep&&!deepGeo){
-   deepGeo=geo.clone()
+   // Only vertex heights differ. Share immutable indices, normals, tints
+   // and UVs between the deep channel and the shallow reef.
+   deepGeo=new T.BufferGeometry().setIndex(geo.index)
+   for(const [key,attribute] of Object.entries(geo.attributes)){
+    deepGeo.setAttribute(key,key==='position'?attribute.clone():attribute)
+   }
    const pos=deepGeo.attributes.position
    for(let k=0;k<pos.count;k++)pos.setY(k,pos.getY(k)*.4-1.78)
   }
@@ -2031,7 +2061,8 @@ function reefPatch(j,side,ridge=false){
   batch.position.y=Math.min(0,floorY(s))*.95
   seabed.add(batch)
   const center=loc(s,0,0)
-  const bounds=new T.Box3().setFromBufferAttribute(batch.geometry.attributes.position).applyMatrix4(batch.matrix)
+  if(!batch.geometry.boundingBox)batch.geometry.computeBoundingBox()
+  const bounds=batch.geometry.boundingBox.clone().applyMatrix4(batch.matrix)
   batch.frustumCulled=false // tighter world bounds are checked after camera tracking
   reefWindows.push({batch,center,bounds})
  }
@@ -2113,7 +2144,7 @@ const relic=material(`
 `)
 const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
 function plinth(g,x,y,z,c=limestone,twist=0){
- if(!g.index)g=paint(g,c);else g=paint(g.toNonIndexed(),c)
+ paint(ensureIndex(g),c)
  blocks.push(g.rotateY(twist).translate(x,y,z))
 }
 function slab(x,y,z,w,h,dep,angle=0){
@@ -2173,12 +2204,13 @@ for(let j=0;j<9;j++) {
  if(j%3===2)branchMesh(p,.37,pick(coralColors),true)
  else for(let k=0;k<3;k++)shelf(p.clone().add(v(.07*k,.048*k,.06*k)),.18,pick(coralColors))
 }
-blocks.push(...reefParts.map(g=>g.toNonIndexed()));reefParts.length=0
+blocks.push(mergeReef())
 // The shafts are separate from the height field. Swim between the pillars
 // instead of climbing all the way to the capital when passing their bases.
 const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
 forum.rotation.y=PI*.5;forum.position.z=-6.85
-seabed.add(forum,blocks.reduce((n,g)=>n+g.attributes.position.count,0))
+seabed.add(forum,blocks.reduce((n,g)=>n+g.index.count,0))
+blocks.length=shafts.length=0
 let octopusPerch
 for(const {x,z,y,h,r} of pillars){
  const p=v(x,y,z).applyMatrix4(forum.matrix)
@@ -2212,8 +2244,7 @@ const morayHome=first+4.5*step+.45
   rock(base.clone().add(v(0,-.092,0)),.215,.165,.232,algae[1],3)
   rock(den(.35+side*.76,4.73,1.69),.29,.41,.29,algae[0],3)
  }
- const reef=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
- reefParts.length=0
+ const reef=mesh(mergeReef(),reefMat)
  seabed.add(reef)
  seed=oldSeed
 }
@@ -2259,13 +2290,13 @@ const nests=patches.map((home,i)=>{
  }
  }
  rock(v(x,y-.062,z),i?.338:.278,.084,i?.34:.268,algae[(i+1)%5],3)
- const ledge=mesh(mergeGeometries(reefParts.map(g=>g.index?g.toNonIndexed():g)),reefMat)
- reefParts.length=0
+ const ledge=mesh(mergeReef(),reefMat)
  seed=oldSeed
  // Collision columns have hemispherical caps. Keep their summit at the root.
  seabed.column(x,z,Math.min(y-1,-3),y-.455,.48)
  return {center,side,ledge}
 })
+rockForms.clear()
 const bubbleScale={value:1}
 let canyonWake
 const wreckResidents=new Map()
@@ -2978,7 +3009,7 @@ anim.push(time=>{
  const target=watch?.specimen
  // A selected close-up is a dedicated shot. Exclude traffic in front of
  // the lens as a group, rather than cutting individual fish at a near plane.
- const portrait=target?.portrait
+ const portrait=target?.portrait||watch?.quiet
  const drive=watch?.podHunt
  space.begin(time)
  for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
@@ -3514,8 +3545,12 @@ function showInfo(info){
  const seal=info.model==='ringed-seal',river=info.room===7
  const pass=info.model===whaleShark?'whaleshark':info.model===manta?'manta':river?info.model:null
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
- focus.hidden=!stop
- if(stop){
+ focus.hidden=!stop&&info!==octo
+ if(info===octo){
+  const close=watch?.specimen===info
+  focus.textContent=close?'유적 전체 보기':'위장색 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'ruin':'octopus')
+ }else if(stop){
   const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
   focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
@@ -3822,6 +3857,7 @@ function updateArea(){
    if(value>score){score=value;best=info}
  }
  if(wing?.view==='seal-close'&&!reduced)best=annex.residents.find(f=>f.featuredSeal)
+ if(dive==='vents')best=null
  if(riverViews.has(wing?.view)&&!reduced)best=annex.residents.find(f=>f.model===wing.view)
  if(watch?.specimen)best=watch.specimen
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
@@ -4450,8 +4486,8 @@ function lookAtAnimal(id){
   const den=id==='moray'
   s=den?morayHome-.55:11.33
   offset=den?1.74:-1.69
-  const point=den?loc(morayHome-.71,4.21,2.305):octopusPerch.clone().add(v(0,-.012,0))
-  watch={specimen:den?resident:octo,reef:point}
+  const point=den?loc(morayHome-.71,4.21,2.305):octopusPerch.clone().add(v(0,-.122,0))
+  watch={specimen:den?resident:octo,reef:point,quiet:!den}
   zoomGoal=reefZoom()
   dirty=true;hints();return
  }

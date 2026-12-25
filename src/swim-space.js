@@ -27,7 +27,7 @@ export class Seabed {
     mesh.updateMatrix()
     const a=mesh.geometry.attributes.position.array,m=mesh.matrix.elements
     const h=this.heights,index=mesh.geometry.index?.array
-    // Reef patches share vertices. The forum is a triangle list.
+    // Most rock and ruin meshes share vertices. Also accept triangle lists.
     for(let i=0;i<count;i+=3){
       // Patches rotate around Y and sit at different gallery elevations.
       const top=m[13]+(index?max(a[3*index[i]+1],a[3*index[i+1]+1],a[3*index[i+2]+1]):max(a[3*i+1],a[3*i+4],a[3*i+7]))

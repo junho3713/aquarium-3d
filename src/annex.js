@@ -431,38 +431,61 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
  const river=habitat(7,floodplain,4822,[V(-8.02,-.12,-8.04),V(8.02,6.14,.07)])
  const riverClock={offset:0}
- // Cull only things hidden behind the solid end of the gallery.
- // All visible geometry shares the same camera and depth buffer.
- const opening=new T.Box3(V(-radius,0,-extension-5.72),V(radius,3,-extension-4.28))
+ // Test doors in building space. Expanding a rotated doorway into a
+ // world AABB used to put the tunnel entrance in front of a visitor
+ // already facing into the tropical gallery.
  root.updateMatrixWorld()
- opening.applyMatrix4(root.matrixWorld)
- // Each sightline into the earlier room must cross this doorway.
- const tropicsDoor=new T.Box3(V(7.44,0,-extension-20.51),V(7.88,4,-extension-17.39)).applyMatrix4(root.matrixWorld)
- const riverDoor=new T.Box3(V(-7.88,0,-extension-20.51),V(-7.44,4,-extension-17.39)).applyMatrix4(root.matrixWorld)
- const eastDoor=new T.Box3(V(20.5,0,-extension-20.58),V(20.85,4,-extension-17.32)).applyMatrix4(root.matrixWorld)
- const iceDoor=new T.Box3(V(25.1,0,-extension-32.18),V(28.54,3.63,-extension-28.68)).applyMatrix4(root.matrixWorld)
- const localEye=V()
+ const inverse=root.matrixWorld.clone().invert(),normal=new T.Matrix3().getNormalMatrix(inverse)
+ const localEye=V(),localView=new T.Frustum()
+ const opening=new T.Box3(V(-radius-.05,-.08,-extension-5.72),V(radius+.05,3.06,-extension-4.28))
+ const iceDoor=new T.Box3(V(25.1,-.08,-extension-32.18),V(28.54,3.63,-extension-28.68))
+ // Keep extra clearance around the jambs and a short overlap for a
+ // camera passing through a doorway, even at the edge of its frustum.
+ const axis=extension+18.95,half=1.64,pad=.23
+ const door=x=>new T.Box3(V(x-pad,-.08,-axis-half),V(x+pad,4,-axis+half))
+ const corridors=[[-11.7,-7.73],[7.73,11.7],[20.76,23.28]].map(([a,b])=>({a,b,left:door(a),right:door(b)}))
+ const [riverPass,kelpPass,polarPass]=corridors
  function prepare(eye,frustum,time){
-  const p=root.worldToLocal(localEye.copy(eye.position))
+  const p=localEye.copy(eye.position).applyMatrix4(inverse)
+  const view=frustum.planes?localView.copy(frustum):frustum
+  if(view===localView)for(const plane of view.planes)plane.applyMatrix4(inverse,normal)
   const atFjord=-p.z>extension+28.91&&p.x>21.68
   const inRiver=p.x< -7.44&&p.x> -17.8&&-p.z>extension+10.95&&-p.z<extension+26.95
   const indoors=atFjord||inRiver||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
-  const sightline=frustum.intersectsBox(opening)
+  // Only the exterior shell remains at long range. Its fog reaches full
+  // strength at 24 m. Keep another 16 m of clearance for oblique views
+  // through the outer glass and a short overlap on the return journey.
+  const nearby=indoors||opening.distanceToPoint(p)<(scene.visible?44:40)
+  const sightline=nearby&&view.intersectsBox(opening)
   scene.visible=indoors||sightline
   if(scene.visible){
-   const throughWest=frustum.intersectsBox(tropicsDoor),throughEast=frustum.intersectsBox(eastDoor)
-   const throughRiver=frustum.intersectsBox(riverDoor)
-   river(frustum,time+riverClock.offset,indoors&&!atFjord&&(inRiver||throughRiver)&&(p.x<7.88||throughWest))
-   tropical.visible=!atFjord&&(p.x<7.88||throughWest)&&(p.x> -7.88||throughRiver)
+   let west=-Infinity,east=Infinity
+   const lateral=Math.abs(p.z+axis)
+   // The ring and the seal hall approach from the ends of the building.
+   if(indoors&&!atFjord)for(const {a,b,left,right} of corridors){
+    // A single ray has to fit through both ends. At the eye's x,
+    // the diagonals across the jambs bound the widest possible cone.
+    // Inside a corridor only the remaining door has to be in view.
+    if(p.x<a-pad||p.x>b+pad){
+     if(lateral*(b-a)<=half*Math.abs(2*p.x-a-b)&&view.intersectsBox(left)&&view.intersectsBox(right))continue
+     if(p.x<a)east=Math.min(east,a)
+     else west=Math.max(west,b)
+    }else{
+     if(p.x>a+pad&&!view.intersectsBox(left))west=Math.max(west,a)
+     if(p.x<b-pad&&!view.intersectsBox(right))east=Math.min(east,b)
+    }
+   }
+   river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a)
+   tropical.visible=!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)
-   const mid=indoors&&!atFjord&&(p.x>7.44||throughWest)&&(p.x<20.85||throughEast)
+   const mid=indoors&&!atFjord&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)
    trench(frustum,time,mid)
-   const open=frustum.intersectsBox(iceDoor)
-   polar(frustum,time,indoors&&(p.x>20.5||throughEast)&&(!atFjord||open))
+   const open=view.intersectsBox(iceDoor)
+   polar(frustum,time,indoors&&(atFjord?open:east>polarPass.b))
    fjord(frustum,time,indoors&&p.x>20.5&&(atFjord||open))
   }
-  return !indoors||sightline&&p.x<11.8&&p.x> -11.8
+  return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
  return {root,origin,residents,prepare,riverClock}
 }
