@@ -3,7 +3,10 @@
 export function visitorMap(go,onOpen){
  const byId=id=>document.getElementById(id)
  const map=byId('visitorMap'),button=byId('locations')
- const rooms=[...map.querySelectorAll('button[data-view]')]
+ // The floor plan is laid out with CSS. Only numbered stops, in catalogue
+ // order, count towards the stamp book and the field guide's room filter.
+ const rooms=[...map.querySelectorAll('.itinerary button[data-view]')]
+ const shortcuts=new Map([...byId('wingMap').querySelectorAll('button[data-view]')].map(b=>[b.dataset.view,b]))
  const progress=byId('visitCount'),visited=new Set()
  const storageKey='aquarium-3d.rooms'
  try{
@@ -11,9 +14,10 @@ export function visitorMap(go,onOpen){
   for(const room of rooms)if(ids.includes(room.dataset.view))visited.add(room)
  }catch{} // The tour also works when browser storage is disabled.
  function stamp(){
-  for(const room of rooms){
+  for(const [i,room] of rooms.entries()){
    room.classList.toggle('visited',visited.has(room))
-   room.setAttribute('aria-label',room.querySelector('b').textContent+' 바로가기'+(visited.has(room)?' · 방문 완료':''))
+   const name=(i+1)+'번 '+room.querySelector('b').textContent
+   room.setAttribute('aria-label',name+' 바로가기'+(visited.has(room)?' · 방문 완료':''))
   }
   progress.textContent=visited.size===rooms.length?'모든 전시관을 둘러봤어요!':'방문한 전시관  '+visited.size+' / '+rooms.length
  }
@@ -44,16 +48,20 @@ export function visitorMap(go,onOpen){
  return number=>{
   const room=rooms[number-1]
   if(!room||room===current)return
-  current?.removeAttribute('aria-current')
+  if(current){
+   current.removeAttribute('aria-current')
+   shortcuts.get(current.dataset.view)?.removeAttribute('aria-current')
+  }
   current=room
   room.setAttribute('aria-current','location')
+  shortcuts.get(room.dataset.view)?.setAttribute('aria-current','location')
   const title=room.querySelector('b').textContent
   byId('venueName').textContent=title
   byId('venueIndex').textContent=String(number).padStart(2,'0')
   byId('mainTag').hidden=number!==1
   // The deep observatory uses the room name itself as its soundtrack key.
   byId('zone').hidden=room.dataset.view==='abyss'
-  button.setAttribute('aria-label',title+' · 아쿠아리움 안내도 열기')
+  button.setAttribute('aria-label',number+'번 '+title+' · 아쿠아리움 안내도 열기')
   button.style.setProperty('--room',room.style.getPropertyValue('--room'))
   if(!visited.has(room)){
    visited.add(room)

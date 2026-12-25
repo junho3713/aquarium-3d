@@ -145,7 +145,7 @@ test('one full tour enters from the west, circles once, exits east and returns v
   }
  }
  assert.equal(visits.size,circuit.length)
- assert.deepEqual(rooms,[8,9,5,4,3,2,7,8])
+ assert.deepEqual(rooms,[8,9,10,9,5,4,3,2,7,8])
  // Include the entry/exit arcs, excluding distant crossings of the same axis.
  assert.ok(sweep>1.8*PI&&sweep<2.6*PI,`angular sweep ${sweep}`)
 })

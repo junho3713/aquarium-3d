@@ -4,6 +4,7 @@ import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
 import {bloom,bloomAnimals,bloomSite} from '../src/bloom-route.js'
+import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from '../src/macro-reef.js'
 
 // Use the real building, habitat transforms and camera. Only placard
@@ -33,6 +34,7 @@ const room=id=>residents.find(r=>r.model===id).o.parent
 const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle),otters=room('sea-otter')
 const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
 const bays=bloomAnimals.map(room)
+const spirals=spiralAnimals.map((id,i)=>[room(id),spiral.windows[i],extension+spiral.back])
 const tanks=[[bays[0],bloom.left,extension+bloom.back],[bays[1],bloom.x,extension+bloom.d],
  [bays[2],bloom.right,extension+bloom.back]]
 const cases=[['seahorse',1,room('seahorse')],['nudibranch',-1,room('nudibranch')]]
@@ -215,7 +217,7 @@ test('real glass stays in view from every tour waypoint, shortcut and far corner
   [w.penguins,w.polarFront],[w.glass,w.polarBack],[w.arcticLeft,w.arcticFront],[w.arcticRight,w.arcticBack]]
  for(const [x,d] of [...circuit,...Object.values(stops),...corners]){
   const bay=bloomSite(x,d-extension)
-  const [room,tx,td]=bay>=0?tanks[bay]:
+  const [room,tx,td]=bay>=0&&d>extension+bloom.back?spirals[+(x>spiral.centre)]:bay>=0?tanks[bay]:
    x< -12.3&&d>w.riverBack?[otters,x,extension+36.5]:
    x< -7.71?[river,-17.8,d]:
    d>w.polarBack?[seals,x,extension+37.25]:

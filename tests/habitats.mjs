@@ -5,6 +5,7 @@ import {buildAnnex} from '../src/annex.js'
 import {macroPoint,caseX,caseY,caseD} from '../src/macro-reef.js'
 import {extension,stops,walkways} from '../src/annex-route.js'
 import {bloom,bloomAnimals} from '../src/bloom-route.js'
+import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
@@ -329,6 +330,77 @@ test('each jelly window has real glazing, with a walkable aisle all around the c
   assert.ok(Math.abs(cast(x,1.58,d,[0,-1,0],1.62)?.distance-1.58)<.002)
   assert.ok(cast(x,1.58,d,[0,1,0],5)?.distance>1)
  }
+})
+
+test('the spiral room has two glazed panels, two continuous passages and a solid rear wall',()=>{
+ for(const x of spiral.doors){
+  const start=extension+bloom.back-1,end=extension+spiral.front+1
+  for(const offset of [-.63,0,.63])for(const h of [.07,1.58,2.72]){
+   assert.equal(cast(x+offset,h,start,[0,0,-1],end-start),undefined)
+  }
+  for(const dir of [-1,1]){
+   // Between an opening and the outer jelly tank is the intact jamb.
+   const wall=cast(x+dir*1.384,1.58,start,[0,0,-1],1.23)
+   assert.ok(wall&&!wall.object.material.transparent)
+  }
+  for(let d=start;d<end;d+=.15){
+   const floor=cast(x,1.58,d,[0,-1,0],1.62)
+   assert.ok(Math.abs(floor?.distance-1.58)<.003)
+   assert.ok(cast(x,1.58,d,[0,1,0],4)?.distance>1.38)
+  }
+ }
+ for(const x of spiral.windows)for(const side of [-2.12,0,2.12]){
+  for(const y of [.723,1.58,3.033]){
+   const pane=cast(x+side,y,extension+spiral.back-1,[0,0,-1],1.14)
+   assert.ok(pane?.object.material.transparent&&Math.abs(pane.distance-1)<.001)
+   assert.ok(cast(x+side,y,extension+spiral.back+.01,[0,0,-1],2.44))
+  }
+ }
+})
+
+test('shells, mantles and moving arms clear the bottom, water surface, panes and neighbours',()=>{
+ const pos=new T.Vector3(),aim=new T.Vector3(),previous=eye.position
+ for(const [bay,id] of spiralAnimals.entries()){
+  const family=residents.filter(info=>info.room===10&&info.model===id)
+  assert.equal(family.length,bay?4:8)
+  const target=targets.get(id),[x,d]=stops[id]
+  assert.equal(target.info,family[0])
+  eye.position=point(x,1.58,d)
+  frame(0,false)
+  assert.equal(family[0].o.parent.visible,false)
+  const bodies=family.map(()=>[new T.Sphere(),new T.Sphere(),new T.Sphere()])
+  let smallest=Infinity
+  for(let step=0;step<3300;step++){
+   const t=step*.12
+   target.aim(t,aim,false)
+   if(!step){
+    frame(t)
+    assert.equal(family[0].o.parent.visible,true)
+   }
+   for(const [j,{o,length}] of family.entries()){
+    o.updateMatrix()
+    const parts=bodies[j]
+    parts[0].center.copy(o.position)
+    parts[0].radius=length*.509
+    parts[1].center.set(.493,-.137,0).applyMatrix4(o.matrix)
+    parts[1].radius=length*(bay?.205:.314)
+    parts[2].center.set(.822,-.174,0).applyMatrix4(o.matrix)
+    parts[2].radius=length*(bay?.381:.523)
+    for(const {center:c,radius:r} of parts){
+     assert.ok(Math.abs(c.x)+r<2.21&&c.y+r<3.16&&c.z+r<0&&c.z-r> -2.12,id+' enclosure')
+     const floor=c.z-r< -1.68?2.12:Math.abs(c.x)+r>1.58?1.72:.92
+     assert.ok(c.y-r>floor,id+' floor '+j+' at '+t)
+     for(let n=0;n<j;n++)for(const p of bodies[n]){
+      const gap=pos.subVectors(c,p.center).length()-r-p.radius
+      smallest=Math.min(smallest,gap)
+     }
+    }
+   }
+   assert.ok(aim.distanceTo(pos.copy(family[0].o.position).add(family[0].o.parent.position))<family[0].length*.36)
+  }
+  assert.ok(smallest>.001,id+' separation '+smallest)
+ }
+ eye.position=previous
 })
 
 test('jelly closeups find one moving subject per tank even after culling',()=>{

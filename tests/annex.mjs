@@ -99,7 +99,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
   [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
   const p={x,d},zones=new Set(),visited=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<6100;i++){
+  for(let i=0;i<7000;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
@@ -186,7 +186,8 @@ test('swimmers receive the outer walkway and building roofs as solid terrain',()
   [extension+27.06,extension+31.57,1.82,4.05,-14.87],
   [extension+31.28,extension+45.38,6.37,6.32,-18.4],
   [extension+8.55,extension+29.35,9.27,7.62,32.31],
-  [extension+31.85,extension+46.31,7.31,6.61,28.76]]){
+  [extension+31.85,extension+46.31,7.31,6.61,28.76],
+  [extension+43.65,extension+53.14,7.12,5.03,4.56]]){
   for(let d=near;d<=far;d+=.47)for(const x of [mid-half,mid,mid+half]){
    const fish=new T.Object3D(),body=smallBody(.62)
    fish.position.set(R-(R+d)*cos(angle)+x*sin(angle),base+1,-(R+d)*sin(angle)-x*cos(angle))

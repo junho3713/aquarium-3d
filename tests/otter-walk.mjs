@@ -65,7 +65,7 @@ test('walking tours rejoin from both thresholds and either end of the otter wind
   [w.otterLeft,w.otterRight,w.otterFront,w.otterBack]]){
   for(const x of [x0,(x0+x1)/2,x1])for(const d of [d0,(d0+d1)/2,d1]){
    const p={x,d,next:nextStop({x,d})},visited=new Set()
-   for(let i=0;i<6000&&visited.size<circuit.length;i++){
+   for(let i=0;i<7000&&visited.size<circuit.length;i++){
     const oldX=p.x,oldD=p.d,dt=i%2?.046:1/60
     assert.ok(Number.isFinite(tour(p,dt)))
     close(Math.hypot(p.x-oldX,p.d-oldD),1.22*dt)

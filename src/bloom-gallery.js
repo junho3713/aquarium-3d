@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {doorPanels} from './spiral-route.js'
 import {bloom as a,cutSide,bloomAnimals} from './bloom-route.js'
 import {buildCombJellies} from './comb-jellies.js'
 import {buildSpottedJellies} from './spotted-jellies.js'
@@ -17,8 +18,12 @@ export function bloomShell(outer,trim){
  outer(middle,-2.84,mid,width+.34,5.49,span+.36)
  outer(middle,roof,mid,width+.42,.34,span+.38)
  for(const z of [a.front-.099,end+.105]){
-  outer(middle,2.24,z,width+.34,4.78,.192)
-  for(const y of [.28,3.96])outer(middle,y,z+Math.sign(z-mid)*.129,width+.43,.103,.094,trim)
+  if(z>end)doorPanels(outer,a.west-.17,a.east+.17,z,4.63,.192)
+  else outer(middle,2.24,z,width+.34,4.78,.192)
+  for(const y of [.28,3.96]){
+   if(z>end&&y<1)continue // keep the two thresholds flush with the floor
+   outer(middle,y,z+Math.sign(z-mid)*.129,width+.43,.103,.094,trim)
+  }
  }
  for(const [x,edge,s] of doors){
   const w=Math.abs(edge-x)
@@ -41,7 +46,7 @@ export function bloomHall({k,scene,material,sign}){
  panel(middle,-.092,mid,width+.02,.184,depth+.03,shell,1)
  panel(middle,high+.055,mid,width+.03,.11,depth+.035,shell,3)
  panel(middle,high/2,a.front,width+.034,high,.113)
- panel(middle,2,end-.053,width,4.37,.1)
+ doorPanels(panel,a.west,a.east,end-.053,4.34,.1)
  for(const [pass,edge,s] of doors){
   cutSide(panel,edge,.131,a.front,end,high+.06,shell,0)
   const span=Math.abs(pass-edge),centre=(pass+edge)/2
@@ -64,6 +69,10 @@ export function bloomHall({k,scene,material,sign}){
  const trims=[a.west,a.left-2.6,a.left+2.6,a.right-2.6,a.right+2.6,a.east]
  for(let j=0;j<=4;j+=2){
   const l=trims[j],r=trims[j+1]
+  if(j===2){
+   doorPanels(panel,l,r,a.back,high,.165)
+   continue
+  }
   panel((l+r)*.5,high*.5,a.back,r-l+.003,high,.165)
   const n=Math.round((r-l)*6.6)
   for(let i=0;i<n;i++){
@@ -275,12 +284,12 @@ export function blooms(i,targets){
 
 // Minute food particles in the circulating water. One draw per visible
 // tank, seeded at construction and then advected entirely on the GPU.
-function suspensions({group,k,material},round){
+export function suspensions({group,k,material},round,half=2.48,top=3.123){
  const count=round?1260:1780
  const position=new Float32Array(count*3),seed=new Float32Array(count*3)
  for(let j=0;j<count;j++){
   const angle=k.rnd()*PI*2,r=Math.sqrt(k.rnd())*1.386
-  position.set([round?sin(angle)*r:k.roll(-2.48,2.48),k.roll(.702,round?3.63:3.123),
+  position.set([round?sin(angle)*r:k.roll(-half,half),k.roll(.702,round?3.63:top),
    round?cos(angle)*r:k.roll(-1.77,-.114)],3*j)
   seed.set([k.rnd(),k.rnd(),k.rnd()],3*j)
  }

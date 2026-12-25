@@ -10,8 +10,9 @@ function smooth(lo,hi,x){
 
 // Rasterize the actual transformed triangles once. Each cell contains an
 // upper bound, including thin branches, rock overhangs and the ruin steps.
-// The last arctic wall reaches about 109 m from the ring centre.
-const resolution=4, width=896, origin=width/2
+// The spiral gallery extends past 114 m. Keep room for the ramp
+// from its roof before the edge of the sampled height field.
+const resolution=4, width=960, origin=width/2
 export class Seabed {
   constructor(sand,center){
     this.sand=sand

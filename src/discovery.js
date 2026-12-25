@@ -16,7 +16,8 @@ export const programs=[
    shot('whaleshark','고래상어의 별무늬',13),
    shot('whale','혹등고래의 긴 지느러미',13),
    shot('moon-jelly','보름달물해파리의 투명한 갓',18),
-   shot('medusa','심해를 떠도는 해파리',15)
+   shot('medusa','심해를 떠도는 해파리',14),
+   shot('nautilus','나선을 따라 흐르는 줄무늬',12)
   ]
  },
  {
@@ -37,16 +38,17 @@ export const programs=[
   id:'history',title:'시간 여행',
   description:'가라앉은 해적선과 수중 유적을 지나 고대 바다로 떠나요.',
   shots:[
-   shot('wreck','잠든 해적선',17),
+   shot('wreck','잠든 해적선',13),
    shot('crab','갑판을 걷는 바위게',12),
    shot('lobster','바닷가재의 긴 더듬이',13),
    shot('lionfish','쏠배감펭의 줄무늬',12),
    shot('wreck-moray','포문 밖으로 나온 곰치',14),
    shot('ruin','바닷속 유적',13),
    shot('armillary','혼천의의 해와 달',13),
-   shot('octopus','기둥을 감싼 여덟 팔',17),
+   shot('octopus','기둥을 감싼 여덟 팔',14),
    shot('canyon','깊은 해저 협곡',14),
-   shot('vents','솟아오르는 열수',14),
+   shot('vents','솟아오르는 열수',12),
+   shot('ammonite','화석 속 암모나이트의 가상 복원',13),
    shot('liv','고대 고래 리비아탄',12),
    shot('mega','거대 상어 메갈로돈',12),
    shot('mosa','백악기의 모사사우루스',13)

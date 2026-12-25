@@ -97,8 +97,8 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
  for(const model of [clown,marlin,tuna])register(model,183,3)
  for(const model of school)register(model,66,2)
  register(anemone,95,2)
- for(const [[high],threshold] of distant){
-  const low=shadowLOD(high)
+ for(const [[high],threshold,reduce=shadowLOD] of distant){
+  const low=reduce(high)
   if(low!==high)models.set(high,{high,low,threshold})
  }
  for(const info of individuals){
@@ -124,7 +124,8 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
     const {x,y,z}=o.position
     const depth=-(e[2]*x+e[6]*y+e[10]*z+e[14])
     const near=depth<pixels*limit*(o.geometry===model.high?1.17:1)
-    o.geometry=near||info===target||target&&info.model===target.model?model.high:model.low
+    const tracking=target&&(info===target||info.model===target.model&&!info.annex)
+    o.geometry=near||tracking?model.high:model.low
    }
   }
  }

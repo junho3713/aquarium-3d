@@ -15,6 +15,9 @@ import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
 import {moonJellies} from './moon-jellies.js'
 import {bloomShell,bloomHall,blooms} from './bloom-gallery.js'
+import {spiral as sp} from './spiral-route.js'
+import {spiralHall,spiralShell} from './spiral-hall.js'
+import {spiralTank} from './spiral-life.js'
 import {bloom,inBloom} from './bloom-route.js'
 import {microHabitat} from './macro-reef.js'
 import {microGlass} from './micro-display.js'
@@ -49,6 +52,7 @@ export function reserveAnnex(seabed){
  cover(15.35,extension+10.32,extension+27.58,6.66,-18.80)
  cover(3.92,extension+26.77,extension+31.72,4.08,otterDoor)
  cover(13.20,extension+31.02,extension+45.59,6.37,-18.40)
+ cover(14.96,extension+43.64,extension+sp.end+.29,5.08,sp.centre)
  cover(30.94,extension+32.12,extension+44.03,5.12,4.6)
  cover(35.02,extension+32.93,extension+36.17,4.06,4.6)
 }
@@ -175,7 +179,7 @@ const acrylic=`
  alpha=.082+.274*rim+.101*band+.062*streak;
 `
 
-export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
+export function buildAnnex({grid,material,school,clown,ray,anemone,turtle,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
  const root=new T.Group(),scene=new T.Group()
  root.position.copy(origin);root.rotation.y=annexYaw
  scene.position.z=-extension;root.add(scene)
@@ -243,6 +247,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  riverShell(outer,lip)
  otterShell(outer,lip)
  bloomShell(outer,lip)
+ spiralShell(outer,lip)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -310,6 +315,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  otterHall({k,panel,scene,sign,metal,ink,light})
  flush(null,false,skin)
  const lanternRoom=bloomHall({k,material,scene,sign})
+ const spiralRoom=spiralHall({k,material,scene,sign,growth:clocks.growth})
 
  const tropical=new T.Group()
  scene.add(tropical)
@@ -414,6 +420,8 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const targets=new Map()
  const jellyWindows=[0,1,2].map(i=>habitat(9,blooms(i,targets),81834+i,
   i===1?[V(-1.56,.499,-1.56),V(1.56,3.81,1.56)]:[V(-2.63,.549,-1.93),V(2.63,3.34,.031)]))
+ const spiralCases=[0,1].map(i=>habitat(10,spiralTank(i,targets,clocks),44237+i,
+  [V(-2.24,.576,-2.168),V(2.24,3.174,.036)]))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
  const seagrass=habitat(2,microHabitat(1),147912,display)
  const sponges=habitat(2,microHabitat(-1),34607,display)
@@ -432,6 +440,8 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const coastDoor=new T.Box3(V(otterDoor-otterHalf-.13,-.08,-extension-31.68),V(otterDoor+otterHalf+.13,3.64,-extension-26.74))
  const northDoor=x=>new T.Box3(V(x-.24,-.08,-extension-bloom.axis-bloom.half-.1),
   V(x+.24,3.48,-extension-bloom.axis+bloom.half+.1))
+ const passages=sp.doors.map(x=>new T.Box3(V(x-sp.half-.12,-.08,-extension-sp.front-.12),
+  V(x+sp.half+.12,sp.head+.14,-extension-bloom.back+.12)))
  const toCove=northDoor(bloom.doorWest),toFjord=northDoor(bloom.doorEast)
  // Keep extra clearance around the jambs and a short overlap for a
  // camera passing through a doorway, even at the edge of its frustum.
@@ -478,6 +488,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
     (p.x-riverPass.a)*(p.z-coastDoor.max.z)<=(p.x-coastDoor.min.x)*(p.z+axis+half)
    const westDoor=view.intersectsBox(toCove),eastDoor=view.intersectsBox(toFjord)
    const northView=atBloom||atCoast&&westDoor||atFjord&&eastDoor
+   const spiralView=atBloom&&(-p.z>extension+bloom.back-.2||passages.some(opening=>view.intersectsBox(opening)))
+   for(const object of spiralRoom)object.visible=spiralView
+   for(const window of spiralCases)window(frustum,time,spiralView)
    for(const window of jellyWindows)window(frustum,time,northView)
    // The wall and glass also form the backdrop of each door when
    // looking through an adjoining passage.

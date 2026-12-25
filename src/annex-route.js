@@ -2,6 +2,8 @@ import {R,first,step,distance,floorY} from './course.js'
 import {shoreD} from './shore-cases.js'
 import {bloom,bloomNames,bloomSite,bloomStops,inBloom,crossHall} from './bloom-route.js'
 
+import {spiralName,spiralStops} from './spiral-route.js'
+
 // d increases away from the ring centre. The branch leaves a single
 // outer bay four spans past the wreck, between regular ring ribs.
 export const entrance=first+13.5*step,threshold=1.87,extension=10
@@ -31,6 +33,7 @@ export function deckY(x,d){
 }
 export const stops={
  ...bloomStops(extension),
+ ...spiralStops(extension),
  gallery:[0,extension+5.98,0],
  'jelly-hall':[-4.48,extension+11.88,1.571,-.082],
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
@@ -78,13 +81,14 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
- if(inBloom(x,d-extension))return 9
+ if(inBloom(x,d-extension))return d>extension+bloom.back?10:9
  if(x< -12.3&&d>=extension+26.95)return 8
  if(x< -7.7)return 7
  if(d>=extension+29.08&&x>21.6)return 5
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(d>extension+bloom.back)return spiralName(x,d-extension)
  const bay=bloomSite(x,d-extension)
  if(bay>=0){
   const across=Math.abs(x-bloom.x)<1.84
@@ -167,7 +171,13 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [4.56,35.13,0],[6.25,35.84,.731],[7.25,37.73,1.57],
  [6.41,39.68,2.375],[4.56,40.37,3.14],[2.69,39.58,-2.39],
  [1.86,37.73,-1.57],[2.69,35.87,-.746],[4.56,34.68,-.46],
- [7.86,34.46,-1.01],[11.73,36.24,-.39],[13.44,39.92,0],
+ // Enter the west opening, return through the east by the comb jellies.
+ [2.23,34.33,.69],[.073,35.23,.316],[0,38.54,0],[0,40.86,0],
+ [0,43.07,0],[0,45.15,-.074],[.37,47.24,-.04],[.74,49.12,.108],
+ [2.39,48.04,.49],[4.56,46.14,0],[6.73,48.04,-.49],
+ [8.45,49.11,-.09],[9.12,47.34,.21],[9.12,45.12,1.59],
+ [9.12,42.89,3.017],[9.12,40.72,3.18],[9.15,38.23,3.91],
+ [10.01,36.58,4.71],[11.73,36.24,-.39],[13.44,39.92,0],
  [14.98,38.35,.44],[16.95,35.32,-.54],[18.67,34.55,-1.36],
  [20.66,34.55,-1.57],[22.97,34.55,-1.27],[25.47,34.95,-.83],
  [28.87,34.66,0],[31.67,34.32,.391],[30.14,33.94,.927],

@@ -1,3 +1,5 @@
+import {passSpirals} from './spiral-route.js'
+
 // A second cross hall at the back connects the otter boardwalk directly
 // to the seals. Distances here use the same local frame as the building.
 export const bloom={
@@ -41,6 +43,8 @@ const clamp=(a,b,n)=>min(b,max(a,n))
 export function crossHall(p,x,d,w,extension){
  const a=bloom,near=extension+a.axis-.716,far=extension+a.axis+.716
  if(p.d<w.otterFront)return false
+ const rear=extension+a.back-.578
+ if(p.d>=rear-.09&&passSpirals(p,x,d,extension,rear))return true
  const free=p.d>=near&&p.d<=far
  // Keep the cove and the fjord's original walk strips. Only a stride
  // aligned with both cheeks of a doorway can cross its threshold.

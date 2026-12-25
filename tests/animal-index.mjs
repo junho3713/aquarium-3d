@@ -12,11 +12,13 @@ test('the map, stamps and guide agree on room numbers along the whole route',()=
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
  const route=html.slice(html.indexOf('<div class="itinerary"'),html.indexOf('<section id="themeList"'))
  const views=[...route.matchAll(/<button data-view="([^"]+)"/g)].map(m=>m[1])
- assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery'])
+ assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals'])
  const mini=html.slice(html.indexOf('<aside id="wingMap"'),html.indexOf('<div id="area"'))
  assert.match(mini,/data-view="jelly-gallery"/)
  assert.match(route,/<i>09<\/i> <b>빛의 해파리관<\/b>/)
  assert.deepEqual(ids('',9),bloomAnimals)
+ assert.deepEqual(ids('두족류',10),['nautilus','ammonite'])
+ assert.deepEqual(ids('',10,'고대 생물'),['ammonite'])
  for(const id of Object.keys(bloomStops(0))){
   const [x,d]=stops[id]
   assert.equal(section({x,d}),9,id)
@@ -41,7 +43,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'liv moon-jelly seahorse nudibranch spider-crab cuttlefish',
   'garden-eel gentoo-pair king-family adelie seal-close angler',
   'isopod medusa pirarucu arowana piranha otter-close',
-  'spotted-jelly flower-hat comb-jelly eagle-ray'
+  'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite'
  ].join(' ').split(' '))
 })
 
@@ -50,8 +52,8 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
- assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9])
- assert.equal(animals.length,58)
+ assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10])
+ assert.equal(animals.length,60)
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
   assert.ok(views.has(a.id),a.id)
@@ -66,7 +68,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
 
 test('every room and tag is browsable, and filters intersect without changing the catalogue',()=>{
  assert.deepEqual(findAnimals('   ',0,''),animals)
- for(const room of [1,2,3,4,5,6,7,8,9]){
+ for(const room of [1,2,3,4,5,6,7,8,9,10]){
   assert.deepEqual(findAnimals('',String(room)),animals.filter(a=>a.room===room))
  }
  for(const tag of animalTags){

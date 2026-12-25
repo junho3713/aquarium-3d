@@ -35,7 +35,8 @@ export function fieldGuide(go){
   if(cards.has(a))return cards.get(a)
   const node=make('article'),view=make('button'),heart=make('button'),photo=make('span')
   node.setAttribute('role','listitem')
-  const i=palette.indexOf(a.id),label=make('b',a.name),caption=make('small',a.english)
+  const reconstruction=a.id==='ammonite'&&!a.name.includes('복원')
+  const i=palette.indexOf(a.id),label=make('b',a.name),caption=make('small',a.english+(reconstruction?' · 가상 복원':''))
   const x=i%cols/(cols-1)*100,y=Math.floor(i/cols)/(rows-1)*100
   photo.style.backgroundPosition=x+'% '+y+'%'
   photo.style.backgroundSize=cols*100+'% '+rows*100+'%'
@@ -43,7 +44,7 @@ export function fieldGuide(go){
   const loc=make('span',rooms[a.room-1])
   loc.className='photoRoom'
   photo.append(loc)
-  view.title=a.name+' 관찰하기 · '+rooms[a.room-1]
+  view.title=a.name+(reconstruction?' (가상 복원)':'')+' 관찰하기 · '+rooms[a.room-1]
   view.setAttribute('aria-label',view.title)
   view.append(photo,label,caption)
   view.onclick=()=>{
@@ -116,8 +117,8 @@ export function fieldGuide(go){
   target.focus({preventScroll:true})
   if(keyboard)search.select()
  }
- function option(el,label,value){const o=make('option',label);o.value=value;el.append(o)}
- rooms.forEach((name,i)=>option(room,name,i+1))
+ function option(el,label,value){const o=make('option',label);o.value=value;el.append(o);return o}
+ rooms.forEach((name,i)=>option(room,name,i+1).setAttribute('aria-label',(i+1)+'번 '+name))
  for(const tag of animalTags)option(tags,tag,tag)
  search.oninput=()=>draw()
  results.onscroll=()=>{if(dialog.open&&!page.hidden)top=results.scrollTop}

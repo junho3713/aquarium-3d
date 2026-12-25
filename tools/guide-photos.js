@@ -1,0 +1,88 @@
+import {animals} from '../src/animal-index.js'
+
+// Same grid as src/field-guide.js and tests/animal-index.mjs.
+const width=288,height=192,cols=6
+
+// Camera overrides keyed by observation stop, independent of the card order.
+// [simulation seconds, crop magnification, centre x, centre y], origin top left.
+// The default is [0, 1, .5, .5], the whole frame.
+const shots={
+ 'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
+ manta:[3,1.73], ray:[3,1.137], whale:[2,1.13], blue:[9,1.04],
+ white:[1,1.08], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
+ squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[2,2.63,.412,.29],
+ copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
+ 'clam-close':[0,1.18], 'canyon-moray':[1,1.05], lobster:[0,1.12],
+ mega:[.8,1.02], liv:[.3,1.05], 'moon-jelly':[0,1.48,.598,.36],
+ seahorse:[0,1.07], 'garden-eel':[2,1.02], adelie:[0,1.49,.47,.556],
+ 'seal-close':[0,2.18,.505,.51], angler:[0,1.37], isopod:[2,1.015],
+ medusa:[3,1.062], pirarucu:[0,1.5], arowana:[0,1.52], piranha:[2,1.57],
+ 'spotted-jelly':[0,1.045], 'flower-hat':[3,1.075], 'comb-jelly':[0,1.09],
+ 'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063]
+}
+
+function preview(sheet){
+ // The aquarium still uses its DOM during draw(). Disable its shortcuts and
+ // controls while keeping the atlas itself scrollable and keyboard accessible.
+ for(const child of document.body.children)child.inert=true
+ addEventListener('keydown',e=>e.stopImmediatePropagation(),true)
+ document.title='생물 도감 사진 촬영'
+ const page=document.createElement('main'),bar=document.createElement('header')
+ const status=document.createElement('span'),save=document.createElement('a')
+ page.style.cssText='position:fixed;inset:0;overflow:auto;z-index:9999;background:#041927'
+ bar.style.cssText='position:sticky;top:0;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:16px 4%;background:#09273b'
+ status.style.cssText='flex:1 1 240px'
+ status.setAttribute('role','status')
+ save.style.cssText='background:#91edff;color:#061e30;padding:10px 16px;border-radius:10px;font-weight:bold;text-decoration:none'
+ save.textContent='WebP 다운로드'
+ save.download='observations-preview.webp'
+ save.hidden=true
+ sheet.style.cssText='width:100%;max-width:'+sheet.width+'px;margin:auto;height:auto;cursor:default;touch-action:auto'
+ sheet.onpointermove=e=>{
+  const col=Math.floor(e.offsetX/sheet.clientWidth*cols)
+  const row=Math.floor(e.offsetY/sheet.clientHeight*(sheet.height/height))
+  const animal=animals[row*cols+col]
+  sheet.title=animal?animal.name+' · '+animal.id:''
+ }
+ bar.append(status,save)
+ page.append(bar,sheet)
+ document.body.append(page)
+ return {status,save}
+}
+
+export async function renderGuide({renderer,camera,bubbleScale,shoot}){
+ const sheet=document.createElement('canvas')
+ sheet.width=width*cols
+ sheet.height=height*Math.ceil(animals.length/cols)
+ const {status,save}=preview(sheet)
+ try{
+  const ctx=sheet.getContext('2d')
+  ctx.imageSmoothingQuality='high'
+  renderer.setDrawingBufferSize(width*2,height*2,1)
+  camera.aspect=width/height;camera.fov=60
+  bubbleScale.value=.75
+  const source=renderer.domElement
+  for(const [i,{name,id}] of animals.entries()){
+   const [time=0,scale=1,x=.5,y=.5]=shots[id]??[]
+   status.textContent='생물 도감 · '+(i+1)+' / '+animals.length+' · '+name+' ('+id+')'
+   const edge=.5/scale
+   if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
+    throw Error('사진 범위를 확인하세요 — '+id)
+   await new Promise(requestAnimationFrame)
+   shoot(id,time)
+   // Copy immediately, while the default WebGL framebuffer is still valid.
+   if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')
+   const w=source.width/scale,h=source.height/scale
+   ctx.drawImage(source,x*source.width-w/2,y*source.height-h/2,w,h,
+    i%cols*width,Math.floor(i/cols)*height,width,height)
+  }
+  const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/webp',.89))
+  if(blob?.type!=='image/webp')throw Error('이 브라우저에서 WebP를 저장할 수 없습니다.')
+  save.href=URL.createObjectURL(blob)
+  save.hidden=false
+  status.textContent='도감 사진 '+animals.length+'장 · '+sheet.width+' × '+sheet.height+' px · '+Math.ceil(blob.size/1024)+' KiB'
+ }catch(error){
+  status.textContent+=' · 촬영 중단 — '+error.message
+  console.error(error)
+ }
+}

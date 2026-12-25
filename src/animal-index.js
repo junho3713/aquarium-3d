@@ -63,7 +63,9 @@ export const animals=[
  entry(9,'spotted-jelly','라군해파리','Spotted lagoon jellyfish',['무척추동물'],'Mastigias papua','점박이해파리','Spotted jellyfish'),
  entry(9,'flower-hat','꽃모자해파리','Flower hat jellyfish',['무척추동물']),
  entry(9,'comb-jelly','빗해파리','Comb jelly',['무척추동물'],'Ctenophore','빗살해파리','Comb jellyfish'),
- entry(2,'eagle-ray','점무늬 가오리','Spotted eagle ray',['물고기','산호초'],'매가오리','점박이가오리','가오리관')
+ entry(2,'eagle-ray','점무늬 가오리','Spotted eagle ray',['물고기','산호초'],'매가오리','점박이가오리','가오리관'),
+ entry(10,'nautilus','앵무조개','Chambered nautilus',['무척추동물'],'노틸러스','두족류'),
+ entry(10,'ammonite','암모나이트','Ammonite',['무척추동물','고대 생물'],'암모나잇','두족류','가상 복원')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
