@@ -7,6 +7,7 @@ import {PassCamera,passWindow} from './pass-camera.js'
 import {studyWindow,StudyCamera} from './study-camera.js'
 import {buildBaleen} from './baleen-detail.js'
 import {fishLOD} from './mesh-lod.js'
+import {sceneryCulling} from './view-culling.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -29,6 +30,10 @@ import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,pa
 import {finishSurface,sharkFace,fieldDetail} from './field-detail.js'
 import {coralGarden} from './coral-garden.js'
 import {cleaningLedge} from './cleaning-ledge.js'
+import {armillary,armillaryMotion,armillaryZoom} from './armillary.js'
+import {ashlar,drum} from './antiquity.js'
+import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
+import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
 import {themePlayer} from './theme-player.js'
 import {finishTurtle} from './turtle-detail.js'
 import {ringMap} from './map.js'
@@ -163,7 +168,10 @@ vec3 water(vec3 rd){
  sea+=mood.x*vec3(.56,.18,.071)*pow(s,3.);
  vec3 deep=sea*vec3(.61,.815,.91)+vec3(.001,.008,.032)+vec3(.007,.048,.055)*h;
  sea=mix(sea+vec3(.0,.033,.015)*h,deep,depthMix);
- return sea+mood.y*vec3(.015,.11,.27)*pow(s,7.);
+ // A bright window scatters light towards the eye, but still leaves
+ // contrast on the silvery flanks moving between the eye and surface.
+ sea+=mood.y*vec3(.015,.11,.27)*pow(s,7.);
+ return sea/(1.+.66*max(0.,sea.b-.79));
 }
 vec3 mist(vec3 col,vec3 rd,float d){
  float dist=max(0.,d-2.35);
@@ -191,7 +199,8 @@ vec3 rays(vec3 rd,float d){
  // Long pools of diffuse light between the direct beams.
  float skylight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
  vec3 fill=vec3(.115,.24,.28)*skylight*(.21+streak);
- return (.99-.48*depthMix)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
+ float glare=pow(sat(k),5.)*(.28+.27*gallery());
+ return (.99-.48*depthMix)*(1.-glare)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
  vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery()));
 }
 `
@@ -243,6 +252,9 @@ void main(){
   vec3 sunset=col*vec3(1.15,.73,.71)+vec3(.92,.236,.048)*intensity*(.12+high);
   vec3 night=col*vec3(.295,.443,.68)*(.81+.22*high);
   night+=vec3(.066,.225,.343)*smoothstep(.53,1.14,intensity);
+  #ifdef ARMILLARY
+  night+=accent*vec3(.78,.57,.52)*exp(-.049*d);
+  #endif
   #ifdef PRIVATEER
   // Warm local light at the quarter gallery, picked out in the night preset.
   vec3 aLamp=L-vec3(3.59,3.23,-10.19),bLamp=L-vec3(7.07,4.04,-9.43);
@@ -286,6 +298,8 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  col=mix(col,surf*mix(vec3(1.),vec3(.60,.85,.92),depthMix),smoothstep(.09,.52,rd.y)*(.98-.49*depthMix));
  }
  col+=rays(rd,36.)*(1.+1.27*mood.y);
+ // Keep ripple detail through the brightest part of the skylight.
+ col/=1.+.68*max(0.,max(col.g,col.b)-.92);
 `))
 // Shade the water surface only where opaque geometry left open water.
 sky.renderOrder=2
@@ -601,6 +615,7 @@ uniforms.forestSky={value:skin('./assets/floodplain.jpg',2172,724).tex}
 uniforms.coveSky={value:skin('./assets/cypress-cove.jpg',2172,724).tex}
 uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
 uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
+uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254).tex}
 $('loaded').max=loading.length
 const ready=Promise.all(loading)
 // The labial folds are traced in the atlas coordinate system of each head.
@@ -1885,20 +1900,19 @@ const reefMat=material(`
  vec2 faces=P.xz+vec2(P.y*.52,P.y*.83);
  // Project the pores on two planes. A single oblique projection smears
  // into long stripes on near-parallel facets and changes with the view.
- vec3 rockA=habitatTex(vec2(1.),uvB*.81+.035*a);
- vec3 rockB=habitatTex(vec2(1.),P.zy*vec2(.96,.79)+P.x*vec2(.27,.61)+.034*b);
- vec3 stone=mix(rockA,rockB,smoothstep(.13,.88,abs(norm.x)));
+ vec3 stone=surfaceScan(vec2(0.,1.),P*vec3(.62,.79,.71)+a*.027,norm);
+ vec3 film=marineTex(vec2(1.),uv*.77+.053*b);
  float pores=valueOf(stone);
  float ridge=abs(n(uvB*8.+faces*3.+b)-.48);
- vec3 nn=microNormal(P,norm,.004*b+.007*pores+.003*ridge);
+ vec3 nn=microNormal(P,norm,.004*b+.015*pores+.004*ridge);
  float y=sat(nn.y);
  float oc=.56+.44*smoothstep(-2.2,2.1,P.y);
  float passing=passingShade(P);
  float l=caustic(P,1.8)*(1.-.91*passing);
  float k=sat(dot(nn,sun));
- float moss=smoothstep(.64,1.06,a+.18*y);
+ float moss=smoothstep(.65,1.07,a+.24*y);
  float living=step(1.5,abs(U.x))+step(U.x,-.5);
- vec3 albedo=mix(B*(.7+.89*stone),B*vec3(.89,1.09,.81)+vec3(.031,.03,.003),moss*.83);
+ vec3 albedo=mix(B*(.46+1.42*stone)+.109*stone,B*(.43+1.13*film)*vec3(.89,1.19,.86),moss*.84);
  albedo=mix(albedo,B*(.8+.39*b),living);
  float shade=(.48+.35*y+.48*k)*(.54+.32*a+.38*b+.14*(c-.5));
  col=albedo*shade*oc*vec3(.98,1.,1.085)*(.63+.51*b+.27*pores);
@@ -1929,7 +1943,7 @@ const reefMat=material(`
   p+=reach*reach*local;
   norm.y-=2.*reach*dot(norm,local);
  }
-`,{}, {},'',reefCurrent)
+`,{}, {},marineGLSL,reefCurrent)
 const reefParts=[],reefWindows=[],seabed=new Seabed(-4.6,R)
 const rockForms=new Map()
 function rock(p,w,h,z,color,detail=3){
@@ -2090,57 +2104,36 @@ for(let j=0;j<7;j++){
 
 
 
-const sandMat=material(`
- vec2 p=P.xz;
- float passing=passingShade(P);
- float n1=fb(p*.73),l=caustic(P,1.87)*(1.-.91*passing);
- float ripple=sin(p.x*16.+n1*12.+fb(p*1.6)*2.);
- float oc=smoothstep(2.51,4.5,abs(radial(P)));
- float grain=texture(randomMap,p*.31).r;
- col=vec3(.43,.796,.83)*(.716+grain*.29+n1*.44+.054*ripple+.87*l)*oc*(1.-.29*passing);
- col=mix(mist(col,rd,d),water(rd),smoothstep(16.,36.,d))+rays(rd,d);
- ${bottomShade}
-`)
+const relief={courtMask:{value:null},courtCenter:{value:courtCenter},courtProjection:{value:courtProjection}}
+const sandMat=material(sandBody+bottomShade,'',{},relief,sandGLSL+courtShadowGLSL+bottomContactGLSL)
 const bottom=seaFloor(grid,loc)
 const bed=mesh(paint(bottom),sandMat)
 bed.renderOrder=1
-const relic=material(`
- vec2 uv=vec2(P.x+.81*P.z,.37*P.x+P.y);
- float a=fb(uv*2.6+fb(P.xz*3.5)),b=fb(uv*19.+P.xz*5.);
- float fleck=texture(randomMap,uv*.54).r;
- float passing=passingShade(P);
- float l=caustic(P,1.6)*(1.-.91*passing),moss=smoothstep(.41,.71,a+.25*b-.14*fleck+.08*top);
- vec3 surf=mix(B,vec3(.21,.385,.268),.63*moss);
- float ao=smoothstep(-1.61,-.81,P.y);
- col=surf*(.56+.5*a+.36*fleck)*(.39+.64*b)*(.69+.55*facing+.78*top)*(.91+1.37*l)*vec3(.66,.94,1.05)*ao;
- col+=vec3(.42,.76,.79)*(.53+l)*smoothstep(.66,.86,b*.6+fleck*.25+a*.22)*ao;
- col=bounceLight(col,norm,rd)*(1.-.3*passing);
- col=mist(col,rd,d)+rays(rd,d);
-`)
-const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552],brass=[.673,.417,.191]
+const relic=material(stoneGLSL,armillaryMotion,{defines:{ARMILLARY:1}},relief,marineGLSL+courtShadowGLSL)
+const blocks=[],shafts=[],pillars=[],limestone=[.515,.566,.552]
 function plinth(g,x,y,z,c=limestone,twist=0){
  paint(ensureIndex(g),c)
  blocks.push(g.rotateY(twist).translate(x,y,z))
 }
 function slab(x,y,z,w,h,dep,angle=0){
- plinth(new T.BoxGeometry(w,h,dep),x,y,z,mul(limestone,range(.77,1.13)),angle)
+ plinth(ashlar(w,h,dep,x,y,z),x,y,z,mul(limestone,range(.77,1.13)),angle)
 }
 function pillar(x,z,h,r){
  slab(x,-1.21,z,r*3.24,.5,r*3.24,.04)
- let y=-1
+ const count=Math.ceil(h/.91)
+ let y=-1,course=-4
  for(let [a,b,k] of [[1.46,1.45,.19],[1.39,1.17,.14],[1.17,1.08,.24],[1.21,1.21,.076]]){
- plinth(new T.CylinderGeometry(r*b,r*a,k,24),x,y+k/2,z);y+=k
+ plinth(drum(r*a,r*b,k,x,z,course++,count),x,y+k/2,z);y+=k
  }
  const start=blocks.length
  pillars.push({x,z,y,h,r})
- let count=Math.ceil(h/.91)
  for(let i=0;i<count;i++){
  let ht=h/count
- plinth(new T.CylinderGeometry(r*(.997-.075*(i+1)/count),r*(1-.075*i/count),ht-.014,24),x,y+ht*.5,z,mul(limestone,range(.83,1.16)));y+=ht
+ plinth(drum(r*(1-.075*i/count),r*(.997-.075*(i+1)/count),ht,x,z,i,count,h<=3.5),x,y+ht*.5,z,mul(limestone,range(.83,1.16)));y+=ht
  }
  if(h>3.5){
  for(let [a,b,k] of [[1.05,1.05,.102],[1.025,1.36,.27],[1.38,1.38,.14]]){
- plinth(new T.CylinderGeometry(b*r,a*r,k,24),x,y+k*.5,z);y+=k
+ plinth(drum(r*a,r*b,k,x,z,count+course++,count),x,y+k*.5,z);y+=k
  }
  slab(x,y+.11,z,2.86*r,.22,2.86*r)
  }
@@ -2155,13 +2148,8 @@ slab(.31,-.609,-11,6.74,1.69,3.24)
 for(let [x,z,h,r] of [[-5.83,-7.81,6.6,.51],[-3.9,-11.3,4.72,.496],[4.3,-9.6,5.95,.54],[6.86,-6.6,2.81,.43],[-2.67,-6.61,1.79,.41],[2.91,-6.45,1.33,.38],[7.49,-13,6.76,.49],[-7.56,-14.8,7.6,.54]])pillar(x,z,h,r)
 for(let i=0;i<10;i++)pillar(-14+i*3.17,-17.8+sin(1.8*i),range(2.7,7.6),range(.37,.65))
 for(let i=0;i<3;i++)plinth(new T.CylinderGeometry(1.12-i*.24,1.31-i*.24,.211,32),.34,.31+.21*i,-10.6)
-for(let i=0;i<5;i++){
- let g=new T.TorusGeometry(1.49-i*.052,.046+(i%2)*.023,10,92)
- g.rotateX(i===4?1.16:i*.16).rotateY(i===4?.36:i*1.02).rotateZ(.42)
- plinth(g,.34,2.15,-10.6,brass)
-}
-plinth(new T.SphereGeometry(.369,28,20),.34,2.15,-10.6,brass)
-plinth(new T.CylinderGeometry(.053,.053,3.71,16).rotateZ(-.43),.34,2.15,-10.6,brass)
+armillary(plinth)
+const skyDial={model:'armillary',length:2.96}
 for(let i=0;i<145;i++){
  let x=range(2.79,11.9)*pick([-1,1]),z=range(-14.32,-3.97),size=rnd()**2
  let g=new T.DodecahedronGeometry(.11+.73*size,1).scale(1,.42+rnd()*.29,1).rotateZ(range(-.39,.39))
@@ -2184,7 +2172,10 @@ blocks.push(mergeReef())
 // instead of climbing all the way to the capital when passing their bases.
 const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
 forum.rotation.y=PI*.5;forum.position.z=-6.85
+const court=courtLight(forum,renderer)
+relief.courtMask.value=court.target.texture
 seabed.add(forum,blocks.reduce((n,g)=>n+g.index.count,0))
+const cullScenery=sceneryCulling(scene.children.filter(o=>o===forum||o.material===hard||o.material===glass),sky.geometry.parameters.radius)
 blocks.length=shafts.length=0
 let octopusPerch
 for(const {x,z,y,h,r} of pillars){
@@ -2260,6 +2251,9 @@ let canyonWake
 const wreckResidents=new Map()
 const dens=landscapes({mesh,material,grid,seabed,anim,camera,residents:wreckResidents,scale:bubbleScale,onGlow:g=>canyonWake=g})
 seabed.add(bed)
+const field=floorField(seabed)
+sandMat.uniforms.seabedMask={value:field.tex}
+sandMat.uniforms.seabedUV={value:field.uv}
 reserveAnnex(seabed)
 seabed.bake()
 
@@ -2997,6 +2991,7 @@ anim.push(time=>{
   windowAim=null;viewBounds()
  }
  for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
+ cullScenery(camera.position,frustum)
  for(const {batch,center,bounds} of reefWindows)
   batch.visible=center.distanceToSquared(camera.position)<28*28&&frustum.intersectsBox(bounds)
  for(let g of schools){
@@ -3348,6 +3343,7 @@ function resize(){
  camera.fov=60+max(0,1.18-camera.aspect)*24
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
+ if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
  if(wing?.view&&!wing.freeLens)zoomGoal=habitatZoom()
  if(lastAspect!==camera.aspect&&wing?.view&&!wing.freeLens)zoom=zoomGoal
  camera.zoom=zoom;camera.updateProjectionMatrix()
@@ -3407,6 +3403,7 @@ function draw(){
   if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
    giantSquid.o.userData.jet.commit()
   skylight.render(renderer,camera.position,lighting.value)
+  court.expose(camera.position)
  }else skylight.aim(camera.position,lighting.value)
  fishDetail(camera,renderer.domElement?.height,watch?.specimen)
  renderer.render(world,camera)
@@ -3415,6 +3412,7 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ ['armillary',['청동 혼천의','고대 바닷속을 상상해 만든 전시물이에요. 기울어진 축을 따라 해와 달이 움직여요. 야간 조명에서는 가운데 구와 별 모양 눈금이 빛나요.','지름']],
  [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
  [moray,['곰치','코끝에 한 쌍 솟은 작은 관으로 물이 들어오면 냄새를 맡아요. 청소새우가 입가를 살피는 동안에는 입을 벌린 채 기다립니다.']],
@@ -3524,6 +3522,7 @@ function identify(x,y){
   let id=pixels[i*4]+256*pixels[4*i+1],r=(i%7-3)**2+(Math.floor(i/7)-3)**2
   if(id&&r<dist){key=id;dist=r}
  }
+ if(key===4093)return skyDial
  if(key===4094||key===4095)return {model:'clam',length:key===4094?.735:.526}
  return key>=4096?{model:fishCloud,length:crowdLengths[key-4096]}:individuals[key]
 }
@@ -3538,8 +3537,12 @@ function showInfo(info){
  const seal=info.model==='ringed-seal',micro=isMacro(info.model),river=info.room===7
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
- focus.hidden=!stop&&!micro&&info!==octo&&info.room!==8
- if(micro){
+ focus.hidden=!stop&&!micro&&info!==octo&&info!==skyDial&&info.room!==8
+ if(info===skyDial){
+  const close=watch?.dial
+  focus.textContent=close?'유적 전체 보기':'혼천의 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'ruin':'armillary')
+ }else if(micro){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?closeCases[info.model]:info.model)
@@ -3898,6 +3901,7 @@ function updateArea(){
  if(riverViews.has(wing?.view)&&!reduced)best=annex.residents.find(f=>f.model===wing.view)
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(watch?.specimen)best=watch.specimen
+ if(watch?.dial)best=skyDial
  if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
@@ -4730,8 +4734,13 @@ function lookAtAnimal(id,fromPhoto=false){
   const view=viewScene(id)
   s=view.station;offset=view.side;target=view.target
   if(id==='wreck')zoomGoal=baseZoom()
- }else if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
- else if(id==='bait'){
+ }else if(id==='ruin'||id==='armillary'){
+  s=6;target=v(-10.6,id==='ruin'?1.94:2.33,-7.19);offset=-1.51
+  if(id==='armillary'){
+   watch={still:true,dial:true,quiet:true}
+   zoomGoal=armillaryZoom(camera.aspect,camera.fov)
+  }
+ }else if(id==='bait'){
   s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45
  }else if(id==='clam'){
   const home=patches[0],focus=eased(.7,1.52,camera.aspect)

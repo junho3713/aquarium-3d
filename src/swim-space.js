@@ -23,6 +23,14 @@ export class Seabed {
   column(x,z,lo,hi,r){
     this.columns.push({x,z,y:lo,hi,r,owner:this})
   }
+  // Snapshot before bake(). The approach ramps used for navigation
+  // are not solid surfaces and must not cast shadows on the bottom.
+  relief(){
+    const pixels=new Uint8Array(this.heights.length)
+    for(let i=0;i<pixels.length;i++)
+      pixels[i]=max(0,min(255,Math.round((this.heights[i]+8)*16)))
+    return {pixels,width,span:width/resolution,center:this.center}
+  }
   add(mesh,count=mesh.geometry.index?.count??mesh.geometry.attributes.position.count){
     mesh.updateMatrix()
     const a=mesh.geometry.attributes.position.array,m=mesh.matrix.elements

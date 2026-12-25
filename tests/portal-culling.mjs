@@ -84,6 +84,7 @@ test('each small display and its macro closeup retain just the intended case',()
   const portrait=formats[i][0]<1
   assert.equal(view(x,1.58,d,x,pane,i,0,true,{ty,zoom:portrait?1:1.17}),false)
   check(habitat)
+  assert.equal(otters.visible,false)
 
   // A narrow lens aimed at a moving subject can exclude both doorways.
   const [cx,cd]=stops[id],zoom=id==='seahorse'?2.6:portrait?3.6:8
@@ -195,6 +196,7 @@ test('diagonal lines of sight remain open across multiple passages and the north
   [27.6,17.71,0,20.81,tropical],
   [24.58,17.14,12.2,24.45,kelp],
   [-15.1,20.287,30.25,17.512,polar],
+  [-11.11,17.97,-17.45,36.5,otters],
   [25.96,33.1,30.25,22,polar],
   [27.64,27.63,25.03,37.25,seals]
  ]

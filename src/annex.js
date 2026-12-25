@@ -472,7 +472,11 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
     }
    }
    const coastOpen=view.intersectsBox(coastDoor)
-   cove(frustum,time,atCoast||inRiver&&p.x<riverPass.a+pad&&coastOpen)
+   // From the sponge aisle the most permissive ray runs to the west
+   // corner of the otter entrance. It must clear the end of this wall.
+   const pastCorner=p.x<=riverPass.a||
+    (p.x-riverPass.a)*(p.z-coastDoor.max.z)<=(p.x-coastDoor.min.x)*(p.z+axis+half)
+   cove(frustum,time,atCoast||inRiver&&pastCorner&&coastOpen)
    river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)
