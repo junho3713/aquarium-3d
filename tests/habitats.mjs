@@ -252,6 +252,34 @@ test('river closeups and rings match real poses through the breath and the retur
  eye.position=previous
 })
 
+test('otters and ripples share position, direction and individual meal timing',()=>{
+ const previous=eye.position
+ eye.position=point(stops.otters[0],1.58,stops.otters[1])
+ const pair=residents.filter(r=>r.room===8)
+ assert.equal(pair.length,2)
+ const [lead,mate]=pair.map(r=>r.o)
+ const water=lead.parent.children.find(o=>o.material.transparent&&o.material.uniforms.adult)
+ assert.equal(lead.geometry,mate.geometry)
+ assert.notEqual(lead.material.uniforms.otterPhase,mate.material.uniforms.otterPhase)
+ for(let i=0;i<2400;i++){
+  frame(i/12)
+  for(const [o,channel] of [[lead,'adult'],[mate,'companion']]){
+   const v=water.material.uniforms[channel].value
+   assert.equal(v.x,o.position.x)
+   assert.equal(v.y,o.position.z)
+   assert.equal(v.z,Math.cos(o.rotation.y))
+   assert.equal(v.w,-Math.sin(o.rotation.y))
+   assert.ok(Math.abs(1.273-o.position.y)<.014)
+   assert.ok(o.position.z<-.78&&o.position.z> -4)
+  }
+  assert.ok(lead.position.distanceTo(mate.position)>1.68)
+ }
+ assert.equal(mate.material.uniforms.otterPhase.value-lead.material.uniforms.otterPhase.value,10.91)
+ frame(0,false)
+ assert.equal(lead.parent.visible,false)
+ eye.position=previous
+})
+
 test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{
  const species=new Set(residents.filter(r=>r.room===4).map(r=>r.model))
  assert.deepEqual(species,new Set(['penguin','adelie','king-chick','king-penguin']))

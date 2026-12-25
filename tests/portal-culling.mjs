@@ -28,7 +28,7 @@ function building(){
 
 const {root,prepare,residents}=building()
 const room=id=>residents.find(r=>r.model===id).o.parent
-const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle)
+const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle),otters=room('sea-otter')
 const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
 const structures=root.children.flatMap(g=>g.children.filter(o=>o.isMesh))
 const camera=new T.PerspectiveCamera(60,1,.035,85),frustum=new T.Frustum()
@@ -112,7 +112,8 @@ test('real glass stays in view from every tour waypoint, shortcut and far corner
  const corners=[[w.river,w.riverFront],[w.river,w.riverBack],[w.kelp,w.front],[w.kelpEnd,w.back],
   [w.penguins,w.polarFront],[w.glass,w.polarBack],[w.arcticLeft,w.arcticFront],[w.arcticRight,w.arcticBack]]
  for(const [x,d] of [...circuit,...Object.values(stops),...corners]){
-  const [room,tx,td]=x< -7.71?[river,-17.8,d]:
+  const [room,tx,td]=x< -12.3&&d>w.riverBack?[otters,x,extension+36.5]:
+   x< -7.71?[river,-17.8,d]:
    d>w.polarBack?[seals,x,extension+37.25]:
    x>20.6?[polar,30.25,d]:
    x>11.76?(d<axis?[trench,x,extension+13.35]:[kelp,x,extension+24.45]):

@@ -10,7 +10,7 @@ const tracks = {
 
 export function trackFor(choice, zone, light) {
   if (choice !== 'auto') return choice
-  return light === 'night' || ['고대 바다','먼바다','고래 해역','심해 관측소','해파리관','가오리관','숲길','해중림 수조','일본거미게 수조','강숲길','피라루쿠 수조'].includes(zone) ? 'abyss' : 'reef'
+  return light === 'night' || ['고대 바다','먼바다','고래 해역','심해 관측소','해파리관','가오리관','숲길','해중림 수조','일본거미게 수조','강숲길','피라루쿠 수조','해안 통로','해달 수조'].includes(zone) ? 'abyss' : 'reef'
 }
 
 // Decode only the requested track. Keep the current one audible until its

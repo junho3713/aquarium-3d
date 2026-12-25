@@ -1,4 +1,5 @@
 import {BoxGeometry,PlaneGeometry} from 'three'
+import {otterDoor,otterHalf} from './otter-gallery.js'
 
 const {PI,cos,sin}=Math
 const axis=18.95,windowX=-17.8,wall=-11.75
@@ -15,10 +16,18 @@ export function riverShell(outer,trim){
  outer(-11.59,5.59,axis,.24,1.27,16.55)
  for(const side of [-1,1]){
   const d=axis+8.149*side
-  outer(x,3.063,d,w,6.24,.27)
+  const spans=side<0?[[x-w/2,x+w/2]]:[[x-w/2,otterDoor-otterHalf],[otterDoor+otterHalf,x+w/2]]
+  for(const [a,b] of spans){
+   outer((a+b)/2,3.063,d,b-a,6.24,.27)
+   outer((a+b)/2,.19,d+.192*side,b-a,.11,.207,trim)
+  }
+  if(side>0)outer(otterDoor,4.821,d,2*otterHalf,2.724,.27)
   // Continue the pier spacing, cap and base courses of the existing wing.
-  for(let j=0;j<7;j++)outer(-25.843+2.335*j,1.26,d+.188*side,.188,9.77,.156,trim)
-  for(const y of [.19,4.77,6.145])outer(x,y,d+.192*side,w,.11,.207,trim)
+  for(let j=0;j<7;j++){
+   const at=-25.843+2.335*j
+   if(side<0||Math.abs(at-otterDoor)>otterHalf+.094)outer(at,1.26,d+.188*side,.188,9.77,.156,trim)
+  }
+  for(const y of [4.77,6.145])outer(x,y,d+.192*side,w,.11,.207,trim)
  }
  for(let j=0;j<8;j++)outer(-26.129,1.26,10.989+j*2.273,.172,9.77,.211,trim)
  for(const y of [.19,4.77,6.145])outer(-26.145,y,axis,.193,.11,16.56,trim)
@@ -150,7 +159,8 @@ export function riverHall({k,panel,scene,sign,metal,ink,light}){
   panel(-11.987,.104,d,.126,.219,6.413,black)
   panel(-12.056,.157,d,.037,.027,6.398,jade,3)
   seating(panel,d)
-  endWall(k,panel,side)
+  // otterHall supplies the opposite wall and the timber door surround.
+  if(side<0)endWall(k,panel,side)
  }
  canopy(k,panel)
 

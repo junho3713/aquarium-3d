@@ -99,7 +99,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
   [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
   const p={x,d},zones=new Set(),visited=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<4760;i++){
+  for(let i=0;i<6100;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
@@ -111,7 +111,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
    visited.add(p.next)
   }
   assert.equal(visited.size,circuit.length,'incomplete lap from '+x+','+d)
-  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','강숲길','피라루쿠 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
+  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','강숲길','피라루쿠 수조','해안 통로','해달 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
  }
 })
 test('the through aisle connects both habitats without cutting through a wall',()=>{
@@ -183,6 +183,8 @@ test('swimmers receive the outer walkway and building roofs as solid terrain',()
  let time=0
  for(const [near,far,half,top,mid=0] of [[3,14,radius,2.92],[14.5,41,11.42,5.08],
   [extension+10.74,extension+27.19,7.36,6.62,-18.8],
+  [extension+27.06,extension+31.57,1.82,4.05,-14.87],
+  [extension+31.28,extension+45.38,6.37,6.32,-18.4],
   [extension+8.55,extension+29.35,9.27,7.62,32.31],
   [extension+31.85,extension+46.31,7.31,6.61,28.76]]){
   for(let d=near;d<=far;d+=.47)for(const x of [mid-half,mid,mid+half]){

@@ -38,6 +38,8 @@ export const stops={
  pirarucu:[-15.87,extension+18.95,Math.PI/2,-.116,1.49,.39],
  arowana:[-16.52,extension+18.95,Math.PI/2,-.077,4.82,.22],
  piranha:[-16.72,extension+18.95,Math.PI/2,-.323,3.76,0],
+ otters:[-18.4,extension+33.36,0,-.287,1,.284],
+ 'otter-close':[-18.4,extension+35.54,0,-.27,2.12,.192],
  'kelp-entry':[4.73,extension+18.95,-Math.PI/2],
  kelp:[16.22,extension+19.22,0,.016],
  trench:[16.22,extension+17.41,Math.PI,-.207],
@@ -54,6 +56,8 @@ export const stops={
 // Walking boundaries are inset from the glass and the door jambs.
 export const walkways={
  riverGlass:-17.13,river:-12.37,riverFront:extension+11.57,riverBack:extension+26.33,
+ coastLeft:-15.79,coastRight:-13.95,otterFront:extension+32.12,otterBack:extension+35.88,
+ otterLeft:-23.78,otterRight:-13.02,
  hall:7.16,kelp:12.22,kelpEnd:20.14,penguins:23.94,glass:29.68,
  front:extension+13.91,back:extension+23.85,
  polarFront:extension+10.04,polarBack:extension+27.86,
@@ -62,11 +66,13 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
+ if(x< -12.3&&d>=extension+26.95)return 8
  if(x< -7.7)return 7
  if(d>=extension+29.08&&x>21.6)return 5
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(x< -12.3&&d>=extension+26.95)return d<walkways.otterFront?'해안 통로':'해달 수조'
  if(x< -7.7)return x< -11.75?'피라루쿠 수조':'강숲길'
  if(x>21.6&&d>walkways.polarBack)return d<walkways.arcticFront?'빙하 통로':'고리무늬물범 수조'
  if(x>23.4)return '펭귄 수조'
@@ -86,6 +92,13 @@ export function advance(p,turn,forward,right){
   let x=p.x+dx/n
   if(p.d<foyer)x=limit(-clearWidth,clearWidth,x)
   const w=walkways
+  if(p.x<=w.river&&p.d>w.riverBack){
+   const inRoom=p.d>=w.otterFront
+   p.x=inRoom?limit(w.otterLeft,w.otterRight,x):limit(w.coastLeft,w.coastRight,x)
+   const aligned=p.x>=w.coastLeft&&p.x<=w.coastRight
+   p.d=limit(aligned?w.riverFront:w.otterFront,w.otterBack,d)
+   continue
+  }
   if(p.x>21.6&&p.d>w.polarBack){
    const inRoom=p.d>=w.arcticFront
    p.x=inRoom?limit(w.arcticLeft,w.arcticRight,x):limit(w.iceLeft,w.iceRight,x)
@@ -99,7 +112,7 @@ export function advance(p,turn,forward,right){
   else if(p.x>=w.kelp)p.x=limit(w.kelp,w.kelpEnd,x)
   else p.x=limit(-w.hall,w.hall,x)
   if(abs(p.x)>w.hall){
-   if(p.x<=w.river)p.d=limit(w.riverFront,w.riverBack,d)
+   if(p.x<=w.river)p.d=limit(w.riverFront,p.x>=w.coastLeft&&p.x<=w.coastRight?w.otterBack:w.riverBack,d)
    else if(p.x>=w.penguins)p.d=limit(w.polarFront,p.x>=w.iceLeft&&p.x<=w.iceRight?w.arcticBack:w.polarBack,d)
    else if(p.x>=w.kelp&&p.x<=w.kelpEnd)p.d=limit(w.front,w.back,d)
    else p.d=limit(w.near,w.far,d)
@@ -124,7 +137,12 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  // along a second line through the doorway, facing the island again.
  [-5.64,18.71,1.21],[-9.42,18.71,1.57],[-13.13,18.71,1.86],
  [-14.52,16.32,2.09],[-15.58,16.86,1.21],[-15.77,19.05,1.42],
- [-15.21,21.39,1.83],[-14.03,21.62,2.44],[-13.13,19.19,3.53],
+ // Two parallel lines along the timber passage. Turn along the glass,
+ // then take in the whole bay on the return past the bench.
+ [-15.42,22.14,1.17],[-15.09,25.19,.223],[-15.09,29.13,0],[-15.09,33.04,.61],
+ [-16.42,34.22,.64],[-18.43,34.54,.033],[-20.76,34.68,-.45],[-22.18,34.14,-.86],
+ [-21.17,32.97,-.59],[-18.4,32.5,0],[-15.59,32.84,-.46],[-14.63,33.08,-2.39],
+ [-14.63,29.13,-3.14],[-14.63,25.19,2.74],[-14.03,21.62,2.44],[-13.13,19.19,3.53],
  [-9.42,19.19,4.62],[-5.64,19.19,-1.57],[-2.58,18.32],[0,18.78],[2.58,18.32],
  // A third coordinate turns the visitor towards the exhibit while
  // walking past it. Follow the aisle on the way back to the island.
@@ -144,6 +162,12 @@ export function nextStop(p){
  if(p.d<extension+6.8)return 0
  let best=Infinity,index=0
  for(let i=0;i<circuit.length;i++){
+  // Join on this side of the corridor, including at either end of the
+  // long acrylic. A direct line to a closer point might cross a wall.
+  if(p.x<=walkways.river){
+   if(p.d<=walkways.riverBack&&circuit[i][1]>walkways.riverBack)continue
+   if(p.d>=walkways.otterFront&&circuit[i][1]<walkways.otterFront)continue
+  }
   // A straight join must start on the same side of the polar door.
   if(p.x>21.6&&p.d>=walkways.arcticFront&&circuit[i][1]<walkways.arcticFront)continue
   if(p.x>21.6&&p.d<=walkways.polarBack&&circuit[i][1]>walkways.polarBack)continue

@@ -5,6 +5,9 @@ import {buildTrench} from './spider-crabs.js'
 import {buildPenguins} from './penguins.js'
 import {arctic} from './arctic.js'
 import {riverShell,riverHall,riverGlass} from './river-gallery.js'
+import {otterShell,otterHall,otterGlass,otterDoor,otterHalf} from './otter-gallery.js'
+import {otterCove} from './otter-cove.js'
+import {tropicalCorals} from './tropical-corals.js'
 import {floodplain} from './floodplain.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
@@ -36,6 +39,8 @@ export function reserveAnnex(seabed){
  cover(3.94,extension+28.78,extension+32.18,4.07,26.825)
  cover(15.26,extension+31.61,extension+46.53,6.65,28.76)
  cover(15.35,extension+10.32,extension+27.58,6.66,-18.80)
+ cover(3.92,extension+26.77,extension+31.72,4.08,otterDoor)
+ cover(13.20,extension+31.02,extension+45.59,6.37,-18.40)
 }
 
 // Physical placards are printed once, never updated in the animation loop.
@@ -157,21 +162,13 @@ const interior=`
   // Ribbed ceiling, timber soffits and diffused cyan pools.
   col=B*(.64+.5*g)+spill*(.11+.18*w);
   col+=vec3(.05,.09,.111)*exp(-abs(radius-3.18)*4.);
+  if(L.x< -12.2&&fd.y>26.95&&h<.03&&norm.y>.7){
+   float grain=fb(fd*vec2(61.,2.1)+2.13*g);
+   float daylight=smoothstep(29.,36.6,fd.y);
+   col=B*(.59+.68*grain+.19*rough+.22*daylight);
+   col+=vec3(.156,.216,.241)*daylight*(.29+.68*w);
+  }
  }
-`
-const reefSkin=`
- vec3 stone=habitatTex(vec2(1.,1.),L.xy*.63+L.z*vec2(.33,.71));
- float rough=fb((L.xy+.47*L.z)*12.);
- vec3 bend=microNormal(P,norm,.004*valueOf(stone)+.005*rough);
- float diffuse=sat(dot(bend,normalize(vec3(-.24,1.,.37))));
- float pool=fb(P.xz*1.52+wave(P.xz*.731)*.6+t*.028);
- float ripples=.52+.57*pool+.41*smoothstep(.59,.76,pool);
- col=B*(.26+.82*diffuse+.269*rough)*ripples;
- if(U.x<.5)col*=.41+stone*1.59;
- else col=B*(.54+.69*diffuse+.23*rough)*ripples*vec3(1.56,1.13,.96);
- col*=.92+.28*caustic(P,2.);
- col*=vec3(.72,.9,1.)*(.67+.35*smoothstep(.38,1.42,L.y))*U.y;
- col=mix(col,vec3(.013,.305,.386),.23*smoothstep(3.,10.,d));
 `
 const acrylic=`
  float rim=pow(sat(1.+dot(rd,norm)),2.4);
@@ -248,6 +245,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  sign(hull,0,3.348,5.627,2.62,.53,'01  해저 터널  ↑','M A I N    L O O P','#90e8f8',PI)
  exterior(outer,lip)
  riverShell(outer,lip)
+ otterShell(outer,lip)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -312,30 +310,12 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  sign(scene,0,3.952,16.22,2.4,.496,'해저 터널','T U N N E L    ↙    ↘','#81e4e4',PI)
  galleries({k,panel,scene,sign,metal,ink,light})
  riverHall({k,panel,scene,sign,metal,ink,light})
+ otterHall({k,panel,scene,sign,metal,ink,light})
  flush(null,false,skin)
 
- // Live rock, table corals and branching colonies. Bake the static reef
- // into one indexed draw. Leave an uninterrupted swimming lane in front.
- const rock=(x,y,d,r,h,r2)=>blob(x,y,-d,r,h,r2,[.343,.434,.447],0,2)
- for(let i=0;i<48;i++){
-  const angle=i*2.4,r=1.51*Math.sqrt(i/48),height=.42+.66*(1-r/2)+roll(.02,.331)
-  const x=r*cos(angle),d=centre+r*sin(angle)
-  rock(x,.563,d,.51,height,.51)
-  k.colony(x,.557+.919*height,-d,roll(.37,.746),i%3===0)
- }
- for(let i=0;i<39;i++){
-  const d=6.83+i*.256,x=roll(9.77,10.54),h=roll(.53,1.42)+.47*Math.sin(.84*d)
-  rock(x,.35,d,.57,h,.81)
-  k.colony(x,.34+h*.928,-d,roll(.48,1.26),i%2===0)
- }
- for(let i=0;i<93;i++){
-  const d=roll(7,16.87),x=roll(8.11,9.24)
-  rock(x,.406,d,.202,roll(.065,.324),.26)
-  if(i%3===1)k.colony(x,.554,-d,roll(.27,.45),false)
- }
  const tropical=new T.Group()
  scene.add(tropical)
- tropical.add(flush(null,false,material(reefSkin)))
+ tropical.add(tropicalCorals({k,material,centre}))
  const residents=[],motion=[]
  function animal(model,size,x,y,d){
   const [g,m]=model,o=mesh(g,m)
@@ -396,12 +376,14 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  add(new T.PlaneGeometry(20,6.88).rotateY(-PI/2).translate(30.25,3.63,-18.95),[.56,.807,.959],7)
  add(new T.PlaneGeometry(14.12,5.69).translate(28.76,3.01,-37.25),[.423,.898,.852],7)
  riverGlass(k)
+ otterGlass(k)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
 
  // Keep each large habitat in a separate group. Narrow doorways let us
  // skip both animation and rendering for animals behind opaque walls.
  for(const info of residents)info.room=2
+ const otterClock={offset:0}
  function habitat(room,build,seed,bounds){
   const group=new T.Group(),moves=[]
   scene.add(group)
@@ -416,7 +398,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
    return o
   }
   const start=residents.length
-  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw})
+  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock})
   for(let i=start;i<residents.length;i++)residents[i].room=room
   const box=new T.Box3(...bounds)
   group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
@@ -430,6 +412,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const polar=habitat(4,buildPenguins,3691,[V(30.17,-.2,-29),V(41.3,7.2,-8.9)])
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
  const river=habitat(7,floodplain,4822,[V(-8.02,-.12,-8.04),V(8.02,6.14,.07)])
+ const cove=habitat(8,otterCove,4119,[V(-6.03,-.12,-8.51),V(6.03,5.85,.04)])
  const riverClock={offset:0}
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
@@ -439,6 +422,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const localEye=V(),localView=new T.Frustum()
  const opening=new T.Box3(V(-radius-.05,-.08,-extension-5.72),V(radius+.05,3.06,-extension-4.28))
  const iceDoor=new T.Box3(V(25.1,-.08,-extension-32.18),V(28.54,3.63,-extension-28.68))
+ const coastDoor=new T.Box3(V(otterDoor-otterHalf-.13,-.08,-extension-31.68),V(otterDoor+otterHalf+.13,3.64,-extension-26.74))
  // Keep extra clearance around the jambs and a short overlap for a
  // camera passing through a doorway, even at the edge of its frustum.
  const axis=extension+18.95,half=1.64,pad=.23
@@ -450,8 +434,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   const view=frustum.planes?localView.copy(frustum):frustum
   if(view===localView)for(const plane of view.planes)plane.applyMatrix4(inverse,normal)
   const atFjord=-p.z>extension+28.91&&p.x>21.68
+  const atCoast=-p.z>=extension+26.95&&p.x< -12.3
   const inRiver=p.x< -7.44&&p.x> -17.8&&-p.z>extension+10.95&&-p.z<extension+26.95
-  const indoors=atFjord||inRiver||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
+  const indoors=atFjord||atCoast||inRiver||(-p.z>extension+5.38&&p.x>=-8&&p.x<30.24)
   // Only the exterior shell remains at long range. Its fog reaches full
   // strength at 24 m. Keep another 16 m of clearance for oblique views
   // through the outer glass and a short overlap on the return journey.
@@ -475,7 +460,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
      if(p.x<b-pad&&!view.intersectsBox(right))east=Math.min(east,b)
     }
    }
-   river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a)
+   const coastOpen=view.intersectsBox(coastDoor)
+   cove(frustum,time,atCoast||inRiver&&coastOpen)
+   river(frustum,time+riverClock.offset,indoors&&!atFjord&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)
    const mid=indoors&&!atFjord&&east>kelpPass.b&&west<polarPass.a
@@ -487,5 +474,5 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   }
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
- return {root,origin,residents,prepare,riverClock}
+ return {root,origin,residents,prepare,riverClock,otterClock}
 }
