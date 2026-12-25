@@ -20,7 +20,9 @@ const shots={
  'spotted-jelly':[0,1.045], 'flower-hat':[3,1.075], 'comb-jelly':[0,1.09],
  'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063],
  barreleye:[1.4,1.32,.507,.51], 'vampire-squid':[5.48,1.14,.514,.535],
- lanternfish:[0,1.18,.5,.53]
+ lanternfish:[0,1.18,.5,.53],
+ 'sea-fan':[0,1.08], 'blue-star':[0,1.115], 'tree-worms':[2,1.54,.5,.474],
+ wrasse:[7.38,1.461], 'sea-urchin':[0,1.1]
 }
 
 function preview(sheet){

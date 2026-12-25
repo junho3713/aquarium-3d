@@ -126,6 +126,25 @@ export const programs=[
    moonlit('seals','오로라 아래의 고리무늬물범',14),
    moonlit('whale','아침 햇살 속 혹등고래',12,'day')
   ]
+ },
+ {
+  id:'reef',title:'산호 정원',
+  description:'청소놀래기를 따라가며 산호 틈에 숨었다 다시 피어나는 갯지렁이를 만나요.',
+  shots:[
+   shot('living-reef','산호초의 작은 이웃들',12),
+   shot('sea-fan','물결에 흔들리는 부채산호',11),
+   shot('blue-star','파란 불가사리의 둥근 팔 끝',12),
+   shot('wrasse','검은 줄무늬의 청소놀래기',15),
+   shot('tree-worms','산호 틈에 숨었다 다시 나오는 갯지렁이',37),
+   shot('worm-crown','깃털처럼 갈라진 나선형 아가미',11),
+   shot('sea-urchin','성게의 긴 가시 사이로 빛나는 푸른 점',12),
+   shot('gold-fan','황금빛 산호의 그물 같은 가지',10),
+   shot('clam','산호 사이에 자리 잡은 대왕조개',10),
+   shot('clam-close','푸른 주름을 따라 늘어선 작은 눈',12),
+   shot('clown','말미잘 촉수 사이를 누비는 흰동가리',14),
+   shot('reefFish','산호초 위로 모여드는 물고기 떼',11),
+   shot('turtle','산호초를 지나가는 바다거북',13)
+  ]
  }
 ]
 

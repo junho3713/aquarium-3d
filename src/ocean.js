@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -207,31 +208,7 @@ vec3 mist(vec3 col,vec3 rd,float d){
  vec3 att=exp(-vec3(.098,.048,.039)*dist);
  return col*att+water(rd)*(1.-att);
 }
-vec3 rays(vec3 rd,float d){
- float len=min(26.,min(d,(8.8-cameraPosition.y)/max(.01,rd.y)));
- float phase=texture(randomMap,gl_FragCoord.xy/512.).b*.59;
- vec2 a=cameraPosition.xz+(8.8-cameraPosition.y)*sun.xz/sun.y;
- vec2 b=rd.xz-rd.y*sun.xz/sun.y;
- float shaft=0.;
- for(int i=0;i<15;i++){
- float k=(float(i)+phase)/15.;
- float s=len*k;
- vec2 p=a+b*s;
- float l=textureLod(randomMap,(p*.66+vec2(.11,-.04)*t+.5)/512.,0.).g;
- l=.7*l+.3*textureLod(randomMap,(p*2.3-.13*t)/512.,0.).b;
- shaft+=max(0.,l-.42)*smoothstep(2.3,4.,s)*exp(-s*.038);
- }
- vec2 axis=normalize(b+vec2(.0001));
- float k=dot(rd,sun);
- float stripe=fb(axis*vec2(24.,19.)+t*.087);
- float streak=pow(sat(stripe+.13),4.)+.23*pow(sat(.12+n(axis*92.-t*.15)),4.);
- // Long pools of diffuse light between the direct beams.
- float skylight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
- vec3 fill=vec3(.115,.24,.28)*skylight*(.21+streak);
- float glare=pow(sat(k),5.)*(.28+.27*gallery());
- return (.99-.48*depthMix)*(1.-glare)*(fill+vec3(.48,.93,1.)*(shaft/15.)*len*.096*(.34+1.85*pow(sat(k),3.))+
- vec3(.48,.87,1.)*smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.43+.14*gallery()));
-}
+${lightShafts}
 `
 const picking={value:0}
 function material(body,deform='',opts={},extra={},decl="",vertexDecl=""){
@@ -321,7 +298,7 @@ void main(){
   gl_FragColor=vec4(col+(sunset-col)*mood.x+(night-col)*mood.y,alpha);
  }
 }`,...opts})}
-import {ceiling} from './skylight.js'
+import {ceiling,shafts as lightShafts} from './skylight.js'
 const sky=mesh(new T.SphereGeometry(60,48,30),material(`
  col=rippledSky(rd);
  col+=rays(rd,36.)*(1.+1.27*mood.y);
@@ -1864,6 +1841,7 @@ const bubbleScale={value:1}
 let canyonWake
 const wreckResidents=new Map()
 const dens=landscapes({mesh,material,grid,seabed,anim,camera,residents:wreckResidents,scale:bubbleScale,onGlow:g=>canyonWake=g})
+const intertidal=reefWindow({grid,mesh,material,seabed,loc})
 seabed.add(bed)
 const field=floorField(seabed)
 sandMat.uniforms.seabedMask={value:field.tex}
@@ -2357,6 +2335,7 @@ for(const info of annex.residents){
 }
 for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(fish)-1
 for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
+for(const info of intertidal.residents)info.o.userData.pickId=individuals.push(info)-1
 kinds.set(mosa,'mosa')
 const morays=bySize.filter(i=>i.model===moray)
 const visitors=bySize.filter(i=>i.length>1&&i.model!==moray)
@@ -2912,6 +2891,11 @@ function resize(){
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
  if(atDeep)zoom=zoomGoal=abyssZoom()
+ if(watch?.shelf&&lastAspect!==camera.aspect){
+  const ratio=zoomGoal/watch.savedZoom
+  watch.savedZoom=intertidal.frame(watch.shelf,t,viewerAt,camera,reduced).zoom
+  zoom=zoomGoal=clamp(baseZoom(),zoomLimit(),ratio*watch.savedZoom)
+ }
  if(watch?.bait&&lastAspect!==camera.aspect){
   const ratio=zoomGoal/watch.savedZoom
   watch.savedZoom=baitWindow(camera.aspect,camera.fov).zoom
@@ -2959,6 +2943,12 @@ function draw(){
  uniforms.depthMix.value=depth01(s)
  if(wing)camera.position.set(wing.x,eye+(wing.lift||0)+deckY(wing.x,wing.d)-annex.origin.y,-wing.d).applyAxisAngle(upAxis,annexYaw).add(annex.origin)
  else camera.position.copy(viewerAt(s,offset))
+ intertidal.prepare(camera,t)
+ if(watch?.shelf==='wrasse'&&!reduced){
+  const d=intertidal.fish.position.clone().sub(camera.position)
+  yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
+  pitch=tarPitch=Math.asin(d.y/d.length())-.17
+ }
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
  uT.value=t
  // Both tanks use the same animated caustics, including direct annex links.
@@ -2991,6 +2981,7 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ ...shelfNotes,
  ['chambers',['껍데기 속 30개의 방','앵무조개는 자라면서 껍데기 입구 쪽에 더 큰 방을 만들어요. 자신은 가장 바깥 방에 살고, 안쪽 방에 든 액체와 기체로 물에 뜨는 정도를 조절해요.','전시물 지름']],
  ['armillary',['청동 혼천의','고대 바닷속을 상상해 만든 전시물이에요. 기울어진 축을 따라 해와 달이 움직여요. 야간 조명에서는 가운데 구와 별 모양 눈금이 빛나요.','지름']],
  [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
@@ -3134,7 +3125,12 @@ function showInfo(info){
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop&&!micro&&info.model!==ray&&info!==octo&&info!==skyDial&&info.room!==8&&!windowFor.has(info.model)&&info.model!=='clam'
- if(info.model===ray){
+ if(info.shelf){
+  const close=watch?.shelf===info.id||info.id==='tree-worms'&&watch?.shelf==='worm-crown'
+  focus.hidden=false
+  focus.textContent=close?'산호 절벽 전체 보기':'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'living-reef':info.id)
+ }else if(info.model===ray){
   const balcony=wing?.view==='eagle-ray'
   focus.textContent=balcony?'터널에서 올려다보기':'등 무늬 가까이 보기'
   focus.onclick=()=>lookAtAnimal(balcony?'ray':'eagle-ray',false,info)
@@ -3184,7 +3180,7 @@ function showInfo(info){
   }
  }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
- const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
+ const measure=info.shelf&&note?note:note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
  const status=info.model==='ammonite'?'가상 복원':note==='추정 복원'||note==='가상 전시'?note:''
  $('measure').textContent=(status?status+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
@@ -3341,6 +3337,7 @@ lightMode.onchange=()=>{
  lightMode.blur();hints()
 }
 function zoomLimit(){
+ if(watch?.shelf)return 36
  if(watch?.family&&!watch.encounter)return 5.18
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
  if(dive)return 14
@@ -3444,6 +3441,7 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
+ if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))
  if(wing&&section(wing)>=9){
   const id=northExhibit()
@@ -3530,13 +3528,15 @@ function updateArea(){
  const atCove=wing&&section(wing)===8
  const atRiver=wing&&wing.x< -11.75&&!atCove&&!atBloom
  const atLagoon=nearLagoon()&&cos(yaw-branchYaw)>.44
- const atPool=dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atShelf=watch?.shelf||!dive&&!wing&&!watch&&!trip&&abs(distance(s,gardenStation))<1.95
+ const atPool=atShelf||dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
-  const next=dive&&nextDeepView(dive)
+  const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
   const text=dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
+   atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
    room===10&&northExhibit()==='chambers'?(wing.view==='chambers'?'전시실 전체 보기':'단면 가까이 ↗'):
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
@@ -3595,6 +3595,7 @@ function updateArea(){
  if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
  if(watch?.specimen)best=watch.specimen
  if(watch?.bait)best=watch.bait
+ if(watch?.shelf)best=intertidal.targets.get(watch.shelf).info
  if(watch?.dial)best=skyDial
  if(room===10&&northExhibit()==='chambers'&&cos(yaw-branchYaw)>.978)best=chamberDisplay
  if(watch?.shell)best=tridacna[watch.shell==='clam-green'?1:0]
@@ -3782,6 +3783,7 @@ addEventListener('pointermove',hints)
 // Only reattach a camera that was actively following an animal. A manual
 // composition keeps its own position, lens and angles, even in the same tank.
 function photoSubject(){
+ if(watch?.shelf)return watch.shelf
  if(watch?.bait)return 'bait'
  const preset=wing?.view
  if(isCloseView(preset))return preset
@@ -3838,7 +3840,7 @@ function revisit(view){
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
- const follow=id&&(isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -4019,7 +4021,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!dive&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
+  const leaving=zoom>5&&!dive&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -4453,7 +4455,11 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  }
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target
- if(pointsOfInterest.includes(id)){
+ if(intertidal.targets.has(id)){
+  const a=intertidal.frame(id,t,viewerAt,camera,reduced)
+  s=a.station;offset=a.offset;target=a.target;zoomGoal=a.zoom
+  watch={still:true,shelf:id,quiet:id!=='living-reef',savedZoom:a.zoom}
+ }else if(pointsOfInterest.includes(id)){
   const view=viewScene(id)
   s=view.station;offset=view.side;target=view.target
   if(id==='wreck')zoomGoal=baseZoom()

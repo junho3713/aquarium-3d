@@ -68,7 +68,12 @@ export const animals=[
  entry(10,'ammonite','암모나이트','Ammonite',['무척추동물','고대 생물'],'암모나잇','두족류','가상 복원'),
  entry(6,'barreleye','통안어','Barreleye fish',['물고기'],'투명 머리','Macropinna microstoma','배럴아이'),
  entry(6,'vampire-squid','흡혈오징어','Vampire squid',['무척추동물'],'흡혈귀오징어','흡혈문어','지옥흡혈오징어','두족류','Vampyroteuthis infernalis','발광'),
- entry(6,'lanternfish','샛비늘치류','Lanternfish',['물고기','무리'],'샛비늘치','Diaphus','발광')
+ entry(6,'lanternfish','샛비늘치류','Lanternfish',['물고기','무리'],'샛비늘치','Diaphus','발광'),
+ entry(1,'sea-fan','부채산호','Sea fan',['무척추동물','산호초'],'바다부채','Annella mollis','Gorgonian'),
+ entry(1,'blue-star','푸른불가사리','Blue sea star',['무척추동물','산호초'],'파란불가사리','Linckia laevigata','Blue starfish'),
+ entry(1,'tree-worms','크리스마스트리갯지렁이','Christmas tree worm',['무척추동물','산호초'],'트리웜','나선 아가미','Spirobranchus'),
+ entry(1,'wrasse','청줄청소놀래기','Bluestreak cleaner wrasse',['물고기','산호초'],'청소 물고기','청소놀래기','Labroides dimidiatus'),
+ entry(1,'sea-urchin','긴가시성게','Long-spined sea urchin',['무척추동물','산호초'],'Diadema setosum','흑성게')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

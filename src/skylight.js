@@ -1,3 +1,43 @@
+// Sample the surface illumination along a sightline. A broad field
+// drifts slowly with the swell and a finer one follows the wave lens.
+// Use a smooth cone near the light axis, where normalising the projected
+// direction used to pinch the bands into a conspicuous starburst.
+export const shafts=`
+vec3 rays(vec3 rd,float d){
+ float len=min(26.,min(d,(8.8-cameraPosition.y)/max(.01,rd.y)));
+ if(len<=2.)return vec3(0.);
+ vec2 a=cameraPosition.xz+(8.8-cameraPosition.y)*sun.xz/sun.y;
+ vec2 b=rd.xz-rd.y*sun.xz/sun.y;
+ float phase=textureLod(randomMap,gl_FragCoord.xy/512.,0.).b*.61+.195;
+ vec2 drift=vec2(.088,-.037)*t;
+ float shaft=0.;
+ for(int i=0;i<12;i++){
+  float s=2.+(len-2.)*((float(i)+phase)/12.);
+  vec2 p=a+b*s;
+  float canopy=textureLod(randomMap,(p*.624+drift+.5)/512.,0.).g;
+  float lens=textureLod(lightMap,p*.124+vec2(.012,.008)*t,4.24).r;
+  float lit=smoothstep(.279,.886,canopy)*(.26+.61*lens);
+  shaft+=lit*smoothstep(2.3,4.,s)*exp(-s*.043);
+ }
+ float k=sat(dot(rd,sun)),r=length(b);
+ vec2 axis=b*inversesqrt(dot(b,b)+.013);
+ vec2 swell=ns(axis*4.6+drift*.56+.123*a).rg-.5;
+ vec2 u=axis*vec2(12.7,10.4)+.296*swell+.121*a+drift;
+ // Slightly different directions for bundles from adjacent wave fronts.
+ float broad=n(u+rd.xz*.713);
+ float ribbons=n(u*2.762+.325*swell+.63*drift);
+ float shimmer=n(axis*64.1-.39*drift+.32*a);
+ float streak=pow(sat(.132+.52*broad+.348*ribbons+.132*shimmer),3.);
+ streak*=.43+.57*smoothstep(.03,.33,r);
+ float skyLight=shadeSide(rd)*smoothstep(-.22,.56,rd.y)*smoothstep(2.,15.,len);
+ vec3 fill=vec3(.115,.24,.28)*skyLight*(.205+.85*streak);
+ float glare=pow(k,5.)*(.28+.27*gallery());
+ float depthFog=shaft*(len-2.)*.0061*(.34+1.85*k*k*k);
+ float light=smoothstep(.16,.91,k)*smoothstep(2.,13.,len)*streak*(.384+.103*gallery());
+ return (.99-.48*depthMix)*(1.-glare)*(fill+vec3(.48,.93,1.)*depthFog+vec3(.48,.87,1.)*light);
+}
+`
+
 // The view below the air/water interface. Keep frequencies in metres so
 // the crests stay put as the eye rotates or moves from window to window.
 // Only the sky sphere needs this shader. The rest of the tank uses water().

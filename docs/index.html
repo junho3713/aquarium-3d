@@ -249,7 +249,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=7">
+<link rel="stylesheet" href="./guide.css?v=8">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤 두 통로는 나선의 바다로 이어져요.">
@@ -554,6 +554,17 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <g fill="#b2fcff"><circle cx="59" cy="28" r="1"/><circle cx="12" cy="40" r="1"/><circle cx="49" cy="35" r=".7"/></g>
   </svg>
  </button>
+ <button data-program="reef">
+  <svg viewBox="0 0 76 76" aria-hidden="true" style="background:radial-gradient(ellipse at 64% 0%,#35cbd0,#09688a 57%,#053856)">
+   <path fill="#053041" d="M0 65 16 55 26 59 37 52 52 56 69 49 76 57V76H0Z"/>
+   <g fill="none" stroke="#fe8270" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4" d="M30 64Q32 46 23 35L23 23M30 49Q14 46 12 36L8 32M29 45L34 37 35 23 39 17M34 40L44 36 47 27"/>
+    <path stroke-width="2" d="M18 44Q7 44 6 38M13 38L16 32 15 26M23 34L17 31M24 29L29 24V16M21 25L17 20M35 30L41 23M36 22L34 15M44 35L53 32 55 25M31 53L44 48 53 39"/>
+   </g>
+   <path fill="#f0b439" d="M52 63 42 55 54 56 60 46 60 58 72 62 60 64 56 74Z"/>
+   <g fill="#ffdda2"><circle cx="12" cy="36" r="2"/><circle cx="23" cy="22" r="2"/><circle cx="39" cy="17" r="2"/><circle cx="47" cy="27" r="2"/></g>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -582,12 +593,23 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-open">먼바다 유영</option>
  <option value="film-drift">빛의 바다</option>
  <option value="film-night">밤의 수족관</option>
+ <option value="film-reef">산호 정원</option>
 </optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
  <option value="entry">터널 입구</option><option value="wreck">침몰한 해적선</option>
  <option value="branch">유리 통로 옆모습</option><option value="passage">열대 바다관 연결 통로</option>
  <option value="ruin">수중 유적</option><option value="armillary">청동 혼천의</option><option value="canyon">해저 협곡</option>
+</optgroup>
+<optgroup label="01 산호 정원 · 작은 생물들">
+ <option value="living-reef">산호 절벽 전체 보기</option>
+ <option value="sea-fan">붉은 부채산호</option>
+ <option value="blue-star">푸른불가사리</option>
+ <option value="tree-worms">크리스마스트리갯지렁이</option>
+ <option value="worm-crown">나선 아가미 확대</option>
+ <option value="wrasse">청줄청소놀래기</option>
+ <option value="sea-urchin">긴가시성게</option>
+ <option value="gold-fan">황금빛 부채산호</option>
 </optgroup>
 <optgroup label="02 열대 바다관">
  <option value="gallery">중앙 수조</option><option value="jelly-hall">보름달물해파리 수조</option><option value="moon-jelly">보름달물해파리 가까이 보기</option>
@@ -723,4 +745,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </dialog>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
 <div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=twilight61"></script></html>
+<script src="./scene.js?v=shelf62"></script></html>

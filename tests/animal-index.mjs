@@ -47,7 +47,8 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'garden-eel gentoo-pair king-family adelie seal-close angler',
   'isopod medusa pirarucu arowana piranha otter-close',
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
-  'barreleye vampire-squid lanternfish'
+  'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
+  'wrasse sea-urchin'
  ].join(' ').split(' '))
 })
 
@@ -57,7 +58,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10])
- assert.equal(animals.length,63)
+ assert.equal(animals.length,68)
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
   assert.ok(views.has(a.id),a.id)

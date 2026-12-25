@@ -5,6 +5,7 @@ import {programs,cue} from '../src/discovery.js'
 import {tourLighting} from '../src/theme-player.js'
 import {divePeriod} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
+import {wormCycle,wormAlarm} from '../src/tree-worms.js'
 
 const length=p=>p.shots.reduce((seconds,s)=>seconds+s.duration,0)
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-10,`${x} versus ${y}`)
@@ -97,5 +98,36 @@ test('one whole dive and breathing sequence fit outside the fades at any startin
  for(const [id,period,begin,end] of [['penguin-dive',divePeriod,2,13.36],['seal-close',breathPeriod,4.2,10.52]]){
   const shot=programs.flatMap(p=>p.shots).find(s=>s.id===id)
   assert.ok(shot.duration-2*1.16>=period+end-begin,id)
+ }
+})
+
+test('coral garden follows the wrasse to the colony and holds through the last crown reopening',()=>{
+ const garden=programs.find(p=>p.id==='reef')
+ assert.equal(garden.title,'산호 정원')
+ assert.equal(garden.shots.length,13)
+ assert.equal(length(garden),180)
+ assert.ok(garden.shots.every(s=>!s.light))
+ const ids=garden.shots.map(s=>s.id)
+ assert.equal(ids[0],'living-reef')
+ for(const id of ['sea-fan','blue-star','sea-urchin','gold-fan','clam-close','clown'])assert.ok(ids.includes(id))
+ const index=ids.indexOf('tree-worms')
+ assert.deepEqual(ids.slice(index-1,index+2),['wrasse','tree-worms','worm-crown'])
+ // The approach starts at 6.4 s. The last tube reopens at 12.1 s,
+ // then its crown takes at most 3.76 + 0.247 s to fully extend.
+ const at=length({shots:garden.shots.slice(0,index)})
+ const begin=6.4,end=12.1+3.76+.247,fade=1.16
+ assert.equal(wormAlarm(begin),0)
+ assert.equal(wormAlarm(7.2),1)
+ assert.equal(wormAlarm(end),0)
+ assert.ok(garden.shots[index].duration>=wormCycle+end-begin+2*fade)
+ for(let i=0;i<wormCycle*60;i++){
+  const phase=i/60
+  let next=begin-phase
+  if(next<fade)next+=wormCycle
+  for(const t of [next,next+end-begin]){
+   const shot=cue(garden,at+t)
+   assert.equal(shot.index,index)
+   close(shot.shade,0)
+  }
  }
 })
