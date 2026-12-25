@@ -14,6 +14,8 @@ import {fishLOD} from './mesh-lod.js'
 import {sceneryCulling} from './view-culling.js'
 import {reefIndices} from './reef-indices.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
+import {shoreX,shoreY,shoreD,shoreViews} from './shore-cases.js'
+import {shorePoint} from './sand-garden.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -3276,7 +3278,7 @@ let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
  if(watch?.family&&!watch.encounter)return .54
- if(wing?.view==='seahorses'||wing?.view==='sponge-reef')return clamp(.49,1,camera.aspect*1.18)
+ if(caseOverviews.has(wing?.view))return clamp(.49,1,camera.aspect*1.18)
  if(watch?.savedZoom)return min(1,watch.savedZoom)
  if(wing||(!watch&&s===entrance&&facingDoor()))return min(1,max(.63,camera.aspect*1.26))
  if(!watch&&!dive&&camera.aspect<.82&&abs(distance(s,0))<4.4){
@@ -3306,12 +3308,20 @@ function reefZoom(){
 function habitatZoom(){
  if(wing.showDive)return max(baseZoom(),min(1.54,camera.aspect*1.64))
  if(isMacro(wing.view)){
+  if(isShore(wing.view)){
+   const cuttle=wing.view==='cuttlefish'
+   const frame=2*Math.tan(camera.fov*PI/360)*(cuttle?.904:.889)
+   const density=cuttle?(reduced?min(1.59,camera.aspect/1.39):min(2.63,camera.aspect/.702)):
+     reduced?min(1.95,camera.aspect/.406):min(2.15,camera.aspect/.269)
+   return max(baseZoom(),frame*density)
+  }
   const snail=wing.view==='nudibranch'
   const film=2*Math.tan(camera.fov*PI/360)*(snail?.751:.737)
   const density=snail?(reduced?min(4.8,camera.aspect/.305):min(9.33,camera.aspect/.147)):min(3.06,camera.aspect/.214)
   return max(baseZoom(),film*density)
  }
- if(wing.view==='seahorses'||wing.view==='sponge-reef'){
+ if(caseOverviews.has(wing.view)){
+  if(wing.view===shoreViews.cuttlefish||wing.view===shoreViews['garden-eel'])return baseZoom()
   return max(baseZoom(),min(1.17,4.4*Math.tan(camera.fov*PI/360)*camera.aspect/2.97))
  }
  const factor=annexStops[wing.view]?.[4]
@@ -3449,6 +3459,8 @@ book.set('piranha',['붉은배피라냐','은빛 비늘 아래로 배가 붉게 
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
 book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
 book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍과 등 뒤에 꽃처럼 핀 아가미를 구별해 보세요. 파란 몸 가장자리의 노란 띠가 천천히 물결쳐요.'])
+book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 몸 양옆을 감싼 얇은 지느러미를 찾아보세요. 모래 위로 나서면 몸빛이 옅어지고 등 위로 짙은 줄무늬가 흘러요.'])
+book.set('garden-eel',['가든일','모래에 몸을 묻고 물살을 향해 고개를 내밀어요. 가까이 다가가면 이웃들이 차례로 숨어요. 잠시 멈춰 서서 다시 올라오는 모습을 지켜보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
 for(let info of individuals.slice(1)){
@@ -3533,7 +3545,7 @@ function showInfo(info){
  }else if(micro){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
-  focus.onclick=()=>lookAtAnimal(close?closeCases[info.model]:info.model)
+  focus.onclick=()=>lookAtAnimal(close?caseViews[info.model]:info.model)
  }else if(info.room===8){
   const close=wing?.view==='otter-close'
   focus.textContent=close?'수조 전체 보기':'조개 먹는 모습 보기'
@@ -3741,10 +3753,27 @@ function watchSeal(){
  tarPitch=Math.atan2(p[2]+.251*sin(p[5])-eye-(wing.lift||0),Math.hypot(dx,dd))-.17
 }
 const riverViews=new Set(['arowana','piranha','pirarucu'])
-const macroTarget=new Float64Array(4)
-function isMacro(id){return typeof id==='string'&&Object.hasOwn(closeCases,id)}
-function nearCase(){return wing&&abs(abs(wing.x)-caseX)<1.37}
+const macroTarget=new Float64Array(7)
+const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
+const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
+function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,id)}
+function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,id)}
+function nearCase(){
+ if(!wing)return null
+ if(abs(abs(wing.x)-caseX)<1.37)return wing.x<0?'nudibranch':'seahorse'
+ if(wing.x<shoreX-2.64||wing.x>shoreX)return null
+ if(abs(wing.d-extension-shoreD.cuttlefish)<1.63)return 'cuttlefish'
+ if(abs(wing.d-extension-shoreD['garden-eel'])<1.63)return 'garden-eel'
+ return null
+}
 function watchMacro(){
+ if(isShore(wing.view)){
+  const p=shorePoint(wing.view,t,reduced,macroTarget)
+  const dx=wing.x-shoreX+p[2],dd=extension+shoreD[wing.view]-wing.d-p[0]
+  tarYaw=branchYaw+Math.atan2(dx,dd)
+  tarPitch=Math.atan2(shoreY+p[1]-eye,Math.hypot(dx,dd))-.17
+  return
+ }
  const snail=wing.view==='nudibranch'
  const p=macroPoint(wing.view,t,macroTarget)
  const dx=wing.x-(snail?-caseX:caseX)-(snail&&reduced?0:p[0])
@@ -3765,7 +3794,7 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
- if(nearCase())lookAtAnimal(isMacro(wing.view)?closeCases[wing.view]:wing.x<0?'nudibranch':'seahorse')
+ if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[wing.view]:nearCase())
  else if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
  else if(wing&&section(wing)===7)lookAtAnimal(riverViews.has(wing.view)?'amazon':'pirarucu')
  else if(wing&&section(wing)===5)lookAtAnimal(wing.view==='seal-close'?'seals':'seal-close')
@@ -3830,8 +3859,9 @@ function updateArea(){
  const room=wing?(abs(wing.x)<11.72?2:section(wing)):dive?6:1
  updateVenue(room)
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
- if(nearCase()&&cos(yaw-branchYaw)>.51)name=wing.x<0?'갯민숭달팽이 수조':'해마의 숲'
- if(wing&&wing.x>11.7&&wing.x<20.68){
+ const micro=nearCase()
+ if(micro&&(isShore(micro)?-sin(yaw-branchYaw):cos(yaw-branchYaw))>.51)name=caseNames[micro]
+ else if(wing&&wing.x>11.7&&wing.x<20.68){
   const facing=cos(yaw-branchYaw)
   if(abs(facing)>.3)name=facing<0?'일본거미게 수조':'해중림 수조'
  }
@@ -3842,13 +3872,12 @@ function updateArea(){
  const atSeals=wing&&section(wing)===5
  const atCove=wing&&section(wing)===8
  const atRiver=wing&&wing.x< -11.75&&!atCove
- const micro=nearCase()
  const atPool=micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
-  const text=micro?(isMacro(wing.view)?'수조 전체 보기':wing.x<0?'갯민숭달팽이 가까이 ↗':'해마 가까이 ↗'):
+  const text=micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
    atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
    atRiver?(riverViews.has(wing.view)?'침수림 전체 보기':'피라루쿠 숨 고르기 ↗'):
    atSeals?(wing.view==='seal-close'?'물범관 전체 보기':breathing>6.25&&breathing<9.45?'숨 고르는 중 ↗':reduced?'가까이 보기':'물범 따라보기 ↗'):
@@ -3933,7 +3962,7 @@ function walk(state){
  if(state&&isMacro(wing?.view)){wing.view=null;zoomGoal=baseZoom()}
  if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'||riverViews.has(wing?.view)))wing.view=null
  if(state&&dive)lookAtAnimal('canyon')
- if(state&&wing)wing.next=nextStop(wing)
+ if(state&&wing){wing.next=nextStop(wing);wing.shelf=null}
  trip=null
  if(state)watch=null
  auto=state;$('walk').setAttribute('aria-pressed',state)
@@ -3996,6 +4025,14 @@ function travel(f,r){
    const correction=(back.s-entrance)/R
    s=back.s;offset=back.offset;wing=null
    yaw+=correction;tarYaw+=correction;showInfo(null);hints()
+  }else if(wing.shelf){
+   // Follow the sand bed when walking straight in from the labelled
+   // overview. A manual drag takes over immediately.
+   const dx=shoreX-wing.x,dd=abs(wing.d-extension-shoreD[wing.shelf])
+   const mix=(1-eased(.38,2.44,dx))*(1-eased(.75,1.79,dd))
+   const depth=wing.shelf==='garden-eel'?.355:.216
+   tarPitch=lerp(-.126,-.17-Math.atan2(depth,dx+.34),mix)
+   if(dx>2.55||dd>1.79)wing.shelf=null
   }
   dirty=true;return
  }
@@ -4045,7 +4082,7 @@ canvas.onpointermove=e=>{
  else if(old.moved){
   themes.stop()
   if(wing){
-   wing.showDive=false;wing.moon=null
+   wing.showDive=false;wing.moon=null;wing.shelf=null
    if(wing.view==='seal-close')wing.view='seals'
    if(wing.view==='otter-close')wing.view='otters'
    if(riverViews.has(wing.view))wing.view='amazon'
@@ -4258,7 +4295,7 @@ function frame(now){
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
   if(wing?.view==='otter-close'&&!reduced)watchOtter()
   if(riverViews.has(wing?.view)&&!reduced)watchRiver()
-  if(wing?.view==='nudibranch'&&!reduced)watchMacro()
+  if((wing?.view==='nudibranch'||isShore(wing?.view))&&!reduced)watchMacro()
   if(wing?.moon){
    // Hold the centre of the near bell, leaving extra room below its rim.
    const p=wing.moon.position,dx=wing.x-p.x,dd=extension-p.z-wing.d
@@ -4272,7 +4309,8 @@ function frame(now){
   if(auto&&wing){
    const heading=tour(wing,dt)+branchYaw
    tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
-   tarPitch=section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
+   const shore=isShore(nearCase())&&-sin(heading-branchYaw)>.78
+   tarPitch=shore?-.18:section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
   sampleLoad(elapsed)
  }
@@ -4562,6 +4600,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   if(id==='passage')offset=-d
   else if(id==='penguin-dive')wing={x:28.27,d:extension+18.95,view:id,showDive:true}
   else wing={x,d,view:id,lift}
+  if(!reduced&&(id===shoreViews.cuttlefish||id===shoreViews['garden-eel']))wing.shelf=nearCase()
   if(id==='moon-jelly'&&!reduced)wing.moon=annex.residents.find(f=>f.featuredMoon)?.o
   yaw=tarYaw=(wing?.showDive?-PI/2:heading)+branchYaw
   pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152

@@ -1,4 +1,5 @@
 import {R,first,step,distance,floorY} from './course.js'
+import {shoreD} from './shore-cases.js'
 
 // d increases away from the ring centre. The branch leaves a single
 // outer bay four spans past the wreck, between regular ring ribs.
@@ -48,6 +49,10 @@ export const stops={
  kelp:[16.22,extension+19.22,0,.016],
  trench:[16.22,extension+17.41,Math.PI,-.207],
  'spider-crab':[16.22,extension+14.16,Math.PI,-.352,1.422],
+ 'cuttle-reef':[18.055,extension+shoreD.cuttlefish,-Math.PI/2,-.126],
+ cuttlefish:[19.935,extension+shoreD.cuttlefish,-Math.PI/2,-.41],
+ 'eel-garden':[18.055,extension+shoreD['garden-eel'],-Math.PI/2,-.126],
+ 'garden-eel':[19.935,extension+shoreD['garden-eel'],-Math.PI/2,-.55],
  penguins:[26.45,extension+18.96,-Math.PI/2,-.056],
  'penguin-close':[28.38,extension+18.96,-Math.PI/2,-.194],
  'king-family':[29.06,extension+21.065,-Math.PI/2,-.11,3.21,.72],
@@ -151,7 +156,8 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  // A third coordinate turns the visitor towards the exhibit while
  // walking past it. Follow the aisle on the way back to the island.
  [5.42,18.95,-1.57],[9.68,18.68,-.015],[12.72,18.95,-1.25],
- [14.28,19.44,-.36],[16.36,20.16,0],[18.32,19.61,.16],
+ [14.28,19.44,-.36],[16.36,20.16,0],[17.26,21.78,-.51],
+ [18.31,22.53,-1.54],[18.97,21.72,-1.64],[19.26,20.02,-1.91],
  [19.88,18.95,-1.36],[22,18.95,-1.57],[24.55,18.95,-1.57],
  [26.2,20.53,-1.66],[27.33,22.56,-1.38],[26.95,25.28,-.73],
  [26.825,28.62,0],[26.825,31.27,0],[26.825,33.74,-.19],
@@ -159,7 +165,8 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [27.68,33.89,1.73],[26.77,33.67,2.56],[26.825,30.56,3.14],
  [26.825,27.27,3.14],[27.47,23.11,-2.11],[27.47,19.82,-1.47],[27.45,17.47,-1.78],
  [25.73,17.4,-2.03],[24.29,18.94,1.58],[20,18.95,1.57],
- [18.97,18.52,2.53],[17.57,17.59,3.04],[15.22,17.24,3.27],[13.6,18.13,2.56],[12.52,18.95,1.61],
+ [18.65,18.34,2.53],[18.17,16.15,3.51],[18.56,15.39,4.62],
+ [17.46,15.96,4.21],[16.69,17.02,3.24],[15.22,17.24,3.27],[13.6,18.13,2.56],[12.52,18.95,1.61],
  [9,18.95,1.57],[5.72,18.95,1.57],
  [4.57,16.81],[5.25,14.48],[5.25,12.42],[4.78,9.91],[2.89,8.11]].map(([x,d,look])=>[x,d+extension,look])
 export function nextStop(p){

@@ -100,8 +100,13 @@ test('habitat animals move continuously inside their tanks and recover after cul
  const trench=new T.Box3(new T.Vector3(11.76,0,-13.31),new T.Vector3(20.68,4.57,-6.55))
  const polar=new T.Box3(new T.Vector3(30.25,0,-28.95),new T.Vector3(41.25,7.15,-8.95))
  const live=residents.filter(r=>r.room===3||r.room===4)
- const tanks=live.map(({o,room})=>room===4?polar:o.position.z< -18?kelp:trench)
- assert.equal(new Set(tanks).size,3)
+ // Both cases in the east wall use their own local coordinates.
+ const cases=['cuttlefish','garden-eel'].map(()=>new T.Box3(new T.Vector3(-1.25,0,-1.07),new T.Vector3(1.25,1.2,0)))
+ const tanks=live.map(({o,room,model})=>model==='cuttlefish'?cases[0]:model==='garden-eel'?cases[1]:
+  room===4?polar:o.position.z< -18?kelp:trench)
+ assert.equal(new Set(tanks).size,5)
+ assert.equal(live.filter(r=>r.model==='garden-eel').length,16)
+ assert.equal(live.filter(r=>r.model==='cuttlefish').length,1)
  assert.ok(live.some((r,i)=>r.model==='spider-crab'&&tanks[i]===trench))
  assert.ok(live.some(r=>r.model==='penguin'))
  frame(0,false)

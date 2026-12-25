@@ -14,6 +14,8 @@ import {kit} from './landscapes.js'
 import {moonJellies} from './moon-jellies.js'
 import {microHabitat} from './macro-reef.js'
 import {microGlass} from './micro-display.js'
+import {shoreGlass,shoreX,shoreD} from './shore-cases.js'
+import {shoreHabitat,visitors} from './sand-garden.js'
 import {R,floorY} from './course.js'
 import {entrance,extension,radius,centre as island,tankRadius} from './annex-route.js'
 
@@ -384,6 +386,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  riverGlass(k)
  otterGlass(k)
  microGlass(k)
+ shoreGlass(k)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
 
@@ -424,6 +427,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
  const seagrass=habitat(2,microHabitat(1),147912,display)
  const sponges=habitat(2,microHabitat(-1),34607,display)
+ const arrivals=visitors()
+ const cuttle=habitat(3,shoreHabitat('cuttlefish'),881163,display)
+ const garden=habitat(3,shoreHabitat('garden-eel',arrivals.level),59861,display)
  const riverClock={offset:0}
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
@@ -483,6 +489,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
    const mid=indoors&&!atFjord&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)
    trench(frustum,time,mid)
+   arrivals.update(shoreX-p.x,extension+shoreD['garden-eel']+p.z,time)
+   cuttle(frustum,time,mid&&p.x<shoreX)
+   garden(frustum,time,mid&&p.x<shoreX)
    // Inside the short passage both end doorways can be outside a
    // macro lens. Cull each small window separately from its neighbours.
    const aisle=indoors&&!atFjord&&!atCoast&&-p.z<extension+20.57

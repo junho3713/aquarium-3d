@@ -36,16 +36,19 @@ export function macroPoint(id,t,out=new Float64Array(4)){
  return out
 }
 
-const fragment=`
+const localFrame='varying vec3 stoneAxis;'
+const fragment=localFrame+`
  uniform sampler2D microReef;
  uniform float grassBed;
  uniform vec4 crawlers[3];
+ uniform vec4 mantle;
  vec3 sampleTile(vec2 tile,vec2 p){
   vec2 q=1.-abs(mod(p,2.)-1.);
   return texture(microReef,.5*tile+.013+.474*q).rgb;
  }
 `
 const bend=`
+ stoneAxis=normal;
  if(uv.x>2.5&&uv.x<3.5){
   float drift=.71*t+p.z*3.1-5.8*p.y;
   p.x+=uv.y*uv.y*(.037*sin(drift)+.024*sin(drift*.64-1.2));
@@ -80,9 +83,16 @@ const shade=`
   if(id==0.){
    mat*=sampleTile(vec2(0),p*3.97+.052*fb(p*5.));
    mask=U.y;
+   if(mantle.w>0.){
+    vec2 q=L.xz-mantle.xy;
+    q.y+=q.x*mantle.z;
+    vec2 pen=q/vec2(.184,.091);
+    mask*=1.-mantle.w*(.58*exp(-dot(pen,pen))+.42*exp(-.29*dot(pen,pen)));
+   }
   }else if(id==1.){
    vec3 sidewall=sampleTile(vec2(0,1),L.zy*4.32);
-   vec3 axes=pow(abs(norm),vec3(3.1));
+   // Blend local projections in the same space as the stone coordinates.
+   vec3 axes=pow(abs(stoneAxis),vec3(3.1));
    axes/=max(.001,axes.x+axes.y+axes.z);
    vec3 alga=rock*axes.z+sidewall*axes.x+sampleTile(vec2(0,1),L.xz*4.03)*axes.y;
    mat*=(.053+1.21*alga)*(.39+.75*U.y);
@@ -102,7 +112,7 @@ const shade=`
    // A broad, irregular patch of living sponge over pink coralline rock.
    float clouds=fb(p*24.+L.x*1.7);
    float flatness=smoothstep(.23,.81,abs(norm.y));
-   rock=mix(rock,sampleTile(vec2(0,1),L.zy*4.32),smoothstep(.39,.85,abs(norm.x)));
+   rock=mix(rock,sampleTile(vec2(0,1),L.zy*4.32),smoothstep(.39,.85,abs(stoneAxis.x)));
    vec3 alga=mix(rock,sampleTile(vec2(0,1),p*5.3),flatness);
    vec3 pore=mix(sampleTile(vec2(1,0),q*4.17),sampleTile(vec2(1,0),p*6.6),flatness);
    mat*=mix(alga,pore,smoothstep(.39,.64,clouds+.082*alga.r))*(.69+.34*clouds)*U.y;
@@ -214,7 +224,7 @@ function meadow({group,k,material,residents}){
  }
 }
 
-function cups(k,x,y,z,n){
+export function cups(k,x,y,z,n){
  const {add,grid,roll,tint}=k
  const rings=[[0,.74],[.37,1],[.81,.81],[.969,.715],[1,.631],[.986,.517],[.91,.467],[.67,.31],[.527,0]]
  for(let i=0;i<n;i++){
@@ -304,17 +314,20 @@ function spongeGarden({k,group,material,residents,motion},crawlers){
  }
 }
 
+export function finishTank(args,green,crawlers=crowns.map(()=>new Vector4()),shadow=new Vector4()){
+ const extra={grassBed:{value:green},crawlers:{value:crawlers},mantle:{value:shadow}}
+ args.k.flush(null,false,args.material(shade,bend,{},extra,fragment,localFrame))
+ plankton(args)
+}
 export function microHabitat(side){
  return args=>{
-  const {group,k,material}=args
+  const {group,k}=args
   group.position.set(side*caseX,caseY,-caseD)
   const grass=side>0
   const crawlers=crowns.map(()=>new Vector4())
   tank(k,grass)
   if(grass)meadow(args)
   else spongeGarden(args,crawlers)
-  const extra={grassBed:{value:+grass},crawlers:{value:crawlers}}
-  k.flush(null,false,material(shade,bend,{},extra,fragment))
-  plankton(args)
+  finishTank(args,+grass,crawlers)
  }
 }

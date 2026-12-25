@@ -57,6 +57,8 @@ export const programs=[
   shots:[
    shot('seahorses','잘피 사이에 숨은 해마',12),
    shot('seahorse','줄기를 감은 꼬리',18),
+   shot('garden-eel','모래에서 고개를 내미는 가든일',16),
+   shot('cuttlefish','갑오징어의 피부 위로 흐르는 줄무늬',24),
    shot('puff','복어의 작은 가슴지느러미',13),
    shot('clown','흰동가리와 말미잘',14),
    shot('moray','곰치 곁의 청소새우',19),

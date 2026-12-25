@@ -1,5 +1,6 @@
 import {arcticShell,arcticHall} from './arctic-gallery.js'
 import {microDisplay} from './micro-display.js'
+import {shoreCase} from './shore-cases.js'
 // In this file d is the positive distance into the building, measured
 // from the end of the glass walk. Kelp and trench windows face each other.
 const {PI}=Math
@@ -122,10 +123,11 @@ export function galleries({k,panel,scene,sign,metal,ink,light}){
    const length=width/2-1.44,n=cold?31:15
    for(const dir of [-1,1]){
     const d=18.95+dir*(width-length)/2,side=edge===left?1:-1
-    panel(edge,height/2,d,.24,height+.1,length)
+    const wall=!cold&&edge===right?shoreCase({k,panel,scene,sign},dir<0?'cuttlefish':'garden-eel'):panel
+    wall(edge,height/2,d,.24,height+.1,length)
     for(let j=0;j<n;j++){
      const pos=d+(length-.27)*(j/(n-1)-.5)
-     panel(edge+side*.145,height/2,pos,.082,height,.073,cold?metal:wood,4)
+     wall(edge+side*.145,height/2,pos,.082,height,.073,cold?metal:wood,4)
     }
     panel(edge+side*.21,.18,d,.031,.036,length-.04,tint,3)
    }
