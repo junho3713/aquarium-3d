@@ -1,195 +1,417 @@
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {BufferAttribute,BufferGeometry,Vector4} from 'three'
+import {gridNormals} from './mesh-build.js'
 
-// Each row describes a full circumference from the mouth to the caudal
-// peduncle [x, centre y, height radius, half width]. The first ring is
-// shared with the oral lining. The forehead and chin turn over its edges.
-const profile=[
- [.499,-.005,.012,.077],[.501,-.004,.015,.08],[.498,-.003,.018,.084],
- [.49,-.002,.023,.09],[.472,0,.029,.095],[.454,.001,.035,.098],
- [.441,.0015,.039,.0995],[.426,.002,.044,.1],[.402,.003,.051,.099],
- [.386,.004,.055,.098],[.367,.004,.059,.097],[.348,.005,.064,.096],
- [.329,.005,.068,.096],[.31,.006,.072,.095],[.294,.006,.075,.094],
- [.261,.007,.08,.092],[.163,.009,.086,.084],[.055,.006,.08,.073],
- [-.082,.002,.063,.052],[-.182,-.004,.046,.038],[-.278,-.006,.027,.021],
- [-.345,-.004,.016,.012],[-.381,.001,.018,.011],[-.432,.015,0,0]
-]
-const {sin,cos,PI,abs,exp,max,min,sign}=Math,tau=2*PI
+const {PI,sin,cos,min,max,exp,abs,sign,hypot}=Math
+const tau=2*PI
 const bell=x=>exp(-x*x)
-function ease(lo,hi,x){
- const a=min(1,max(0,(x-lo)/(hi-lo)))
- return a*a*(3-2*a)
+function ease(a,b,x){
+ const u=max(0,min(1,(x-a)/(b-a)))
+ return u*u*(3-2*u)
 }
 
-export function buildWhaleShark({grid,paint,material,atlas,line,common,lateral}){
- const parts=[]
- function loft(n,m,tag,point,details){
-  const g=grid(n,m,point),N=g.attributes.normal
-  // Smooth the meridian, including the single-vertex tips of the fins.
-  for(let i=0;i<=n;i++){
-   const j=i+m*(n+1)
-   const x=N.getX(i)+N.getX(j),y=N.getY(i)+N.getY(j),z=N.getZ(i)+N.getZ(j)
-   const h=Math.hypot(x,y,z)||1
-   N.setXYZ(i,x/h,y/h,z/h);N.setXYZ(j,x/h,y/h,z/h)
+// Nose to tail. Rings start at the inner lip and turn back over the
+// jaw. More samples through the throat resolve all five branchial folds.
+// x, centre height, half depth, half breadth, lip relief.
+const body=[
+ [.498,-.005,.0106,.077,0],[.5013,-.005,.0132,.0804,.0014],
+ [.5008,-.005,.0173,.0848,.0012],[.497,-.0048,.0198,.0877,-.00037],
+ [.489,-.0041,.0235,.0919,.0013],[.477,-.002,.0291,.0956,.00015],
+ [.459,0,.0354,.0984,0],[.441,.0015,.039,.0995,0],
+ [.423,.002,.044,.100,0],[.402,.003,.051,.099,0],
+ [.386,.004,.055,.098,0],[.367,.004,.059,.097,0],
+ [.348,.005,.064,.096,0],[.329,.005,.068,.096,0],
+ [.31,.006,.072,.095,0],[.292,.006,.075,.094,0],
+ [.254,.007,.081,.091,0],[.163,.009,.086,.084,0],
+ [.055,.006,.080,.073,0],[-.082,.002,.063,.052,0],
+ [-.182,-.004,.046,.038,0],[-.278,-.006,.027,.021,0],
+ [-.345,-.004,.016,.012,0],[-.381,.001,.018,.011,0],
+ [-.432,.015,0,0,0]
+]
+function contour(row,c,s){
+ const [x,y,h,w,lip]=row
+ const face=ease(.414,.5,x),squash=ease(.22,.469,x)
+ const z=w*sign(s)*abs(s)**(1-.185*squash)
+ const corner=face*(z/.089)**2
+ const lower=ease(.03,.78,-c)
+ const forward=x-.0198*corner+face*(.00173*c+.0028*lower)
+ const height=y+(h+lip*lower)*sign(c)*abs(c)**(1-.345*squash)
+ return [forward,height-.0037*corner+.00088*face*cos(z*67.)*lower,z]
+}
+
+// The bony keels run in the skin itself and converge on the peduncle.
+function trunk(row,c,s){
+ const [x,y,z]=contour(row,c,s)
+ const crest=ease(-.359,-.168,x)*(1-ease(.211,.306,x))
+ const keel=ease(-.395,-.356,x)*(1-ease(-.291,-.174,x))
+ const level=c-.025*sin(8*x+.19)
+ const a=bell((level-.726)/.057),b=bell((level-.434)/.054),d=bell((level-.083)/.059)
+ const fold=.069*a+.079*b+.087*d
+ let depth=abs(z)*(crest*fold+.362*keel*bell((c-.034)/.19))
+ let gill=0
+ if(x>.275&&x<.402){
+  for(let j=0;j<5;j++){
+   const t=c+.066
+   const offset=x-(.383-.019*j+(.0102-.00075*j)*t*t-.0048*t)
+   const gate=1-ease(.54,.826-j*.021,abs(t))
+   const cut=gate*bell(offset/.00242)
+   depth+=.00304*gate*bell((offset-.00368)/.0042)-.00375*cut
+   gill+=cut
   }
-  parts.push(paint(g,details?(x,y,z,i)=>[tag,...details(i%(n+1)/n,Math.floor(i/(n+1))/m)]:[tag,0,0]))
  }
- function section(row,b){
-  const [x,y,h,w]=row
-  const c=cos(tau*b),s=sin(tau*b)
-  const nose=ease(.416,.495,x)
-  const flatten=.32*ease(.238,.477,x)
-  const z=w*sign(s)*abs(s)**(1-flatten*.46)
-  const bend=(z/.088)**2*nose
-  return [x-.018*bend+.002*nose*c,y+h*sign(c)*abs(c)**(1-flatten)-.003*bend,z]
+ // Brow and temple. Sink the globe into the cheek, retaining a shelf
+ // above it and a soft socket under it.
+ if(x>.416&&abs(z)>.069){
+  const dx=(x-.449)/.0104,dy=(y-.003-.09*(x-.449))/.0063
+  depth+=bell(dx)*(.00185*bell((dy-1.13)/.62)-.0022*bell(dy))
+  depth-=.00094*bell((x-.428-.19*y)/.0039)*bell((y-.009)/.0057)
  }
- const n=(profile.length-1)*8,m=72
- const stations=Array.from({length:n+1},(_,i)=>line(profile,i/n))
- const gills=new Float32Array((n+1)*(m+1))
- loft(n,m,0,(u,b)=>{
-  const i=Math.round(n*u),c=cos(tau*b)
-  const [x,y,z]=section(stations[i],b)
-  let depth=0
-  if(x>.28&&x<.4){
-   // Five curved cuts, each with a raised anterior fold. Both the
-   // shading and the silhouette follow the displaced skin itself.
-   for(let k=0;k<5;k++){
-    const q=x-(.383-.019*k+.008*c*c-.003*c)
-    const fade=1-ease(.46,.81-.026*k,abs(c+.055))
-    const slit=fade*bell(q/.00235)
-    depth+=.0027*fade*bell((q-.0037)/.0034)-.0033*slit
-    gills[i+Math.round(m*b)*(n+1)]+=slit
+ if(x>.127&&x<.323){
+  const root=bell((x-.230)/.061)*bell((y+.037-.15*(x-.230))/.014)
+  depth+=.00365*root
+ }
+ return [x,y,z+sign(z)*depth,c,gill]
+}
+
+// Profile perpendicular to each fin span. Rounded leading edge, muscle at
+// the root and a narrow, swept free tip. The paired fins use the rig's
+// existing y=-.031, |z|=.062 shoulder and original .222 half span.
+const dorsal=[
+ [.177,-.004,.056,.021],[.157,.005,.079,.018],[.122,.010,.095,.0142],
+ [.089,.008,.123,.0108],[.044,-.008,.162,.0078],[.007,-.022,.182,.0045],
+ [-.019,-.036,.187,.0026],[-.029,-.042,.1887,.0014],[-.036,-.036,.18942,0]
+]
+const second=[
+ [-.158,-.258,.018,.010],[-.194,-.236,.042,.0073],[-.229,-.242,.064,.0045],
+ [-.247,-.266,.0684,.0022],[-.260,-.260,.070,0]
+]
+const anal=[
+ [-.167,-.245,-.022,.009],[-.205,-.231,-.052,.0056],[-.238,-.251,-.0638,.0033],
+ [-.253,-.265,-.0703,.0018],[-.261,-.261,-.072,0]
+]
+const wing=[
+ [.294,.132,.051,.014,-.027],[.304,.126,.069,.020,-.033],
+ [.287,.123,.086,.0193,-.041],[.266,.126,.102,.0166,-.048],
+ [.229,.127,.128,.0138,-.060],[.180,.108,.161,.0114,-.073],
+ [.127,.071,.195,.0084,-.082],[.082,.045,.211,.0054,-.085],
+ [.047,.019,.216,.0031,-.083],[.032,.012,.219,.0018,-.081],
+ [.021,.021,.222,0,-.080]
+]
+const pelvic=[
+ [-.060,-.126,.015,.007,-.037],[-.082,-.139,.041,.008,-.052],
+ [-.108,-.145,.058,.006,-.066],[-.139,-.165,.068,.0035,-.075],
+ [-.158,-.176,.0746,.0019,-.079],[-.169,-.169,.076,0,-.079]
+]
+const tailRoot=[-.343,-.433,0,.0118]
+const upperTail=[
+ tailRoot,[-.358,-.441,.017,.0117],[-.379,-.442,.043,.0104],
+ [-.404,-.452,.079,.0089],[-.435,-.474,.117,.0069],[-.470,-.503,.143,.0044],
+ [-.493,-.512,.154,.0029],[-.502,-.516,.157,.0017],[-.511,-.511,.159,0]
+]
+const lowerTail=[
+ tailRoot,[-.369,-.434,-.027,.0098],[-.406,-.446,-.065,.0078],
+ [-.440,-.465,-.091,.005],[-.461,-.483,-.1005,.0028],[-.475,-.475,-.104,0]
+]
+
+export function buildWhaleShark({line,common,lateral,material}){
+ const xyz=[],tint=[],uv=[],index=[]
+ // One indexed sheet per anatomical surface. Share the longitude seam
+ // and fan into one vertex at each tip so the normals stay continuous.
+ function loft(tag,n,m,point,capStart=false,capEnd=true){
+  let last
+  for(let i=0;i<=n;i++){
+   const u=i/n,count=(i===n&&capEnd||i===0&&capStart)?1:m
+   const row=xyz.length/3
+   for(let j=0;j<count;j++){
+    const a=j*tau/m,c=cos(a),s=sin(a)
+    const [x,y,z,b,d,v=c]=point(u,c,s,i,j)
+    xyz.push(x,y,z);tint.push(tag,b,d);uv.push(u,v)
+   }
+   if(i)for(let j=0;j<m;j++){
+    const q=(j+1)%m
+    if(row-last>1)index.push(last+j,last+q,count===1?row:row+j)
+    if(count>1)index.push(row-last===1?last:last+q,row+q,row+j)
+   }
+   last=row
+  }
+ }
+ const n=(body.length-1)*7,m=104
+ const stations=Array.from({length:n+1},(_,i)=>line(body,i/n))
+ loft(0,n,m,(_u,c,s,i)=>trunk(stations[i],c,s))
+ // Signed length of each meridian. This keeps the markings the same
+ // physical size around the shoulders and across the flattened crown.
+ // The only coordinate cut is down the unmarked centre of the belly.
+ for(let i=0;i<n;i++){
+  const root=i*m
+  uv[root*2+1]=0
+  for(const side of [-1,1]){
+   let prev=3*root,arc=0
+   for(let j=1;j<=m/2;j++){
+    const v=root+(side===1?j:m-j),p=3*v
+    arc+=hypot(xyz[p]-xyz[prev],xyz[p+1]-xyz[prev+1],xyz[p+2]-xyz[prev+2])
+    uv[2*v+1]=side*arc
+    prev=p
    }
   }
-  if(x>.407&&abs(z)>.068){
-   const dx=(x-.448)/.009,dy=(y-.009)/.006
-   depth+=.0037*bell(dx*.61)*bell((dy-1.42)*1.35)-.0022*bell(dx)*bell(dy)
-   depth-=.0015*bell((x-.479)/.0049)*bell((y-.008-.31*(x-.479))/.0021)
+ }
+ // The mouth uses exactly the first contour of the surface. Two rolled
+ // folds lead into the pleated interior and then the dark pharynx.
+ loft(6,16,m,(u,c,s)=>{
+  const [x,y,z]=contour(body[0],c,s)
+  const r=1-u**3.3
+  const lip=sin(9*PI*u)*exp(-12*u)
+  const pleat=.00121*ease(.11,.36,u)*(1-ease(.65,.91,u))*cos(53*s)
+  return [x*(1-u)+.372*u,.001*u+r*(y*(1-.172*lip+.63*sin(PI*u))+pleat),r*z*(1-.043*lip-.118*u),u,c]
+ })
+
+ // Interpolate the outermost skin at the eye and nasal flaps, from
+ // the actual head vertices. Each rim turns back into that skin.
+ function breadth(x,y){
+  function point(i){
+   let a=i*m,b=a+m/2
+   while(b-a>1){
+    const j=(a+b)>>1
+    if(xyz[3*j+1]>y)a=j
+    else b=j
+   }
+   const k=3*a,h=(y-xyz[k+1])/(xyz[k+4]-xyz[k+1])
+   return [xyz[k]+h*(xyz[k+3]-xyz[k]),xyz[k+2]+h*(xyz[k+5]-xyz[k+2])]
   }
-  // Three lateral ridges taper out before the narrow caudal keel.
-  const rise=ease(-.37,-.19,x)*(1-ease(.20,.309,x))
-  const ridge=bell((c-.71)/.047)+bell((c-.42)/.05)+bell((c-.071)/.052)
-  const keel=bell((x+.337)/.055)*bell(c/.24)
-  return [x,y,z*(1+.069*rise*ridge+.29*keel)+sign(z)*depth]
- },(u,b)=>[cos(tau*b),gills[Math.round(u*n)+Math.round(m*b)*(n+1)]])
-
- // Deep oral cavity. The opening rolls inward, then widens again
- // behind the lips before narrowing to the dark throat.
- loft(26,m,6,(u,b)=>{
-  const [x,y,z]=section(profile[0],b)
-  const r=1-u**4
-  const crease=sin(9*PI*u)*exp(-15*u)
-  const pleat=.0012*ease(.09,.31,u)*cos(36*PI*b)
-  return [x-.128*u,.001*u+r*(y*(1-.22*crease+.45*sin(u*PI))+pleat),r*z*(1-.049*crease-.11*u)]
- },(u,b)=>[u,cos(tau*b)])
-
- // A drawn-back lid meets a small convex eye on each side of the head.
+  let lo=9,hi=66
+  while(hi-lo>1){
+   const i=(hi+lo)>>1
+   if(point(i)[0]>x)lo=i
+   else hi=i
+  }
+  const [ax,az]=point(lo),[bx,bz]=point(hi)
+  return az+(bz-az)*(ax-x)/(ax-bx)
+ }
  for(const side of [-1,1]){
-  function eye(x,y,z){return [.448+x,.009+y,side*(z-.106*x-.097*y)]}
-  loft(9,28,7,(u,b)=>{
-   const c=cos(tau*b),s=sin(tau*b)
-   const r=.0043+.009*u
-   const hood=.0035*bell((u-.24)/.25)*(1+.32*s)
-   return eye(r*c,r*s*.78+.0007*c,.0987-.005*u*u+hood)
-  },(u,b)=>[u,sin(tau*b)])
-  loft(10,24,8,(u,b)=>{
-   const r=sin(PI*u)
-   return eye(.0057*r*cos(tau*b),.0045*r*sin(tau*b),.0988+.0044*cos(PI*u))
-  },(u,b)=>[sin(PI*u)*cos(tau*b),sin(PI*u)*sin(tau*b)])
+  loft(7,20,32,(u,c,s)=>{
+   const r=3.1*u,dx=.00446*r*c
+   const x=.449+dx,y=.003+.00349*r*s*(1-.18*c*c)+.095*dx
+   const lens=.00273*max(0,1-r*r)+.00109*bell(r/1.35)
+   const edge=.0013*bell((r-1.19)/.21)+.00061*bell((r-1.91+.106*s)/.25)
+   const z=breadth(x,y)+lens+edge*(1+.25*s)-.0015*ease(2.42,3.1,r)
+   return [x,y,z*side,r*c,r*s]
+  },true,false)
+  loft(8,12,22,(u,c,s)=>{
+   const r=u*1.94,dx=.00491*c*r
+   const x=.472+dx,y=.0016+.00294*r*s+.25*dx-.00024*c*c*r
+   const h=.00039+.00104*bell((r-.935)/.29)+.00128*bell((r-.63)/.24)*max(0,-s)
+   return [x,y,side*(breadth(x,y)+h-.0021*ease(1.2,1.94,r)),r*c,r*s]
+  },true,false)
  }
-
- // Tag 1 is shared with the fin trim and contact solver. Keep the
- // pectoral root socket and maximum span in the original local frame.
- function fin(rows,side=0){
-  loft(30,16,1,(u,b)=>{
-   const [front,back,reach,r,heel=0]=line(rows,u)
-   const c=cos(tau*b),s=sin(tau*b),x=back+(front-back)*(.5+.5*c)
-   const camber=r*s*(1+.39*c)
-   return side?[x,heel+camber-.028*u*c*(front-back),side*reach]:[x,reach,camber]
-  },(u,b)=>[side?sin(tau*b):0,u])
+ function fin(rows,n,m,id,side=0){
+  const rings=Array.from({length:n+1},(_,i)=>line(rows,i/n))
+  loft(1,n,m,(u,c,s,i)=>{
+   const [front,back,reach,r,heel=0]=rings[i]
+   const x=back+(front-back)*(.5+.5*c)
+   const camber=r*s*(.91+.416*c)
+   if(!side)return [x,reach,camber,s,id]
+   const twist=(.027-.054*u)*c*(front-back)
+   const arch=(id===4?.0029:.0018)*(1-c*c)*sin(u*PI)
+   return [x,heel+camber+twist+arch,side*reach,s,id]
+  })
  }
- fin([[.168,.013,.06,.015],[.126,.014,.083,.014],[.097,.011,.113,.012],
-  [.046,-.008,.16,.007],[-.011,-.034,.184,.003],[-.036,-.043,.18942,.001],[-.044,-.044,.185,0]])
- fin([[-.16,-.258,.018,.009],[-.206,-.24,.049,.006],[-.253,-.262,.07,.002],[-.268,-.268,.067,0]])
- fin([[-.17,-.248,-.026,.007],[-.206,-.234,-.052,.005],[-.257,-.263,-.072,.001],[-.269,-.269,-.069,0]])
+ fin(dorsal,32,20,1)
+ fin(second,20,16,2)
+ fin(anal,20,16,3)
  for(const side of [-1,1]){
-  fin([[.305,.129,.054,.013,-.032],[.278,.131,.087,.014,-.042],
-   [.23,.134,.117,.013,-.053],[.143,.08,.183,.007,-.074],
-   [.066,.039,.214,.003,-.082],[.027,.019,.221,.001,-.081],[.012,.012,.222,0,-.08]],side)
-  fin([[-.063,-.147,.024,.009,-.047],[-.112,-.148,.057,.005,-.069],
-   [-.158,-.172,.074,.002,-.079],[-.177,-.177,.076,0,-.079]],side)
+  fin(wing,40,22,4,side)
+  fin(pelvic,20,16,5,side)
  }
- fin([[-.343,-.437,-.003,.012],[-.366,-.442,.021,.01],[-.382,-.443,.047,.009],
-  [-.423,-.471,.102,.007],[-.481,-.503,.15,.003],[-.509,-.513,.158,.001],[-.516,-.516,.159,0]])
- fin([[-.343,-.435,.002,.011],[-.384,-.436,-.043,.009],[-.432,-.466,-.086,.005],
-  [-.47,-.48,-.101,.002],[-.483,-.483,-.104,0]])
- const geo=mergeGeometries(parts)
- geo.userData.species='whaleshark'
- const mat=material(common+spotted,lateral,{},{dermis:{value:atlas}},'uniform sampler2D dermis;')
- return [geo,mat]
+ // A single uninterrupted foil across the caudal notch, both tips capped.
+ const tail=Array.from({length:57},(_,i)=>i<24?line(lowerTail,1-i/24):line(upperTail,(i-24)/32))
+ loft(1,56,18,(_u,c,s,i)=>{
+  const [front,back,y,r]=tail[i]
+  return [back+(front-back)*(.5+.5*c),y,r*s*(.91+.416*c),s,6]
+ },true)
+ const geometry=new BufferGeometry()
+ geometry.setIndex(index)
+ geometry.setAttribute('position',new BufferAttribute(new Float32Array(xyz),3))
+ geometry.setAttribute('tint',new BufferAttribute(new Float32Array(tint),3))
+ geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
+ gridNormals(geometry)
+ geometry.userData.species='whaleshark'
+ const companions={value:Array.from({length:3},()=>new Vector4())}
+ return [geometry,material(common+spotted,lateral,{},{companions},hide)]
 }
 
-// Wrap the original spotted skin around the shoulders and curve the
-// pale crossbars toward the belly. A small offset breaks exact repeats.
+
+// Work in the animal's rest frame. A cell's random offset, size, aspect
+// and pigmentation are fixed to the animal, including during turns.
+// Fade to the average coverage when a whole cell is subpixel.
+const hide=`
+ uniform vec4 companions[3];
+ float rhBell(float q){return exp(-q*q);}
+ float freckles(vec2 p,float grain,float scale){
+  vec4 pick=ns(floor(p)+vec2(31.,73.));
+  vec2 dp=fract(p)-.5-.415*(pick.xy-.5);
+  dp.y+=.218*(pick.a-.5)*dp.x;
+  dp*=vec2(.872+.172*pick.x,1.003+.189*pick.y);
+  float radius=(.142+.122*pick.z+.083*(grain-.49))*scale;
+  float span=max(fwidth(p.x),fwidth(p.y));
+  float aa=.045+.37*min(.45,span);
+  float mark=1.-smoothstep(radius-aa,radius+aa,length(dp));
+  float average=3.067*radius*radius;
+  return mix(mark,average,smoothstep(.23,.91,span))*(.764+.236*pick.a);
+ }
+`
+
 const spotted=`
  float x=L.x,y=L.y,z=abs(L.z);
- float gloss=.95;
- vec3 ivory=vec3(.864,.875,.813)+.096*blotch;
- if(B.x<1.5){
-  float angle=acos(clamp(B.y,-1.,1.));
-  float radius=.61+.39*smoothstep(-.31,.11,x);
-  float flank=.016+radius*(.058*angle+.37*z);
-  if(B.x>.5)flank=.13-.61*y-.52*z;
-  float bow=.007*sin(28.*flank+5.*x)+.027*(y*y*20.)+.003*blotch;
-  vec2 q=vec2((.51-.92*x+bow)*2.78,(flank+.004*blotch)*8.42);
-  vec2 tile=.5-abs(fract(q*.5)-.5);
-  vec3 mottled=texture(dermis,vec2(.023,.012)+tile*vec2(1.91,.448)).rgb;
-  mottled*=vec3(1.04,1.13,1.17)*(.97+.14*blotch);
-  if(B.x<.5){
-   float seam=-B.y+.18*blotch+.04*sin(42.*x)+.13*smoothstep(.33,.48,x);
-   float belly=smoothstep(.16,.52,seam);
-   col=mix(mottled,ivory,belly);
-   float branchial=B.z;
-   col*=1.-.71*branchial;
-   col+=vec3(.046,.031,.026)*branchial;
-   // The cream lip turns under the flat forehead. Taper pigment and
-   // light at the sockets to keep freckles away from the corneas.
-   float margin=1.-smoothstep(.017,.132,U.x);
-   vec3 lip=mix(ivory,vec3(.146,.19,.215),smoothstep(-.21,.28,B.y));
-   col=mix(col,lip,margin*.92);
-   col*=1.-.41*exp(-95.*U.x);
-   vec2 eye=(L.xy-vec2(.448,.009))*vec2(61.,105.);
-   float orbit=exp(-dot(eye,eye));
-   col=mix(col,vec3(.09,.114,.131),orbit*smoothstep(.071,.092,z));
-   vec2 nose=vec2(x-.479,y-.008-.31*(x-.479))*vec2(181.,425.);
-   float hole=length(nose);
-   col*=1.-.82*(1.-smoothstep(.42,1.23,hole))+.22*exp(-32.*(hole-1.29)*(hole-1.29));
-  }else{
-   float under=smoothstep(.11,.83,-B.y)*(1.-smoothstep(.45,.98,B.z));
-   col=mix(mottled,ivory*.84,under*.86);
-   col*=.92+.07*B.z;
+ float fleck=grain-.49;
+ vec2 pores=L.xy+vec2(.297,-.742)*L.z;
+ vec4 skin=ns(pores*96.+vec2(-1.08,2.37)*blotch);
+ float grit=(n(pores*907.)+n((L.yz+x*.264)*1160.)-1.);
+ float footprint=max(length(dFdx(L)),length(dFdy(L)));
+ float nearField=1.-smoothstep(.00039,.00161,footprint);
+ float spots=0.,bars=0.,pale=0.,shade=1.,gloss=.107;
+ float height=(.00174*fleck+.00085*(skin.x-.5)+.00037*nearField*grit);
+ vec3 slate=vec3(.135,.203,.239)+vec3(.153,.131,.126)*blotch+.064*fleck;
+ vec3 ivory=vec3(.902,.884,.781)+.087*blotch+.051*fleck;
+ vec3 pearl=vec3(.808,.804,.741)+vec3(.204,.192,.138)*blotch+.056*fleck;
+ if(B.x<.5){
+  float arc=U.y,c=B.y;
+  float stem=1.-smoothstep(-.321,-.136,x);
+  float head=smoothstep(.302,.442,x);
+  // About four irregular columns of spots between curved crossbars.
+  // Signed arc runs over the back and onto the other side with no mirror.
+  float warp=.089*sin(24.*arc-9.*x)+.042*sin(51.*arc+12.*x);
+  float belt=(.532-x)*14.07+.174*sin(21.*x)+warp+.081*blotch+.47*stem;
+  float across=arc*(58.3+10.*stem+7.*head)+.31*sin(39.*x+19.*arc)+.238*blotch;
+  float radius=.976-.173*head-.085*stem;
+  vec2 cells=vec2(4.*belt+.089*sin(across*2.65)+.062*fleck,across+.095*fleck);
+  spots=freckles(cells,grain,radius);
+  float crossbar=abs(fract(belt+.5)-.5);
+  float aa=min(.114,fwidth(belt)*.45);
+  float width=.018+.009*skin.z+.012*blotch;
+  bars=1.-smoothstep(width*.42-aa,width*1.6+aa,crossbar);
+  bars*=.436*(1.-.904*head)*(.365+.635*smoothstep(.084,.624,skin.b+.39*blotch));
+  // Three paler ridges and a faint longitudinal pattern below them.
+  float level=c-.025*sin(8.*x+.19);
+  float ridge=rhBell((level-.726)*31.)+rhBell((level-.434)*32.)+rhBell((level-.083)*30.);
+  float rise=smoothstep(-.36,-.15,x)*(1.-smoothstep(.215,.301,x));
+  bars=max(bars,.228*ridge*rise*(.72+.46*skin.y));
+  bars+=.139*rhBell((level+.171+.029*blotch)*44.)*rise;
+  float border=c+.429-.126*head+.054*sin(32.*x+14.*arc)+.117*blotch+.074*fleck;
+  pale=1.-smoothstep(-.084,.093,border);
+  float reach=smoothstep(-.167,-.032,border);
+  // Fade the last row into the paler boundary zone.
+  float ink=smoothstep(.063,.216,U.x)*reach;
+  vec3 deep=mix(slate,slate*vec3(.65,.756,.834),smoothstep(.11,.82,c));
+  deep+=vec3(.052,.043,.026)*skin.b;
+  col=mix(deep,pearl,pale);
+  col=mix(col,ivory,max((.821+.179*skin.r)*spots,bars)*ink);
+  float veil=rhBell((border+.176)*6.42);
+  col-=veil*(.061+.092*smoothstep(.53,.84,skin.y));
+  // Curved mottling along the throat and a subdued pale median line.
+  float cheek=smoothstep(.217,.411,x);
+  float sweep=x+.93*z*z+.005*blotch;
+  float fold=rhBell((sweep-.474)/.0032)+.65*rhBell((sweep-.464)/.0034);
+  float pit=smoothstep(.66,.89,n(pores*493.+7.*blotch))*nearField;
+  float throat=pale*cheek;
+  col*=1.-throat*(.033+.16*fold+.143*pit+.063*smoothstep(.62,.886,skin.a));
+  col+=pale*(.068*rhBell(z/.026)-.063*rhBell((z-.052-.003*blotch)/.018));
+  float band=1.-smoothstep(.075,.22,U.x);
+  vec3 labial=mix(pearl*.79,vec3(.109,.142,.148),smoothstep(-.29,.14,c));
+  col=mix(col,labial,.914*band);
+  float welt=rhBell((U.x-.087)/.029);
+  col+=band*welt*vec3(.128,.099,.081);
+  shade*=1.-.45*exp(-37.*U.x)-.162*rhBell((U.x-.142)/.017);
+  float aperture=B.z;
+  col=mix(col,vec3(.075,.061,.057),.819*aperture);
+  height-=.0031*aperture+.0022*throat*fold;
+  vec2 socket=(L.xy-vec2(.449,.003))*vec2(57.,96.);
+  float eye=exp(-dot(socket,socket))*smoothstep(.077,.094,z);
+  vec2 temple=(L.xy-vec2(.428,.009))*vec2(319.,464.);
+  float pitBehind=exp(-dot(temple,temple))*smoothstep(.073,.091,z);
+  col=mix(col,vec3(.086,.115,.134),.85*eye+.68*pitBehind);
+  // Incoming light is blocked at the sockets and at the broad fins.
+  vec2 muscle=(L.xy-vec2(.223,-.043))*vec2(14.,41.);
+  muscle.y-=.46*muscle.x;
+  float root=exp(-dot(muscle,muscle))*smoothstep(.05,.082,z);
+  shade*=1.-.39*root-.158*rhBell((x-.066)*14.)*rhBell(z*49.)*smoothstep(.71,.96,c);
+  if(c<-.57&&x>-.06&&x<.39)for(int i=0;i<3;i++){
+   vec4 rider=companions[i];
+   vec2 offset=(L.xz-rider.xy)*vec2(2.58,8.2)/max(.031,rider.z);
+   shade*=1.-rider.w*.46*exp(-dot(offset,offset));
   }
+ }else if(B.x<1.5){
+  float kind=floor(B.z+.5),span=kind==6.?abs(y)/(y>0.?.159:.104):U.x,chord=U.y;
+  bool paired=kind>3.5&&kind<5.5;
+  // Use the vertical camber as a third coordinate around the thick
+  // edge of each pectoral, where a planar projection smears the spots.
+  float side=paired?L.z+sign(L.z)*(.012*B.y-.32*y):y;
+  float scale=paired?65.:69.;
+  vec2 q=vec2(x+.084*side,side+.18*x);
+  float field=q.x*14.6+.11*sin(35.*q.y+12.*x)+.081*blotch;
+  vec2 cells=q*scale+vec2(.176*sin(41.*side),.254*sin(33.*x))+.218*blotch+.061*fleck;
+  spots=freckles(cells+kind*6.18,grain,.881);
+  bars=.23*(1.-smoothstep(.008,.048,abs(fract(field+.5)-.5)));
+  float leading=smoothstep(.736,1.,chord);
+  float trailing=1.-smoothstep(-1.,-.702,chord);
+  float distal=smoothstep(.576,.967,span+.054*blotch);
+  float fringe=trailing*distal;
+  float ruffle=sin(343.*x+61.*side+1.75*grain);
+  col=mix(slate*.91,ivory,max(spots*.977,bars));
+  if(paired){
+   float under=smoothstep(-.097,.581,-B.y+.074*blotch);
+   pale=under*(1.-.82*distal)*(.75+.226*smoothstep(-1.,-.73,chord));
+   col=mix(col,pearl*(.842+.089*skin.z),pale);
+   shade=.69+.31*smoothstep(.098,.39,span);
+  }else{
+   shade=.655+.345*smoothstep(.018,.326,span);
+   if(kind==3.)col=mix(col,pearl*.827,.59*(1.-distal));
+  }
+  col*=1.-.212*trailing-.075*distal+.048*ruffle*trailing;
+  col+=vec3(.083,.087,.082)*leading+.035*fringe;
+  height+=.00135*ruffle*trailing*span;
+  gloss=.076;
  }else if(B.x<6.5){
   float depth=B.y;
-  float bands=.55+.45*cos(2950.*L.z+3.*blotch);
-  vec3 tissue=mix(vec3(.208,.132,.128),vec3(.046,.024,.038),smoothstep(.03,.53,depth));
-  tissue*=.58+.22*grain+.12*bands+.065*sin(143.*depth);
-  col=mix(tissue,mix(ivory*.76,vec3(.113,.137,.14),smoothstep(-.2,.25,B.z)),exp(-39.*depth));
-  gloss=.014+.24*exp(-21.*depth);
+  vec3 gum=mix(vec3(.257,.161,.136),vec3(.032,.021,.026),smoothstep(.014,.481,depth));
+  float pleat=.47+.53*cos(1437.*L.z+3.*blotch);
+  gum*=.744+.201*grain+.175*pleat+.092*sin(119.*depth);
+  col=mix(gum,mix(pearl*.621,vec3(.093,.117,.13),smoothstep(-.27,.19,B.z)),exp(-31.*depth));
+  gloss=.009+.22*exp(-21.*depth);
  }else if(B.x<7.5){
-  float hood=exp(-24.*(B.y-.39)*(B.y-.39));
-  col=mix(vec3(.039,.052,.066),vec3(.212,.248,.251),hood*(.78+.18*B.z));
-  col+=.029*blotch+.023*grain;
-  gloss=.35;
+  float radius=length(B.yz);
+  float rim=rhBell((radius-1.18)*5.);
+  float crease=rhBell((radius-1.54)*5.8);
+  col=mix(vec3(.041,.051,.061),slate*.831,smoothstep(1.22,2.57,radius));
+  col+=vec3(.171,.157,.119)*rim-.052*crease;
+  height*=smoothstep(1.,2.3,radius);
+  gloss=.166;
  }else{
-  float iris=length(vec2(.94*B.y,B.z*1.41));
-  float ring=smoothstep(.46,.67,iris)*(1.-smoothstep(.79,.98,iris));
-  col=vec3(.009,.016,.023)+vec3(.156,.121,.071)*ring;
-  gloss=1.27;
+  float radius=length(B.yz);
+  float slit=abs(B.z+.11*sin(3.1*B.y));
+  float pore=(1.-smoothstep(.084,.409,slit))*(1.-smoothstep(.53,.92,radius));
+  col=mix(vec3(.153,.172,.167)+.071*fleck,vec3(.017,.024,.028),pore);
+  col+=vec3(.108,.085,.073)*rhBell((radius-.93)*4.9);
+  gloss=.12;
  }
- col*=.89+.21*grain;
- float glint=pow(sat(dot(reflect(rd,norm),sun)),B.x>7.5?53.:23.);
- float rim=pow(1.-abs(dot(rd,norm)),3.);
- col*=vec3(.46,.59,.62)+vec3(.63,.71,.73)*(facing+.27*top)+caustic(P,1.57)*(.27+facing);
- col+=vec3(.37,.67,.78)*(.65*glint+.27*rim)*gloss;
+ norm=microNormal(P,norm,height*(1.-smoothstep(.0018,.0057,footprint)));
+ top=sat(norm.y);
+ facing=sat(dot(norm,sun));
+ float edge=pow(1.-sat(dot(-rd,norm)),3.);
+ float glint=pow(sat(dot(reflect(rd,norm),sun)),27.);
+ float pool=caustic(P,1.58);
+ vec3 fill=vec3(.483,.563,.614)+vec3(.624,.647,.644)*(.74*facing+.34*top);
+ fill+=(.112+.712*facing+.114*top)*pool;
+ col*=fill*shade*(.926+.139*grain+.039*grit*nearField);
+ col+=vec3(.021,.045,.052)*pale*sat(-norm.y);
+ col+=vec3(.526,.797,.856)*gloss*(.63*edge+.747*glint+.39*top*top);
+ if(B.x>6.5&&B.x<7.5){
+  // Smooth, small cornea with a clear curved water reflection.
+  float r=length(B.yz);
+  float iris=smoothstep(.42,.614,r)*(1.-smoothstep(.747,.924,r));
+  vec3 pupil=vec3(.008,.014,.019)+vec3(.149,.104,.053)*iris*(.65+.64*grain);
+  vec3 sky=reflect(rd,norm);
+  float flash=pow(sat(dot(sky,sun)),72.);
+  float window=.184*smoothstep(.13,.88,sky.y)+.231*rhBell((sky.y-.51)/.053);
+  pupil+=vec3(.517,.755,.873)*(window+.82*flash+.05*edge);
+  col=mix(pupil,col,smoothstep(.78,.952,r));
+ }
  col=mist(bounceLight(col,norm,rd),rd,d)+rays(rd,d)*.63;
 `

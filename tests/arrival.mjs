@@ -34,7 +34,10 @@ test('preloaded resources exist, match the script version and use the loader req
  for(const [link,file] of html.matchAll(/<link rel="preload" as="image" href="([^"]+)"[^>]+>/g)){
   assert.ok(existsSync(new URL('../docs/'+file,import.meta.url)))
   assert.doesNotMatch(file,/\.png|observations/)
-  if(!file.includes('entrance'))assert.match(link,/crossorigin="anonymous"/)
+  if(file.includes('entrance')){
+   const backgrounds=Array.from(html.matchAll(/url\('([^']*entrance\.webp[^']*)'\)/g),m=>m[1])
+   assert.deepEqual(backgrounds,[file,file])
+  }else assert.match(link,/crossorigin="anonymous"/)
  }
 })
 

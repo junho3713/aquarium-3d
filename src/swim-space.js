@@ -23,7 +23,11 @@ export class Seabed {
     this.heights=new Float32Array(width*width).fill(sand-10)
   }
   column(x,z,lo,hi,r){
-    this.columns.push({x,z,y:lo,hi,r,owner:this})
+    // Keep one object layout for the inner contact loop, even in bins
+    // where a static reef column and moving swimmers meet.
+    const c=ball(null,r)
+    c.x=x;c.z=z;c.y=lo;c.hi=hi;c.owner=this
+    this.columns.push(c)
   }
   // Snapshot before bake(). The approach ramps used for navigation
   // are not solid surfaces and must not cast shadows on the bottom.
@@ -531,12 +535,14 @@ export class SwimSpace {
           if(!bin)continue
           for(let n=0;n<bin.length;n++){
             const other=bin[n]
-            if(other.owner===except)continue
-            const dx=x-other.x,dy=y-min(other.hi,max(other.y,y)),dz=z-other.z,limit=radius+other.r-(soft?0:depth)
+            // Only columns span a vertical interval. Defer the owner
+            // check until a probe is close enough for a wake or contact.
+            const dx=x-other.x,dy=y-(other.hi===other.y?other.y:min(other.hi,max(other.y,y))),dz=z-other.z
+            const limit=radius+other.r-(soft?0:depth)
             const d2=dx*dx+dy*dy+dz*dz
             // A ray's wing or a shark's tail may be moving much faster
             // than its centre. Start yielding before it reaches the shoal.
-            if(soft&&other.articulated&&d2<(a.r+other.r+.34)**2&&d2>1e-10){
+            if(soft&&other.articulated&&d2<(a.r+other.r+.34)**2&&d2>1e-10&&other.owner!==except){
               const d=sqrt(d2),gap=d-a.r-other.r
               const approach=((other.vx-b.travel.x)*dx+(other.vy-b.travel.y)*dy+(other.vz-b.travel.z)*dz)/d
               const need=(approach+5*(.21-gap))*smooth(.34,.14,gap)
@@ -545,7 +551,7 @@ export class SwimSpace {
                 b.wake.set(dx,dy,dz).multiplyScalar(min(1.6,need)*this.roomBlend/d)
               }
             }
-            if(limit<=0||d2>=limit*limit)continue
+            if(limit<=0||d2>=limit*limit||other.owner===except)continue
             const d=sqrt(d2),penetration=radius+other.r-d
             if(soft&&d>1e-7){
               const weight=penetration*penetration

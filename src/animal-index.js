@@ -75,7 +75,8 @@ export const animals=[
  entry(1,'wrasse','청줄청소놀래기','Bluestreak cleaner wrasse',['물고기','산호초'],'청소 물고기','청소놀래기','Labroides dimidiatus'),
  entry(1,'sea-urchin','긴가시성게','Long-spined sea urchin',['무척추동물','산호초'],'Diadema setosum'),
  entry(11,'dugong','듀공','Dugong',['포유류'],'Dugong dugon','바다소','해우목','해초'),
- entry(11,'rabbitfish','흰점독가시치','White-spotted rabbitfish',['물고기','무리'],'Siganus canaliculatus','독가시치','흰점','해초')
+ entry(11,'rabbitfish','흰점독가시치','White-spotted rabbitfish',['물고기','무리'],'Siganus canaliculatus','독가시치','흰점','해초'),
+ entry(1,'remora','빨판상어','Sharksucker',['물고기'],'Echeneis naucrates','Remora','빨판','수중 카메라')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

@@ -3,8 +3,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=arrival64" fetchpriority="high">
-<link rel="preload" as="image" href="./assets/entrance.webp" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=riders65" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Match TextureLoader's CORS mode, including on same-origin hosts. -->
 <link rel="preload" as="image" href="./assets/reef.webp" type="image/webp" crossorigin="anonymous">
 <link rel="preload" as="image" href="./assets/marine-skin.webp" type="image/webp" crossorigin="anonymous">
@@ -42,7 +42,7 @@ body.quiet nav:not(:focus-within) select{pointer-events:none}
 @media(max-width:830px){#tips{display:none}#stops{margin-right:auto}}
 @media(max-width:520px){nav{padding-inline:5px;gap:0}#stops{width:101px;font-size:13px;padding:0 3px}#walk{padding:0 6px;gap:4px;font-size:13px}button{min-width:44px;padding:0 7px}}
 @media(max-width:365px){#walk svg{display:none}#stops{width:90px}}
-#loading{position:fixed;inset:0;display:grid;align-content:end;justify-items:center;gap:10px;z-index:6;padding:0 18px max(7dvh,22px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(#00162414 6%,#0013221c 41%,#011329bd 88%,#011420ed),#072a41 url('./assets/entrance.webp') 54% 42%/cover no-repeat}
+#loading{position:fixed;inset:0;display:grid;align-content:end;justify-items:center;gap:10px;z-index:6;padding:0 18px max(7dvh,22px,env(safe-area-inset-bottom));text-align:center;background:linear-gradient(#00162414 6%,#0013221c 41%,#011329bd 88%,#011420ed),#072a41 url('./assets/entrance.webp?v=2') 54% 42%/cover no-repeat}
 #loading[hidden]{display:none}
 #loading strong{font-size:clamp(26px,4.8dvh,52px);line-height:1.22;font-weight:600;letter-spacing:-.05em;text-shadow:0 2px 19px #00293b}
 #loadLabel{font-size:clamp(12px,1.85dvh,16px);color:#d5f6ff;word-break:keep-all}
@@ -50,7 +50,7 @@ body.quiet nav:not(:focus-within) select{pointer-events:none}
 #loading progress::-webkit-progress-bar{background:transparent}
 #loading progress::-webkit-progress-value{background:#93f5ec;border-radius:4px;transition:width .2s}
 #loading progress::-moz-progress-bar{background:#93f5ec}
-@media(max-aspect-ratio:1/1){#loading{background-size:cover,auto 76%;background-position:center,71% 0;background-image:linear-gradient(transparent 24%,#011b2c61 46%,#021621 75%),url('./assets/entrance.webp');padding-bottom:max(11dvh,env(safe-area-inset-bottom))}}
+@media(max-aspect-ratio:1/1){#loading{background-size:cover,auto 76%;background-position:center,71% 0;background-image:linear-gradient(transparent 24%,#011b2c61 46%,#021621 75%),url('./assets/entrance.webp?v=2');padding-bottom:max(11dvh,env(safe-area-inset-bottom))}}
 @media(max-height:490px){#loading{gap:5px;padding-bottom:5dvh}#loading strong{font-size:22px}}
 @media(prefers-reduced-motion:reduce){#loading progress::-webkit-progress-value{transition:none}}
 
@@ -268,8 +268,8 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 }
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
-<link rel="stylesheet" href="./discovery.css?v=1">
-<link rel="stylesheet" href="./guide.css?v=10">
+<link rel="stylesheet" href="./discovery.css?v=2">
+<link rel="stylesheet" href="./guide.css?v=11">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 오른쪽으로 가면 해초 초원이 나와요.">
@@ -607,6 +607,20 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <g fill="#ffdda2"><circle cx="12" cy="36" r="2"/><circle cx="23" cy="22" r="2"/><circle cx="39" cy="17" r="2"/><circle cx="47" cy="27" r="2"/></g>
   </svg>
  </button>
+ <button data-program="pairs">
+  <svg viewBox="0 0 76 76" aria-hidden="true">
+   <path fill="#ddffef" opacity=".22" d="M16 0H29L0 58V42ZM40 0H45L9 76H4ZM65 0H80L39 76H33Z"/>
+   <g transform="rotate(10 38 37)">
+    <path fill="#103d59" d="M2 34Q5 23 27 22L39 22Q43 16 51 13L49 25Q61 30 68 31Q72 23 79 20L73 34L78 46Q72 44 68 37Q58 37 48 41Q36 48 19 45Q4 43 2 34Z"/>
+    <path fill="#d5f7ec" d="M2 34Q8 39 22 38Q36 37 45 38L68 35Q49 40 40 44Q14 51 2 34Z"/>
+    <path fill="#195071" d="M25 37Q29 46 44 51Q40 45 37 37Q33 34 25 37Z"/>
+    <path stroke="#c1fbef" stroke-width="2" stroke-dasharray=".15 5" d="M10 29Q28 22 50 29M14 33Q34 28 61 33M34 39L39 46"/>
+    <circle fill="#061829" cx="9" cy="34" r="1.4"/>
+    <path fill="#f5cc77" d="M16 54Q21 49 30 51L42 54L49 50L47 55L49 59L42 56Q33 57 28 60L29 57Q19 58 16 54Z"/>
+    <path stroke="#173748" stroke-width="1.9" d="M18 54Q28 52 42 55"/>
+   </g>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -636,6 +650,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-drift">빛의 바다</option>
  <option value="film-night">밤의 수족관</option>
  <option value="film-reef">산호 정원</option>
+ <option value="film-pairs">함께 사는 바다</option>
 </optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
@@ -721,7 +736,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="flame">플레임 엔젤피시</option><option value="butterfly">노란 나비고기류</option>
 </optgroup>
 <optgroup label="해저 터널 생물">
- <option value="canyon-moray">협곡 곰치</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="clam">대왕조개와 산호</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래 무리</option><option value="orca-close">범고래 가까이 보기</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="manta">만타가오리</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">바다쐐기해파리</option>
+ <option value="canyon-moray">협곡 곰치</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="clam">대왕조개와 산호</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래 무리</option><option value="orca-close">범고래 가까이 보기</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="remora">빨판상어 수중 카메라</option><option value="manta">만타가오리</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">바다쐐기해파리</option>
 </optgroup>
 <optgroup label="특별 관찰"><option value="penguin-dive">펭귄 다이빙</option><option value="play">돌고래와 복어 놀이</option></optgroup>
 <optgroup label="사냥 관찰"><option value="hunt-orca">범고래 협동 사냥</option><option value="hunt-white">백상아리 사냥</option><option value="hunt-hammer">귀상어 사냥</option><option value="hunt-tip">블랙팁 상어 사냥</option><option value="hunt-mega">메갈로돈 사냥</option></optgroup></select>
@@ -800,4 +815,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=arrival64"></script></html>
+<script src="./scene.js?v=riders65"></script></html>

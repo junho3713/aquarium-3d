@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {mergeGeometries} from '../src/batch.js'
 import {antler,foliose,plateAnchor,rockBuilder} from '../src/reef-colonies.js'
 import {reefIndices} from '../src/reef-indices.js'
 
@@ -82,11 +83,52 @@ test('forked colonies preserve seeded scenery and pin each fan to its root',()=>
   const roll=(a,b)=>a+(b-a)*(.5+.5*Math.cos(2.71*(++calls)))
   const g=antler(v(5,.9,-3),1.13,color,fan,roll)
   assert.equal(calls,241)
-  for(const attr of Object.values(g.attributes))assert.ok(attr.array.every(Number.isFinite))
+  closed(g)
   for(let i=0;i<5;i++){
    assert.ok(g.attributes.position.getY(i)<.9)
    assert.equal(g.attributes.uv.getY(i),0)
   }
   for(let i=0;i<g.attributes.uv.count;i++)assert.equal(g.attributes.uv.getX(i),fan?-1:2)
+ }
+})
+
+test('the closed stipe faces outwards and its rim keeps the original round shading',()=>{
+ const tip=v(.16,.31,-.19)
+ const g=plateAnchor(v(),tip,.381,color)
+ closed(g)
+ assert.equal(g.attributes.position.count,11)
+ assert.equal(g.index.count,18*3)
+ const point=i=>v().fromBufferAttribute(g.attributes.position,g.index.getX(i))
+ const sides=g.index.count-9
+ for(let i=sides;i<g.index.count;i+=3){
+  const a=point(i),b=point(i+1),c=point(i+2)
+  assert.ok(b.sub(a).cross(c.sub(a)).dot(tip)<0)
+ }
+ const open=g.clone().setIndex(Array.from(g.index.array.subarray(0,sides)))
+ open.computeVertexNormals()
+ assert.deepEqual(open.attributes.normal.array,g.attributes.normal.array)
+})
+
+test('both shelf resolutions retain every triangle of the surrounding sealed attachments',()=>{
+ const center=v(0,0,-4)
+ const stipe=plateAnchor(v(.02,-.34,-4.13),center,.42,color)
+ const plate=foliose(grid,center,.42,.309)
+ const fan=antler(v(.57,-.18,-4),.81,color,true,(a,b)=>(a+b)/2)
+ // The standalone test grid has no vertex colours.
+ plate.setAttribute('tint',plate.attributes.normal.clone())
+ const high=mergeGeometries([stipe,plate,fan])
+ const original=high.index.array
+ const batch=new T.Mesh(high),camera=new T.PerspectiveCamera()
+ const update=reefIndices([{batch,bounds:new T.Box3().setFromObject(batch)}])
+ function attachments(indices){
+  return indices.filter(i=>high.attributes.uv.getX(i)!==3)
+ }
+ const expected=attachments(original)
+ for(const [z,count] of [[0,580],[300,348],[0,580]]){
+  camera.position.z=z
+  update(camera,1080)
+  const {index,drawRange:{start,count:n}}=batch.geometry
+  assert.equal(n,expected.length+3*count)
+  assert.deepEqual(attachments(index.array.subarray(start,start+n)),expected)
  }
 })

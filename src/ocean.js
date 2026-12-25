@@ -27,6 +27,8 @@ import {shoreX,shoreY,shoreD,shoreViews} from './shore-cases.js'
 import {shorePoint} from './sand-garden.js'
 import {mergeGeometries} from './batch.js'
 import {gridNormals,walkwaySectors} from './mesh-build.js'
+import {sharksucker} from './sharksucker.js'
+import {makeHitches,HitchLens,hitchPeriod} from './remora-motion.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
 const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true}), scene=new T.Scene(), camera=new T.PerspectiveCamera(66,1,.035,85)
@@ -1548,7 +1550,7 @@ const reefMat=material(`
   p+=reach*reach*local;
   norm.y-=2.*reach*dot(norm,local);
  }
-`,{}, {},marineGLSL,reefCurrent)
+`,{side:T.FrontSide}, {},marineGLSL,reefCurrent)
 const reefParts=[],reefWindows=[],seabed=new Seabed(-4.6,R)
 let makeRock=rockBuilder()
 function rock(p,w,h,z,color,detail=3){
@@ -2130,7 +2132,7 @@ function excursion(home,side,gap,run,wide,depth,rate,phase){
   return loc(arc,x,h)
  }
 }
-swimmer(whaleShark,10.6,passes.whaleshark,-.052,'whaleshark')
+const filterFeeder=swimmer(whaleShark,10.6,passes.whaleshark,-.052,'whaleshark')
 swimmer(manta,1.18,passes.manta,.02,'manta')
 for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
  swimmer(dolphin,size,i===4?playfulRoute():dolphinRoute(i),.035*sin(i),i?'':'dolphin')
@@ -2288,6 +2290,12 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+// Mounted fish share the whale shark's motion. Only the host is steered
+// independently. Reserve the smaller bodies after its final displacement.
+const remora=sharksucker({grid,material})
+const [remoraFar]=sharksucker({grid,material,coarse:true})
+const escorts=makeHitches(filterFeeder.o,remora,mesh)
+for(const {info} of escorts.riders)info.o.userData.pickId=individuals.push(info)-1
 const pelagicModels={white:whiteShark,hammer,tip:blacktip,squid}
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
 for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
@@ -2470,8 +2478,14 @@ anim.push(time=>{
    continue
   }
   space.place(info.body,info.o,null,!!info.hunt||info===playFish||info===calf&&inflation(time)>0)
+  if(info===filterFeeder)escorts.update(time,space)
  }
- if(target){aimAtFish(target);viewBounds()}
+ if(!filterFeeder.o.visible)escorts.update(time)
+ if(target){
+  aimAtFish(target)
+  viewBounds()
+  if(watch?.hitch)sky.position.copy(camera.position)
+ }
  if(windowAim){
   // Aim once after the seabed and other bodies have displaced the animal.
   // Let it swim through the window rather than steering the visitor.
@@ -2786,6 +2800,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(watch?.hitch)return .48
  if(bayViews.includes(wing?.view)){
   if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
   return .41
@@ -2972,7 +2987,8 @@ const book=new Map([
  ...shelfNotes,
  ['chambers',['껍데기 속 30개의 방','앵무조개는 자라면서 껍데기 입구 쪽에 더 큰 방을 만들어요. 자신은 가장 바깥 방에 살고, 안쪽 방에 든 액체와 기체로 물에 뜨는 정도를 조절해요.','전시물 지름']],
  ['armillary',['청동 혼천의','고대 바닷속을 상상해 만든 전시물이에요. 기울어진 축을 따라 해와 달이 움직여요. 야간 조명에서는 가운데 구와 별 모양 눈금이 빛나요.','지름']],
- [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 청회색 등에는 크림색 반점과 가로줄이 어우러져 있어요.']],
+ [whaleShark,['고래상어','넓은 입으로 바닷물을 들이마셔 작은 먹이를 걸러요. 등에는 크림색 반점과 가는 줄무늬가 있고, 흰 배에는 빨판상어가 붙어 있어요.']],
+ ['remora',['빨판상어','눈을 가로지르는 검은 줄을 따라 머리 위를 살펴보세요. 등지느러미가 변한 타원형 빨판으로 큰 물고기 몸에 붙어 이동해요. 옆으로 몸을 기울이면 빨판 안쪽의 빗살 같은 주름이 드러나요.']],
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
  [moray,['곰치','코끝에 한 쌍 솟은 작은 관으로 물이 들어오면 냄새를 맡아요. 청소새우가 입가를 살피는 동안에는 입을 벌린 채 기다립니다.']],
  [cleaner,['청소새우','긴 흰 더듬이를 흔들며 곰치에게 다가가요. 입이 벌어지면 작은 집게로 입가를 청소하고 바위로 돌아갑니다.']],
@@ -3038,6 +3054,10 @@ for(let info of individuals.slice(1)){
  if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))
   skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,turtle,ray,manta,whale,blueWhale].includes(info.model))
  o.onBeforeRender=()=>{
+  if(info.hitch){
+   o.material.uniforms.hitch.value.copy(info.hitch)
+   o.material.uniformsNeedUpdate=true
+  }
   // The main, shadow and ID passes share the same individual's pose.
   if(info.model===moray){
    o.material.uniforms.stroke.value.set(info===resident?cleaning(t).open:0,1,info.den?.phase??0)
@@ -3074,6 +3094,7 @@ for(let info of individuals.slice(1)){
 // Build the light proxies from the original surfaces before any swaps.
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
  distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194],[manta,306],
+  [remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){
  const cam=camera.clone(),w=innerWidth,h=innerHeight
@@ -3118,6 +3139,10 @@ function showInfo(info){
   focus.hidden=false
   focus.textContent=close?'산호 절벽 전체 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'living-reef':info.id)
+ }else if(info.model==='remora'||info===filterFeeder&&watch?.companions){
+  focus.hidden=false
+  focus.textContent=watch?.hitch?'고래상어 전체 보기':'빨판상어 수중 카메라'
+  focus.onclick=()=>lookAtAnimal(watch?.hitch?'whaleshark':'remora')
  }else if(info.model===ray){
   const balcony=wing?.view==='eagle-ray'
   focus.textContent=balcony?'터널에서 올려다보기':'등 무늬 가까이 보기'
@@ -3330,6 +3355,7 @@ lightMode.onchange=()=>{
  lightMode.blur();hints()
 }
 function zoomLimit(){
+ if(watch?.hitch)return 14
  if(watch?.shelf)return 36
  if(watch?.family&&!watch.encounter)return 5.18
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
@@ -3451,6 +3477,7 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
+ if(watch?.companions)return lookAtAnimal(watch.hitch?'whaleshark':'remora')
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))
  if(wing&&section(wing)>=9){
@@ -3542,7 +3569,8 @@ function updateArea(){
  const atRiver=wing&&wing.x< -11.75&&!atCove&&!atBloom
  const atLagoon=nearLagoon()&&cos(yaw-branchYaw)>.44
  const atShelf=watch?.shelf||!dive&&!wing&&!watch&&!trip&&abs(distance(s,gardenStation))<1.95
- const atPool=atShelf||dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atShark=watch?.companions
+ const atPool=atShark||atShelf||dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
@@ -3550,6 +3578,7 @@ function updateArea(){
   const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
   const text=dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
+   atShark?(watch.hitch?'고래상어 전체 보기':'빨판상어 수중 카메라 ↗'):
    room===11?bayLabels[bayNext(wing.view)]+' →':
    room===10&&facingMeadow()?'해초 초원으로 →':
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
@@ -3609,6 +3638,7 @@ function updateArea(){
  if(annex.targets.has(wing?.view))best=annex.targets.get(wing.view).info
  if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
  if(watch?.specimen)best=watch.specimen
+ if(watch?.hitch)best=escorts.riders[0].info
  if(watch?.bait)best=watch.bait
  if(watch?.shelf)best=intertidal.targets.get(watch.shelf).info
  if(watch?.dial)best=skyDial
@@ -3623,6 +3653,7 @@ function updateArea(){
 }
 function magnify(ratio){
  themes.stop()
+ if(watch?.hitch)watch.hitch.freeLens=true
  if(watch?.pan)watch.pan.freeLens=true
  if(watch?.rays)watch.rays.freeLens=true
  if(wing)wing.freeLens=true
@@ -3798,6 +3829,7 @@ addEventListener('pointermove',hints)
 // Only reattach a camera that was actively following an animal. A manual
 // composition keeps its own position, lens and angles, even in the same tank.
 function photoSubject(){
+ if(watch?.hitch)return 'remora'
  if(watch?.shelf)return watch.shelf
  if(watch?.bait)return 'bait'
  const preset=wing?.view
@@ -3829,6 +3861,7 @@ function captureView(){
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
+ if(view.subject==='remora')view.rideTime=(t+escorts.clock.offset)%hitchPeriod
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  const normal=renderer.getPixelRatio()
  const originalScale=bubbleScale.value
@@ -3856,7 +3889,7 @@ function revisit(view){
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
- const follow=id&&(intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(id==='remora'||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -3865,6 +3898,7 @@ function revisit(view){
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
   lookAtAnimal(id,true)
+  if(id==='remora'&&Number.isFinite(view.rideTime))escorts.clock.offset=view.rideTime%hitchPeriod-t
  }else{
   s=view.s;offset=view.offset
   dive=Object.hasOwn(deepViews,view.dive)?view.dive:null
@@ -4043,7 +4077,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!dive&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
+  const leaving=zoom>5&&!dive&&!watch?.hitch&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -4211,7 +4245,17 @@ function aimAtPod(){
 }
 function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
- if(watch.pan){
+ if(watch.hitch){
+  const lens=watch.hitch.update(filterFeeder.o,escorts.riders[0].info,camera)
+  camera.position.copy(lens.eye)
+  const dir=sight.subVectors(lens.target,lens.eye)
+  yaw=tarYaw=Math.atan2(-dir.x,-dir.z)+s/R-.026
+  pitch=tarPitch=Math.atan2(dir.y,Math.hypot(dir.x,dir.z))-.17
+  if(!lens.freeLens){
+   zoom=camera.zoom=zoomGoal=lens.zoom
+   camera.updateProjectionMatrix()
+  }
+ }else if(watch.pan){
   const firstPass=watch.pan instanceof PelagicLens&&watch.pan.last===null
   const pan=watch.pan.update(info,camera.position,t,camera.fov,camera.aspect)
   yaw=tarYaw=pan.yaw+s/R-.026
@@ -4221,7 +4265,7 @@ function aimAtFish(info){
    zoom=camera.zoom=pan.zoom
    camera.updateProjectionMatrix()
   }
-  if(pan.done)watch={still:true,openWater:true,family:watch.family,clear:watch.clear&&!!watch.family}
+  if(pan.done)watch={still:true,openWater:true,family:watch.family,companions:watch.companions,clear:watch.clear&&!!watch.family}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
@@ -4307,6 +4351,12 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='remora'){
+  s=173.6;offset=-1.34
+  escorts.clock.offset=(paused||reduced?7.1:.25)-t
+  watch={specimen:filterFeeder,quiet:true,openWater:true,clear:true,companions:true,hitch:new HitchLens(reduced)}
+  dirty=true;hints();return
+ }
  if(id==='ring-return'||id==='branch'){
   s=entrance-(id==='branch'?5.4:0)
   offset=id==='branch'?-1.16:0
@@ -4584,6 +4634,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta')}
  }
  if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
+ if(specimen===filterFeeder){
+  watch??={still:true}
+  watch.companions=true
+ }
  confine()
  let delta=target.clone().sub(viewerAt(s,offset))
  yaw=tarYaw=Math.atan2(-delta.x,-delta.z)+s/R-.026

@@ -13,7 +13,7 @@ export function wildLife({grid,paint,material,ellip,tube,atlas}){
   const p=rows[Math.max(0,k-1)],q=rows[k],r=rows[k+1],s=rows[Math.min(rows.length-1,k+2)]
   return q.map((x,i)=>x+a*(.5*(r[i]-p[i])+a*(p[i]-2.5*x+2*r[i]-.5*s[i]+a*(1.5*(x-r[i])+.5*(s[i]-p[i])))))
  }
- const whaleShark=()=>buildWhaleShark({grid,paint,material,atlas,line,common,lateral})
+ const whaleShark=()=>buildWhaleShark({material,line,common,lateral})
  const dolphin=()=>buildDolphin({grid,paint,material,line})
  const moray=()=>buildMoray({grid,paint,material,atlas})
  return {whaleShark:whaleShark(),dolphin:dolphin(),mosa:buildMosasaur({grid,paint,material,ellip,tube,atlas}),squid:buildGiantSquid({paint,material}),jelly:nettle({grid,material}),moray:moray()}

@@ -147,6 +147,21 @@ export const programs=[
    shot('reefFish','산호초 위로 모여드는 물고기 떼',11),
    shot('turtle','산호초를 지나가는 바다거북',13)
   ]
+ },
+ {
+  id:'pairs',title:'함께 사는 바다',
+  description:'고래상어의 배에 붙은 빨판상어와 곰치의 입을 닦는 새우를 만나고 왕펭귄 가족을 찾아가요.',
+  shots:[
+   shot('whaleshark','별무늬 고래상어',12),
+   shot('remora','다시 달라붙는 빨판상어',16),
+   shot('moray','곰치 입을 닦는 청소새우',25),
+   shot('clown','말미잘 속 흰동가리',17),
+   shot('garden-eel','나란히 고개 든 가든일',18),
+   shot('bait','전갱이 떼의 은빛 물결',15),
+   shot('lantern-school','어둠 속 샛비늘치 무리',12),
+   shot('gentoo-pair','젠투펭귄의 맞인사',21),
+   shot('king-family','부모 사이의 아기 왕펭귄',19)
+  ]
  }
 ]
 

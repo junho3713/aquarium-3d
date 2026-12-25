@@ -103,7 +103,7 @@ export function foliose(grid,p,r,phase,lean=0,n=29,m=10){
 // The calcium base is wider than the tip and continues into the parent
 // ledge. One pointed cap sits *inside* each overlapping fork.
 function skeleton(fan){
- const xyz=[],tint=[],indices=[],uv=[]
+ const xyz=[],tint=[],indices=[],roots=[],uv=[]
  function limb(a,b,width,outer,col,end,tip=false,sides=5){
   const along=b.clone().sub(a).normalize()
   const right=along.clone().cross(abs(along.z)<.96?v(0,0,1):v(1,0,0)).normalize()
@@ -121,13 +121,20 @@ function skeleton(fan){
   const cap=b.clone().addScaledVector(along,outer*(tip?.68:.34))
   xyz.push(...cap);tint.push(...end);uv.push(fan?-1:2,fan?max(0,b.y):1)
   for(let i=0;i<sides;i++)indices.push(base+sides+i,base+sides+(i+1)%sides,endIndex)
+  // A sloping attachment can expose part of the base. Close the disk
+  // with opposite winding to the tip, reusing the planted ring.
+  for(let i=1;i<sides-1;i++)roots.push(base,base+i+1,base+i)
  }
  function finish(){
   const g=new BufferGeometry()
   for(const [name,list,k] of [['position',xyz,3],['tint',tint,3],['uv',uv,2]])
    g.setAttribute(name,new Float32BufferAttribute(list,k))
-  g.setIndex(indices);g.computeVertexNormals()
-  return g
+  // Compute the original side normals before including the flat bases.
+  // This keeps the rim smooth without adding a second set of vertices.
+  const full=g.setIndex(indices.concat(roots)).index
+  g.setIndex(new BufferAttribute(full.array.subarray(0,indices.length),1))
+  g.computeVertexNormals()
+  return g.setIndex(full)
  }
  return {limb,finish}
 }

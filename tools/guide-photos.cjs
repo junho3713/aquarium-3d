@@ -18,9 +18,11 @@ function bundle(){
  patch("const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches","const reduced=false")
  patch('last=performance.now();frame(last);',`
   removeEventListener('resize',resize)
-  renderGuide({renderer,camera,bubbleScale,shoot(id,time){
+  renderGuide({renderer,camera,bubbleScale,cover:location.search==='?cover',shoot(id,time,cover){
    t=time
    lookAtAnimal(id)
+   if(id==='remora')escorts.clock.offset=.25
+   if(cover&&watch)watch.clear=true
    // Settle the tracking camera and the scene culling at one fixed instant.
    for(let pass=0;pass<3;pass++){
     zoom=camera.zoom=clamp(baseZoom(),zoomLimit(),zoomGoal)
@@ -55,7 +57,7 @@ const server=http.createServer((req,res)=>{
   return res.writeHead(403).end()
  if(req.method!=='GET')return res.writeHead(405,{Allow:'GET'}).end()
  const name=req.url.split('?',1)[0],route=routes.get(name)
- if(!route||(name==='/'&&req.url!=='/'))return res.writeHead(404).end()
+ if(!route||(name==='/'&&req.url!=='/'&&req.url!=='/?cover'))return res.writeHead(404).end()
  res.writeHead(200,{
   'Content-Type':route[0],
   'Cache-Control':'no-store',
@@ -67,5 +69,6 @@ const server=http.createServer((req,res)=>{
 })
 server.listen(0,'127.0.0.1',()=>{
  console.log('도감 사진 촬영  http://127.0.0.1:'+server.address().port+'/')
+ console.log('입구 사진 촬영  http://127.0.0.1:'+server.address().port+'/?cover')
  console.log('촬영이 끝나면 브라우저에서 WebP를 다운로드하세요. 서버 종료는 Ctrl+C입니다.')
 })

@@ -23,7 +23,8 @@ const shots={
  lanternfish:[0,1.18,.5,.53],
  'sea-fan':[0,1.08], 'blue-star':[0,1.115], 'tree-worms':[2,1.54,.5,.474],
  wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
- dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49]
+ dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
+ remora:[6.8,1.2,.5,.52]
 }
 
 function preview(sheet){
@@ -55,19 +56,30 @@ function preview(sheet){
  return {status,save}
 }
 
-export async function renderGuide({renderer,camera,bubbleScale,shoot}){
+export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false}){
  const sheet=document.createElement('canvas')
- sheet.width=width*cols
- sheet.height=height*Math.ceil(animals.length/cols)
+ sheet.width=cover?1920:width*cols
+ sheet.height=cover?1080:height*Math.ceil(animals.length/cols)
  const {status,save}=preview(sheet)
+ if(cover){
+  document.title='수족관 입구 사진 촬영'
+  sheet.onpointermove=null
+  save.download='entrance-preview.webp'
+ }
  try{
   const ctx=sheet.getContext('2d')
   ctx.imageSmoothingQuality='high'
-  renderer.setDrawingBufferSize(width*2,height*2,1)
-  camera.aspect=width/height;camera.fov=60
-  bubbleScale.value=.75
+  renderer.setDrawingBufferSize(cover?2880:width*2,cover?1620:height*2,1)
+  camera.aspect=cover?16/9:width/height;camera.fov=60
+  bubbleScale.value=cover?1.21:.75
   const source=renderer.domElement
-  for(const [i,{name,id}] of animals.entries()){
+  if(cover){
+   status.textContent='수족관 입구 · 고래상어'
+   await new Promise(requestAnimationFrame)
+   shoot('whaleshark',0,true)
+   if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')
+   ctx.drawImage(source,0,0,sheet.width,sheet.height)
+  }else for(const [i,{name,id}] of animals.entries()){
    const [time=0,scale=1,x=.5,y=.5]=shots[id]??[]
    status.textContent='생물 도감 · '+(i+1)+' / '+animals.length+' · '+name+' ('+id+')'
    const edge=.5/scale
@@ -85,7 +97,7 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot}){
   if(blob?.type!=='image/webp')throw Error('이 브라우저에서 WebP를 저장할 수 없습니다.')
   save.href=URL.createObjectURL(blob)
   save.hidden=false
-  status.textContent='도감 사진 '+animals.length+'장 · '+sheet.width+' × '+sheet.height+' px · '+Math.ceil(blob.size/1024)+' KiB'
+  status.textContent=(cover?'입구 사진':'도감 사진 '+animals.length+'장')+' · '+sheet.width+' × '+sheet.height+' px · '+Math.ceil(blob.size/1024)+' KiB'
  }catch(error){
   status.textContent+=' · 촬영 중단 — '+error.message
   console.error(error)

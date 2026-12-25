@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {programs,cue} from '../src/discovery.js'
-import {tourLighting} from '../src/theme-player.js'
+import {tourLighting,themePlayer} from '../src/theme-player.js'
+import {cleaning} from '../src/reef-life.js'
+import {hitchPeriod} from '../src/remora-motion.js'
 import {divePeriod} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {wormCycle,wormAlarm} from '../src/tree-worms.js'
@@ -89,6 +91,78 @@ test('all cuts, including wraparound, occur entirely under the blue dip',()=>{
    assert.deepEqual(cue(p,dt+start*7),cue(p,dt))
    assert.deepEqual(cue(p,dt-start),cue(p,dt))
   }
+ }
+})
+
+test('the pairs tour keeps the attachment, cleaning visit and both greeting bows in view',()=>{
+ const pairs=programs.find(p=>p.id==='pairs')
+ assert.equal(pairs.title,'함께 사는 바다')
+ assert.equal(length(pairs),155)
+ assert.deepEqual(pairs.shots.map(s=>s.id),['whaleshark','remora','moray','clown','garden-eel',
+  'bait','lantern-school','gentoo-pair','king-family'])
+ assert.ok(pairs.shots.every(s=>!s.light))
+ const [host,rider,eel]=pairs.shots
+ assert.ok(host.duration<=12)
+ assert.equal(rider.duration,16)
+ // The underwater lens cues its local clock at .25 s. The front
+ // passenger peels off at 1.8 s and reseats its disc at 13.15 s.
+ for(const age of [1.8,5,9.16,13.15]){
+  const view=cue(pairs,host.duration+age-.25)
+  assert.equal(view.shot,rider)
+  assert.equal(view.shade,0)
+ }
+ assert.ok(rider.duration+.25<hitchPeriod)
+ // Unlike the hitch camera the reef and penguins run on the main
+ // clock. Leave room for a complete event even after just missing one.
+ assert.equal(cleaning(1).open,0)
+ assert.equal(cleaning(5).brush,1)
+ assert.equal(cleaning(8.9).open,0)
+ assert.ok(eel.duration-2.32>=14+8.9-1)
+ for(const [id,rate,lag] of [['gentoo-pair',.418,.35],['king-family',.59,1.5]]){
+  const visible=pairs.shots.find(s=>s.id===id).duration-2.32
+  assert.ok(visible>=(2*Math.PI+lag)/rate+2,id)
+ }
+})
+
+test('the pairs button advances through the family, loops and exits cleanly during a fade',()=>{
+ const previous=globalThis.document
+ const nodes=new Map()
+ function element(id){
+  if(!nodes.has(id))nodes.set(id,{style:{},addEventListener(){},setAttribute(){},
+   close(){this.open=false},querySelector:element})
+  return nodes.get(id)
+ }
+ const button={dataset:{program:'pairs'},append(...children){this.children=children}}
+ element('themeList').querySelectorAll=()=>[button]
+ globalThis.document={getElementById:element,createElement:()=>({})}
+ try{
+  const selected=[],pairs=programs.find(p=>p.id==='pairs')
+  const player=themePlayer({play(){},paused:()=>false,reduced:false,
+   lights:tourLighting(()=>'day',()=>assert.fail('unexpected lighting change')),
+   select(id){
+    // The normal camera selection cancels a manual walk.
+    assert.equal(player.stop(),false)
+    selected.push(id)
+   }})
+  assert.deepEqual(button.children.map(n=>n.textContent),[pairs.title,'9장면 · 2분 35초',pairs.description])
+  element('visitorMap').open=true
+  button.onclick()
+  assert.equal(element('visitorMap').open,false)
+  for(const shot of pairs.shots){
+   assert.equal(element('strong').textContent,shot.title)
+   player.advance(shot.duration)
+  }
+  assert.deepEqual(selected,[...pairs.shots.map(s=>s.id),'whaleshark'])
+  assert.equal(element('curtain').style.opacity,1)
+  player.advance(.5)
+  assert.ok(element('curtain').style.opacity>0&&element('curtain').style.opacity<1)
+  element('tourEnd').onclick()
+  assert.ok(!player.active&&element('tourBar').hidden&&element('curtain').hidden)
+  player.advance(25)
+  assert.equal(selected.length,pairs.shots.length+1)
+ }finally{
+  if(previous===undefined)delete globalThis.document
+  else globalThis.document=previous
  }
 })
 
