@@ -119,6 +119,7 @@ export const pigment=`
  }
  col*=vec3(.377,.479,.553)+.31*top+.61*shade+.14*caustic(P,2.6);
  col+=vec3(.22,.34,.39)*edge*.42;
+ col*=1.+wideView(d)*vec3(.09,.116,.141);
  if(id==5.){
   float lamp=sat(dot(reflect(rd,norm),normalize(vec3(.39,.836,.291))));
   col=B*(.43+.63*skin)+vec3(.53,.81,.886)*(.47*pow(lamp,37.)+.13*edge);

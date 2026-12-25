@@ -19,7 +19,7 @@ import {reefLife,cleanerPose,cleaning,shelter} from './reef-life.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
-import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,bottomShade} from './landscapes.js'
+import {landscapes,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews} from './deep-sea.js'
 import {portraitZoom} from './wreck-life.js'
@@ -92,6 +92,11 @@ mesh(new T.PlaneGeometry(2,2,300,300),lens,pass).frustumCulled=false
 uniforms.lightMap.value=light.texture
 const shared=noise+`
 ${habitatDetail}
+// Preserve colour contrast when a small animal occupies only a few pixels.
+uniform mat4 projectionMatrix;
+float wideView(float distanceToEye){
+ return 1.-smoothstep(.29,.69,projectionMatrix[1][1]/distanceToEye);
+}
 uniform vec2 mood;
 uniform float depthMix;
 varying vec3 P,N,L,B;
@@ -1742,7 +1747,7 @@ function reefCircuit(home,side,height,phase,slow=false){
   const s=home+length*sin(a)+.18*sin(a*.71+phase)
   const x=side*(gap+width*sin(2*a+.18)+.11*cos(a+phase))
   const y=height+.32*cos(a+.31)+.16*sin(2*a+phase)+.036*sin(1.27*time+phase)
-  return skirtTurtles(loc(s,x,y),height)
+  return skirtTurtles(loc(s,x,passWreck(wrap(s),x,y)),height)
  }
 }
 const swelling=pufferSkin(puffer[0])
@@ -1777,7 +1782,8 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let lane=x<0?max(bell((arc-64)/6),bell((arc-halls[0])/10),bell((arc-halls[1])/9)):0
  let waterline=h+y+lane*(h+y>3.15?1.39:-1.47)
  if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
- return skirtTurtles(loc(s,x,max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)),h+y)
+ const depth=max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)
+ return skirtTurtles(loc(s,x,passWreck(arc,x,depth)),h+y)
  },.06*sin(ph))
  }
 }
@@ -2513,7 +2519,7 @@ for(const [id,den] of dens){
  const eel=swimmer(moray,den.length,()=>den.origin,0,id)
  eel.den=den
  // Offset towards the arch of the neck in the den's breathing pose.
- if(den.site==='wreck')eel.portrait={width:1.34,height:.691,centre:v(.305,.031,-.078).multiplyScalar(den.length)}
+ if(den.site==='wreck')eel.portrait={width:.55*den.length,height:.285*den.length,centre:v(.305,.031,-.078)}
  den.specimen=eel
 }
 for(let i=0;i<24;i++){
@@ -2872,6 +2878,7 @@ function fieldPoint(g,f,time,out,raw=false){
  if(!g.over){
   x+=Math.sign(x)*expansion(a)*eased(9,3,abs(x))
   y+=floorY(a)*.66
+  if(x<0)y=passWreck(wrap(a),x,y,g.y0<1)
  }else y+=max(0,floorY(a))*.82
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
@@ -3209,6 +3216,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(!watch&&s===wreckStation)return wreckZoom(camera.aspect,camera.fov)
  // Preserve the pod's full horizontal spread on portrait screens.
  if(watch?.specimen?.model!==orca)return 1
  return clamp(.54,1,camera.aspect*Math.tan(camera.fov*PI/360)/.68)
@@ -3327,7 +3335,7 @@ book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 �
 book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
 book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])
 book.set('crab',['바위게','갑판 바깥쪽의 부러진 판자를 따라 옆걸음으로 이동해요. 양쪽 집게가 조금씩 다른 박자로 움직입니다.','너비'])
-book.set('lobster',['바닷가재','빈 포문 아래에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
+book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 for(let info of individuals.slice(1)){
  const o=info.o
@@ -3559,7 +3567,7 @@ function zoomLimit(){
 }
 const highlights=individuals.slice(1).filter(i=>!i.exhibit&&(i.length>1||i.model===turtle||i.model===puffer||i.model===clown))
 const portal=$('dive')
-const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck',1).station
+const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck').station
 for(const btn of wreckLinks.querySelectorAll('button'))btn.onclick=()=>lookAtAnimal(btn.dataset.view)
 portal.onclick=()=>lookAtAnimal(dive?'canyon':'abyss')
 let nearby=null
@@ -3982,7 +3990,7 @@ function aimAtFish(info){
  if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
-   d.copy(info.portrait.centre).applyQuaternion(info.o.quaternion).add(info.o.position)
+   d.copy(info.portrait.centre).multiply(info.o.scale).applyQuaternion(info.o.quaternion).add(info.o.position)
   }
   d.sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
@@ -4106,7 +4114,7 @@ function lookAtAnimal(id){
  walk(false);offset=glide=vx=vz=0
  if(dive){
   const [x,y,z,factor]=deepViews[id]
-  s=viewScene('canyon',camera.aspect).station
+  s=viewScene('canyon').station
   yaw=tarYaw=Math.atan2(-x,-z)+s/R-.026
   pitch=tarPitch=Math.atan2(y,Math.hypot(x,z))-.17
   zoomGoal=factor===1?1:max(1,factor*min(1,camera.aspect*1.17))
@@ -4114,7 +4122,7 @@ function lookAtAnimal(id){
  }
  if(dens.has(id)){
   const den=dens.get(id)
-  const view=viewScene(den.site,camera.aspect)
+  const view=viewScene(den.site)
   s=view.station;offset=-1.69
   watch={specimen:den.specimen,reef:den.target}
   zoomGoal=reefZoom()
@@ -4136,7 +4144,7 @@ function lookAtAnimal(id){
  }
  if(wreckResidents.has(id)){
   const specimen=wreckResidents.get(id)
-  s=viewScene('wreck',camera.aspect).station
+  s=wreckStation
   offset=-1.69
   watch={specimen,reef:specimen.world}
   zoomGoal=reefZoom()
@@ -4171,8 +4179,9 @@ function lookAtAnimal(id){
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target,chosen
  if(pointsOfInterest.includes(id)){
-  const view=viewScene(id,camera.aspect)
+  const view=viewScene(id)
   s=view.station;offset=view.side;target=view.target
+  if(id==='wreck')zoomGoal=baseZoom()
  }else if(id==='ruin'){s=6;target=v(-10.6,1.86,-7.19);offset=-1.51}
  else if(id==='bait'){
   s=first+5.5*step;target=loc(jackShelf,-6.32,4.38);offset=-.45

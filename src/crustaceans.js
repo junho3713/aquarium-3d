@@ -197,7 +197,7 @@ export function lobster(k){
 }
 // The path, moving shadow and stance clock share the same two sinusoids.
 // Keep the foot planted in plank coordinates between successive swings.
-export const walkCycle={crab:[.273,.403,-.962,1.54],lobster:[.124,.287,-.217,.94]}
+export const walkCycle={crab:[.353,.403,-1.352,1.54],lobster:[.189,.287,-.217,.94]}
 export const shellMotion=`
  float speed=gait.w;
  float shift=gait.x*sin(gait.y*t);
@@ -269,9 +269,16 @@ export const shellColor=`
   if(gait.w>1.)albedo+=vec3(.28,.202,.17)*(1.-smoothstep(.024,.108,abs(L.z)));
  }
  if(id==11.)albedo+=vec3(.26,.116,.04);
+ float wide=wideView(d);
+ // Broad patches of rusty shell and sun-bleached joint edges survive
+ // minification better than the small flecks visible at close range.
+ vec3 shellTint=gait.w>1.?vec3(1.42,.87,.68):vec3(1.27,1.05,.82);
+ albedo*=mix(vec3(1.),shellTint,.37+.63*wide);
+ if((id>=6.&&id<=11.)||id==13.)albedo+=vec3(.069,.052,.036)*wide;
  float fill=sat(dot(bent,normalize(vec3(-.239,.655,.68))));
  vec3 illumination=vec3(.369,.417,.44)+vec3(.286,.419,.49)*top+.51*key+.162*pulse+vec3(.451,.374,.25)*fill;
  col=albedo*illumination*(.78+.22*ventral);
+ col+=albedo*(vec3(.231,.299,.336)+.197*top+.114*fill)*wide;
  col+=vec3(.13,.174,.183)*edge*(.25+.75*top);
  col+=vec3(.755,.88,.92)*(.113*pow(gloss,18.)+.352*pow(gloss,118.))*(.41+.67*grain);
  if(id==12.){
@@ -284,12 +291,12 @@ export const shellColor=`
 // Shadows stay in the ship's heeled frame, independent of the observer.
 export const deckLight=`
  vec3 board=(toDeck*vec4(L,1.)).xyz;
- bool crab=board.x>-.9;
+ bool crab=board.x>0.;
  vec4 gait=crab?crabGait:lobsterGait;
  vec3 q=board-(crab?crabBase:lobsterBase);
  q.x-=gait.x*sin(gait.y*t);
  float c=cos(gait.z),s=sin(gait.z);
- vec2 uv=mat2(c,s,-s,c)*q.xz;
+ vec2 uv=mat2(c,s,-s,c)*q.xz/(crab?shellScale.x:shellScale.y);
  float x=uv.x,z=abs(uv.y);
  vec2 wood=vec2(board.x+.32*board.z,board.z-.174*board.y);
  float wash=.66*n(wood*6.5)+.34*n(wood*19.);
@@ -307,5 +314,5 @@ export const deckLight=`
  vec2 feet=vec2(x,z)/(crab?vec2(.204,.34):vec2(.264,.263));
  float shade=.86*exp(-1.64*dot(body,body))+.59*exp(-1.97*dot(hand,hand))+.43*exp(-dot(feet,feet));
  col*=1.-min(.844,shade);
- col=mix(col,vec3(.013,.23,.34),smoothstep(6.,28.,d)*.38);
+ col=mix(col,vec3(.035,.207,.27),.22*wideView(d)+smoothstep(6.,28.,d)*.38);
 `

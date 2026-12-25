@@ -74,7 +74,7 @@ export function galleon(k){
    if(i===4&&side===1){
     // An empty, shadowed gun port in the waist of the ship.
     // Extend past the sill before turning, clear of the adjacent gun lid.
-    k.den(G(0,-.038,.042).applyMatrix4(frame),-1.46,.125,2.45,3.72)
+    k.den(G(0,-.038,.042).applyMatrix4(frame),-1.46,.123,3.14,3.72)
    }
    if(i===2||i===7||i===4)continue
    const tip=roll(.53,.921)

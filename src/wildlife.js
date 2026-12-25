@@ -389,6 +389,7 @@ const denShade=`
  }
  if(abs(U.y)>1.){
   float exposure=smoothstep(-.009,.258,L.x);
+  if(U.y>1.)col*=1.+wideView(d)*vec3(.59,.51,.26);
   col=mix(vec3(.009,.046,.067),col,exposure);
  }
 `

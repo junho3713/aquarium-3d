@@ -16,10 +16,25 @@ function frame(s){
  const point=(x,y,z)=>vec(x,y,z).applyAxisAngle(vec(0,1,0),angle).add(origin)
  return {angle,origin,point}
 }
-export function viewScene(id,aspect){
- const station=site[id],w=id==='wreck',phone=aspect<.88
- const side=w?(phone?.24:-.96):-1.71
- const target=frame(station).point(w?(phone?.71:.55):.2,w?3.01:-2.27,w?-13.4:-14)
+// Shoals split by their usual swimming depth before they reach the
+// outboard planks. Keep the same route when viewed from other windows.
+export function passWreck(arc,x,y,low=false){
+ if(x>=-2.6||x<=-12.8)return y
+ const gap=abs(arc-site.wreck)
+ if(gap>=11)return y
+ const weight=ease(11,3.2,gap)*ease(-12.8,-9.8,x)
+ const lane=low?max(-1.02,.78*y-.96):y+max(0,2.34-.44*y)
+ return y+(lane-y)*weight
+}
+export function wreckZoom(aspect,fov){
+ // Keep the aft fins and forward antennae inside narrow screens without
+ // stepping behind the opaque lower wall of the viewing tunnel.
+ return min(1,aspect*Math.tan(fov*PI/360)/.5)
+}
+export function viewScene(id){
+ const station=site[id],w=id==='wreck'
+ const side=w?-.96:-1.71
+ const target=frame(station).point(w?.05:.2,w?2.74:-2.27,w?-13.4:-14)
  return {station,side,target}
 }
 
