@@ -3,6 +3,8 @@ import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
 import {reefManta} from './manta.js'
+import {eagleRay} from './eagle-ray.js'
+import {balcony,closestRay,RayLens} from './ray-camera.js'
 import {PassCamera,passWindow} from './pass-camera.js'
 import {studyWindow,StudyCamera} from './study-camera.js'
 import {buildBaleen} from './baleen-detail.js'
@@ -52,6 +54,7 @@ import {reefPaddles,reefPaddleSkin,reefPaddleStroke} from './reef-paddles.js'
 import {coralGarden} from './coral-garden.js'
 import {cleaningLedge} from './cleaning-ledge.js'
 import {armillary,armillaryMotion,armillaryZoom} from './armillary.js'
+import {ruinBatches} from './ruin-batches.js'
 import {ashlar,drum} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
@@ -504,100 +507,6 @@ const animal=`
  col=bounceLight(col,norm,rd);
  col=mist(col,rd,d)+rays(rd,d)*.61;
 `
-function rayModel(){
- let arr=[]
- let wing=spline([[0,1.04,-.91],[.14,.993,-.84],[.28,.75,-.712],[.52,.377,-.51],[.73,-.022,-.395],[.94,-.379,-.47],[1,-.48,-.48]])
- function wingPoint(u,a){
- let {x:f,y:front,z:back}=wing(abs(u))
- let x=lerp(back,front,.5+.5*cos(a))
- let h=.022*(1-f)+.191*exp(-f*f*28)+.065*(1-f)
- return v(x,h*sin(a)+.085*(1-f)*cos(a)+.09*f*f,Math.sign(u)*1.79*f)
- }
- // Concentrate vertices on the head and underside. Shape the nostrils,
- // oral cavity and paired gill folds directly in the surface.
- let nX=196,nY=208
- let wingGeo=grid(nX,nY,(u,b)=>{
-   let r=u*2-1
-   let a=b*tau
-   let p=wingPoint(r*(.56+.44*r*r),a)
-   if(sin(a)<0 && p.x>.05){
-     let z=abs(p.z),x=p.x
-     let mouth=x-(.775-.009*cos(z*31.)-.018*(z/.143)**2)
-     let w=max(0,1-(z/.151)**2)
-     p.y+=.025*exp(-(mouth*mouth)/.00076)*w
-     p.y+=.016*exp(-((x-.848)**2/.00059+(z-.106)**2/.00087))
-     for(let i=0;i<5;i++){
-       let h=(z-(.213-.008*i))/(.108-.009*i)
-       let q=x-(.592-.091*i-.018*h+.013*h*h)
-       p.y+=.009*exp(-q*q/.00032)*max(0,1-h*h)
-     }
-   }
-   return p
- })
- arr.push(paint(wingGeo,(x,y,z,i)=>{
- let h=sin(tau*Math.floor(i/(nX+1))/nY)
- return blend([.843,.867,.816],[.082,.17,.221],clamp(0,1,.68+h*3.1+abs(z)*.11))
- }))
- for(let s of [-1,1]){
- ellip(arr,.739,.147,s*.242,.08,.055,.052,black)
- }
- 
- arr.push(paint(grid(54,9,(u,f)=>v(-.56-u*2.93,-.092+.11*sin(5*u)+.14*u,(.009+.076*pow(1-u,6))*sin(f*tau)+.17*sin(6*u)*u).add(v(0,(.009+.076*pow(1-u,6))*cos(f*tau),0))),deep))
- return mergeGeometries(arr)
-}
-const rayGeo=rayModel(),rayMat=material(`
- float x=L.x,z=abs(L.z);
- float patches=fb(L.xz*6.);
- float grain=n(L.xz*270.);
- col*=.76+.42*patches+.085*(grain-.5);
- if(B.r>.6 && x>-.94){
-   // Soft irregular pigmentation on the margins, clean ventral centre.
-   vec2 uv=L.xz*8.;
-   vec2 pr=ns(floor(uv)).rg;
-   float rr=length(fract(uv)-.5+(pr-.5)*.6);
-   col*=1.-.62*(1.-smoothstep(.04,.19,rr))*smoothstep(.48,.76,patches)*smoothstep(.22,.78,z);
-   col*=.94+.07*smoothstep(.0,.34,z);
-   if(x>.045 && z<.48){
-     // Concentric folds taper at both ends of each opening.
-     float grainOffset=(grain-.5)*.0013;
-     for(int i=0;i<5;i++){
-       float k=float(i);
-       float h=(z-(.213-.008*k))/(.108-.009*k);
-       float width=max(.0,1.-h*h);
-       float q=x-(.592-.091*k-.018*h+.013*h*h)+grainOffset;
-       float aperture=1.-smoothstep(.001,.004+.006*width,abs(q));
-       float shade=exp(-q*q/.0007);
-       float lip=exp(-(q+.012)*(q+.012)/.00007);
-       col*=1.-(.415*aperture+.215*shade-.154*lip)*smoothstep(.0,.72,width);
-     }
-     float m=x-(.775-.009*cos(z*31.)-.018*(z/.143)*(z/.143));
-     float h=1.-smoothstep(.075,.15,z);
-     float ridge=exp(-m*m/.0018);
-     float aperture=1.-smoothstep(.001,.006+.011*h,abs(m+grainOffset));
-     col*=1.-(.48*aperture+.22*ridge)*h;
-     col+=vec3(.068,.061,.047)*exp(-pow(abs(m+.027)*85.,2.))*h;
-     vec2 naris=vec2((x-.851)+.38*(z-.106),z-.106)*vec2(67.,35.);
-     float rad=length(naris);
-     col*=1.-.53*(1.-smoothstep(.19,1.26,rad))-.11*exp(-rad*rad*.31);
-     col*=1.-.092*exp(-abs(x-.823+.20*z)*89.)*h;
-   }
- }else{
-   vec2 cell=L.xz*7.;
-   float dotR=length(fract(cell)-.5+(ns(floor(cell)).rg-.5)*.61);
-   col+=vec3(.68,.77,.82)*smoothstep(.04,.12,L.y)*(1.-smoothstep(.094,.15,dotR));
- }
- `+animal,`
-float a=abs(p.z)/1.79;
-float arg=t*1.19-2.7*a+p.x*.72+modelMatrix[3].x*.11;
-p.y+=.758*a*a*sin(arg);
-norm.z-=sign(p.z)*norm.y*.424*(2.*a*sin(arg)-2.7*a*a*cos(arg));
-p.z+=smoothstep(.9,3.6,-p.x)*.24*cos(t*1.2+p.x);
-float trail=max(0.,-p.x);
-p.z+=spine.w*trail*trail*.15;
-p.y+=spine.z*trail*trail*.13;
-norm.x+=.30*trail*(spine.w*norm.z+spine.z*norm.y);
-`,{},{spine:{value:new T.Vector4()}})
-rayMat.vertexShader='uniform vec4 spine;\n'+rayMat.vertexShader
 
 
 const tipURL='./assets/tip.png'
@@ -1468,7 +1377,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  })
  return info
 }
-const ray=[rayGeo,rayMat]
+const ray=eagleRay({T,grid,paint,material,animal})
 const manta=reefManta({T,grid,paint,material,animal})
 const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
  grid,paint,material,ellip,tube,atlas:newSkin.tex
@@ -1534,6 +1443,7 @@ const rayCompanion=swimmer(ray,.72,time=>{
  p.y+=1.58+.14*sin(time*.47)-.24*eased(5,6,p.y)
  return p
 },-.052)
+const gardenPair=[rayLeader.o,rayCompanion.o]
 for(const [station,size,height,rate,phase] of [
  [47,.87,4.72,.103,1.46],[119,.96,3.95,-.118,.25],
  [224,.78,4.16,.131,3.75],[290,.92,4.38,-.113,2.24]
@@ -1876,20 +1786,18 @@ for(let j=0;j<9;j++) {
  if(j%3===2)branchMesh(p,.37,pick(coralColors),true)
  else for(let k=0;k<3;k++)shelf(p.clone().add(v(.07*k,.048*k,.06*k)),.18,pick(coralColors),p.clone().setY(p.y-.093))
 }
-blocks.push(mergeReef())
 // The shafts are separate from the height field. Swim between the pillars
 // instead of climbing all the way to the capital when passing their bases.
-const forum=mesh(mergeGeometries(blocks.concat(shafts)),relic)
-forum.rotation.y=PI*.5;forum.position.z=-6.85
-const court=courtLight(forum,renderer)
+const ruins=ruinBatches(blocks,shafts,reefParts.map(ensureIndex),mesh,relic,seabed)
+reefParts.length=0
+const court=courtLight(ruins,renderer)
 relief.courtMask.value=court.target.texture
-seabed.add(forum,blocks.reduce((n,g)=>n+g.index.count,0))
-const reefDetail=reefIndices(reefWindows,forum)
-const cullScenery=sceneryCulling(scene.children.filter(o=>o===forum||o.material===hard||o.material===glass),sky.geometry.parameters.radius)
+const reefDetail=reefIndices(reefWindows.concat(ruins.map(batch=>({batch,bounds:new T.Box3().setFromObject(batch)}))))
+const cullScenery=sceneryCulling(scene.children.filter(o=>o.material===relic||o.material===hard||o.material===glass),sky.geometry.parameters.radius)
 blocks.length=shafts.length=0
 let octopusPerch
 for(const {x,z,y,h,r} of pillars){
- const p=v(x,y,z).applyMatrix4(forum.matrix)
+ const p=v(x,y,z).applyMatrix4(ruins[0].matrix)
  seabed.column(p.x,p.z,y,y+h,r+.05)
  if(x===6.86){
   octopusPerch=p.clone().setY(y+h)
@@ -2918,6 +2826,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(wing?.view==='eagle-ray')return max(.45,min(1,camera.aspect*1.16))
  if(watch?.family&&!watch.encounter)return .54
  if(wing?.view==='flower-pool')return clamp(.51,.925,camera.aspect*1.56)
  if(bloomWindows.includes(wing?.view))return clamp(.36,.882,camera.aspect*.86)
@@ -2950,6 +2859,7 @@ function reefZoom(){
 }
 function habitatZoom(){
  if(wing.showDive)return max(baseZoom(),min(1.54,camera.aspect*1.64))
+ if(wing.view==='eagle-ray')return watchLagoon()
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
   const [distance,height,width]=reduced?target.still:target.tracking
@@ -2982,13 +2892,22 @@ function habitatZoom(){
  }
  return max(baseZoom(),factor*min(1,camera.aspect*1.14))
 }
+function abyssZoom(){
+ const factor=deepViews[dive][3]
+ const tangent=Math.tan(camera.fov*PI/360)
+ if(dive==='isopod')return clamp(1,5,factor*min(1.077,camera.aspect*tangent))
+ if(dive==='medusa')return clamp(1,5,factor*tangent*min(1.732,camera.aspect*2.04))
+ return factor===1?1:max(1,factor*min(1,camera.aspect*1.17))
+}
 function resize(){
+ const atDeep=dive&&zoomGoal===abyssZoom()
  const atBase=zoomGoal===baseZoom(),lastAspect=camera.aspect
  camera.aspect=innerWidth/innerHeight
  camera.fov=60+max(0,1.18-camera.aspect)*24
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
+ if(atDeep)zoom=zoomGoal=abyssZoom()
  if(watch?.bait&&lastAspect!==camera.aspect){
   const ratio=zoomGoal/watch.savedZoom
   watch.savedZoom=baitWindow(camera.aspect,camera.fov).zoom
@@ -3021,7 +2940,7 @@ function draw(){
   const f=watch.specimen
   if(watch.rays){
    const mid=gardenRay(t).lerp(rayCompanion.route(t),.5)
-   s=R*Math.atan2(-mid.z,R-mid.x)-4.45
+   s=R*Math.atan2(-mid.z,R-mid.x)-3.88
   }else if(watch.direction){
    const p=f.route(t)
    const at=R*Math.atan2(-p.z,R-p.x)+watch.lead
@@ -3039,7 +2958,10 @@ function draw(){
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
  uT.value=t
  // Both tanks use the same animated caustics, including direct annex links.
- if(t!==lightTime){
+ // The jelly windows are self-lit. Initialise the shared water map
+ // once, then skip its full offscreen pass behind their light baffles.
+ const selfLit=wing&&(annex.targets.has(wing.view)||bloomWindows.includes(wing.view))
+ if(t!==lightTime&&(!selfLit||lightTime===-Infinity)){
   renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
   lightTime=t
  }
@@ -3083,7 +3005,7 @@ const book=new Map([
  [orca,['범고래','눈처럼 보이는 흰 반점 앞쪽에 작은 눈이 있어요. 가족 무리와 소리로 연락하고 함께 사냥합니다.']],
  [whale,['혹등고래','몸길이의 약 3분의 1에 이르는 긴 가슴지느러미가 특징입니다. 수컷은 긴 노래를 반복해서 불러요.']],
  [blueWhale,['흰긴수염고래','대왕고래라고도 불립니다. 거대한 입으로 바닷물과 크릴을 삼킨 뒤 수염판으로 크릴을 걸러 먹어요.']],
- [ray,['가오리','날개처럼 넓은 가슴지느러미를 움직여 헤엄칩니다. 배 쪽에는 물이 빠져나가는 아가미구멍이 있어요.','너비']],
+ [ray,['점무늬 가오리','등에는 흰 점이 흩어져 있고 눈 뒤에는 물을 들이는 숨구멍이 있어요. 터널에서 올려다보면 하얀 배 양쪽에 아가미구멍이 다섯 개씩 보여요.','너비']],
  [manta,['만타가오리','입 양옆에 돌돌 말린 머리지느러미가 있어요. 창 위로 지나갈 때는 하얀 배의 검은 반점과 다섯 쌍의 아가미구멍을 찾아보세요.','너비']],
  [turtle,['바다거북','푸른바다거북은 앞지느러미로 물을 밀고 뒷지느러미로 방향을 잡습니다. 숨을 쉬러 수면에 올라와요.']],
  [mola,['개복치','등지느러미와 뒷지느러미를 함께 움직여 헤엄칩니다. 해파리와 살파 같은 동물도 먹어요.']],
@@ -3119,12 +3041,11 @@ book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍�
 book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 몸 양옆을 감싼 얇은 지느러미를 찾아보세요. 모래 위로 나서면 몸빛이 옅어지고 등 위로 짙은 줄무늬가 흘러요.'])
 book.set('garden-eel',['가든일','모래에 몸을 묻고 물살을 향해 고개를 내밀어요. 가까이 다가가면 이웃들이 차례로 숨어요. 잠시 멈춰 서서 다시 올라오는 모습을 지켜보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
-const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
 const jellyDetail=nettleLOD(jelly,individuals)
 for(let info of individuals.slice(1)){
  const o=info.o
  if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))
-  skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,turtle].includes(info.model))
+  skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,turtle,ray,manta,whale,blueWhale].includes(info.model))
  o.onBeforeRender=()=>{
   // The main, shadow and ID passes share the same individual's pose.
   if(info.model===moray){
@@ -3159,6 +3080,9 @@ for(let info of individuals.slice(1)){
   if(picking.value){o.material.uniforms.pickKey.value=o.userData.pickId;o.material.uniformsNeedUpdate=true}
  }
 }
+// Build the light proxies from the original surfaces before any swaps.
+const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
+ distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194],[manta,306]]})
 function identify(x,y){
  const cam=camera.clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
@@ -3195,8 +3119,12 @@ function showInfo(info){
  const seal=info.model==='ringed-seal',micro=isMacro(info.model),river=info.room===7
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
- focus.hidden=!stop&&!micro&&info!==octo&&info!==skyDial&&info.room!==8&&info.room!==9&&info.model!=='clam'
- if(info.model==='clam'){
+ focus.hidden=!stop&&!micro&&info.model!==ray&&info!==octo&&info!==skyDial&&info.room!==8&&info.room!==9&&info.model!=='clam'
+ if(info.model===ray){
+  const balcony=wing?.view==='eagle-ray'
+  focus.textContent=balcony?'터널에서 올려다보기':'등 무늬 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(balcony?'ray':'eagle-ray',false,info)
+ }else if(info.model==='clam'){
   const close=watch?.shell===info.id
   focus.textContent=close?'산호 정원 전체 보기':'대왕조개 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'clam':info.id)
@@ -3408,6 +3336,18 @@ const diveWatch=$('diveWatch')
 const sealPoint=new Float64Array(11)
 const otterPoint=new Float64Array(5)
 const bloomPoint=v()
+const rayPoint=v()
+const lagoonRays=annex.residents.filter(r=>r.lagoonIndex!=null)
+function watchLagoon(){
+ const lens=balcony(t,wing.lagoon,wing.d-extension,wing.lift,camera.aspect,camera.fov,reduced,rayPoint)
+ wing.x=rayPoint.x
+ tarYaw=branchYaw+rayPoint.y
+ tarPitch=rayPoint.z-.17
+ return max(baseZoom(),lens)
+}
+function nearLagoon(){
+ return wing&&abs(wing.x)<6.46&&wing.d>=extension+17.11&&section(wing)===2
+}
 function watchBloom(){
  const p=annex.targets.get(wing.view).aim(t,bloomPoint,reduced)
  const dx=wing.x-p.x,dd=extension-p.z-wing.d
@@ -3433,7 +3373,7 @@ const macroTarget=new Float64Array(7)
 const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
 const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
 function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,id)}
-function isCloseView(id){return isMacro(id)||annex.targets.has(id)}
+function isCloseView(id){return id==='eagle-ray'||isMacro(id)||annex.targets.has(id)}
 function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,id)}
 function nearCase(){
  if(!wing||section(wing)===9)return null
@@ -3474,7 +3414,8 @@ diveWatch.onclick=()=>{
  if(wing&&section(wing)===9){
   const i=bloomSite(wing.x,wing.d-extension)
   lookAtAnimal(wing.view===bloomAnimals[i]?bloomWindows[i]:bloomAnimals[i])
- }else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[wing.view]:nearCase())
+ }else if(nearLagoon())lookAtAnimal(wing.view==='eagle-ray'?'lagoon-hall':'eagle-ray')
+ else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[wing.view]:nearCase())
  else if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
  else if(wing&&section(wing)===7)lookAtAnimal(riverViews.has(wing.view)?'amazon':'pirarucu')
  else if(wing&&section(wing)===5)lookAtAnimal(wing.view==='seal-close'?'seals':'seal-close')
@@ -3554,12 +3495,14 @@ function updateArea(){
  const atSeals=wing&&section(wing)===5
  const atCove=wing&&section(wing)===8
  const atRiver=wing&&wing.x< -11.75&&!atCove&&!atBloom
- const atPool=atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atLagoon=nearLagoon()&&cos(yaw-branchYaw)>.44
+ const atPool=atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
-  const text=atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(bloomAnimals[bloomSite(wing.x,wing.d-extension)])[0]+' 가까이 ↗'):
+  const text=atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
+   atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(bloomAnimals[bloomSite(wing.x,wing.d-extension)])[0]+' 가까이 ↗'):
    micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
    atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
    atRiver?(riverViews.has(wing.view)?'침수림 전체 보기':'피라루쿠 숨 고르기 ↗'):
@@ -3607,6 +3550,7 @@ function updateArea(){
  if(riverViews.has(wing?.view)&&!reduced)best=annex.residents.find(f=>f.model===wing.view)
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(annex.targets.has(wing?.view))best=annex.targets.get(wing.view).info
+ if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
  if(watch?.specimen)best=watch.specimen
  if(watch?.bait)best=watch.bait
  if(watch?.dial)best=skyDial
@@ -3621,6 +3565,7 @@ function updateArea(){
 function magnify(ratio){
  themes.stop()
  if(watch?.pan)watch.pan.freeLens=true
+ if(watch?.rays)watch.rays.freeLens=true
  if(wing)wing.freeLens=true
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
  dirty=true;hints()
@@ -3983,6 +3928,10 @@ function frame(now){
   t+=dt
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
   if(wing?.view==='otter-close'&&!reduced)watchOtter()
+  if(wing?.view==='eagle-ray'&&!reduced){
+   const lens=watchLagoon()
+   if(!wing.freeLens)zoomGoal=lens
+  }
   if(annex.targets.has(wing?.view)&&!reduced)watchBloom()
   if(riverViews.has(wing?.view)&&!reduced)watchRiver()
   if((wing?.view==='nudibranch'||isShore(wing?.view))&&!reduced)watchMacro()
@@ -4215,10 +4164,19 @@ function aimAtFish(info){
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
   pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
  }else if(watch.rays){
-  const mid=rayLeader.o.position.clone().lerp(rayCompanion.o.position,.5)
-  const d=mid.sub(camera.position)
-  yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
-  pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
+  const lens=watch.rays
+  const snap=lens.update(gardenPair,camera.position,t,camera.fov,camera.aspect)
+  yaw=tarYaw=lens.yaw+s/R-.026
+  pitch=tarPitch=lens.pitch-.17
+  if(!lens.freeLens){
+   zoomGoal=lens.zoom
+   if(snap){zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()}
+  }
+  if(reduced){
+   zoomGoal=zoom=camera.zoom=min(zoomGoal,max(.54,camera.aspect*.69))
+   camera.updateProjectionMatrix()
+   watch={family:ray,still:true,openWater:true,clear:true}
+  }
  }else if(watch.play){
   const point=playView(t)
   const dir=point.sub(camera.position)
@@ -4307,6 +4265,11 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    watchBloom()
    yaw=tarYaw;pitch=tarPitch
   }
+  if(id==='eagle-ray'){
+   wing.lagoon=preferred?.lagoonIndex??closestRay(t)
+   watchLagoon()
+   yaw=tarYaw;pitch=tarPitch
+  }
   if(id==='seal-close'){
    watchSeal()
    yaw=tarYaw;pitch=tarPitch
@@ -4328,11 +4291,11 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   dirty=true;hints();return
  }
  if(dive){
-  const [x,y,z,factor]=deepViews[id]
+  const [x,y,z]=deepViews[id]
   s=viewScene('canyon').station
   yaw=tarYaw=Math.atan2(-x,-z)+s/R-.026
   pitch=tarPitch=Math.atan2(y,Math.hypot(x,z))-.17
-  zoomGoal=factor===1?1:max(1,factor*min(1,camera.aspect*1.17))
+  zoomGoal=abyssZoom()
   dirty=true;hints();return
  }
  if(dens.has(id)){
@@ -4353,8 +4316,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   dirty=true;hints();return
  }
  if(id==='ray'){
-  watch={specimen:rayLeader,rays:true}
-  zoomGoal=clamp(1,1.25,camera.aspect)
+  watch={specimen:rayLeader,rays:new RayLens(),family:ray,clear:true,openWater:true}
   dirty=true;hints();return
  }
  if(wreckResidents.has(id)){

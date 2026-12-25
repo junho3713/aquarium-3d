@@ -1,11 +1,12 @@
-const {PI,cos,sin,pow,sqrt,atan2,hypot,min,max,abs,round}=Math
+const {PI,cos,sin,atan2,hypot,min,max,abs,round}=Math
 const tau=2*PI
 const bed=(x,d)=>.316+.021*sin(2.93*d-x*.807)+.019*cos(d*.83+x*2.79)
 const rocks=[[.424,.361,.286],[.348,.379,.356],[.438,.329,.307],[.413,.401,.323]]
 const roses=[[.795,.374,.162],[.746,.247,.294],[.396,.619,.438],[.681,.467,.347]]
 const fans=[[.852,.234,.137],[.888,.409,.158],[.831,.207,.346],[.607,.279,.467]]
 const palms=[[.492,.592,.375],[.562,.376,.604],[.886,.529,.282],[.436,.687,.61]]
-const massives=[[.615,.546,.251],[.294,.599,.473],[.642,.376,.231],[.558,.603,.353]]
+const massives=[[.635,.529,.272],[.281,.546,.461],[.674,.351,.225],[.482,.571,.347]]
+const tubes=[[.925,.409,.166],[.724,.202,.159],[.676,.369,.446],[.805,.481,.189]]
 
 // Along each bank the shore rises in irregular lobes. Between the
 // headlands the sand runs back to the foot of the distant blue shelf.
@@ -50,7 +51,7 @@ function garden(k){
   const sand=[.729,.736,.668],pebble=[.403,.414,.386]
   k.box(0,2,-31.27,15.708,3.53,.044,sand,2)
   for(const sign of [-1,1])k.box(7.82*sign,2,-26.055,.045,3.53,10.41,sand,2)
-  add(grid(54,30,(u,v)=>{
+  add(grid(46,24,(u,v)=>{
    const x=15.69*(u-.5),d=20.855+10.45*v
    return V(x,bed(x,d),-d)
   }),sand,1)
@@ -60,7 +61,7 @@ function garden(k){
    const x=roll(2.563,6.182)*(j%2?1:-1),d=roll(21.529,29.518)
    for(let i=0;i<5;i++){
     const X=x+roll(-.404,.371),D=d+roll(-.254,.291),r=roll(.027,.092)
-    ring(6,3,(a,v)=>{
+    ring(5,3,(a,v)=>{
      const w=sin(.024+v*(PI-.048))*r*(1+.18*cos(3*a+j))
      return V(X+w*cos(a),bed(X,D)-.007-.463*r*cos(v*PI),-D+w*.758*sin(a))
     },tint(pebble,roll(.55,1.51)),0)
@@ -122,7 +123,7 @@ function garden(k){
    // height on every promontory. Lower ones support a second colony.
    const shelf=placement(i+(i%2?2:-2),h>1.2?5:6)
    const width=roll(.246,.428),high=roll(.13,.269)
-   lobe(shelf,width,high,.133,pick(rocks),0,11,6)
+   lobe(shelf,width,high,.133,pick(rocks),0,9,5)
    if(kind===4||kind===5){
     const nook=(u,v,w)=>shelf(u*.431,high*.73+.413*v,.031+w*.387)
     boulder(nook,.651)
@@ -131,6 +132,13 @@ function garden(k){
    else if(kind===4)seaFan(at)
    else if(kind===5)soft(at)
    else boulder(at,1)
+   // Fill selected lower notches rather than outlining the whole bank.
+   // Local shapes use the shelf's own phase and leave both seeds alone.
+   const phase=3.827*i+side*1.36
+   if(sin(phase)>.026){
+    const foot=placement(i+(sin(11*phase)>0?1:-1),h>.86?4:6)
+    chimneys(foot,phase)
+   }else sprigs(placement(i,7),phase)
   }
  }
 
@@ -143,83 +151,161 @@ function garden(k){
    return at(w*f*cos(a),h*(sin(b)+.825*l*r),d*f*sin(a))
   },c,kind,v=>.34+.66*v)
  }
+ // Encrusting lobes blend into one low cushion. Three separate growth
+ // axes buckle the surface without producing a stack of spherical buds.
  function boulder(at,s){
-  const c=pick(massives)
-  lobe((u,v,w)=>at(u,v+.122*s,w),.392*s,.326*s,.294*s,c,8,s<1?10:13,s<1?5:7)
-  for(let j=0;j<3;j++){
-   const a=j*2.3996,r=s*roll(.162,.248)
-   const bud=(u,v,w)=>at(u+.213*s*cos(a),.232*s+v,w+.186*s*sin(a))
-   lobe(bud,r,r,r*.715,tint(c,roll(.82,1.127)),8,s<1?6:8,s<1?3:4)
-  }
+  const c=pick(massives),phase=roll(0,tau)
+  const folds=Array.from({length:3},(_,j)=>({
+   a:phase+j*2.4,r:roll(.162,.248),height:roll(.82,1.127),twist:roll(0,tau)
+  }))
+  ring(s<1?11:20,s<1?6:9,(a,v)=>{
+   const radius=max(.003,sin(PI*v)**.642)
+   let ridge=0,lift=0
+   for(const f of folds){
+    const bump=(.5+.5*cos(a-f.a+.32*sin(f.twist+v*4.2)))**7
+    ridge+=bump*f.r
+    lift+=bump*f.height
+   }
+   const shelf=.82+ridge+.083*sin(5*a+phase+3*v)+.047*cos(8*a-phase)
+   const r=radius*shelf
+   const h=-.112+.462*v+radius*(.105*lift+.032*sin(5*a-phase+.91*v))
+   return at(s*(.451*r*cos(a)+.09*v*cos(phase)),s*h,s*(.298*r*sin(a)+.081*v))
+  },c,8,v=>.284+.716*v)
  }
 
- // Scrolls start on a common substrate. Each blade grows at its
- // own azimuth, with an undulating, rolled terminal edge.
+ // A continuous scroll spirals up a fleshy core. The growing edge
+ // turns underneath and folds back to that core, with a second whorl
+ // emerging to one side. Azimuthal variation persists across the lip.
  function lettuce(at){
   const c=pick(roses),phase=roll(0,tau)
-  for(let j=0;j<6;j++){
-   const angle=phase+j*2.4,width=roll(.894,1.256)
-   const radius=roll(.507,.722)*(1-j*.081),rise=.266+.074*j
-   add(grid(12,5,(u,v)=>{
-    const t=v===1?.919:1.25*v
-    const a=angle+width*(2*u-1)+.49*t
-    const fold=.082*sin(a*6+2*t)+.041*cos(11*a+.77*j)
-    const r=radius*(.046+.954*t)*(.326+.674*sqrt(sin(PI*u))+fold)
-    const h=-.086+rise*t+.132*t*t+t*fold-(v===1?.057:0)
-    return at(r*cos(a),h,.547*r*sin(a))
-   }),tint(c,roll(.872,1.115)),3,(_x,_y,_z,i)=>{
-    const j=Math.floor(i/13)
-    return j===5?.871:j*.25
-   })
+  const growth=Array.from({length:6},()=>[roll(.894,1.256),roll(.507,.722),roll(.872,1.115)])
+  const lean=.153*sin(phase),height=.574*growth[0][0]
+  const axis=(x,h,z)=>at(x+lean*h,h,z+.069*h)
+  ring(8,5,(a,v)=>{
+   const r=v===1?.002:.032+.106*(1-v)
+   return axis(r*cos(a),-.107+(height+.109)*v,r*sin(a))
+  },tint(c,.658),3,v=>.36*v)
+  function whorl(start,span,size,base,rise,n){
+   const section=[[.012,0,.23],[.592,.037,.61],[.937,.022,.837],
+    [1,0,1],[.946,-.027,.792],[.667,-.044,.431],[.013,-.058,.186]]
+   add(grid(n,6,(u,v)=>{
+    const [t,edge]=section[round(6*v)],a=start+u*span
+    const ruffle=.064*sin(6*a+.87*t)+.037*sin(11*a-phase+2*t)
+    const blade=.86+.102*cos(3*a+phase)+ruffle
+    const flare=.13+.87*min(1,11*u,11*(1-u))
+    const r=t*size*blade*flare*(1-.39*u)
+    const h=base+rise*u+edge+r*(.28*t+.17*sin(3*a-1.2*t)+ruffle)
+    return axis(r*cos(a),h,.641*r*sin(a))
+   }),(_x,_y,_z,i)=>tint(c,growth[min(5,Math.floor(i%(n+1)*6/n))][2]),
+   3,(_x,_y,_z,i)=>section[Math.floor(i/(n+1))][2])
   }
+  whorl(phase,tau*(1.462+.574*growth[1][0]),growth[2][1],-.052,height,36)
+  whorl(phase+3.1,tau*.559*growth[3][0],growth[4][1]*.663,.046,.152*growth[5][0],12)
  }
 
- // Gorgonian ribs and their fine lateral branches follow a warped
- // plane. Each child shares a point on the curved axis of its parent.
+ // Each main rib grows from a different height on the common stem.
+ // Stagger the tips and let a few interior branches rejoin the next
+ // rib, following the same curved plane and amount of current.
  function seaFan(at){
   const c=pick(fans),lean=roll(-.184,.154),yaw=roll(-.296,.282)
-  const body=(u,v,w)=>at(u+lean*v,v,w+yaw*u+.257*u*u+.072*sin(v*3.56))
-  function branch(x,y,q,h,w,base,end,terminal){
-   const dx=q-x,dy=h-y,r=1/hypot(dx,dy),bend=roll(-.057,.057)
-   const axis=v=>[x+dx*v+bend*sin(PI*v),y+dy*v]
-   ring(w<.02?4:5,4,(a,v)=>{
-    const [u,t]=axis(v),width=w*(terminal&&v===1?.026:1-.526*v)
-    return body(u+width*cos(a)*dy*r,t-width*cos(a)*dx*r,width*sin(a))
-   },c,4,v=>base+(end-base)*v)
-   return axis
+  const body=(u,v,w)=>at(u+lean*v,v,w+yaw*u+.243*u*u+.099*sin(v*4.1+u*2.1))
+  function branch(start,end,w,base,tip,terminal,main=false){
+   const [x,y]=start,dx=end[0]-x,dy=end[1]-y,r=1/hypot(dx,dy)
+   const twig=w<.01
+   const bend=(twig?.074*cos(13*x+6*y):roll(-.134,.11))/r
+   const line=v=>[x+dx*v+bend*sin(PI*v),y+dy*v]
+   const segments=main?5:twig?2:3
+   ring(main?5:twig?3:4,segments,(a,v)=>{
+    const t=terminal&&v<1?v*(1+(twig?.46:.74)/(segments-1)):v
+    const [u,h]=line(t)
+    const rad=w*(terminal&&v===1?.031:(1-.641*t)*(1+.114*sin(11*t+3*a)))
+    return body(u+rad*cos(a)*dy*r,h-rad*cos(a)*dx*r,rad*sin(a))
+   },c,4,v=>base+(tip-base)*v)
+   return line
   }
-  branch(0,-.106,.01,.238,.057,.03,.23,false)
+  const trunk=branch([0,-.097],[.034,.361],.067,0,.334,false,true)
+  let previous
   for(let j=0;j<5;j++){
-   const spread=(j-2)*.5,tip=.562*spread+roll(-.045,.044)
-   const rise=roll(.967,1.124)-.366*spread*spread
-   const main=branch(.01,.238,tip,rise,.029,.23,1,true)
+   const spread=(j-2)*.5,tip=.547*spread+roll(-.045,.044)
+   const rise=roll(.872,1.113)-.318*spread*spread
+   const joint=1-.8*abs(spread)
+   const base=.334*joint
+   const main=branch(trunk(joint),[tip,rise],.035,base,1,true,true)
    for(let l=0;l<4;l++){
-    const v=.123+.174*l,[x,y]=main(v)
-    const edge=x+(l%2?1:-1)*roll(.081,.199)+.056*spread
-    branch(x,y,edge,y+roll(.123,.28),.018,.23+.77*v,1,true)
+    const v=.213+.18*l,p=main(v)
+    const side=l%2?1:-1
+    const edge=p[0]+side*roll(.075,.154)+.066*spread
+    const height=p[1]+roll(.127,.261)
+    const join=previous&&l===0&&j!==3
+    const q=join?previous(.641):[edge,height]
+    const strength=base+(1-base)*v
+    const spur=branch(p,q,.017,strength,join?.658:1,!join)
+    if(l===1||l===2){
+     const stem=spur(.457)
+     const end=[stem[0]-.069*side,stem[1]+.116+.038*sin(17*p[0]+7*height)]
+     branch(stem,end,.009,strength+.334*(1-strength),1,true)
+    }
    }
+   previous=main
   }
  }
 
- // Groups of short, fleshy lobes broaden into a branch crown rather
- // than the same straight radial cylinder repeated at different angles.
+ // Short fleshy columns grow in groups. The individual fingers bend
+ // away at different heights instead of sharing a radial crown.
  function soft(at){
   const c=pick(palms),lean=roll(-.142,.139)
   for(let i=0;i<4;i++){
-   const angle=2.4*i,h=roll(.323,.492),x=.264*cos(angle),z=.16*sin(angle)
-   ring(6,4,(a,v)=>{
-    const r=.092*(1-.391*v+.132*sin(4*v))
-    return at(x*v+lean*v+r*cos(a),-.093+(h+.093)*v,z*v+r*sin(a))
-   },tint(c,.794),5,v=>.567*v)
+   const a=2.4*i,h=roll(.283,.517),x=.273*cos(a),z=.174*sin(a)
+   const stem=v=>[x*v+lean*v+.036*sin(4*v+i),-.117+(h+.117)*v,z*v]
+   ring(6,4,(angle,v)=>{
+    const [u,y,w]=stem(v)
+    const r=v===1?.002:.098*(1-.49*v+.136*sin(4*v))*(1+.092*cos(3*angle+i))
+    return at(u+r*cos(angle),y,w+r*sin(angle))
+   },tint(c,.819),5,v=>.476*v)
    for(let j=0;j<3;j++){
-    const b=angle+2.13*j,size=roll(.125,.273),w=roll(.053,.077)
-    ring(5,4,(a,v)=>{
-     const r=w*(.728+.381*sin(PI*v))*(v===1?.038:1)
-     const spread=.124*sin(v*1.621)
-     return at(x+lean+spread*cos(b)+r*cos(a),h-.054+(size+.054)*v,
-      z+.69*spread*sin(b)+r*sin(a))
-    },c,5,v=>.48+.52*v)
+    const size=roll(.204,.368),width=roll(.044,.081)
+    const b=a+1.76*j+13*size,level=.456+.14*j
+    const [u,y,w]=stem(level)
+    ring(5,4,(angle,v)=>{
+     const t=v===1?1:v*1.205
+     const r=width*(.894+.271*sin(PI*t))*(v===0?.393:v===1?.014:v>.7?.71:1)
+     const spread=(j?.121:.173)*sin(t*1.793)
+     return at(u+spread*cos(b)+r*cos(angle),y+t*size,
+      w+.77*spread*sin(b)+r*sin(angle))
+    },c,5,v=>.476*level+(1-.476*level)*v)
    }
+  }
+ }
+
+ // Tube sponges emerge from one crevice. The collar rolls inwards and
+ // returns to a dark recessed throat, visible from the elevated lens.
+ function chimneys(at,phase){
+  const colour=tubes[Math.floor(abs(phase))%tubes.length]
+  const profile=[[.65,-.058,.183],[1,.049,.39],[.873,.151,.76],
+   [1,.208,1],[.675,.212,.913],[.543,.174,.18],[.008,.132,0]]
+  for(let j=0;j<3;j++){
+   const a=phase+2.4*j,r=.052+.021*cos(7.3*a)
+   const size=.945+.34*sin(2.11*a)
+   ring(7,6,(b,v)=>{
+    const [width,h]=profile[round(6*v)]
+    const radius=r*width*(1+.132*sin(3*b+a))
+    const drift=(.031+.417*h)
+    return at(cos(a)*drift+radius*cos(b),size*h-.43*radius*sin(b),
+     h*.559-.047+.049*sin(a)+radius*sin(b))
+   },tint(colour,.974+.141*cos(a*2)),9,v=>profile[round(6*v)][2])
+  }
+ }
+
+ function sprigs(at,phase){
+  for(let j=0;j<5;j++){
+   const a=phase+j*2.4
+   const blade=.167+.092*cos(3.61*a)
+   add(grid(1,5,(u,v)=>{
+    const w=(2*u-1)*(.003+.034*sin(PI*v)**.77)
+    const tilt=.178*v*cos(a)
+    return at(tilt+w*cos(a+v),-.051+blade*v+.027*sin(PI*v),
+     -.051+v*(.093+.052*sin(a))+w*sin(a+v))
+   }),tint([.273,.493,.176],1+.208*cos(1.76*a)),6,(_x,_y,_z,i)=>.671*Math.floor(i/2)/5)
   }
  }
 
@@ -287,15 +373,26 @@ const reef=`
  vec3 blue=mix(vec3(.009,.169,.327),vec3(.022,.635,.742),stratum*.81);
  float ca=caustic(P,2.21);
  if(id==1.){
-  float shoal=fb(L.xz*.68+L.y*.23);
-  float ridge=27.*L.z+6.2*shoal+3.6*L.x+sin(L.x*3.2);
-  float wavelet=sin(ridge)+.36*cos(2.*ridge);
-  vec3 silt=habitatTex(vec2(1.),.43*L.xz+.131*shoal);
+  // Shifting currents leave two partly buried sets of bedforms.
+  // Warp the crests over broad sand patches, preserving the shallow
+  // lee face. Filter the high-frequency relief in the far bank.
+  vec2 flatbed=L.xz+vec2(.763,26.107);
+  vec4 drift=ns(.413*flatbed);
+  float shoal=fb(flatbed*.684+.196*drift.gb);
+  float ridge=dot(flatbed,vec2(5.71,28.6))+8.71*drift.g+2.3*shoal+
+    1.46*sin(1.991*L.x+.683*L.z+3.21*drift.b);
+  float crossSea=dot(flatbed,vec2(-9.13,22.4))+12.3*drift.b+3.7*shoal;
+  float refraction=smoothstep(.246,.816,drift.r);
+  float swell=mix(sin(ridge)+.284*sin(2.*ridge+.41),sin(crossSea),refraction);
+  float wavelet=swell*(.26+.74*drift.a)*(1.-smoothstep(.442,2.6,fwidth(ridge)));
+  vec3 silt=habitatTex(vec2(1.),mat2(.439,.186,-.186,.439)*flatbed+.134*shoal);
   float grit=n(L.xz*224.);
-  float level=.752+.192*shoal+.145*grit+.043*wavelet+.349*ca;
+  vec3 slopeN=microNormal(P,norm,.0061*wavelet+.0027*valueOf(silt)+.00089*grit);
+  float glint=dot(slopeN,normalize(vec3(-.693,.461,.56)))-.461;
+  float level=.727+.217*shoal+.149*grit+.053*wavelet+.371*glint+.349*ca;
   float slope=smoothstep(5.27,7.55,abs(L.x)+.41*shoal)+smoothstep(28.87,30.86,-L.z+shoal*.36);
   float trough=smoothstep(.36,.72,shoal+.084*wavelet);
-  col=B*vec3(.788,.91,.983)*level*(.792+.681*silt)*(.942+.127*trough);
+  col=B*vec3(.861,.943,.979)*level*(.817+.615*silt)*(.942+.127*trough);
   col*=1.-.697*sat(slope);
   col+=vec3(.084,.147,.128)*(ca+.48*sunbeam);
   // Wing and body shadows soften through the water before reaching the sand.
@@ -343,14 +440,42 @@ const reef=`
    col=base*(.504+1.58*rock)*(.546+.598*up+.196*grain)*light*U.y;
    col+=vec3(.074,.123,.096)*smoothstep(.642,.883,lichen)*up;
   }else if(id==6.){
-   col=B*(.436+.623*U.y)*light*(.723+.513*grain);
+   col=B*(.383+.751*U.y)*light*(.671+.411*grain+.224*lichen);
    col+=vec3(.131,.241,.123)*(.372+top)*rim;
   }else if(id==7.){
    col=B*light*(.675+.284*U.y+.261*grain);
+  }else if(id==8.){
+   // Low labyrinthine walls and connected valleys fold around each
+   // cushion. The finest septa fade before they turn into moire.
+   vec2 q=(.764*uv+.556*uv2)*4.32+.337*cos(4.83*uv2+lichen);
+   vec4 cell=ns(q);
+   float ridge=25.1*cell.x+6.64*cell.y+2.57*lichen;
+   float detail=1.-smoothstep(.784,3.57,fwidth(ridge));
+   float ridgeH=.5+.5*cos(ridge);
+   float wall=mix(.5,ridgeH,detail);
+   float valley=pow(1.-ridgeH,4.)*detail;
+   float spine=dot(q,vec2(89.,57.))+19.*cell.g;
+   float stria=.5+.5*sin(spine)*(1.-smoothstep(.782,2.86,fwidth(spine)));
+   vec3 b=microNormal(P,norm,.0081*wall-.0022*valley+.00094*grain);
+   float lit=sat(dot(b,key));
+   vec3 base=mix(B,B*vec3(.769,1.127,1.201),smoothstep(.29,.746,lichen));
+   col=base*(.673+.412*wall-.392*valley+.136*grain+.134*stria);
+   col+=vec3(.254,.199,.106)*wall*wall*(.34+grain);
+   col*=light*(.674+.461*lit+.139*rim)*(.416+.603*U.y);
+  }else if(id==9.){
+   vec3 pores=habitatTex(vec2(1.),1.719*uv2+.106*lichen);
+   float dotting=n(109.*uv+.537*cos(39.*uv2));
+   float pore=1.-smoothstep(.089,.272,dotting);
+   float lip=smoothstep(.786,.987,U.y);
+   vec3 relief=microNormal(P,norm,.0024*valueOf(pores)-.0017*pore);
+   vec3 sponge=mix(B,vec3(.996,.771,.477),.576*lip);
+   col=sponge*(.707+.711*pores-.279*pore)*light;
+   col*=mix(.061,.741+.376*sat(dot(relief,key)),smoothstep(.019,.635,U.y));
+   col+=lip*vec3(.181,.084,.043)*(.41+rim+.446*grain);
   }else{
    // A soft ring of septa radiates from each corallite. Fade to the
    // average pigment once individual cups fall below a screen pixel.
-   float scale=id==8.?14.:id==3.?37.:56.;
+   float scale=id==3.?37.:56.;
    vec2 grid=(.702*uv+.543*uv2)*scale+vec2(.331,-.177)*lichen;
    float aa=clamp(max(length(dFdx(grid)),length(dFdy(grid))),.021,.721);
    grid.x+=.5*mod(floor(grid.y),2.);
@@ -360,21 +485,19 @@ const reef=`
    float polyp=1.-smoothstep(.024,.136+.24*aa,r);
    float stria=.5+.5*sin(12.*atan(disk.y,disk.x+.0001));
    float cup=(lip*(.534+.466*stria)-polyp)*(1.-smoothstep(.213,.747,aa));
-   float fold=sin(83.*U.y+9.1*lichen);
+   float fold=sin(44.*U.y+4.1*lichen+.53*grain);
    vec3 b=microNormal(P,norm,.00071*grain+.00147*cup+.000413*fold);
    float up=sat(dot(b,key));
    vec3 tissue=B*(.727+.252*grain+.217*lichen);
    if(id==3.){
     float margin=smoothstep(.873,.996,U.y);
-    tissue*=.628+.328*U.y+.093*fold+.26*cup;
+    tissue*=.493+.479*U.y+.083*fold+.273*cup;
     tissue+=vec3(.386,.261,.169)*margin;
-   }else if(id==8.){
-    tissue*=.69+.279*U.y+.527*cup+.129*grain;
    }else{
-    float tip=smoothstep(.682,.986,U.y);
-    tissue*=.588+.512*U.y+.189*cup;
-    vec3 newGrowth=id==4.?vec3(.959,.543,.212):vec3(.813,.774,.574);
-    tissue=mix(tissue,newGrowth,.446*tip);
+    float tip=smoothstep(.704,.986,U.y+.073*(grain-.5));
+    tissue*=.513+.617*U.y+.219*cup;
+    vec3 newGrowth=id==4.?vec3(.954,.557,.289):vec3(.781,.732,.581);
+    tissue=mix(tissue,newGrowth,.357*tip);
    }
    col=tissue*light*(.751+.329*up+.153*rim);
   }

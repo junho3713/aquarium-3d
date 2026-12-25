@@ -79,14 +79,16 @@ function coarse(g,step,keepRim=false){
 
 // The 512² light patch spans 30 m. Use the same pose and all original
 // attributes, replacing only the triangles submitted to this pass.
+const silhouettes=new WeakMap()
 export function shadowLOD(g){
  if(!g.index||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return g
- return coarse(g,3,true)
+ if(!silhouettes.has(g))silhouettes.set(g,coarse(g,3,true))
+ return silhouettes.get(g)
 }
 
-// Set up after collision volumes, before registering shadow casters. A
-// 512 px silhouette can keep the light mesh even on a close camera pass.
-export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone}){
+// Register after collision volumes and shadow casters. Moving jaws,
+// shells and wing roots keep all seam vertices in the distant pass.
+export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distant=[]}){
  const models=new Map(),groups=new Map(),view=new Matrix4()
  function register([high],threshold,step){
   models.set(high,{high,low:coarse(high,step),threshold})
@@ -95,6 +97,10 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone}){
  for(const model of [clown,marlin,tuna])register(model,183,3)
  for(const model of school)register(model,66,2)
  register(anemone,95,2)
+ for(const [[high],threshold] of distant){
+  const low=shadowLOD(high)
+  if(low!==high)models.set(high,{high,low,threshold})
+ }
  for(const info of individuals){
   if(!info)continue
   const {o,length}=info,model=models.get(o.geometry)

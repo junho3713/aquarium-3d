@@ -36,6 +36,7 @@ export const stops={
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
  'reef-hall':[4.37,extension+12.9,-1.65],
  'lagoon-hall':[0,extension+17.94,0],
+ 'eagle-ray':[0,extension+19.64,0,-.423,1.54,1.65],
  seahorses:[9.68,extension+18.18,0,-.127],
  seahorse:[9.592,extension+19.85,0,-.271],
  'sponge-reef':[-9.68,extension+18.18,0,-.127],

@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {sign} from './placards.js'
 import {buildKelp} from './kelp.js'
 import {lagoon} from './lagoon.js'
+import {rayPath} from './ray-camera.js'
 import {buildTrench} from './spider-crabs.js'
 import {buildPenguins} from './penguins.js'
 import {arctic} from './arctic.js'
@@ -49,26 +51,6 @@ export function reserveAnnex(seabed){
  cover(13.20,extension+31.02,extension+45.59,6.37,-18.40)
  cover(30.94,extension+32.12,extension+44.03,5.12,4.6)
  cover(35.02,extension+32.93,extension+36.17,4.06,4.6)
-}
-
-// Physical placards are printed once, never updated in the animation loop.
-function sign(parent,x,y,d,width,height,title,english,accent,rotation=0,radius=0){
- const canvas=document.createElement('canvas')
- canvas.width=1024;canvas.height=Math.round(1024*height/width)
- const c=canvas.getContext('2d'),h=canvas.height
- c.fillStyle='#06121e';c.fillRect(0,0,1024,h)
- c.fillStyle=accent;c.fillRect(0,h-6,1024,6)
- c.textAlign='center';c.textBaseline='middle'
- c.font='600 '+Math.round(h*.39)+'px "Malgun Gothic",sans-serif'
- c.fillStyle='#edffff';c.fillText(title,512,h*.365,945)
- c.font='bold '+Math.round(h*.164)+'px Arial'
- c.fillStyle=accent;c.fillText(english,512,h*.768,940)
- const map=new T.CanvasTexture(canvas)
- map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
- const geometry=radius?new T.CylinderGeometry(radius,radius,height,36,1,true,-width/(2*radius),width/radius):
-  new T.PlaneGeometry(width,height)
- const o=new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
- o.position.set(x,y,-d);o.rotation.y=rotation;parent.add(o)
 }
 
 const interior=`
@@ -321,7 +303,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
   sign(scene,side*7.61,4.012,12.14,2.68,.566,label,en,tint,-side*PI/2)
   sign(scene,side*4.94,3.259,5.63,2.78,.622,'해저 터널  '+(side>0?'→':'←'),'O C E A N    T U N N E L','#8be1f1',PI)
  }
- sign(scene,0,4.04,20.673,2.85,.627,'가오리관','S T I N G R A Y    L A G O O N','#8edfff')
+ sign(scene,0,4.04,20.673,2.85,.627,'가오리관','E A G L E   R A Y    L A G O O N','#8edfff')
  sign(scene,0,3.952,16.22,2.4,.496,'해저 터널','T U N N E L    ↙    ↘','#81e4e4',PI)
  galleries({k,panel,scene,sign,metal,ink,light})
  riverHall({k,panel,scene,sign,metal,ink,light})
@@ -371,12 +353,9 @@ export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  }
  for(let i=0;i<3;i++){
   const o=animal(ray,.86+.104*i,0,0,0)
+  residents[residents.length-1].lagoonIndex=i
   motion.push(t=>{
-   const a=t*.185+i*2*PI/3+.36
-   o.position.set(4.63*sin(a),1.87+.148*i+.239*sin(a*1.69+i),-26.04+2.96*cos(a))
-   const yaw=Math.atan2(2.96*sin(a),4.63*cos(a))
-   o.rotation.set(.127*sin(a+.46),yaw,.073*cos(a*1.69+i),'YZX')
-   o.userData.spine.set(.04*cos(a*1.69+i),.057, .05*sin(a),.287)
+   const yaw=rayPath(t,i,o.position,o)
    discs[i].set(o.position.x,o.position.z,yaw,1/o.scale.x)
   })
  }

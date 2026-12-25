@@ -32,13 +32,15 @@ export function courtLight(forum,renderer){
   fragmentShader:`varying float level;
    void main(){gl_FragColor=vec4(level,1.,0.,1.);}`
  })
- const proxy=new Mesh(forum.geometry,mat)
- proxy.matrixAutoUpdate=false
- proxy.frustumCulled=false
- forum.updateMatrix()
- proxy.matrix.copy(forum.matrix)
- proxy.matrixWorldNeedsUpdate=true
- scene.add(proxy)
+ for(const section of Array.isArray(forum)?forum:[forum]){
+  const proxy=new Mesh(section.geometry,mat)
+  proxy.matrixAutoUpdate=false
+  proxy.frustumCulled=false
+  section.updateMatrix()
+  proxy.matrix.copy(section.matrix)
+  proxy.matrixWorldNeedsUpdate=true
+  scene.add(proxy)
+ }
  const {x,y,z}=courtProjection,u=2*z
  camera.projectionMatrix.set(u,-x*u,0,-courtCenter.x*u,0,-y*u,u,-courtCenter.y*u,0,-.08,0,0,0,0,0,1)
  let ready=false

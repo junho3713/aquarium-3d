@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {galleryFish} from '../src/gallery-fish.js'
-import {fishLOD} from '../src/mesh-lod.js'
+import {fishLOD,shadowLOD} from '../src/mesh-lod.js'
 
 // Use the renderer's row order and diagonal, including the final seam row.
 function grid(n,m,point=(u,v)=>[u,v,0]){
@@ -24,6 +24,38 @@ const school=[[mergeGeometries([grid(33,18),grid(9,8),grid(8,8)])]]
 const anemone=[mergeGeometries([grid(72,14),grid(10,17)])]
 anemone[0].userData.species='anemone'
 const models={ray,clown,marlin,tuna,school,anemone}
+
+test('large animals reuse their shadow silhouette until approached or selected',()=>{
+ const g=grid(44,34),model=[g],root=new T.Group()
+ const camera=new T.PerspectiveCamera(90,1,.035,85)
+ const shadow=shadowLOD(g)
+ assert.notEqual(shadow,g)
+ assert.equal(shadowLOD(g),shadow)
+ assert.equal(shadow.attributes.position,g.attributes.position)
+ const used=new Set(shadow.index.array)
+ for(let y=0;y<=34;y++)for(let x=0;x<=44;x++)
+  if(!x||!y||x===44||y===34)assert.ok(used.has(y*45+x))
+ const fish=[-2,-14].map(z=>{
+  const o=new T.Mesh(g)
+  o.position.z=z
+  root.add(o)
+  return {o,model,length:1}
+ })
+ const update=fishLOD(fish,{...models,distant:[[model,200]]})
+ const [near,far]=fish.map(it=>it.o)
+ update(camera,1000)
+ assert.equal(near.geometry,g)
+ assert.equal(far.geometry,shadow)
+ near.position.z=-2.7
+ update(camera,1000)
+ assert.equal(near.geometry,g)
+ near.position.z=-3
+ update(camera,1000)
+ assert.equal(near.geometry,shadow)
+ update(camera,1000,fish[1])
+ assert.equal(near.geometry,g)
+ assert.equal(far.geometry,g)
+})
 
 function group(types){
  const root=new T.Group(),camera=new T.PerspectiveCamera(90,1,.035,85)

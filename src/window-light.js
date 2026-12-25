@@ -28,7 +28,6 @@ export function windowLight(){
  })
  const uniforms={sun:{value:sun},lightPatch:{value:patch},silhouettes:{value:target.texture}}
  const scene=new Scene(),camera=new Camera(),casters=[],shaders=new Map()
- const silhouettes=new WeakMap()
  function add(source,useProxy=false){
   const original=source.material
   if(!shaders.has(original)){
@@ -44,8 +43,7 @@ export function windowLight(){
   // The pod shares a material but has distinct dorsal fins and flukes.
   // Cache by geometry, keeping the full model for photographs and picking.
   const g=source.geometry
-  if(useProxy&&!silhouettes.has(g))silhouettes.set(g,shadowLOD(g))
-  const proxy=new Mesh(useProxy?silhouettes.get(g):g,shaders.get(original))
+  const proxy=new Mesh(useProxy?shadowLOD(g):g,shaders.get(original))
   proxy.frustumCulled=false
   proxy.matrixAutoUpdate=false
   proxy.onBeforeRender=()=>{

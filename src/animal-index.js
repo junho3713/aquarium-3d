@@ -9,7 +9,7 @@ export const animals=[
  entry(1,'dolphin','큰돌고래','Bottlenose dolphin',['포유류','무리'],'병코돌고래'),
  entry(1,'whaleshark','고래상어','Whale shark',['물고기']),
  entry(1,'manta','만타가오리','Reef manta ray',['물고기'],'쥐가오리','만타레이'),
- entry(1,'ray','가오리','Eagle ray',['물고기'],'매가오리'),
+ entry(1,'ray','가오리 한 쌍','Spotted eagle rays',['물고기'],'매가오리','점박이가오리'),
  entry(1,'turtle','바다거북','Green sea turtle',['파충류'],'푸른바다거북','바다거북이'),
  entry(1,'whale','혹등고래','Humpback whale',['포유류']),
  entry(1,'blue','흰긴수염고래','Blue whale',['포유류'],'대왕고래','흰수염고래'),
@@ -62,7 +62,8 @@ export const animals=[
  entry(8,'otter-close','해달','Sea otter',['포유류']),
  entry(9,'spotted-jelly','라군해파리','Spotted lagoon jellyfish',['무척추동물'],'Mastigias papua','점박이해파리','Spotted jellyfish'),
  entry(9,'flower-hat','꽃모자해파리','Flower hat jellyfish',['무척추동물']),
- entry(9,'comb-jelly','빗해파리','Comb jelly',['무척추동물'],'Ctenophore','빗살해파리','Comb jellyfish')
+ entry(9,'comb-jelly','빗해파리','Comb jelly',['무척추동물'],'Ctenophore','빗살해파리','Comb jellyfish'),
+ entry(2,'eagle-ray','점무늬 가오리','Spotted eagle ray',['물고기','산호초'],'매가오리','점박이가오리','가오리관')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

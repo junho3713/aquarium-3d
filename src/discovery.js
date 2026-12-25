@@ -10,6 +10,7 @@ export const programs=[
    shot('clown','말미잘 속 흰동가리',16),
    shot('clam','대왕조개의 주름',14),
    shot('lagoon-hall','모래 위의 가오리',16),
+   shot('eagle-ray','가오리 등에 흩어진 흰 점',17),
    shot('manta','만타가오리의 날갯짓',13),
    shot('kelp','일렁이는 다시마 숲',18),
    shot('whaleshark','고래상어의 별무늬',13),

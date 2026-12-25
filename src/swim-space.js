@@ -36,7 +36,28 @@ export class Seabed {
     mesh.updateMatrix()
     const a=mesh.geometry.attributes.position.array,m=mesh.matrix.elements
     const h=this.heights,index=mesh.geometry.index?.array
-    // Most rock and ruin meshes share vertices. Also accept triangle lists.
+    // Repeated reef outcrops share each vertex among many faces. Transform
+    // once per placement, keeping the same cell bounds as the direct path.
+    // One sentinel beyond each edge keeps off-map triangles off the grid.
+    const vertices=a.length/3,capacity=16384
+    if(index&&count===index.length&&count>2*vertices&&vertices<=capacity){
+      const X=this._cellX??=new Int16Array(capacity)
+      const Z=this._cellZ??=new Int16Array(capacity)
+      for(let i=0,j=0;i<vertices;i++,j+=3){
+        X[i]=max(-1,min(width,floor((m[0]*a[j]+m[8]*a[j+2]+m[12]-this.center)*resolution)+origin))
+        Z[i]=max(-1,min(width,floor((m[2]*a[j]+m[10]*a[j+2]+m[14])*resolution)+origin))
+      }
+      for(let i=0;i<count;i+=3){
+        const u=index[i],v=index[i+1],w=index[i+2]
+        const top=m[13]+max(a[3*u+1],a[3*v+1],a[3*w+1])
+        if(top<=this.sand)continue
+        const x0=max(0,min(X[u],X[v],X[w])),x1=min(width-1,max(X[u],X[v],X[w]))
+        const z0=max(0,min(Z[u],Z[v],Z[w])),z1=min(width-1,max(Z[u],Z[v],Z[w]))
+        for(let z=z0;z<=z1;z++)for(let k=z*width+x0;k<=z*width+x1;k++)h[k]=max(h[k],top)
+      }
+      return
+    }
+    // Partial ranges, large or sparse meshes and plain triangle lists.
     for(let i=0;i<count;i+=3){
       // Patches rotate around Y and sit at different gallery elevations.
       const top=m[13]+(index?max(a[3*index[i]+1],a[3*index[i+1]+1],a[3*index[i+2]+1]):max(a[3*i+1],a[3*i+4],a[3*i+7]))

@@ -11,8 +11,8 @@ const {PI,sin,cos,pow,min,max,hypot}=Math, turn=2*PI
 export const deepViews={
  abyss:[0,-.234,-4,1],
  angler:[-.67,.069,-3.4,2.094],
- isopod:[.765,-1.352,-2.96,3.08],
- medusa:[1.06,.564,-4.02,2.14],
+ isopod:[.827,-1.421,-2.96,4.6],
+ medusa:[1.06,.465,-4.02,2.32],
  vents:[2.53,-.36,-5.8,1.54]
 }
 
@@ -403,6 +403,11 @@ export function deepSea({grid,material,t,scale,squid}){
  // colony. Each jelly keeps its own pose, pick ID and draw order.
  medusa(k,true)
  const small=k.flush(null,false,bell.material)
+ for(const {geometry} of [bell,small]){
+  // The free ends sweep past the rest pose during contraction.
+  geometry.computeBoundingSphere()
+  geometry.boundingSphere.radius=Math.max(geometry.boundingSphere.radius,.81)
+ }
  const bells=[[1.06,.76,-4.08,1],[-3.28,.382,-5.6,1.16],[2.91,2.03,-6.81,.67],
   [-2.13,.85,-7.11,.65],[3.2,.59,-5.73,.64],[-2.05,1.62,-5.23,.67],[.642,.112,-7.21,.48],
   [3.66,.63,.81,1.52],[-2.42,1.34,3.18,.91],[.3,.33,4.51,.78]]
