@@ -2,6 +2,76 @@ import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finishSurface} from './field-detail.js'
 
+const bell=x=>Math.exp(-x*x)
+function ramp(a,b,x){
+ const u=Math.max(0,Math.min(1,(x-a)/(b-a)))
+ return u*u*(3-2*u)
+}
+
+// Work on the continuous cheek in the side photograph's pixel space.
+// The coarse folds use geometry. The fine keratin joint follows this same
+// curve in the fragment shader so it stays crisp at the follow camera.
+function sculptFace(head){
+ const {position:p,uv,tint}=head.attributes
+ for(let i=0;i<p.count;i++){
+  const x=1254*uv.getX(i),y=1254*uv.getY(i)
+  if(x<620)continue
+  const eye=Math.hypot((x-839)/84,(y-505-.36*(x-839))/46)
+  const nose=Math.hypot((x-1168)/23,(y-527)/30)
+  const mouth=800-57*ramp(790,1142,x)+.0078*Math.max(0,x-1139)**2
+  const jaw=ramp(682,775,x)*(1-ramp(1182,1202,x))
+  const gap=y-mouth
+  const width=22-10*ramp(895,1168,x)
+  const profile=Math.sqrt(Math.max(0,1-tint.getY(i)**2))*Math.sign(p.getZ(i))
+  // A low convex lens inside the palpebral fold, a raised nostril rim
+  // and an overhanging upper beak with the mandible recessed beneath it.
+  const lens=2.2*bell(eye*1.25)-1.8*bell((eye-.98)*3.6)
+  const rim=1.9*bell((nose-1.12)*2.1)
+  const lip=jaw*(2.25*bell((gap+width*1.56)/width)-3.9*bell(gap/width)-3.15*ramp(0,43,gap))
+  const hook=ramp(1156,1242,x)
+  const z=p.getZ(i)*(1+hook*(.19+.32*hook))+profile*(lens+rim+lip)/1220
+  const h=p.getY(i)
+  p.setXYZ(i,p.getX(i),h+(h+.002)*.19*hook-.0029*bell((x-1215)/15)*ramp(712,778,y),z)
+ }
+ head.computeVertexNormals()
+}
+
+// One recurved ungual on the leading edge of each paddle. Start inside
+// the blade and use its exact axial stroke weight, including during twist.
+function claw(paddle,n,m){
+ const {position:p,tint}=paddle.attributes,id=tint.getX(0),front=id===3
+ const root=(n+1)*(m/4)+Math.round((front?.49:.7)*n)
+ const x=p.getX(root),y=p.getY(root),z=p.getZ(root),side=Math.sign(z)
+ const dx=p.getX(root+1)-p.getX(root-1),dz=p.getZ(root+1)-p.getZ(root-1)
+ const step=Math.hypot(dx,dz),cs=Math.abs(dz)/step,sn=-dx*side/step
+ const size=front?.023:.015,along=8,around=10
+ const xyz=[],data=[],st=[],index=[]
+ for(let k=0;k<=around;k++){
+  const a=2*Math.PI*k/around
+  for(let j=0;j<=along;j++){
+   const i=xyz.length/3,f=i-along-2,u=j/along
+   const angle=1.43*u-.04
+   const r=size*(.009+.25*(1-u)**.71)
+   const c=Math.cos(angle),s=Math.sin(angle)
+   const h=Math.cos(a)*r
+   const run=size*(.88*s-.26)+s*h,width=size*.18*side*u+Math.sin(a)*r*1.23
+   const span=sn*run+cs*width
+   xyz.push(x+cs*run-sn*width,y+size*(.88*c-.88)+c*h,z+span)
+   data.push(id,Math.cos(a),tint.getZ(root)+2*span/(n*dz))
+   st.push(-1-u,k/around)
+   if(j*k)index.push(f,i,f+1,f,i-1,i)
+  }
+ }
+ for(let k=1;k<around-1;k++)index.push(along,along+k*(along+1),along+(k+1)*(along+1))
+ const g=new BufferGeometry()
+ g.setAttribute('position',new Float32BufferAttribute(xyz,3))
+ g.setAttribute('tint',new Float32BufferAttribute(data,3))
+ g.setAttribute('uv',new Float32BufferAttribute(st,2))
+ g.setIndex(index)
+ g.computeVertexNormals()
+ return g
+}
+
 // The throat and tail both pass under the lip of the shell. Turn each
 // exposed cut edge back up inside the plastron. The original edge and
 // its extension have identical weights for the swimming stroke.
@@ -43,10 +113,16 @@ function turtleSurface(parts){
   return [stride-1,tint.count/stride-1]
  }
  const grids=parts.map(dimensions)
+ sculptFace(parts[1])
  for(const i of [1,2]){
   const fold=tuck(parts[i],...grids[i],i===1)
   sections.push(fold)
   grids.push(dimensions(fold))
+ }
+ for(let i=3;i<parts.length;i++){
+  const horn=claw(parts[i],...grids[i])
+  sections.push(horn)
+  grids.push(dimensions(horn))
  }
  const g=mergeGeometries(sections)
  const {position:p,normal,uv,tint}=g.attributes
@@ -60,7 +136,7 @@ function turtleSurface(parts){
    const cheekX=(983-614+200*.214)/1220
    if(x<cheekX)uv.setX(i,(7+193*Math.max(0,(x-.12)/(cheekX-.12)))/1254)
   }
-  if((id===3||id===4)&&p.getZ(i)>0)uv.setY(i,1-uv.getY(i))
+  if((id===3||id===4)&&p.getZ(i)>0&&uv.getX(i)>=0)uv.setY(i,1-uv.getY(i))
  }
  // Round off the hard change of curvature at the rim without blunting
  // the ridges between the vertebral and costal plates.
@@ -90,6 +166,38 @@ function turtleSurface(parts){
  return finishSurface(g,grids)
 }
 
+// Continue the shoulder and neck deformation supplied by greenTurtle().
+// Keep the jaw closed while swimming. A little gular motion travels
+// underneath, and the head can look into the stroke during a glide.
+const swim=`
+ if(B.x>1.5&&B.x<2.5){
+  float look=sin(.46*cycle);
+  float lift=sin(.32*cycle);
+  float neck=clamp((L.x-.21)/.267,0.,1.);
+  vec2 reach=vec2(.018+.009*lift-effort*.006*sin(cycle-.65),.019*look);
+  norm.x-=6.*neck*(1.-neck)/.267*dot(norm.yz,reach);
+  float turn=smoothstep(.258,.407,L.x);
+  float yaw=.051*turn*look;
+  float pitch=.042*turn*lift;
+  mat2 nod=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch));
+  mat2 pan=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+  vec3 delta=p-L;
+  vec3 point=L-vec3(.415,0.,0.);
+  point.xy=nod*point.xy;
+  point.xz=pan*point.xz;
+  p=point+vec3(.415,0.,0.)+delta;
+  norm.xy=nod*norm.xy;
+  norm.xz=pan*norm.xz;
+  float throat=smoothstep(.26,.36,L.x)*(1.-smoothstep(.37,.459,L.x))*smoothstep(.17,.88,-B.y);
+  p.y-=.0033*throat*smoothstep(.28,.98,sin(.51*cycle-.6*sin(.23*cycle)+L.x*12.));
+  // This varying's longitudinal coordinate is unused on the face.
+  float beat=mod(t+seed*.612+1.26*sin(.17*t+seed),13.92)-.36;
+  B.z=smoothstep(-.21,-.027,beat)*(1.-smoothstep(.04,.35,beat));
+ }else if(B.x>4.5){
+  p.z+=.009*sin(.42*cycle+B.z*.55)*(1.-smoothstep(.04,.78,B.z));
+ }
+`
+
 const skin=`
  vec2 grainUV=L.xz*127.+L.y*vec2(81.,-64.);
  float grain=n(grainUV)-.5;
@@ -105,9 +213,14 @@ const skin=`
   vec3 olive=mix(vec3(.116,.126,.067),vec3(.635,.607,.354),tone);
   float cut=1.-smoothstep(.3,5.4,B.z);
   float band=1.-smoothstep(.0,.137,abs(B.y));
+  // Fine growth ridges just inside the sutures. Fade them before the
+  // spacing approaches the size of a screen pixel.
+  float spacing=fwidth(B.z);
+  float striae=sin(.88*B.z+4.3*wear)*smoothstep(3.,9.,B.z)
+     *(1.-smoothstep(23.,42.,B.z))*(1.-smoothstep(1.3,3.4,spacing));
   vec3 shell=mix(pigment,olive,.33+.33*wear);
   shell=mix(shell,vec3(.41,.345,.189),.63*smoothstep(.38,.84,pigment.b));
-  shell*=.89+.2*wear+.046*grain;
+  shell*=.89+.2*wear+.046*grain+.034*striae;
   shell=mix(shell,vec3(.203,.145,.07),.39*cut);
   shell=mix(shell,ivory*.79,band*(.44+.19*wear));
 
@@ -140,29 +253,58 @@ const skin=`
   col=mix(belly,shell,dorsal);
   ao=mix(.8+.2*smoothstep(.32,1.14,socket),1.,dorsal);
   gloss=mix(.052,.123+.055*wear,dorsal);
-  relief=mix(-.00037*seam-.00023*polish,.00028*tone-.00057*cut,dorsal)+.000091*grain;
+  relief=mix(-.00037*seam-.00023*polish,.00028*tone-.00057*cut+.000104*striae,dorsal)+.000091*grain;
  }else if(B.x<2.5){
   vec2 atlas=1254.*U;
-  vec2 socket=atlas-vec2(840.,505.);
-  socket.y-=socket.x*.27;
-  float ring=length(socket/vec2(81.,47.));
+  vec2 socket=atlas-vec2(839.,505.);
+  socket.y-=socket.x*.36;
+  float ring=length(socket/vec2(84.,46.));
   float nostril=length((atlas-vec2(1168.,527.))/vec2(22.,27.));
   // Inset the profile at grazing angles to leave the studio backdrop
   // outside the mip footprint. Keep the eye, eyelid and nares aligned.
   vec2 cheekUV=vec2(min(.984,U.x),U.y+.014*B.y*pow(abs(B.y),5.));
   vec3 cheek=texture(chelonia,cheekUV).rgb;
+  // Draw the folds over the iris, principally from below. Sample the
+  // scales at the rim so the pupil never stretches or moves on a blink.
+  float cover=0.,crease=0.;
+  float feather=max(1.3,.57*fwidth(socket.y));
+  if(B.z>.001&&ring<1.54){
+   float arc=sqrt(max(0.,1.-socket.x*socket.x/(89.*89.)));
+   float halfGap=49.*arc;
+   float lower=socket.y-halfGap*(1.-1.64*B.z);
+   float upper=-socket.y-halfGap*(1.-.388*B.z);
+   float edge=max(lower,upper);
+   float fromRim=(lower>upper?1.:-1.)*(halfGap+4.+.41*max(0.,edge));
+   vec2 fold=cheekUV+vec2(0.,(fromRim-socket.y)/1254.);
+   cover=smoothstep(.001,.16,B.z)*smoothstep(-feather,feather,edge)*(1.-smoothstep(1.,1.54,ring));
+   crease=exp(-edge*edge/19.)*cover;
+   cheek=mix(cheek,textureLod(chelonia,fold,log2(max(1.,feather))).rgb,cover)*(1.-.52*crease);
+  }
   float brow=smoothstep(.65,.97,B.y)*smoothstep(.289,.346,L.x)*(1.-smoothstep(.414,.459,L.x));
   vec2 crownUV=vec2((614.+1220.*L.x)/1254.,.5+.89*L.z);
   vec3 crown=texture(turtleSkin,crownUV).rgb;
   col=mix(cheek,crown,brow*.74);
-  cornea=1.-smoothstep(.72,1.,ring);
+  cornea=(1.-smoothstep(.72,1.,ring))*(1.-cover);
   float lid=exp(-19.*(ring-1.18)*(ring-1.18));
   float pore=1.-smoothstep(.46,1.13,nostril);
-  col*=1.-.082*lid-.30*pore;
+  float tip=max(0.,atlas.x-1139.);
+  float gap=atlas.y-800.+57.*smoothstep(790.,1142.,atlas.x)-.0078*tip*tip;
+  float jaw=smoothstep(682.,775.,atlas.x)*(1.-smoothstep(1182.,1202.,atlas.x));
+  float joint=jaw*exp(-gap*gap*.022)*(1.-smoothstep(7.,19.,fwidth(gap)));
+  float beak=smoothstep(910.,1165.,atlas.x)*smoothstep(530.,657.,atlas.y);
+  col*=1.-.082*lid-.30*pore-.34*joint;
   ao=.59+.41*smoothstep(.198,.348,L.x);
-  gloss=mix(.042,.21,cornea)*(1.-pore);
+  gloss=mix(.042+.04*beak,.205,cornea)*(1.-pore);
   relief=(.00033*(.55-valueOf(col))+.00005*grain)*(1.-cornea)
-     +.00065*exp(-ring*ring*1.53)+.00019*lid-.00042*pore;
+     +.00065*exp(-ring*ring*1.53)+.00019*lid-.00042*pore-.00039*joint-.00014*crease;
+ }else if(U.x<-.5){
+  float u=-U.x-1.;
+  float ridge=sin(37.7*U.y+.8*wear);
+  col=mix(vec3(.292,.22,.126),ivory,.22+.54*u+.18*wear);
+  col*=.96+.034*ridge+.07*grain;
+  ao=.51+.49*smoothstep(.22,.59,u);
+  gloss=.073;
+  relief=.000086*ridge+.000056*grain;
  }else{
   vec4 scales=texture(turtleSkin,U);
   float rear=step(3.5,B.x);
@@ -202,7 +344,7 @@ const skin=`
 `
 
 export function finishTurtle(parts,material,flapping,turtleSkin,chelonia){
- const mat=material(skin,flapping,{},{
+ const mat=material(skin,flapping+swim,{},{
   turtleSkin:{value:turtleSkin},chelonia:{value:chelonia}
  },'uniform sampler2D turtleSkin,chelonia;')
  return [turtleSurface(parts),mat]

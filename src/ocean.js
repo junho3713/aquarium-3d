@@ -4,6 +4,9 @@ import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
 import {reefManta} from './manta.js'
 import {PassCamera,passWindow} from './pass-camera.js'
+import {studyWindow,StudyCamera} from './study-camera.js'
+import {buildBaleen} from './baleen-detail.js'
+import {fishLOD} from './mesh-lod.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -385,7 +388,7 @@ const glass=material(`
  alpha=min(.57,.028+spec*.62+.12*shine+.109*trim);
 `,'',{transparent:true,depthWrite:false,side:T.DoubleSide})
 glass.forceSinglePass=true
-const stone=[],tubeRadius=2.55,base=.96
+const stone=[],walkway=[],tubeRadius=2.55,base=.96
 architecture({T,stone,paint,grid,mesh,glass,loc})
 // Keep the original rail, light and arch profiles. Give each stretch of
 // tunnel its own bounds so a close-up doesn't submit the whole ring.
@@ -412,10 +415,19 @@ function buildWalkway(){
     for(const [src,dst] of ids)for(let j=0;j<size;j++)values[size*dst+j]=attribute.array[size*src+j]
     chunk.setAttribute(name,new T.BufferAttribute(values,size))
    }
+   chunk.userData.joint=g.userData.joint
    sections[sector].push(chunk.setIndex(triangles))
   }
  }
- for(const group of sections)mesh(mergeGeometries(group),hard)
+ // Keep the narrow steel joints last in the same index buffer. In a
+ // travelling shot the lens can see through them, without an extra
+ // draw call or any change to the actual gates, railing or floor.
+ for(const group of sections){
+  const fixed=group.filter(g=>!g.userData.joint)
+  const shell=mergeGeometries(fixed.concat(group.filter(g=>g.userData.joint)))
+  walkway.push({shell,clear:fixed.reduce((n,g)=>n+g.index.count,0)})
+  mesh(shell,hard)
+ }
  stone.length=0
 }
 buildWalkway()
@@ -921,9 +933,8 @@ function coat(map,kind){
  let key=map.tex.uuid+kind
  if(textures.has(key))return textures.get(key)
  const sharkAtlas=kind==='shark'&&map===twins
- const cetacean=['whale','blue'].includes(kind)
- let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,blue:.66,whale:.89,oar:2.74}[kind]
- let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,blue:.071,whale:.099,oar:.086}[kind]
+ let freq={shark:2.42,reef:7.3,mola:1.78,puff:11.7,oar:2.74}[kind]
+ let amplitude={shark:.104,reef:.154,mola:.016,puff:.032,oar:.086}[kind]
  // Use local cross-section angle instead of projecting the flank photo beneath the animal.
  let underside=kind==='shark'?`
  float station=.50-L.x;
@@ -959,26 +970,6 @@ function coat(map,kind){
    vec3 web=vec3(.77,.765,.74)+.104*(pigment-.5)+.045*(pore-.5);
    base=mix(base,web,pale*.93);
  }
- `:cetacean?`
- if(B.r<.5){
-   float station=.5-L.x;
-   float throat=smoothstep(.09,.21,station)*(1.-smoothstep(.47,.636,station));
-   float weight=smoothstep(.58-.24*throat,.87-.19*throat,B.b);
-   weight*=smoothstep(.037,.104,station)*(1.-smoothstep(.57,.78,station));
-   float span=.074+.065*sin(4.44*station+.069);
-   float ridges=cos((L.z/span+.021*sin(L.x*12.)+.011*(fb(L.xz*28.)-.5))*87.);
-   vec3 pleats=vec3(.575,.59,.60)+.143*(fb(L.xz*63.)-.5)-.158*pow(.5-.5*ridges,4.)+.071*(fb(L.xz*164.)-.5);
-   base=mix(base,pleats,weight);
-   ${kind==='blue'?`
-   // Keep the textured flipper on the projecting fin only.
-   float root=smoothstep(.285,.33,station)*(1.-smoothstep(.387,.445,station))*smoothstep(.0,.49,B.b);
-   base=mix(base,mix(texture(pattern,vec2(U.x,.447)).rgb,pleats,.53),root);
-   `:''}
- }
- ${kind==='blue'?`
- if(B.r>2.5)base=texture(pattern,vec2(.51+L.z*.76,.4+.12*B.b)).rgb;
- base=mix(base,vec3(.35,.446,.53),.095);
- `:''}
  `:''
  let mat=material(`
  vec4 skin=texture(pattern,U);
@@ -1012,7 +1003,7 @@ function coat(map,kind){
  col+=vec3(.43,.83,.98)*(.18*rim+.31*shine)*(.42+.58*top);
  col+=vec3(.08,.17,.23)*(.24+.37*top);
  ${sharkAtlas||kind==='reef'?fieldDetail(sharkAtlas):''}
- float dist=max(.0,d-3.)*${cetacean?'.81':'1.'};
+ float dist=max(.0,d-3.);
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
   col=bounceLight(col,norm,rd);
  col=col*att+water(rd)*(1.-att)+rays(rd,d)*.62;
@@ -1031,13 +1022,13 @@ function coat(map,kind){
  float w=pow(max(.0,u-.125),2.)+.035;
  float sw=sin(arg)*amp*w;
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
- ${cetacean?'p.y+=sw;norm.x+=norm.y*grad;':'p.z+=sw;norm.x+=norm.z*grad;'}
+ p.z+=sw;norm.x+=norm.z*grad;
  ${kind==='reef'||kind==='puff'?`
  float trail=min(0.,p.x);
  p.z+=stroke.z*trail*trail;
  norm.x-=2.*stroke.z*trail*norm.z;
  `:''}
- ${kind==='shark'?jawMotion:cetacean?'':`
+ ${kind==='shark'?jawMotion:`
  ${kind==='puff'?'if(B.r<2.5){':''}
  p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':kind==='reef'?'.052':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
@@ -1069,7 +1060,7 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
  const surface=(u,a)=>{
  let {x,y:up,z:down}=line(u),r=width(u).x
  let y=lerp(up,down,.5-.5*cos(a*tau)),z=r*sin(a*tau)
- return [x,y,z,0,0,(['shark','blue','whale'].includes(kind))?-cos(a*tau):0]
+ return [x,y,z,0,0,kind==='shark'?-cos(a*tau):0]
  }
  let jaw
  if(kind==='shark')jaw=sharkBody(add,parts,line,surface,x0,y0,len,map===tip?'tip':y0>500?'hammer':'white',168,36)
@@ -1164,17 +1155,7 @@ const puffer=specimen(rare,'puff',[1156,535,720],[
 [[[1201,612],[1289,672]],[[1304,578],[1310,637],[1289,672]]]
 ],[[[[1026,524,111],[1088,483,112],[1111,535,114]],[[1026,572,110],[1088,589,117],[1111,535,114]],62,1]])
 
-const whale=specimen(pelagic,'whale',[1081,197,2160],[
-[8,170,186,5],[60,134,237,91],[214,105,259,156],[515,65,352,190],[754,44,375,180],[987,35,358,164],[1281,53,316,118],[1651,120,256,70],[1897,182,233,39],[2016,198,215,5]],[
-[[[1275,69],[1419,5]],[[1460,86],[1411,38],[1419,5]]]
-],[[[[609,211,150],[745,356,184],[914,448,186],[1111,501,178]],[[753,231,142],[872,296,166],[1006,421,179],[1111,501,178]],481,.69]],add=>{
- for(let side of [-1,1])add(32,14,(a,b)=>{
- let angle=tau*b,k=(1-cos(angle))*.5
- let x=1891+171*a+94*a*a+199*k*(1-a*a)
- let y=206-11*a+13*(1-a)*sin(angle)
- return [x,y,side*413*a,0,0,0,min(2132,x),207+side*(8+102*a)]
- })
-})
+const whale=buildBaleen({grid,material,map:pelagic,kind:'whale'})
 const ribbon=specimen(pelagic,'oar',[1090,622,2160],[
 [20,635,645,2],[67,596,662,36],[168,582,675,39],[384,591,677,35],[958,606,659,27],[1488,622,650,20],[1940,638,645,4],[2130,638,640,1]],[
 [[[45,597],[201,551],[942,581],[1506,604],[2121,637]],[[51,611],[209,607],[941,615],[1506,632],[2121,641]]],
@@ -1204,20 +1185,7 @@ reefFish(949,1020,[[655,1065,1081,3],[706,1018,1105,36],[825,886,1160,57],[945,8
  [[[[758,934],[891,821],[1062,855],[1130,988]],[[831,947],[979,894],[1091,972],[1130,988]]],[[[921,1144],[1082,1189],[1140,1104]],[[1003,1108],[1101,1025],[1140,1104]]]])
 
 // Broad rostrum, short flippers, a low dorsal fin and a notched fluke.
-const blueWhale=specimen(blueSkin,'blue',[1086,341,2172],[
- [5,298,310,6],[23,281,328,62],[92,263,373,112],[231,242,425,133],
- [441,222,469,147],[660,222,487,148],[877,223,490,137],[1120,224,477,126],
- [1358,225,445,100],[1534,228,406,72],[1678,238,381,46],[1842,278,366,28],[1950,320,354,15],[2010,332,348,3]
-],[
- [[[1532,232],[1580,220],[1627,207],[1652,206]],[[1677,241],[1640,227],[1642,214],[1652,206]]]
-],[[[[661,364,124],[735,426,136],[844,491,119],[960,519,101],[1010,528,88]],[[743,376,115],[827,427,113],[902,476,110],[958,509,96],[1010,528,88]],216,.89]],add=>{
- for(let side of [-1,1])add(48,20,(a,b)=>{
-  let angle=tau*b,k=(1-cos(angle))*.5
-  let lead=1882+39*a+242*a*a
-  let trail=2057+80*sqrt(a)-51*a+77*a*a
-  return [lerp(lead,trail,k),337-21*a*a+16*(1-a)*sin(angle),side*311*a,3,0,cos(angle),1086+side*402*a,292+sin(angle)*32]
- })
-})
+const blueWhale=buildBaleen({grid,material,map:blueSkin,kind:'blue'})
 // Large animals use separate anatomical surfaces. Cross sections and texture
 // stations are in atlas pixels. All vertices are converted to body lengths.
 const eased=(a,b,x)=>{const f=clamp(0,1,(x-a)/(b-a));return f*f*(3-2*f)}
@@ -1681,7 +1649,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
  if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
     ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray)||
-    (watch?.openWater&&size<1.12)||
+    (watch?.openWater&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
   return
@@ -2568,7 +2536,9 @@ function turtlePass(size,s,x,h,rx,rs,f,phase,drift,bank,id){
  anim.unshift(t=>center.copy(route(t)))
  swimmer(turtle,size,route,bank,id)
 }
-turtlePass(1.43,8.24,4.93,2.57,-.78,3.49,.115,1.72,.14,.098,'turtle')
+// The near pass crosses the clownfish ledge. Leave room for the
+// leading flipper to sweep clear of the anemone at full extension.
+turtlePass(1.43,8.24,4.93,3.13,-.78,3.49,.115,1.72,.14,.098,'turtle')
 turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
 turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
@@ -2845,6 +2815,9 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // Reserve large bodies first so schools can split around the actual pose,
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
+const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
+const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
+for(const [id,model] of Object.entries({whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
 const annex=buildAnnex({grid,material,school,clown,ray,anemone,turtle})
 const world=new T.Scene()
@@ -3383,6 +3356,7 @@ function draw(){
   return
  }
  advanceHunts(t)
+ for(const {shell,clear} of walkway)shell.setDrawRange(0,watch?.clear?clear:Infinity)
  if(watch?.specimen){
   // Keep the observer inside the tunnel, following the open-water pass
   // along the walkway. The reef close-up stays at its original window.
@@ -3390,17 +3364,14 @@ function draw(){
   if(watch.rays){
    const mid=gardenRay(t).lerp(rayCompanion.route(t),.5)
    s=R*Math.atan2(-mid.z,R-mid.x)-4.45
-  }else if(!watch.pan&&!watch.reef&&!watch.play&&f.model!==orca&&f.model!==dolphin){
+  }else if(watch.direction){
    const p=f.route(t)
    const at=R*Math.atan2(-p.z,R-p.x)+watch.lead
    // Stop tracking at the last unobstructed pane before a closed arch.
    // Resume by selecting a visible individual in another section.
-   if(f.model===tuna){
-    const window=tunaWindow(at)
-    s=window.station
-    if(window.done)watch={still:true}
-   }else if(insideGate(at,1.6))watch=null
-   else s=at
+   const window=tunaWindow(at,watch.direction)
+   s=window.station
+   if(window.done)watch={still:true,openWater:true}
   }
  }else if(watch&&!watch.still)trackHunt()
  confine()
@@ -3425,6 +3396,7 @@ function draw(){
    giantSquid.o.userData.jet.commit()
   skylight.render(renderer,camera.position,lighting.value)
  }else skylight.aim(camera.position,lighting.value)
+ fishDetail(camera,renderer.domElement?.height,watch?.specimen)
  renderer.render(world,camera)
  updateArea()
 }
@@ -3480,6 +3452,7 @@ book.set('arowana',['실버아로와나','위로 벌어지는 입과 끝에 달�
 book.set('piranha',['붉은배피라냐','은빛 비늘 아래로 배가 붉게 물들어 있어요. 물속 나무뿌리 근처에서 무리가 방향을 바꿀 때 반짝이는 옆구리를 살펴보세요.'])
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
+const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
 for(let info of individuals.slice(1)){
  const o=info.o
  if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))skylight.add(o)
@@ -3549,8 +3522,7 @@ function showInfo(info){
  const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
  const bird=info.room===4,spider=info.model==='spider-crab',moon=info.model==='moon-jelly'
  const seal=info.model==='ringed-seal',river=info.room===7
- const pass=info.model===whaleShark?'whaleshark':info.model===manta?'manta':
-  info.model===mosa?'mosa':info.model===liv?'liv':info.model===mega?'mega':river?info.model:null
+ const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop&&info!==octo&&info.room!==8
  if(info.room===8){
@@ -3724,6 +3696,7 @@ lightMode.onchange=()=>{
 function zoomLimit(){
  if(dive||wing)return 5
  if(watch?.savedZoom)return max(3.35,watch.savedZoom)
+ if(watch?.study)return 14
  if(watch?.pan||watch?.still)return 3.35
  if(watch?.specimen?.portrait)return 36
  const model=watch?.specimen?.model
@@ -4067,7 +4040,7 @@ function photoSubject(){
  if(f.model===orca&&!watch.podHunt)return 'orca'
  if(f.model===dolphin)return 'dolphin'
  if(f.model===clown||f.model===tuna||f.model===marlin)return f.model===clown?'clown':f.model===tuna?'tuna':'marlin'
- if(watch.pan)return Object.keys(landmarks).find(key=>landmarks[key]===f.route)
+ if(watch.pan)return followStops.get(f.model)
  if(watch.reef){
   if(f===resident)return 'moray'
   if(f===octo)return 'octopus'
@@ -4112,7 +4085,7 @@ function revisit(view){
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
  const follow=id&&(id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
-  ['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   dens.has(id)||wreckResidents.has(id))
  if(follow){
   lookAtAnimal(id,true)
@@ -4284,7 +4257,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!watch?.specimen?.portrait
+  const leaving=zoom>5&&!watch?.specimen?.portrait&&!watch?.study
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -4518,10 +4491,12 @@ function followFish(id){
   const p=f.route(t),arc=R*Math.atan2(-p.z,R-p.x)
   // Prefer a wide view between window ribs with room in front of the nose.
   const rib=first+step*Math.round((arc-first)/step)
-  const score=(insideGate(arc+lead,3.35)?-100:0)+abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
+  const direction=model===tuna?-1:1
+  const approach=gates.some(g=>direction*distance(g,arc+lead)>0&&direction*distance(g,arc+lead)<21)
+  const score=(insideGate(arc+lead,3.35)?-100:approach?-10:0)+abs(arc-rib)+f.length*.91-abs(p.y-3.12)*.62
   if(score>best){
    best=score
-   watch={specimen:f,lead}
+   watch=small?{specimen:f}:{specimen:f,lead,direction,clear:true,openWater:true,pan:new StudyCamera(id)}
    if(small)watch.reef=nests[0].center.clone().add(v(0,.245,0))
    s=small?first+.5*step:openStation(arc+lead)
   }
@@ -4684,6 +4659,24 @@ function lookAtAnimal(id,fromPhoto=false){
   dirty=true;hints();return
  }
  if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
+ if(studyModels.has(id)){
+  const candidates=bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish)
+  const pane=studyWindow(candidates,t,viewerAt,seabed,nests)
+  if(pane){
+   const {info,station}=pane
+   s=station;offset=pane.offset
+   const pan=new StudyCamera(id)
+   watch={specimen:info,study:true,clear:true,openWater:true,pan}
+   if(reduced){
+    const p=info.route(t)
+    pan.update({o:{position:p},length:info.length},viewerAt(s,offset),t,camera.fov,camera.aspect)
+    zoomGoal=max(1,pan.zoom*.62)
+    watch={still:true,study:true,openWater:true,keep:info.model}
+    windowAim={info,point:p.clone()}
+   }
+   dirty=true;hints();return
+  }
+ }
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
  let target,chosen
  if(pointsOfInterest.includes(id)){

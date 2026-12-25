@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {galleryFish} from '../src/gallery-fish.js'
+import {fishLOD} from '../src/mesh-lod.js'
+
+// Use the renderer's row order and diagonal, including the final seam row.
+function grid(n,m,point=(u,v)=>[u,v,0]){
+ const g=new T.PlaneGeometry(1,1,n,m),index=[]
+ for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+  const k=j*(n+1)+i
+  g.attributes.position.setXYZ(k,...point(i/n,j/m))
+  if(i*j)index.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
+ }
+ g.setIndex(index)
+ g.computeVertexNormals()
+ return g
+}
+const [clown,marlin,tuna]=galleryFish(grid,()=>new T.MeshBasicMaterial())
+const trailing=[new T.SphereGeometry(.05,18,12),new T.SphereGeometry(.05,18,12),grid(54,9)]
+const ray=[mergeGeometries([grid(196,208),...trailing])]
+const school=[[mergeGeometries([grid(33,18),grid(9,8),grid(8,8)])]]
+const anemone=[mergeGeometries([grid(72,14),grid(10,17)])]
+anemone[0].userData.species='anemone'
+const models={ray,clown,marlin,tuna,school,anemone}
+
+function group(types){
+ const root=new T.Group(),camera=new T.PerspectiveCamera(90,1,.035,85)
+ const fish=types.map(model=>{
+  const o=new T.Mesh(...model)
+  o.position.z=-22
+  root.add(o)
+  return {model,o,length:1}
+ })
+ const update=fishLOD([null,...fish],models)
+ return {fish,camera,root,update}
+}
+
+test('distant models share all vertex buffers, motion metadata and culling bounds',()=>{
+ const types=[ray,clown,marlin,tuna,...school,anemone,clown]
+ const {fish,root}=group(types)
+ assert.equal(root.children.length,types.length)
+ for(const {o,model:[high]} of fish){
+  const low=o.geometry
+  assert.ok(low.index.count<high.index.count*.5||high===anemone[0])
+  for(const [key,attr] of Object.entries(high.attributes))assert.equal(low.attributes[key],attr)
+  assert.equal(low.userData,high.userData)
+  assert.equal(low.boundingSphere,high.boundingSphere)
+  assert.ok(low.index.array.every(i=>i<high.attributes.position.count))
+ }
+ assert.equal(fish[1].o.geometry,fish.at(-1).o.geometry)
+ const count=trailing.reduce((n,g)=>n+g.index.count,0)
+ assert.deepEqual(fish[0].o.geometry.index.array.slice(-count),ray[0].index.array.slice(-count))
+ const disc=72*14*6
+ assert.deepEqual(fish[5].o.geometry.index.array.slice(0,disc),anemone[0].index.array.slice(0,disc))
+})
+
+test('coarse triangles stay on their own anatomical patch and preserve the silhouette',()=>{
+ const {fish}=group([clown,marlin,tuna])
+ for(const {o,model:[high]} of fish){
+  const low=o.geometry,index=low.index.array,{position,tint}=high.attributes
+  for(let i=0;i<index.length;i+=3){
+   for(const k of [1,2])assert.equal(tint.getX(index[i]),tint.getX(index[i+k]))
+   // The first edge follows the original increasing grid coordinate.
+   assert.ok(tint.getY(index[i+1])>=tint.getY(index[i]))
+  }
+  const used=new Set(index)
+  for(let i=0;i<60;i++){
+   const a=2.39996*i,y=(i+.5)/30-1,h=Math.sqrt(1-y*y)
+   const dot=j=>position.getX(j)*h*Math.cos(a)+position.getY(j)*y+position.getZ(j)*h*Math.sin(a)
+   let near=-Infinity,far=-Infinity
+   for(let j=0;j<position.count;j++)near=Math.max(near,dot(j))
+   for(const j of used)far=Math.max(far,dot(j))
+   assert.ok((near-far)*183<1,'outline moves more than a pixel at the switch')
+  }
+ }
+})
+
+test('zoom, tracking and transformed rooms select the full model with hysteresis',()=>{
+ const {camera,root,fish,update}=group([clown,clown,ray])
+ const [a,b,c]=fish.map(f=>f.o),low=a.geometry
+ a.position.z=-2.4
+ update(camera,1000)
+ assert.equal(a.geometry,clown[0])
+ assert.equal(b.geometry,low)
+ a.position.z=-2.97
+ update(camera,1000)
+ assert.equal(a.geometry,clown[0])
+ a.position.z=-3.5
+ update(camera,1000)
+ assert.equal(a.geometry,low)
+ a.position.z=-2.97
+ update(camera,1000)
+ assert.equal(a.geometry,low)
+ camera.zoom=2
+ camera.updateProjectionMatrix()
+ update(camera,1000)
+ assert.equal(a.geometry,clown[0])
+ update(camera,1000,fish[0])
+ assert.equal(b.geometry,clown[0])
+ assert.notEqual(c.geometry,ray[0])
+ root.rotation.y=Math.PI
+ root.position.z=-23
+ root.updateMatrixWorld()
+ update(camera,1000)
+ assert.equal(a.geometry,low)
+ assert.equal(b.geometry,clown[0])
+ assert.equal(c.geometry,ray[0])
+})

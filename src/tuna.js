@@ -37,14 +37,14 @@ export function tunaCourse(bed){
  }
 }
 
-// Tuna travel towards decreasing stations. Coast to the last clear
-// pane instead of bringing the camera to a stop in a single frame.
-export function tunaWindow(at){
+// Tuna travel towards decreasing stations and marlin in the opposite
+// direction. Ease both along the last clear pane before a closed arch.
+export function tunaWindow(at,direction=-1){
  for(const gate of gates){
-  const d=distance(at,gate)
+  const d=-direction*distance(at,gate)
   if(d<0||d>=4.4)continue
   const x=max(0,d-1)
-  return {station:at-d+2.7+x*x/6.8,done:d<=1}
+  return {station:at+direction*(d-2.7-x*x/6.8),done:d<=1}
  }
  return {station:at,done:false}
 }

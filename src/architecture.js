@@ -46,7 +46,9 @@ export function architecture({T,stone,paint,grid,mesh,glass,loc}){
   solid(g,k)
  }
  function rib(s,r,w,h,k){
-  solid(grid(80,8,(a,b)=>vault(s+h*sin(b*2*PI),a*PI,r+w*cos(b*2*PI))),k)
+  const g=grid(80,8,(a,b)=>vault(s+h*sin(b*2*PI),a*PI,r+w*cos(b*2*PI)))
+  g.userData.joint=k===.5
+  solid(g,k)
  }
  strip(-2.32,0,2.32,0,0)
  for(const side of [-1,1]){
