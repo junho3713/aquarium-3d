@@ -1,4 +1,5 @@
 import {Camera,MathUtils,Mesh,Scene,ShaderMaterial,DoubleSide,Vector3,WebGLRenderTarget,LinearMipmapLinearFilter} from 'three'
+import {shadowLOD} from './mesh-lod.js'
 
 // A small patch of the tank in light space, following the walking camera.
 // R stores coverage, G stores height times coverage. Filtering both keeps
@@ -27,7 +28,8 @@ export function windowLight(){
  })
  const uniforms={sun:{value:sun},lightPatch:{value:patch},silhouettes:{value:target.texture}}
  const scene=new Scene(),camera=new Camera(),casters=[],shaders=new Map()
- function add(source){
+ const silhouettes=new WeakMap()
+ function add(source,useProxy=false){
   const original=source.material
   if(!shaders.has(original)){
    // Share the rig and vertex program with the display and picking passes.
@@ -39,7 +41,11 @@ export function windowLight(){
     side:DoubleSide
    }))
   }
-  const proxy=new Mesh(source.geometry,shaders.get(original))
+  // The pod shares a material but has distinct dorsal fins and flukes.
+  // Cache by geometry, keeping the full model for photographs and picking.
+  const g=source.geometry
+  if(useProxy&&!silhouettes.has(g))silhouettes.set(g,shadowLOD(g))
+  const proxy=new Mesh(useProxy?silhouettes.get(g):g,shaders.get(original))
   proxy.frustumCulled=false
   proxy.matrixAutoUpdate=false
   proxy.onBeforeRender=()=>{

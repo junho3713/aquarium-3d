@@ -19,30 +19,46 @@ function local(along,depth,height){
 // Time, position and tangent in metres relative to the viewing pane.
 // The calf dives beneath the floating fish after the second nudge.
 const path=[
- [0,-10,9.4,5.9,1.35,-1.2,-.4],
  [3.6,-3.15,5.46,2.89,1.32,-.21,-.62],
  [4.65,-1.99,5.37,2.46,.9,0,-.04],
  [5.45,-1.45,5.37,2.55,.48,.01,.12],
  [6.35,-1.19,5.4,2.62,.23,.02,-.012],
  [7.5,-.65,5.46,2.8,.53,.04,.19],
  [8.35,-.23,5.59,2.84,.58,.26,-.16],
- [9.7,1.43,6.38,2.42,1.93,.74,.01],
- [12.2,7.62,9.68,4.68,2.28,1.62,1.22],
- [15.5,10.58,14.8,6.3,-.12,1.69,.33]
-]
+ [9.7,1.43,6.38,2.42,1.93,.74,.01]
+].map(([t,x,z,y,dx,dz,dy])=>({
+ t,p:local(x,z,y),velocity:new Vector3(dx*s+dz*c,dy,dz*s-dx*c)
+}))
+function bridge(a,b,t){
+ const dt=b.t-a.t,u=(t-a.t)/dt
+ return a.p.clone().lerp(b.p,u*u*(3-2*u))
+  .addScaledVector(a.velocity,dt*u*(1-u)*(1-u))
+  .addScaledVector(b.velocity,-dt*u*u*(1-u))
+}
 export function playfulRoute(){
  const cruise=dolphinRoute(4)
+ // The pod's path varies slightly on each lap. Join its actual position
+ // and tangent at both ends. Blending two moving paths can cancel the
+ // horizontal velocity and make the calf spin as it ascends.
+ let lap=-Infinity,entry,exit
+ function anchor(t){
+  const at=lap*period+t
+  return {t,p:cruise(at),velocity:cruise(at+.025).sub(cruise(at-.025)).multiplyScalar(20)}
+ }
  return time=>{
   const t=phase(time)
   if(t>=15.5)return cruise(time)
+  const cycle=Math.floor(time/period)
+  if(cycle!==lap){
+   lap=cycle
+   entry=anchor(0)
+   exit=anchor(15.5)
+  }
+  if(t<path[0].t)return bridge(entry,path[0],t)
+  if(t>=path.at(-1).t)return bridge(path.at(-1),exit,t)
   let i=0
-  while(path[i+1][0]<t)i++
-  const a=path[i],b=path[i+1],dt=b[0]-a[0],u=(t-a[0])/dt
-  const coord=k=>a[k]+(b[k]-a[k])*u*u*(3-2*u)+
-    dt*u*(1-u)*((1-u)*a[k+3]-u*b[k+3])
-  const point=local(coord(1),coord(2),coord(3))
-  const weight=ease(0,3.6,t)*ease(15.5,11,t)
-  return weight===1?point:cruise(time).lerp(point,weight)
+  while(path[i+1].t<t)i++
+  return bridge(path[i],path[i+1],t)
  }
 }
 
@@ -53,7 +69,9 @@ function drift(t){
  return 1-(1+3.18*t)*exp(-3.18*t)
 }
 export function pufferRoute(time){
- const t=phase(time),a=drift(t-5.31),b=drift(t-7.355)
+ // Begin with the bow wave about 50 ms before contact. At the tap
+ // the skin is already moving with the nose, avoiding a solver kick.
+ const t=phase(time),a=drift(t-5.263),b=drift(t-7.305)
  const swim=local(.95*cos(.3105*time),5.43+.53*sin(.3105*time),2.68+.32*sin(time*.62))
  const afloat=local(-.416+.743*a+1.13*b+.09*sin(1.6*(t-5.45)),5.4+.12*a+.25*b,
     2.8+.305*a+.96*b+.045*sin(3*t))
@@ -63,7 +81,7 @@ export function pufferRoute(time){
 // Lead each nudge gently, then let the departing calf swim out of frame.
 export function playView(t){
  const a=ease(3.1,5.8,t),b=ease(5.3,7.35,t),d=ease(7.24,9.82,t)
- return local(-1.23+.38*a+.70*b+1.58*d,5.4+.12*b+.25*d,2.79-.17*a+.36*b+1.08*d)
+ return local(-1.23-.34*ease(8.8,7.35,t)+.38*a+.70*b+1.58*d,5.4+.12*b+.25*d,2.79-.17*a+.36*b+1.08*d)
 }
 
 export const inflation=time=>ease(4,5.12,phase(time))*ease(11.15,8.89,phase(time))
@@ -96,7 +114,7 @@ export function pufferSkin(source){
    const round=new Vector3(x-.078,y*2.35,z*2.26).setLength(.412)
    round.x+=.078
    point.lerp(round,blend)
-  }else if(part===2)point.z+=Math.sign(z)*.248
+  }else if(part===2)point.z+=Math.sign(z)*.234
   else if(x>-.26)point.y+=Math.sign(y)*.218
   p.setXYZ(i,...point)
  }

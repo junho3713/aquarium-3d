@@ -1,16 +1,47 @@
 import {BufferGeometry,Matrix4} from 'three'
 
+// A jaw is split into upper and lower grids with different lengths. Keep
+// every vertex along *all* patch boundaries so the halves meet even when
+// their interiors take different strides. This also joins a reduced grid
+// to any non-grid parts that follow, such as the turtle's tucked shell.
+function rimCell(index,a,b,c,d,stride,top,right,bottom,left){
+ function fan(from,to,step,tip){
+  for(let i=from;i!==to;i+=step)index.push(i,i+step,tip)
+ }
+ // At these corners flip the diagonal to split both incident edges.
+ if(top&&right){fan(a,b,1,d);fan(b,c,stride,d);return}
+ if(bottom&&left){fan(c,d,-1,b);fan(d,a,-stride,b);return}
+ if(top)fan(a,b,1,c)
+ else if(right)fan(b,c,stride,a)
+ else index.push(a,b,c)
+ if(bottom)fan(c,d,-1,a)
+ else if(left)fan(d,a,-stride,c)
+ else index.push(a,c,d)
+}
+
+function gridRow(source,k,first,stride){
+ for(let i=0;i<stride-1;i++){
+  const q=k+6*i,a=first+i,b=a+stride
+  if(source[q]!==a||source[q+1]!==a+1||source[q+2]!==b+1||
+     source[q+3]!==a||source[q+4]!==b+1||source[q+5]!==b)return false
+ }
+ return true
+}
+
 // ocean.grid writes two triangles per cell, row-major. Each body, fin or
 // tentacle starts a fresh grid after merging. Stop at non-grid parts such
 // as the eyes of a ray and copy those triangles (and its thin tail) exactly.
-function coarse(g,step){
+function coarse(g,step,keepRim=false){
  const source=g.index.array,index=[]
  let k=0
  while(k<source.length){
   const first=source[k],stride=source[k+2]-first-1,n=stride-1
   if(n<1||source[k+1]!==first+1||source[k+3]!==first||source[k+5]!==first+stride)break
   let m=0
+  const start=k
   while(source[k]===first+m*stride&&source[k+6*n-1]===first+(m+2)*stride-2){
+   // A cap or an irregular cut may share the endpoints of a row.
+   if(keepRim&&!gridRow(source,k,first+m*stride,stride)){k=start;m=0;break}
    k+=6*n
    m++
   }
@@ -26,7 +57,10 @@ function coarse(g,step){
    let left=0
    for(let i=1;i<=nx;i++){
     const right=Math.round(n*i/nx)
-    index.push(row+left,row+right,next+right,row+left,next+right,next+left)
+    if(keepRim&&(j===1||j===ny||i===1||i===nx)){
+     rimCell(index,row+left,row+right,next+right,next+left,stride,
+       j===1,i===nx,j===ny,i===1)
+    }else index.push(row+left,row+right,next+right,row+left,next+right,next+left)
     left=right
    }
    row=next
@@ -41,6 +75,13 @@ function coarse(g,step){
  out.boundingBox=g.boundingBox
  out.userData=g.userData
  return out
+}
+
+// The 512² light patch spans 30 m. Use the same pose and all original
+// attributes, replacing only the triangles submitted to this pass.
+export function shadowLOD(g){
+ if(!g.index||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return g
+ return coarse(g,3,true)
 }
 
 // Set up after collision volumes, before registering shadow casters. A

@@ -6,6 +6,10 @@ import {reefManta} from './manta.js'
 import {PassCamera,passWindow} from './pass-camera.js'
 import {studyWindow,StudyCamera} from './study-camera.js'
 import {buildBaleen} from './baleen-detail.js'
+import {orcaSections,orcaBody,orcaMuzzle,orcaFace} from './orca-detail.js'
+import {podShape,orcaCoat,orcaFins} from './orca-pod.js'
+import {podWindow,PodLens} from './pod-window.js'
+import {pufferRelief,pufferFace,pufferWindow,pufferSections,pufferCols,pufferRows,pufferFins} from './puffer-detail.js'
 import {fishLOD} from './mesh-lod.js'
 import {sceneryCulling} from './view-culling.js'
 import {reefIndices} from './reef-indices.js'
@@ -1017,6 +1021,7 @@ function coat(map,kind){
  `:''}
  ${underside}
  ${sharkAtlas?sharkFace:''}
+ ${kind==='puff'?pufferRelief:''}
  float shine=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.45,1.,-.34)))),15.);
  float rim=pow(1.-abs(dot(norm,rd)),3.);
  float k=caustic(P,1.54);
@@ -1027,7 +1032,7 @@ function coat(map,kind){
  col=base*vec3(.855,.97,1.06)*illum*(.94+(.16+facing*.82)*k);
  col+=vec3(.43,.83,.98)*(.18*rim+.31*shine)*(.42+.58*top);
  col+=vec3(.08,.17,.23)*(.24+.37*top);
- ${sharkAtlas?fieldDetail:kind==='reef'?reefSkin+reefFace:''}
+ ${sharkAtlas?fieldDetail:kind==='reef'?reefSkin+reefFace:kind==='puff'?pufferFace:''}
  float dist=max(.0,d-3.);
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
   col=bounceLight(col,norm,rd);
@@ -1056,7 +1061,7 @@ function coat(map,kind){
  `:''}
  ${kind==='shark'?jawMotion:kind==='reef'?reefPaddleStroke:`
  ${kind==='puff'?'if(B.r<2.5){':''}
- p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.075':'.019'};
+ p.z+=B.g*sin(phase-.54*B.g)*${kind==='puff'?'.046':'.019'};
  p.y+=abs(B.g)*.016*cos(phase+.51);
  ${kind==='puff'?'}':''}
  `}
@@ -1095,7 +1100,11 @@ function specimen(map,kind,origin,rows,fins=[],pairs=[],custom){
   finWeb(add,x0,spline)
   reefPaddles(add,x0,line,width)
  }
- else add(small?33:104,small?18:44,surface)
+ else if(kind==='puff'){
+  add(pufferCols,pufferRows,surface)
+  pufferFins(add,spline)
+ }
+ else add(104,44,surface)
  for(let [start,end,weight=0] of fins){
  let front=spline(start),rear=spline(end)
  add(small?9:42,small?8:22,(a,b)=>{
@@ -1179,12 +1188,7 @@ const mola=specimen(rare,'mola',[381,511,711],[
 [[[369,727],[417,789],[461,932],[512,998]],[[573,690],[561,846],[537,961],[512,998]],-1],
 [[[582,349],[668,360],[705,409],[733,464],[734,537]],[[571,681],[647,694],[686,651],[723,595],[734,537]]]
 ],[[[[279,534,94],[344,460,101]],[[315,545,92],[364,520,105],[344,460,101]],64,1]])
-const puffer=specimen(rare,'puff',[1156,535,720],[
-[801,534,554,1],[829,506,579,52],[899,458,610,97],[1048,421,653,124],[1173,435,630,103],[1306,494,583,48],[1387,509,572,16],[1416,527,551,2]],[
-[[[1360,514],[1456,460],[1483,454],[1515,538]],[[1366,568],[1463,626],[1482,632],[1515,538]]],
-[[[1205,472],[1289,384]],[[1315,490],[1316,418],[1289,384]]],
-[[[1201,612],[1289,672]],[[1304,578],[1310,637],[1289,672]]]
-],[[[[1026,524,111],[1088,483,112],[1111,535,114]],[[1026,572,110],[1088,589,117],[1111,535,114]],62,1]])
+const puffer=specimen(rare,'puff',[1156,535,720],pufferSections)
 
 const whale=buildBaleen({grid,material,map:pelagic,kind:'whale'})
 const ribbon=oarfish({grid,material,texture:pelagic.tex})
@@ -1225,14 +1229,8 @@ function buildAnimal(kind,map,ox,oy,len,sections,relief,appendages){
  }
  let jaw
  if(kind==='mega')jaw=sharkBody(add,parts,profile,skinPoint,ox,oy,len,'mega',286,64)
- else{
-  add(286,128,skinPoint)
-  if(kind==='orca'){
-   // The cap is a single point shared by all 129 meridians.
-   const normal=parts[0].attributes.normal
-   for(let i=0;i<=128;i++)normal.setXYZ(i*287,1,0,0)
-  }
- }
+ else if(kind==='orca')orcaBody(add,parts,profile,breadth)
+ else add(286,128,skinPoint)
  // A thick leading edge, tapered trailing edge and soft shoulder blend.
  function blade(id,stations,options={}){
   let shape=spline(stations),radius=spline(stations.map(p=>[p[3],p[4]||0]))
@@ -1379,24 +1377,15 @@ function giantMaterial(kind,map,ox,oy,len){
  }
  `:`
  if(B.x<.5){
-  float fin=smoothstep(289.,337.,x)*(1.-smoothstep(491.,557.,x))*smoothstep(334.,366.,y);
   float border=mix(.48,.92,smoothstep(246.,489.,x))- .13*smoothstep(735.,951.,x);
   vec3 ink=vec3(.062,.071,.088)+.044*(grain-.5);
-  base=mix(base,ink,fin);
   float throat=smoothstep(border-.057,border+.049,-B.y)*smoothstep(223.,300.,x)*(1.-smoothstep(1050.,1274.,x));
   vec3 ivory=vec3(.856,.856,.831)+.069*(grain-.5);
-  base=mix(base,ivory,throat);
-  // The profile photo ends at the lips. Wrap the pigment around the
-  // muzzle in body space so the transparent border never crosses the chin.
-  float muzzle=1.-smoothstep(104.,188.,x);
-  float lip=y-343.+6.*exp(-pow(abs(x-158.)/56.,2.));
-  float edge=max(.85,.65*fwidth(lip));
-  vec3 skin=mix(ink*1.12,ivory,smoothstep(.65-edge,.65+edge,lip));
-  skin+=vec3(.046,.045,.040)*exp(-abs(lip+5.)*.34);
-  skin*=1.-.16*exp(-abs(lip-4.)*.18);
-  base=mix(base,skin,muzzle);
-  base*=1.-.68*B.z;
- }else if(B.x>2.5)base=vec3(.092,.103,.123)*(.83+.32*grain);
+  ${orcaCoat}
+  ${orcaMuzzle}
+ }else{
+  ${orcaFins}
+ }
  `
  const mat=material(`
  vec2 pixel=U*vec2(${map.w}.,${map.h}.);
@@ -1414,7 +1403,7 @@ function giantMaterial(kind,map,ox,oy,len){
    vec3 enamel=mix(vec3(.35,.235,.18),vec3(.77,.704,.586),smoothstep(.12,.85,root));
    base=enamel*(.81+.24*grain+.09*abs(B.z)+.018*cos(B.z*39.));
  }
- float detail=dot(base,vec3(.3,.52,.18))+.086*grain;
+ float detail=${killer?'.041*grain': 'dot(base,vec3(.3,.52,.18))+.086*grain'};
  vec3 tangent=dFdx(P),bitangent=dFdy(P);
  vec3 grad=cross(bitangent,norm)*dFdx(detail)+cross(norm,tangent)*dFdy(detail);
  float orient=dot(tangent,cross(bitangent,norm));
@@ -1431,7 +1420,18 @@ function giantMaterial(kind,map,ox,oy,len){
  `:''}
  col=base*vec3(.84,.97,1.035)*lum;
  col+=vec3(.52,.84,1.)*(.17*rim+sheen*${killer?'.33':'.215'}+.19*top*top)*(.29+.71*top);
- vec2 eye=(pixel-vec2(${shark?'137.,668.':killer?'216.,320.':'496.,360.'}))/vec2(${shark?'9.75,8.55':killer?'7.6,6.8':'9.6,6.7'});
+ ${killer?`
+ // A soft strip of skylight follows the curve of the shoulder.
+ // Colour boundaries lie under the surface of the skin, so they
+ // should not create a ridge of specular light.
+ vec3 wet=reflect(rd,norm);
+ float line=exp(-28.*(wet.y-.48)*(wet.y-.48));
+ float ceilingFade=smoothstep(-.28,.83,norm.y);
+ float skinWet=.72+.24*grain;
+ col+=vec3(.062,.126,.174)*skinWet*(.55*line+.51*max(0.,wet.y))*ceilingFade;
+ col+=vec3(.017,.027,.034)*sat(-norm.y);
+ ${orcaFace}`:`
+ vec2 eye=(pixel-vec2(${shark?'137.,668.':'496.,360.'}))/vec2(${shark?'9.75,8.55':'9.6,6.7'});
  vec2 du=dFdx(eye),dv=dFdy(eye);
  float r=length(eye);
  if(B.x<.5&&r<1.15){
@@ -1447,6 +1447,7 @@ function giantMaterial(kind,map,ox,oy,len){
   lens+=vec3(.36,.52,.59)*exposure*exp(-44.*dot(glint,glint));
   col=mix(col,lens,1.-smoothstep(.77,1.15,r));
  }
+ `}
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
  col=bounceLight(col,norm,rd);
  col=mix(water(rd),col,att)+rays(rd,d)*${shark?'.24':'.53'};
@@ -1466,24 +1467,10 @@ function giantMaterial(kind,map,ox,oy,len){
  // height in the same channel as the flukes' lateral span.
  if(B.x>2.5&&B.x<3.5)p.y+=.016*swimMotion.y*span*span*sin(arg-.8);
  p.z+=.009*swimMotion.y*trailing*sin(.54*phase-4.*u);
- `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;')
+ `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;'+(killer?'uniform vec3 stroke;':''))
  return mat
 }
-const orca=buildAnimal('orca',giants,901,309,1690,[
- [55,329,329,0],[55.9,320,338,17],[59,308,348,32],[67,295,358,47],
- [82,276,369,63],[106,257,381,78],[152,238,396,96],[209,225,409,108],
- [297,211,422,120],[395,198,432,128],
- [556,188,435,134],[734,183,432,128],[845,185,427,116],[981,198,423,104],
- [1136,218,405,82],[1260,242,387,66],[1389,265,370,48],[1491,296,355,32],[1578,320,346,20],[1630,333,333,0]
-],(x,y,w,c,s)=>{
- const jaw=y-343+6*bell((x-158)/56)
- const crease=bell(jaw/3.8)*eased(222,170,x)
- const brow=eased(55,85,x)*(socket(x,y,216,320,9,0)+3.5*bell((x-143)/61)*bell((y-303)/16))
- // Carry the lower lip across the tip, blending into the flatter cheek.
- const front=eased(147,58,x)
- const lateral=w*(1+.083*c*front)+brow-3.6*crease
- return [x+(1.9+.55*front)*crease,y,lateral*s,0,c,crease]
-},(add,blade,fluke)=>{
+const orca=buildAnimal('orca',giants,901,309,1690,orcaSections,null,(add,blade,fluke)=>{
  blade(1,[[650,973,211,49],[748,904,168,33],[790,883,103,25],[838,879,42,13],[863,882,17,5],[880,880,11,0]])
  blade(2,[[296,445,355,37,73],[327,411,370,36,119],[348,476,396,28,167],[385,522,422,23,211],[435,547,449,16,243],[494,546,467,10,257],[526,526,473,0,261]],{twist:-9})
  fluke(1484,333,267)
@@ -1616,6 +1603,7 @@ function swimPitch(size,y){
 }
 function swimmer(model,size,route,tilt=0,name='',lane=null){
  let o=mesh(...model)
+ if(model===orca)o.geometry=podShape(o.geometry,passes.orcas.indexOf(route))
  // World units are metres. Measure the neutral pose before scaling.
  const geo=o.geometry
  if(!geo.boundingBox)geo.computeBoundingBox()
@@ -1655,14 +1643,15 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
  if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
     ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o)||
-    (watch?.openWater&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
+    (watch?.family&&watch.family!==model&&!(watch.encounter&&info===playFish))||
+    (watch?.openWater&&!watch.family&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
   o.visible=false
   return
  }
  let p=route(t)
  if(info.jaw)strikeMotion(info,t)
- o.visible=p.distanceToSquared(camera.position)<(size>=6||model===manta?44:28)**2
+ o.visible=p.distanceToSquared(camera.position)<(size>=6||model===manta||watch?.specimen===info||watch?.family===model?44:28)**2
  if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,3.9))o.visible=false
  if(!o.visible)return
  if(route===pufferRoute){
@@ -1826,16 +1815,20 @@ function reefCircuit(home,side,height,phase,slow=false){
  }
 }
 const swelling=pufferSkin(puffer[0])
+const featuredReef=new Map()
+const pufferPane=pufferWindow(loc)
 let playFish
 for(let i=0;i<11;i++){
- const route=i===2?pufferRoute:reefCircuit(4.8+C*i/11,i%2?-1:1,1.68+sin(2*i)*.54,2.46*i+1.57,true)
- const info=swimmer(puffer,range(.28,.435),route,.015,i?'':'puff')
+ const route=i===0?pufferPane.route:i===2?pufferRoute:reefCircuit(4.8+C*i/11,i%2?-1:1,1.68+sin(2*i)*.54,2.46*i+1.57,true)
+ const length=range(.28,.435)
+ // Keep both nudges aligned with the beak when new animals alter the seed.
+ const info=swimmer(puffer,i===2?.38587:length,route,.015,i?'':'puff')
+ if(!i)featuredReef.set('puff',{...pufferPane,info})
  if(i===2){
   playFish=info
   info.o.geometry=swelling.geometry
  }
 }
-const featuredReef=new Map()
 function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let common=rnd()*6
  for(let i=0;i<count;i++){
@@ -2803,6 +2796,8 @@ const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
 for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
 const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
+followStops.set(orca,'orca-close')
+followStops.set(dolphin,'dolphin')
 for(const [id,model] of Object.entries({whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
 const annex=buildAnnex({grid,material,school,clown,ray,anemone,turtle})
@@ -3280,6 +3275,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(watch?.family&&!watch.encounter)return .54
  if(wing?.view==='seahorses'||wing?.view==='sponge-reef')return clamp(.49,1,camera.aspect*1.18)
  if(watch?.savedZoom)return min(1,watch.savedZoom)
  if(wing||(!watch&&s===entrance&&facingDoor()))return min(1,max(.63,camera.aspect*1.26))
@@ -3457,7 +3453,8 @@ const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true})
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone})
 for(let info of individuals.slice(1)){
  const o=info.o
- if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))skylight.add(o)
+ if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))
+  skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,turtle].includes(info.model))
  o.onBeforeRender=()=>{
   // The main, shadow and ID passes share the same individual's pose.
   if(info.model===moray){
@@ -3479,6 +3476,7 @@ for(let info of individuals.slice(1)){
   }
   if(o.userData.course){
    const u=o.material.uniforms,pose=o.userData.course
+   if(info.model===orca)u.stroke.value.z=info.podIndex
    u.pathPoint.value=pose.points
    u.pathAxis.value=pose.axes
    u.swimMotion.value=pose.motion
@@ -3544,6 +3542,10 @@ function showInfo(info){
   const close=watch?.specimen===info
   focus.textContent=close?'유적 전체 보기':'위장색 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'ruin':'octopus')
+ }else if(info.model===orca||info.model===dolphin){
+  const followed=watch?.family===info.model&&watch.specimen===info
+  focus.textContent=followed?(info.model===orca?'무리 전체 보기':'복어와 만나는 장면 보기'):'이 개체 따라보기'
+  focus.onclick=()=>lookAtAnimal(followed?(info.model===orca?'orca':'play'):stop,false,info)
  }else if(stop){
   const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
   focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
@@ -3705,6 +3707,7 @@ lightMode.onchange=()=>{
  lightMode.blur();dirty=true;hints()
 }
 function zoomLimit(){
+ if(watch?.family&&!watch.encounter)return 5.18
  if(wing&&(isMacro(wing.view)||wing.view==='saved'&&nearCase()))return 16
  if(dive||wing)return 5
  if(watch?.savedZoom)return max(3.35,watch.savedZoom)
@@ -4074,7 +4077,8 @@ function photoSubject(){
  const f=watch?.specimen
  if(!f)return null
  if(watch.rays)return 'ray'
- if(f.model===orca&&!watch.podHunt)return 'orca'
+ if(f.model===orca&&!watch.podHunt)return watch.family?'orca-close':'orca'
+ if(watch.play)return 'play'
  if(f.model===dolphin)return 'dolphin'
  if(f.model===clown||f.model===tuna||f.model===marlin)return f.model===clown?'clown':f.model===tuna?'tuna':'marlin'
  if(watch.pan)return followStops.get(f.model)
@@ -4123,7 +4127,7 @@ function revisit(view){
  const id=view.subject
  const follow=id&&(isMacro(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
-  dens.has(id)||wreckResidents.has(id))
+  id==='orca-close'||id==='play'||dens.has(id)||wreckResidents.has(id))
  if(follow){
   lookAtAnimal(id,true)
  }else{
@@ -4468,7 +4472,7 @@ function aimAtFish(info){
   yaw=tarYaw=pan.yaw+s/R-.026
   pitch=tarPitch=clamp(-1.43,1.34,pan.pitch-.17)
   if(!pan.freeLens)zoomGoal=pan.zoom
-  if(pan.done)watch={still:true,openWater:true}
+  if(pan.done)watch={still:true,openWater:true,family:watch.family,clear:watch.clear&&!!watch.family}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
@@ -4488,7 +4492,7 @@ function aimAtFish(info){
   yaw=tarYaw=Math.atan2(-dir.x,-dir.z)+s/R-.026
   pitch=tarPitch=Math.atan2(dir.y,Math.hypot(dir.x,dir.z))-.17
   if(t>10.3)zoomGoal=min(zoomGoal,lerp(watch.zoom,1,eased(10.3,13.1,t)))
-  if(t>=13.1)watch=null
+  if(t>=13.1)watch={still:true,openWater:true,family:dolphin,encounter:true}
  }else if(watch.podHunt){
   const d=loc(podStation,12.4,3.43).sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
@@ -4504,14 +4508,7 @@ function aimAtFish(info){
   else watch.offset.copy(shift)
   watch.time=t
   const delta=watch.offset
-  let focus=sight.copy(p).sub(shift)
-  if(info.model===dolphin){
-   // Stay at the selected pane. Look a little ahead of the body, then
-   // smoothly stop panning as the dolphin swims out of the window.
-   const elapsed=t-watch.start,age=clamp(0,3,elapsed),easeOut=max(0,age-2)
-   focus=info.route(watch.start+age+.14-.5*easeOut*easeOut)
-   if(elapsed>=3)watch=null
-  }
+  const focus=sight.copy(p).sub(shift)
   const {x:dx,y:dy,z:dz}=focus.add(delta).sub(camera.position)
   yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
   pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
@@ -4544,52 +4541,7 @@ function followFish(id){
  dirty=true;hints()
 }
 let windowAim=null
-// A dolphin on the far side may be almost edge-on. Choose a broadside
-// pass once, keeping the viewer in control as the pod swims past.
-function dolphinWindow(time){
- let best=-Infinity,view
- const span=2*camera.aspect*Math.tan(camera.fov*PI/360)
- // Test the actual line of sight. A distant dolphin can line up exactly
- // with the nearer shark or orca on the other side of the same pane.
- const blockers=largeSwimmers.filter(f=>f.length>3).map(f=>{
-  const p=f.route(time),axis=f.route(time+.3).sub(f.route(time-.3)).normalize()
-  return {p,axis,half:.4*f.length,r:.115*f.length+.2}
- })
- for(const info of dolphins){
-  const target=info.route(time)
-  const angle=Math.atan2(-target.z,R-target.x),arc=R*angle
-  const panel=first+(Math.floor((arc-first)/step)+.5)*step
-  const dir=info.route(time+.32).sub(info.route(time-.32)).normalize()
-  const lead=dir.dot(v(sin(angle),0,-cos(angle)))
-  const station=clamp(panel-1.04,panel+1.04,arc+1.12*lead)
-  // Step back on portrait screens to fit the flukes inside the frame.
-  const near=target.distanceTo(viewerAt(station,1.1))
-  const side=clamp(-1.72,1.1,1.1-max(0,info.length/(.65*span)-near))
-  const eye=viewerAt(station,side),line=target.clone().sub(eye)
-  const distance=line.length()
-  line.normalize()
-  let score=info.length*(1-.66*abs(dir.dot(line)))/distance
-  for(const {p,axis,half,r} of blockers){
-   if(p.distanceTo(eye)>distance+half+r)continue
-   for(const k of [-1,-.5,0,.5,1]){
-    const d=p.clone().addScaledVector(axis,k*half).sub(eye)
-    const along=d.dot(line)
-    if(along>0&&along<distance&&d.addScaledVector(line,-along).length()<r){
-     score*=.25
-     break
-    }
-   }
-  }
-  if(score>best){
-   best=score
-   const zoom=clamp(1,zoomLimit(),.55*span*distance/info.length)
-   target.addScaledVector(dir,info.length*.065)
-   view={info,station,target,side,zoom}
-  }
- }
- return view
-}
-function lookAtAnimal(id,fromPhoto=false){
+function lookAtAnimal(id,fromPhoto=false,preferred=null){
  const wasRiver=wing&&section(wing)===7
  windowAim=null;watch=null;wing=null
  dive=Object.hasOwn(deepViews,id)?id:null
@@ -4682,9 +4634,26 @@ function lookAtAnimal(id,fromPhoto=false){
   // Look diagonally through the pane, clear of the near reef patrol.
   s=playWindow-1.36
   offset=camera.aspect<.87?.3:1.6
-  watch={specimen:playFish,play:true}
-  watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/.352))
+  watch={specimen:playFish,play:true,family:dolphin,encounter:true,openWater:true}
+  watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/(camera.aspect<.87?.303:.388)))
   setPaused(false);dirty=true;hints();return
+ }
+ if(id==='orca-close'||id==='dolphin'){
+  const killer=id==='orca-close'
+  const pane=podWindow(killer?pod:dolphins,t,viewerAt,camera.aspect,preferred)
+  const {info}=pane
+  s=pane.station;offset=pane.side
+  const d=info.route(t).distanceTo(viewerAt(s,offset))
+  const scale=2*Math.tan(camera.fov*PI/360)*d/info.length
+  const view={family:info.model,openWater:true,clear:true}
+  if(reduced){
+   watch={...view,still:true}
+   windowAim={info,point:info.route(t)}
+  }else{
+   watch={...view,specimen:info,pan:new PodLens(t,killer)}
+  }
+  zoomGoal=clamp(baseZoom(),zoomLimit(),scale*min(1.13,camera.aspect*(reduced?.41:.58)))
+  dirty=true;hints();return
  }
  if(id==='orca'||id==='hunt-orca'){
   const podHunt=id==='hunt-orca'
@@ -4694,7 +4663,7 @@ function lookAtAnimal(id,fromPhoto=false){
    nextHunt=t+41
    setPaused(false)
   }
-  watch={specimen:pod[0],podHunt}
+  watch={specimen:pod[0],podHunt,openWater:true}
   s=first+11.5*step;offset=camera.aspect<1.28?1.64:-.48
   if(podHunt)offset=-.35
   zoomGoal=podHunt?clamp(baseZoom(),1.48,camera.aspect*.83):baseZoom()
@@ -4717,7 +4686,7 @@ function lookAtAnimal(id,fromPhoto=false){
     if(feature){
      const side=Math.sign(offset)
      // Frame the complete oval for visitors who prefer a still camera.
-     const mid=loc(s,side*3.94,floorY(s)+reefSpecies.find(q=>q.id===id).height)
+     const mid=loc(s,side*3.94,floorY(s)+(pane.height??reefSpecies.find(q=>q.id===id).height))
      const d=mid.sub(viewerAt(s,offset))
      yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
      pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
@@ -4729,7 +4698,7 @@ function lookAtAnimal(id,fromPhoto=false){
   }
  }
  if(id.startsWith("hunt-")){watchHunt(id.slice(5));return}
- let target,chosen
+ let target
  if(pointsOfInterest.includes(id)){
   const view=viewScene(id)
   s=view.station;offset=view.side;target=view.target
@@ -4760,12 +4729,6 @@ function lookAtAnimal(id,fromPhoto=false){
  if(id==='oar')offset=-1.67
  if(id==='jelly'){offset=1.34;zoomGoal=1.21}
 
- if(id==='dolphin'){
-  const pass=dolphinWindow(t)
-  s=pass.station;target=pass.target;chosen=pass.info
-  offset=pass.side;zoomGoal=pass.zoom
-  if(!reduced)watch={specimen:chosen,start:t,time:t}
- }
  if(['blue','whale','mega','liv','whaleshark','manta','mosa','squid'].includes(id)){
 
   s=first+(Math.floor((s-first)/step)+.5)*step
@@ -4813,7 +4776,7 @@ function lookAtAnimal(id,fromPhoto=false){
  
  }
  s=openStation(s)
- const specimen=chosen||bySize.find(info=>info.route===landmarks[id])
+ const specimen=bySize.find(info=>info.route===landmarks[id])
  if(!reduced&&specimen&&['whaleshark','manta','mega','liv','mosa','whale','blue'].includes(id)){
   watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta')}
  }
