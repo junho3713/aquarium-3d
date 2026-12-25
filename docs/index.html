@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
-<title>해저 터널 · 3D 아쿠아리움</title>
+<title>3D 아쿠아리움 · 해저 터널</title>
 <style>
 :root{color-scheme:dark;--ink:#f1fbff;--accent:#91edff;--bg:#021321}
 *{box-sizing:border-box}
@@ -127,37 +127,183 @@ body.quiet #course:not(:focus-within) .hit{pointer-events:none}
 @media(max-width:700px),(max-height:500px){#course{width:94px;right:9px;top:max(10px,env(safe-area-inset-top))}#mapText{font-size:10px}#area{max-width:calc(100vw - 122px);gap:6px;padding-inline:8px}#nearby{overflow:hidden;white-space:nowrap;min-width:0;padding-inline:5px}#zone{flex-shrink:0}
  body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) #course{display:none}}
 @media(prefers-reduced-motion:reduce){#course,body.quiet #course:not(:focus-within){transition:none}}
-#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:139px;aspect-ratio:1;border:1px solid #a0e9f632;border-radius:20px;background:#041725e8;transition:opacity .38s}
+#area{padding:5px 11px;flex-wrap:wrap;row-gap:3px;border-left:0;border-radius:10px;box-shadow:0 0 0 1px #b4e4f033}
+#locations{gap:11px;justify-content:flex-start;padding:0;text-align:left;white-space:nowrap;height:45px}
+#locations>span:first-child{display:grid;gap:2px}
+#locations b{font-weight:600}
+#venueIndex{font:600 12px/1 ui-monospace,monospace;color:var(--room);margin-right:5px}
+#mainTag{margin-left:5px;background:#165567;color:#b9faff;padding:2px 4px;font-size:10px;font-weight:600;border-radius:3px}
+#zone{color:#c6dce9;font-size:12px}
+.mapIcon{display:grid;justify-items:center;gap:2px;padding-left:11px;border-left:1px solid #ddefff40;font-size:10px;color:#a3efff}
+.mapIcon svg{width:17px;height:17px}
+#wingMap{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:232px;aspect-ratio:220/130;border:1px solid #a0e9f632;border-radius:17px;background:#041725e8;transition:opacity .38s}
 #wingMap svg{width:100%;height:100%;pointer-events:none}
-#wingMap button{position:absolute;padding:0 4px;height:27%;min-width:0;font-size:12px;font-weight:600;color:#aff5ff;white-space:nowrap}
-#wingMap .north,#wingMap .south{left:50%;transform:translateX(-50%)}
-#wingMap .north{top:0}#wingMap .south{bottom:0}
-#wingMap .west{top:31%;left:0;color:#d3c0ff}#wingMap .east{top:31%;right:0;color:#87ffdd}
+#wingMap button{position:absolute;padding:0 4px;height:25%;min-width:0;font-size:12px;font-weight:600;color:#aff5ff;white-space:nowrap;transform:translateX(-50%)}
+#wingMap .north,#wingMap .south{left:22%}
+#wingMap .north{top:1%}#wingMap .south{bottom:0;left:37%;height:20%}
+#wingMap .west{top:55%;left:10%;color:#d3c0ff}#wingMap .east{top:55%;left:34%;color:#87ffdd}
+#wingMap .forest{top:53%;left:61%;color:#e7dd8f}#wingMap .trench{bottom:0;left:70%;height:21%;color:#adcffe}#wingMap .polar{top:61%;left:85%;color:#bbd9ff}
 body.quiet #wingMap:not(:focus-within){opacity:0;pointer-events:none}
 body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
-@media(max-width:700px),(max-height:500px){
- #wingMap{width:107px;right:8px;top:10px}#wingMap button{font-size:10px}
- body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) #wingMap{display:none}
- #area:has(#sideDoor:not([hidden])){flex-wrap:wrap}
- #area:has(#sideDoor:not([hidden])) #nearby{order:3;height:28px}
-}
 #sideDoor,#dive{flex:none;height:32px;min-width:0;padding:0 8px;border:1px solid #7ce4ec66;background:#0350668a;color:#adf8ff;border-radius:6px;font-size:12px}
-@media(max-width:500px){#area:has(#dive:not([hidden])){flex-wrap:wrap}#area:has(#dive:not([hidden])) #nearby{order:3;height:28px}}
+@media(max-width:700px),(max-height:500px){
+ #wingMap{width:min(45vw,189px);right:8px;top:10px}#wingMap button{font-size:10px;padding-inline:2px}
+ body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) #wingMap{display:none}
+ #wingMap:not([hidden])+#area{max-width:calc(100vw - min(45vw,189px) - 26px)}
+ #area{padding-inline:7px;column-gap:5px}
+ #locations{gap:7px} .mapIcon{padding-left:7px}
+ #sideDoor,#dive{padding-inline:6px}
+ #area:has(#sideDoor:not([hidden]),#dive:not([hidden])) #nearby{order:3;height:30px}
+}
+@media(max-width:460px){
+ #wingMap:not([hidden])+#area #locations{width:100%;justify-content:space-between}
+ #area #nearby{font-size:12px;height:32px;gap:4px}
+ #wingMap .west{left:12%}
+}
+@media(max-width:360px){#mainTag{display:none}#wingMap button{font-size:9px}#locations{font-size:12px}}
+#visitorMap{--step:150px;--pane:#071e30;width:min(526px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);border:1px solid #abdcea40;color:var(--ink);border-radius:22px;padding:0;background:radial-gradient(ellipse at 24% 34%,#0a3c50,transparent 47%),var(--pane);box-shadow:0 22px 76px #0007;overscroll-behavior:contain}
+#visitorMap::backdrop{background:#000d1b9e}
+#visitorMap header,#visitorMap footer{display:flex;align-items:center;justify-content:space-between;padding:18px 21px}
+#visitorMap :is(h2,p){margin:0}
+#visitorMap h2{font-size:20px;letter-spacing:-.05em}
+#visitorMap p{font-size:13px;color:#bad6e4;margin-top:3px}
+#closeMap{margin-right:-9px}
+#visitorMap footer{background:#01162680;font-size:12px;color:#bae8f5;padding-block:14px}
+#visitorMap footer span{display:flex;align-items:center;gap:8px}
+#visitorMap footer span:first-child:before{content:"";width:8px;height:8px;background:#fff;border-radius:50%;box-shadow:0 0 0 3px #63eaff77}
+#visitCount:before,.visited .porthole:after{content:"";width:10px;height:5px;border-left:2px solid #7defc9;border-bottom:2px solid #7defc9;transform:rotate(-45deg) translateY(-1px)}
+.itinerary{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:var(--step);padding-bottom:6px}
+.itinerary button{position:relative;flex-flow:column;justify-content:flex-start;padding:9px 0 0;gap:3px;height:calc(var(--step) - 20px);outline-offset:-3px}
+.itinerary button:hover{background:none}
+.itinerary .porthole{display:grid;width:calc(var(--step) * .43);aspect-ratio:1;border-radius:50%;position:relative;margin-bottom:6px;background:radial-gradient(ellipse at 30% 14%,color-mix(in srgb,var(--room) 40%,#062330),#011729 90%);box-shadow:0 0 0 1px color-mix(in srgb,var(--room) 45%,transparent)}
+.porthole svg{display:block;border-radius:50%;width:100%;height:100%;stroke:none}
+.visited .porthole:before,.visited .porthole:after{content:"";position:absolute;right:0;bottom:0}
+.visited .porthole:before{width:18px;height:18px;background:#082a36;border:1px solid #6cb899;border-radius:50%}
+.visited .porthole:after{right:4px;bottom:7px}
+.itinerary [aria-current] .porthole{box-shadow:0 0 0 2px white,0 0 0 6px #7cecff45,0 0 23px #7cecff55}
+.itinerary button:is(:hover,:focus-visible) .porthole{outline:2px solid var(--room);outline-offset:5px}
+.itinerary b{font-size:15px}
+.itinerary i,.itinerary small{font:600 12px/1 ui-monospace,monospace;color:var(--room)}
+.itinerary em{color:#bfdae4;font-size:12px;font-style:normal;white-space:nowrap}
+.itinerary button[data-view=entry]{grid-row:1/3;grid-column:1;padding-top:calc(var(--step) * .23);height:calc(var(--step) * 1.64)}
+.itinerary [data-view=entry] .porthole{width:calc(var(--step) * .74)}
+.itinerary small{font-family:inherit;margin-bottom:12px}
+.itinerary [data-view=entry] b{font-size:18px}
+.itinerary [data-view=abyss]{grid-column:1;grid-row:3}
+.toReef,.toDeep{position:absolute;font-size:11px;color:#b3d6e8;transform:translate(-50%,-50%);white-space:nowrap}
+.toReef span,.toDeep span{display:block;background:#082737;padding:3px 5px;border-radius:6px}
+.toReef{left:50%;top:calc(var(--step) * .5)}
+.toDeep{left:25%;top:calc(var(--step) * 1.8)}
+.toReef:before,.toDeep:before,.itinerary :is([data-view=gallery],[data-view=kelp]):after{content:"";position:absolute;z-index:-1;top:50%;left:50%;border-left:2px dotted #85bec6;transform:translate(-50%,-50%);height:calc(var(--step) * .38)}
+.toReef:before{border-left:0;border-top:2px dotted #85bec6;width:calc(var(--step) * 1.4);height:0;transform:translate(-50%,-50%) rotate(-19deg)}
+.itinerary :is([data-view=gallery],[data-view=kelp]):after{top:calc(var(--step) - 9px);height:calc(var(--step) * .16);z-index:auto}
+@media(max-width:440px),(max-height:650px){
+ #visitorMap{--step:132px}
+ #visitorMap header,#visitorMap footer{padding:12px 14px}
+ #visitorMap :is(em,small){font-size:11px}
+ .itinerary [data-view=entry] .porthole{width:86px}
+ .itinerary b{font-size:14px}
+ .toReef:before{width:36vw}
+}
+@media(max-width:350px){#visitorMap em{font-size:10px}.toReef,.toDeep{font-size:10px;padding-inline:3px}}
+@media(prefers-reduced-motion:reduce){#wingMap,#area{transition:none}}
+#diveWatch{border:1px solid #b5d5ff55;background:#174268;color:#e4f4ff;height:32px;padding:0 9px;font-size:12px}
 </style>
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
-<aside id="wingMap" hidden aria-label="별관 안내도">
-<svg viewBox="0 0 124 124"><path d="M62 98V84M62 84a30 29 0 1 1 .01 0" fill="none" stroke="#668d9d" stroke-width="4"/>
-<circle cx="62" cy="54" r="14.6" fill="#096da6" stroke="#65dcee"/>
-<g id="wingMarker"><circle r="7" fill="#021c2f" stroke="#a9efff"/><path fill="white" d="M0 -9 5 5 0 2 -5 5Z"/></g></svg>
+<aside id="wingMap" hidden aria-label="열대 바다관에서 펭귄관까지 관람 경로">
+<svg viewBox="0 0 220 130" aria-hidden="true">
+ <path d="M48 110V96M48 96a28 27 0 1 1 .01 0M49 42Q68 43 73 52M64 43H187" fill="none" stroke="#668d9d" stroke-width="4"/>
+ <circle cx="48" cy="68" r="13.6" fill="#096da6" stroke="#65dcee"/>
+ <rect x="108" y="17" width="47" height="53" rx="5" stroke="#93b9a2" fill="#1b423d"/>
+ <rect x="170" y="6" width="35" height="74" rx="5" stroke="#89bae4" fill="#183c61"/>
+ <path d="M111 16H152" stroke="#e7dd8f" stroke-width="4"/><path d="M111 71H152" stroke="#adcffe" stroke-width="3"/><path d="M206 9V77" stroke="#bbd9ff" stroke-width="4"/>
+ <g id="wingMarker"><circle r="7" fill="#021c2f" stroke="#a9efff"/><path stroke="none" fill="white" d="M0 -9 5 5 0 2 -5 5Z"/></g>
+</svg>
 <button class="north" data-view="lagoon-hall" aria-label="가오리관으로 이동">가오리</button>
 <button class="west" data-view="jelly-hall" aria-label="해파리관으로 이동">해파리</button>
 <button class="east" data-view="reef-hall" aria-label="산호초관으로 이동">산호초</button>
-<button class="south" data-view="ring-return" aria-label="원형 터널로 돌아가기">터널 ↓</button></aside>
-<div id="area"><span id="zone"></span><button id="sideDoor" hidden>별관 입구 ↗</button><button id="nearby" hidden title="생물 도감 열기"></button><button id="dive" hidden>심해로 ↓</button>
+<button class="forest" data-view="kelp" aria-label="다시마 숲으로 이동">다시마 숲</button>
+<button class="trench" data-view="trench" aria-label="일본거미게 수조로 이동">거미게</button>
+<button class="polar" data-view="penguins" aria-label="펭귄관으로 이동">펭귄관</button>
+<button class="south" data-view="ring-return" aria-label="해저 터널로 돌아가기">← 터널</button>
+</aside>
+<div id="area">
+<button id="locations" title="아쿠아리움 안내도 (B)" aria-haspopup="dialog" aria-controls="visitorMap" aria-keyshortcuts="B">
+ <span><span><b id="venueIndex">01</b><b id="venueName">해저 터널</b><small id="mainTag">메인</small></span>
+ <span id="zone"></span></span>
+ <span class="mapIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg>안내도</span>
+</button>
+<button id="sideDoor" hidden>열대 바다관 ↗</button><button id="nearby" hidden title="생물 도감 열기"></button><button id="dive" hidden>심해로 ↓</button>
+<button id="diveWatch" hidden>다이빙 보기 ↗</button>
 <div id="wreckLinks" role="group" aria-label="해적선 생물 가까이 보기" hidden>
 <button data-view="crab">바위게</button><button data-view="lobster">바닷가재</button><button data-view="lionfish">쏠배감펭</button><button data-view="wreck-moray">곰치</button>
 </div></div>
+<dialog id="visitorMap" aria-labelledby="mapTitle">
+<header><div><h2 id="mapTitle">아쿠아리움 안내도</h2><p>전시관을 선택하면 바로 이동해요.</p></div>
+<button id="closeMap" aria-label="안내도 닫기" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></header>
+<div class="itinerary">
+ <span class="toReef"><span>74m 통로</span></span><span class="toDeep"><span>해저 협곡</span></span>
+ <button data-view="entry" style="--room:#89ebff">
+  <small>메인 코스</small>
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <defs><linearGradient id="tunnelLight" x1=".3" y1="0" x2=".8" y2="1"><stop stop-color="#27bdd8"/><stop offset=".76" stop-color="#093f78"/><stop offset="1" stop-color="#042953"/></linearGradient></defs>
+   <circle cx="50" cy="50" r="50" fill="url(#tunnelLight)"/>
+   <path fill="#b9f7ff33" d="M17 8 14 86 29 1zm19-8L21 77 47 2zm19 0L25 85 70 1Z"/>
+   <path fill="#08264e" d="M9 90Q50 12 91 90L55 110H42Z"/>
+   <path stroke="#87e1f7" fill="#0b759c" d="M15 93Q50 19 85 93L49 103Z"/>
+   <path stroke="#b0f6ff" fill="#06396a" d="M25 97Q50 34 75 97L50 101Z"/>
+   <path stroke="#8ce7f2" fill="#012541" d="M37 98Q50 60 63 98Z"/>
+   <path fill="#15739e" d="M19 100 46 81H54L81 100Z"/>
+   <path fill="#e1f5fa" d="M15 39Q22 32 39 30L51 18 50 30Q61 31 72 36L85 27 79 39 83 46 72 40 54 43 47 43 53 53 39 44Q20 44 15 39Z"/>
+   <path fill="#476e8b" d="M15 39Q22 32 39 30L51 18 50 30Q61 31 72 36L85 27 79 39 83 46 72 39 55 40 44 39 53 53 37 39Z"/>
+   <circle cx="24" cy="37" r="1.2" fill="#0a2844"/>
+  </svg></span>
+  <span><i>01</i> <b>해저 터널</b></span><em>상어 터널 · 침몰한 해적선</em>
+ </button>
+ <button data-view="gallery" style="--room:#79eed2">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <g stroke="#82f9e3" stroke-width="3.4" fill="none">
+    <path d="M28 46c17 12-15 24-3 35m18-36c12 11-12 15-1 26 4 4-8 10-3 16M55 45c13 11-9 26 2 36m9-37c-6 19 12 18 4 31"/>
+    <path fill="#71f6d5" fill-opacity=".62" d="M18 48c-3-26 23-39 43-28 14 7 20 20 19 31q-10 6-16 0-8 5-16-1-8 4-15-2-10 4-15 0Z"/>
+    <path d="M32 37q4-9 14-10" stroke="#dcfff2"/>
+   </g>
+  </svg></span>
+  <span><i>02</i> <b>열대 바다관</b></span><em>해파리 · 산호초 · 가오리</em>
+ </button>
+ <button data-view="kelp" style="--room:#e7dd8f">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path stroke="#e9d27f" stroke-width="3" fill="none" d="M41 98Q48 78 43 53T54 8m-8 85q2-17 21-27m-24 8l-13-9"/>
+   <path fill="#c7d780" d="M44 53C39 25 11 40 20 16c7 13 26 1 24 37m1 13c0-21 24-10 28-36 10 30-16 21-28 36m0-33c-1-18 12-10 24-26-1 20-18 15-24 26"/>
+   <path fill="#7aae62" d="M39 71c-17-2-27-8-21-26 2 13 14 4 21 26m14 8c15-21 25-7 34-21-2 23-20 13-34 21M41 93Q17 86 15 70q22 7 26 23"/>
+   <path fill="#ffedbc" d="M54 37q11-10 23-4l7-6-1 11-6-2q-7 8-23 1"/>
+  </svg></span>
+  <span><i>03</i> <b>다시마 숲</b></span><em>바다거북 · 일본거미게</em>
+ </button>
+ <button data-view="penguins" style="--room:#bbd9ff">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#92b7dc" d="M0 50 15 28 28 56 72 54 87 25 100 60V100H0Z"/>
+   <path fill="#e5f7ff" d="M0 64Q30 73 80 62L100 58V100H0Z"/>
+   <path fill="#081e36" d="M67 30Q63 6 43 14 29 20 32 39 8 54 16 70L30 56Q19 78 42 85 70 89 71 65L85 71Q86 54 68 44Z"/>
+   <path fill="#f1fbff" d="M52 43C57 35 72 49 70 65Q69 88 50 82C25 73 41 47 52 43M38 28q2-11 17-10l-8 6-3 8Z"/>
+   <circle cx="55" cy="27" r="2" fill="#fff"/>
+   <path fill="#ffac4d" d="M58 31 69 30 83 35 66 37ZM43 81 57 87 30 87Zm15 2 7-3 12 5-13 2Z"/>
+  </svg></span>
+  <span><i>04</i> <b>펭귄관</b></span><em>세 종의 펭귄 · 다이빙</em>
+ </button>
+ <button data-view="abyss" style="--room:#cfb2ff">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path stroke="#d4b2ff" stroke-width="3" fill="none" d="M43 42C46 2 84 7 81 33"/>
+   <circle cx="80" cy="32" r="12" fill="#ffe9ae44"/><circle cx="80" cy="32" r="6" fill="#fff2c5"/>
+   <path fill="#ad96e9" d="M24 57 10 45 14 72 27 64Q57 95 81 68L57 63 75 45Q46 19 24 57Z"/>
+   <path fill="#dfd3f9" d="M57 63 76 72 83 67 82 59 76 65 73 57 69 64 66 60Zm0-2L74 45 75 53 70 51 70 57 66 55Z"/>
+   <circle cx="55" cy="47" r="6" fill="#240e47"/><circle cx="57" cy="45" r="2" fill="white"/>
+  </svg></span>
+  <span><i>05</i> <b>심해 관측소</b></span><em>초롱아귀 · 열수 분출공</em>
+ </button>
+</div>
+<footer><span>현재 위치</span><span id="visitCount"></span></footer>
+</dialog>
 <aside id="guide" hidden aria-live="polite" aria-label="생물 도감">
 <button id="dismiss" aria-label="도감 닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
 <h2 id="animal"></h2><strong id="measure"></strong><p id="facts"></p>
@@ -167,7 +313,38 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <div id="tips"><div>WASD 이동　Shift 달리기　드래그 시점　휠 줌　생물 클릭 도감</div><div>G 자동 산책　Space 재생·정지　R 처음　F 전체 화면　L 조명　M 음악·소리</div></div>
 <span id="small">왼쪽 패드로 이동　·　두 손가락 줌　·　생물 터치 도감</span>
 <select id="stops" aria-label="관람 위치 바로가기">
-<option value="">관람 위치</option><option value="entry">터널 입구</option><option value="wreck">침몰한 해적선</option><optgroup label="상어 터널 바깥쪽 · 별관"><option value="branch">별관 통로 옆모습</option><option value="passage">별관 연결 통로</option><option value="gallery">별관 중앙홀</option><option value="jelly-hall">해파리관</option><option value="reef-hall">산호초관</option><option value="lagoon-hall">가오리관</option></optgroup><optgroup label="해적선 생태계"><option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option><option value="lobster">바닷가재</option><option value="wreck-moray">해적선 곰치</option></optgroup><option value="canyon">해저 협곡</option><option value="canyon-moray">협곡 곰치</option><optgroup label="심해 관측소"><option value="abyss">심해 관측소</option><option value="angler">초롱아귀</option><option value="isopod">대왕등각류</option><option value="medusa">심해 해파리</option><option value="vents">열수 분출공</option></optgroup><option value="ruin">수중 유적</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래</option><option value="mega">메갈로돈</option><option value="liv">리비아탄</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">발광 해파리</option><optgroup label="특별 관찰"><option value="play">돌고래와 복어 놀이</option></optgroup><optgroup label="사냥 관찰"><option value="hunt-orca">범고래 협동 사냥</option><option value="hunt-white">백상아리 사냥</option><option value="hunt-hammer">귀상어 사냥</option><option value="hunt-tip">블랙팁 상어 사냥</option><option value="hunt-mega">메갈로돈 사냥</option></optgroup></select>
+<option value="">관람 위치</option>
+<optgroup label="01 해저 터널 · 메인 코스">
+ <option value="entry">터널 입구</option><option value="wreck">침몰한 해적선</option>
+ <option value="branch">유리 통로 옆모습</option><option value="passage">열대 바다관 연결 통로</option>
+ <option value="ruin">수중 유적</option><option value="canyon">해저 협곡</option>
+</optgroup>
+<optgroup label="02 열대 바다관">
+ <option value="gallery">중앙 수조</option><option value="jelly-hall">해파리관</option>
+ <option value="reef-hall">산호초관</option><option value="lagoon-hall">가오리관</option>
+</optgroup>
+<optgroup label="03 다시마 숲">
+ <option value="kelp-entry">다시마 숲 입구</option><option value="kelp">다시마 숲</option>
+ <option value="trench">일본거미게 수조</option><option value="spider-crab">일본거미게 가까이 보기</option>
+</optgroup>
+<optgroup label="04 펭귄관">
+ <option value="penguins">펭귄관</option><option value="penguin-close">펭귄 가까이 보기</option>
+ <option value="king-family">왕펭귄 가족</option><option value="gentoo-pair">젠투펭귄의 인사</option>
+ <option value="adelie">아델리펭귄</option>
+</optgroup>
+<optgroup label="05 심해 관측소">
+ <option value="abyss">심해 관측소</option><option value="angler">초롱아귀</option>
+ <option value="isopod">대왕등각류</option><option value="medusa">심해 해파리</option><option value="vents">열수 분출공</option>
+</optgroup>
+<optgroup label="해적선 생태계">
+ <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
+ <option value="lobster">바닷가재</option><option value="wreck-moray">해적선 곰치</option>
+</optgroup>
+<optgroup label="해저 터널 생물">
+ <option value="canyon-moray">협곡 곰치</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래</option><option value="mega">메갈로돈</option><option value="liv">리비아탄</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">발광 해파리</option>
+</optgroup>
+<optgroup label="특별 관찰"><option value="penguin-dive">펭귄 다이빙</option><option value="play">돌고래와 복어 놀이</option></optgroup>
+<optgroup label="사냥 관찰"><option value="hunt-orca">범고래 협동 사냥</option><option value="hunt-white">백상아리 사냥</option><option value="hunt-hammer">귀상어 사냥</option><option value="hunt-tip">블랙팁 상어 사냥</option><option value="hunt-mega">메갈로돈 사냥</option></optgroup></select>
 <select id="lightMode" aria-label="수족관 조명" title="조명 선택 (L)"><option value="day">주간</option><option value="dusk">노을</option><option value="night">야간</option></select>
 <button id="walk" aria-pressed="false" title="자동 산책 (G)"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-1 3 4 4 1m-7-5-2 7 5 2 1 5m-6-7-2 4-4 2"/></svg><span>자동 산책</span></button>
 <button id="musicButton" title="음악 선택" aria-label="음악 선택" aria-expanded="false" aria-controls="musicPanel"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg><span>음악</span></button>
@@ -191,9 +368,9 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <button id="reset" title="처음 위치 (R)" aria-label="처음 위치"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg></button>
 <button id="full" title="전체 화면 (F)" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 <button id="help" title="조작법 (?)" aria-label="조작법" aria-expanded="false" aria-controls="keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3h.01"/></svg></button>
-<div id="keys" tabindex="0" hidden><b>조작법</b><p>상어 터널 74m 지점에서 바깥쪽 유리 통로를 따라가면 별관이 나옵니다. 미니맵의 민트색 고리를 누르면 통로 앞에 도착합니다. 중앙 수조 왼쪽은 해파리관, 오른쪽은 산호초관입니다. 두 길은 가오리관에서 다시 만납니다. 별관에서 자동 산책을 켜면 세 전시관을 순환합니다.</p><p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p><p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
-<dl><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
+<div id="keys" tabindex="0" hidden><b>조작법</b><p>왼쪽 위 안내도를 열면 다섯 전시관 중 원하는 곳으로 이동할 수 있어요. 방문한 곳에는 체크 표시가 남아요.</p><p>메인 코스인 해저 터널의 74m 지점에서 바깥쪽 유리 통로로 들어가면 열대 바다관에 도착해요. 미니맵의 민트색 고리로 통로 앞까지 이동할 수 있어요.</p><p>중앙 수조 왼쪽은 해파리관, 오른쪽은 산호초관이에요. 두 길이 만나는 가오리관에서 오른쪽으로 가면 다시마 숲과 펭귄관이 이어져요. 다시마 숲에서 뒤로 돌면 일본거미게 수조를 볼 수 있어요. 심해 관측소는 해저 터널의 협곡에서 찾아보세요.</p><p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p><p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
+<dl><dt>아쿠아리움 안내도</dt><dd>B</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="fail" hidden>이 장면에는 WebGL 2가 필요합니다. Chrome 또는 Edge에서 그래픽 가속을 켜고 다시 열어 주세요.</div>
-<div id="loading" role="status">수중 터널을 준비하고 있습니다<progress aria-label="수중 터널 불러오기" id="loaded" value="0" max="14"></progress></div>
-<script src="./scene.js?v=outer38"></script></html>
+<div id="loading" role="status">아쿠아리움을 준비하고 있습니다<progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="14"></progress></div>
+<script src="./scene.js?v=polar40"></script></html>

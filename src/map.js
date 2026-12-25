@@ -15,18 +15,18 @@ export function ringMap(el,visit,passage){
   return '<circle cx="'+x+'" cy="'+y+'" r="3.3" fill="#ffd798" stroke="#3b3021"/>'
  })
  const [x,y]=toXY(entrance,54)
- const branch='<g class="branch" role="button" tabindex="0" aria-label="별관 연결 통로로 이동"><title>별관 연결 통로</title>'+
+ const branch='<g class="branch" role="button" tabindex="0" aria-label="열대 바다관 연결 통로로 이동"><title>열대 바다관 연결 통로</title>'+
   '<path d="M'+toXY(entrance)+' L'+x+' '+y+'" stroke="#75ffda" stroke-width="3"/>'+
   '<circle cx="'+x+'" cy="'+y+'" r="6" fill="#063c47" stroke="#75ffda" stroke-width="3"/>'+
   '<circle cx="'+x+'" cy="'+y+'" r="13" fill="transparent" class="branchHit"/></g>'
- el.innerHTML='<svg viewBox="0 0 112 112" aria-label="구역 이동 안내도. 금색 점은 전망 홀, 민트색 원은 별관 입구입니다.">'+
+ el.innerHTML='<svg viewBox="0 0 112 112" aria-label="구역 이동 안내도. 금색 점은 전망 홀, 민트색 원은 열대 바다관 입구입니다.">'+
   buttons.join('')+markers.join('')+branch+
   '<g class="bearing"><circle r="7.6" fill="#032438" stroke="#89e4ff" stroke-width="1"/><path fill="#fff" stroke="none" d="M0 -10 5 5 0 2 -5 5Z"/></g></svg>'+
   '<span id="mapText"></span>'
  const paths=[...el.querySelectorAll('[role=button]')]
  const bearing=el.querySelector('.bearing'),label=el.querySelector('#mapText')
  let index=-1,point=-1,turn=-1,previous=''
- const hint=i=>label.textContent=zones[i]?.name??'별관 입구'
+ const hint=i=>label.textContent=zones[i]?.name??'열대 바다관 입구'
  for(const [i,button] of paths.entries()){
   button.onclick=event=>{
    if(event?.detail)button.blur()

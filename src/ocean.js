@@ -25,7 +25,9 @@ import {deepSea,deepViews} from './deep-sea.js'
 import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
 import {buildAnnex,annexYaw,reserveAnnex} from './annex.js'
-import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
+import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
+import {visitorMap} from './visitor-map.js'
+import {divePeriod,splashAt} from './penguins.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
 const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
@@ -1286,7 +1288,7 @@ function giantMaterial(kind,map,ox,oy,len){
    base*=1.-.55*B.z;
    base+=.033*(grain-.49);
    base=mix(base,vec3(.41,.418,.41)*(.74+.43*grain),smoothstep(.72,.96,-B.y)*smoothstep(529.,930.,x));
- }else if(B.x>2.5)base=vec3(.305,.318,.329)*(.75+.43*grain);
+ }else if(B.x>2.5&&B.x<3.5)base=vec3(.305,.318,.329)*(.75+.43*grain);
  `:shark?`
  float countershade=0.;
  if(B.x<.5){
@@ -1379,11 +1381,20 @@ function giantMaterial(kind,map,ox,oy,len){
  `:''}
  col=base*vec3(.84,.97,1.035)*lum;
  col+=vec3(.52,.84,1.)*(.17*rim+sheen*${killer?'.33':'.215'}+.19*top*top)*(.29+.71*top);
- if(B.x<.5){
-  vec2 eye=(pixel-vec2(${shark?'137.,668.':killer?'216.,320.':'496.,360.'}))/vec2(${shark?'9.75,8.55':killer?'7.6,6.8':'9.6,6.7'});
-  float r=length(eye);
+ vec2 eye=(pixel-vec2(${shark?'137.,668.':killer?'216.,320.':'496.,360.'}))/vec2(${shark?'9.75,8.55':killer?'7.6,6.8':'9.6,6.7'});
+ vec2 du=dFdx(eye),dv=dFdy(eye);
+ float r=length(eye);
+ if(B.x<.5&&r<1.15){
   vec3 lens=vec3(.011,.018,.024)+vec3(.128,.094,.065)*smoothstep(.51,.82,r);
-  lens+=vec3(.36,.52,.59)*exp(-44.*dot(eye+vec2(.28,.34),eye+vec2(.28,.34)));
+  // Project the light/view bisector onto the curved lens. The atlas
+  // reverses on the other flank, so recover both axes from the skin.
+  vec3 eyeX=normalize(tangent*dv.y-bitangent*du.y);
+  vec3 eyeY=normalize(bitangent*du.x-tangent*dv.x);
+  vec3 halfRay=(sun-rd)/max(.001,length(sun-rd));
+  float hand=sign(du.x*dv.y-du.y*dv.x);
+  vec2 glint=eye-.78*hand*vec2(dot(halfRay,eyeX),dot(halfRay,eyeY));
+  float exposure=smoothstep(.05,.73,dot(halfRay,norm));
+  lens+=vec3(.36,.52,.59)*exposure*exp(-44.*dot(glint,glint));
   col=mix(col,lens,1.-smoothstep(.77,1.15,r));
  }
  vec3 att=exp(-vec3(.058,.043,.033)*max(0.,d-3.));
@@ -1401,7 +1412,9 @@ function giantMaterial(kind,map,ox,oy,len){
  float slope=strength*trailing*(2.*sin(arg)-5.5*trailing*cos(arg));
  float span=abs(B.y);
  p.y+=sway;p.x+=.14*trailing*slope*slope;norm.x+=norm.y*slope;
- if(B.x>2.5)p.y+=.016*swimMotion.y*span*span*sin(arg-.8);
+ // Only the flukes flex. Livyatan's teeth use tag 4 and store crown
+ // height in the same channel as the flukes' lateral span.
+ if(B.x>2.5&&B.x<3.5)p.y+=.016*swimMotion.y*span*span*sin(arg-.8);
  p.z+=.009*swimMotion.y*trailing*sin(.54*phase-4.*u);
  `,{},{pattern:{value:map.tex},portrait:{value:headSkin.tex}},'uniform sampler2D pattern,portrait;')
  return mat
@@ -2450,7 +2463,11 @@ function greenTurtle(){
  col+=vec3(.08,.23,.26)*pow(1.-abs(dot(norm,rd)),3.)*(.34+skyLight*.43);
  col=mix(col,vec3(.031,.297,.381),.083);
  col=bounceLight(col,norm,rd);
- col=mist(col,rd,d)+rays(rd,d)*.59;
+ #ifdef KELP_FOREST
+  col=mix(col*vec3(1.36,1.22,1.03)+vec3(.05,.074,.053)*skyLight,vec3(.018,.38,.335),.12+.16*smoothstep(5.,13.,d));
+ #else
+  col=mist(col,rd,d)+rays(rd,d)*.59;
+ #endif
  `,flapping,{},{turtleSkin:{value:turtleMap.tex},chelonia:{value:headMap.tex}},'uniform sampler2D turtleSkin,chelonia;')
  return [mergeGeometries(parts),mat]
 }
@@ -2760,7 +2777,7 @@ const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin
 // even when the fish come from different shoals or use different draw calls.
 const bySize=individuals.slice(1).sort((a,b)=>b.length-a.length)
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
-const annex=buildAnnex({grid,material,school,clown,ray,anemone})
+const annex=buildAnnex({grid,material,school,clown,ray,anemone,turtle})
 const world=new T.Scene()
 world.add(scene,annex.root)
 let wing=null
@@ -3038,7 +3055,9 @@ function openAmount(fish,time,phase){
  let cruise=0
  if(big||fish.model===whiteShark){
   const rhythm=time*(big?.73:.92)+fish.length*2.3
-  cruise=(big?.52:.46)+.024*sin(rhythm)+.009*sin(.47*rhythm)
+  // Keep the staggered crowns clear at rest while reserving the full
+  // jaw excursion for the strike. Contact and rendering use this pose.
+  cruise=(big?.40:.46)+(big?.031:.024)*sin(rhythm)+.009*sin(.47*rhythm)
  }
  if(phase===undefined)return cruise
 
@@ -3296,7 +3315,7 @@ function draw(){
  }else if(watch)trackHunt()
  confine()
  uniforms.depthMix.value=depth01(s)
- if(wing)camera.position.set(wing.x,eye+deckY(wing.x,wing.d)-annex.origin.y,-wing.d).applyAxisAngle(upAxis,annexYaw).add(annex.origin)
+ if(wing)camera.position.set(wing.x,eye+(wing.lift||0)+deckY(wing.x,wing.d)-annex.origin.y,-wing.d).applyAxisAngle(upAxis,annexYaw).add(annex.origin)
  else camera.position.copy(viewerAt(s,offset))
  camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
  uT.value=t
@@ -3350,6 +3369,11 @@ if(mosa)book.set(mosa,['모사사우루스','백악기 바다에 살았던 해�
 book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나는 미끼가 달렸어요. 몸을 가만히 둔 채 미끼와 지느러미를 흔드는 모습을 살펴보세요.','가상 전시'])
 book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 다리가 움직입니다. 머리 앞에는 길게 뻗은 더듬이가 있어요.'])
 book.set('medusa',['심해 해파리','갓 안쪽의 방사상 무늬와 가장자리에서 흘러내리는 촉수를 찾아보세요.','우산 지름'])
+book.set('penguin',['젠투펭귄','두 눈 위를 잇는 흰 띠와 주황색 부리를 찾아보세요. 가운데 바위에서 물로 뛰어든 펭귄은 날개로 물살을 가르며 헤엄쳐요.','키'])
+book.set('king-penguin',['왕펭귄','귓가의 선명한 주황색 무늬와 긴 부리가 특징이에요. 왼쪽 바위 위에서 부모 곁을 맴도는 갈색 새끼도 찾아보세요.','키'])
+book.set('king-chick',['어린 왕펭귄','부모 옆에서 짧은 걸음을 옮기는 새끼예요. 아직 갈색 솜털에 덮여 있어요.','키'])
+book.set('adelie',['아델리펭귄','검은 머리와 가느다란 흰 눈테를 보세요. 뒤쪽 바위에서 작은 걸음으로 오가는 펭귄이에요.','키'])
+book.set('spider-crab',['일본거미게','거친 등딱지 아래로 긴 다리 여덟 개와 집게발 한 쌍이 뻗어 있어요. 자갈에 닿은 다리 끝이 번갈아 움직이는 모습을 살펴보세요.','다리 폭'])
 book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])
 book.set('crab',['바위게','갑판 바깥쪽의 부러진 판자를 따라 옆걸음으로 이동해요. 양쪽 집게가 조금씩 다른 박자로 움직입니다.','너비'])
 book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
@@ -3420,15 +3444,16 @@ function showInfo(info){
  const focus=$('focusAnimal')
  const wreck=info.portrait
  const deep=info.exhibit&&typeof info.model==='string'&&Object.hasOwn(deepViews,info.model)
- const stop=wreck?(info.den?'wreck-moray':info.model):deep?info.model:null
+ const bird=info.room===4,spider=info.model==='spider-crab'
+ const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):spider?'spider-crab':wreck?(info.den?'wreck-moray':info.model):deep?info.model:null
  focus.hidden=!stop
  if(stop){
-  const close=wreck?watch?.specimen===info:dive===stop
-  focus.textContent=close?(wreck?'해적선 전체 보기':'심해 전체 보기'):'가까이 보기'
-  focus.onclick=()=>lookAtAnimal(close?(wreck?'wreck':'abyss'):stop)
+  const close=bird||spider?wing?.view===stop:wreck?watch?.specimen===info:dive===stop
+  focus.textContent=close?(bird?'펭귄관 전체 보기':spider?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':wreck?'wreck':'abyss'):stop)
  }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
- const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이'].includes(note)?note:'몸길이'
+ const measure=note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭'].includes(note)?note:'몸길이'
  $('measure').textContent=(note==='추정 복원'||note==='가상 전시'?note+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
  card.hidden=false
 }
@@ -3588,6 +3613,13 @@ const highlights=individuals.slice(1).filter(i=>!i.annex&&!i.exhibit&&(i.length>
 const portal=$('dive')
 const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck').station
 const sideDoor=$('sideDoor'),wingMap=$('wingMap'),marker=$('wingMarker')
+const guideMap=$('visitorMap')
+const diveWatch=$('diveWatch')
+diveWatch.onclick=()=>lookAtAnimal(wing?.showDive?'penguins':'penguin-dive')
+const updateVenue=visitorMap(lookAtAnimal,()=>{
+ walk(false);showHelp(false);showInfo(null);showMusic(false)
+ keys.clear();fingers.clear();stickX=stickZ=glide=vx=vz=0
+})
 let entering=false
 sideDoor.onclick=()=>{
  if(entering){entering=false;return}
@@ -3636,11 +3668,23 @@ function transit(dt){
  dirty=true
 }
 function updateArea(){
- const name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
+ updateVenue(wing?section(wing):dive?5:1)
+ let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
+ if(wing&&wing.x>11.7&&wing.x<20.68){
+  const facing=cos(yaw-branchYaw)
+  if(abs(facing)>.3)name=facing<0?'일본거미게 수조':'해중림 수조'
+ }
  const entranceNear=!dive&&!watch&&!trip&&abs(distance(s,entrance))<6
  if(sideDoor.hidden===!!(wing||entranceNear))sideDoor.hidden=!(wing||entranceNear)
- const label=entering?'이동 중지':wing?'터널로':reduced&&!facingDoor()?'별관 입구 ↗':'별관으로 걷기'
+ const label=entering?'이동 중지':wing?'해저 터널로':reduced&&!facingDoor()?'열대 바다관 입구 ↗':'열대 바다관으로'
  if(sideDoor.textContent!==label)sideDoor.textContent=label
+ const atPool=wing&&wing.x>23.4
+ if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
+ if(atPool){
+  const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
+  const text=wing.showDive?'펭귄관 전체 보기':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
+  if(diveWatch.textContent!==text)diveWatch.textContent=text
+ }
  if(wingMap.hidden===!!wing){
   $('course').hidden=!!wing
   wingMap.hidden=!wing
@@ -3648,8 +3692,9 @@ function updateArea(){
  if(wing){
   const angle=yaw-branchYaw
   const depth=wing.d-extension
-  const row=depth<7.46?97-13*(wing.d-threshold)/(extension+7.46-threshold):122-depth*5.1
-  marker.setAttribute('transform','translate('+(62+wing.x*5.54)+' '+row+') rotate('+(-angle*180/PI)+')')
+  const row=wing.x>=23.4?43-(depth-18.95)*3.65:depth<7.46?110-14.316*(wing.d-threshold)/(extension+7.46-threshold):130-depth*4.6
+  const transform='translate('+(48+wing.x*5.18)+' '+row+') rotate('+(-angle*180/PI)+')'
+  if(marker.getAttribute('transform')!==transform)marker.setAttribute('transform',transform)
  }
  const hidden=!dive&&abs(distance(s,first+38.5*step))>4
  if(portal.hidden!==hidden)portal.hidden=hidden
@@ -3663,7 +3708,8 @@ function updateArea(){
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  const inGallery=wing&&wing.d>extension+5.3
  for(let info of inGallery?annex.residents:dive?observatory.residents:highlights){
-   if(!info.o.visible||!book.has(info.model))continue
+   if(!info.o.visible||!info.o.parent?.visible||!book.has(info.model))continue
+   if(inGallery&&info.room!==section(wing))continue
    delta.setFromMatrixPosition(info.o.matrixWorld).sub(camera.position)
    let distance=delta.length(),cosine=dir.dot(delta.normalize())
    if(cosine<.86||distance>(wing?11:32))continue
@@ -3699,6 +3745,7 @@ function gateSpeed(at){
 }
 function walk(state){
  entering=false
+ if(wing)wing.showDive=false
  if(state&&dive)lookAtAnimal('canyon')
  if(state&&wing)wing.next=nextStop(wing)
  trip=null
@@ -3746,6 +3793,7 @@ pad.onpointermove=dragPad
 pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(contact===e.pointerId){stickX=stickZ=0;contact=null;$('knob').style.transform=''}}
 const upAxis=v(0,1,0)
 function travel(f,r){
+ if(wing){wing.showDive=false;wing.view=null}
  if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
  if(wing){
   if(stepInside(wing,yaw-branchYaw,f,r)){
@@ -3799,7 +3847,7 @@ canvas.onpointermove=e=>{
  if(Math.hypot(e.clientX-old.x0,e.clientY-old.y0)>5)old.moved=true
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
- else if(old.moved){entering=false;trip=null;watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
+ else if(old.moved){if(wing)wing.showDive=false;entering=false;trip=null;watch=null;joining=false;let f=1.94/(innerHeight*zoom);tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)}
 }
 canvas.onlostpointercapture=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 canvas.onpointerup=e=>{
@@ -3812,6 +3860,7 @@ canvas.onpointerup=e=>{
 addEventListener('pointermove',hints)
 for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{if(e.detail)b.blur()})
 addEventListener('keydown',e=>{
+ if(guideMap.open||e.code==='KeyB')return
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
@@ -3882,9 +3931,14 @@ function frame(now){
  const dt=advance?pace:min(elapsed,.046)
  if(advance){
   t+=dt
+  if(wing?.showDive&&!reduced){
+   const at=t%divePeriod
+   tarPitch=.035-.312*(eased(splashAt-.75,splashAt+.87,at)-eased(11.63,13.21,at))
+  }
   if(auto&&wing){
    const heading=tour(wing,dt)+branchYaw
    tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
+   tarPitch=section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)===4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
   sampleLoad(elapsed)
  }
@@ -3905,6 +3959,10 @@ function frame(now){
  glide*=1-k
  }
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal)
+ if(wing?.lift&&(auto||!wing.view)){
+  wing.lift=wing.lift<.001?0:wing.lift*exp(-dt*4)
+  dirty=true
+ }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
   const leaving=zoom>5&&!watch?.specimen?.portrait
@@ -4207,14 +4265,15 @@ function lookAtAnimal(id){
   pitch=tarPitch=id==='branch'?-.23:-.092
   dirty=true;hints();return
  }
- if(id==='passage'||Object.hasOwn(annexStops,id)){
+ if(id==='passage'||id==='penguin-dive'||Object.hasOwn(annexStops,id)){
   s=entrance
-  const [x,d,heading]=annexStops[id]||[0,-1.23,0]
+  const [x,d,heading,tilt,factor,lift]=annexStops[id]||[0,-1.23,0]
   if(id==='passage')offset=-d
-  else wing={x,d}
-  yaw=tarYaw=heading+branchYaw
-  pitch=tarPitch=id==='passage'?-.232:-.152
-  zoomGoal=baseZoom()
+  else if(id==='penguin-dive')wing={x:28.27,d:extension+18.95,view:id,showDive:true}
+  else wing={x,d,view:id,lift}
+  yaw=tarYaw=(wing?.showDive?-PI/2:heading)+branchYaw
+  pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152
+  zoomGoal=wing?.showDive?max(baseZoom(),min(1.54,camera.aspect*1.64)):factor?max(baseZoom(),factor*min(1,camera.aspect*1.14)):baseZoom()
   dirty=true;hints();return
  }
  if(dive){

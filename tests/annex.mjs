@@ -37,7 +37,7 @@ test('both branches reach the same rear tank, then the original doorway',()=>{
   const p={x:0,d:threshold}
   const move=(f,r)=>assert.equal(advance(p,0,f,r),false)
   move(extension+5.7,0)
-  assert.equal(areaName(p),'별관 중앙홀')
+  assert.equal(areaName(p),'중앙 수조')
   move(0,5*dir);move(6,0)
   const hall=dir<0?'해파리관':'산호초관'
   assert.equal(areaName(p),hall)
@@ -60,17 +60,21 @@ test('long strides stop at the tank, side walls and both doorposts',()=>{
   advance(q,0,0,side*7)
   close(q.x,side*clearWidth)
   advance(q,0,extension+5,side*9)
-  advance(q,0,26,side*26)
+  // Reach the wall before walking parallel past its new doorway.
+  advance(q,0,1,side*26)
+  close(q.x,side*7.16)
+  advance(q,0,26,0)
   close(q.d,extension+20.22);close(q.x,side*7.16)
   assert.equal(advance(q,0,-30,0),false)
   close(q.d,foyer)
  }
 })
 test('automatic tour can join from all shortcuts and circles safely at variable frame rates',()=>{
- for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,foyer],[-7.16,extension+20.22]]){
+ for(const [x,d] of [...Object.values(stops),[.82,2.5],[7.16,foyer],[-7.16,extension+20.22],
+  [23.94,extension+10.04],[23.94,extension+27.86],[29.68,extension+10.04],[29.68,extension+27.86]]){
   const p={x,d},zones=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<1600;i++){
+  for(let i=0;i<3550;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
@@ -79,8 +83,27 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
    assert.ok(p.d>=threshold)
    zones.add(areaName(p))
   }
-  for(const name of ['해파리관','산호초관','가오리관','별관 중앙홀'])assert.ok(zones.has(name),name)
+  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길'])assert.ok(zones.has(name),name)
  }
+})
+test('the through aisle connects both habitats without cutting through a wall',()=>{
+ const p={x:4.7,d:extension+12.6},facing=-PI/2
+ advance(p,facing,24,0)
+ close(p.x,7.16)
+ advance(p,0,6.36,0)
+ advance(p,facing,9,0)
+ assert.equal(areaName(p),'해중림 수조')
+ advance(p,0,17,0);close(p.d,extension+23.85)
+ advance(p,facing,15,0);close(p.x,20.14)
+ advance(p,0,-4.9,0)
+ advance(p,facing,6,0)
+ assert.equal(areaName(p),'펭귄 수조')
+ advance(p,facing,16,0);close(p.x,29.68)
+ advance(p,0,18,0);close(p.d,extension+27.86)
+ advance(p,0,-18,0);close(p.d,extension+10.04)
+ advance(p,facing,-18,0);close(p.x,23.94)
+ advance(p,0,8.91,0);advance(p,facing,-19,0)
+ assert.equal(areaName(p),'가오리관')
 })
 // Use the same geometry factory contract as the renderer. Inspect the
 // real triangles from both sides, including the old inner-wall location.
@@ -130,8 +153,9 @@ test('swimmers receive the outer walkway and building roofs as solid terrain',()
  const water=new SwimSpace(seabed,R,.96,2.735,8.75,true)
  const angle=entrance/R,base=floorY(entrance)
  let time=0
- for(const [near,far,half,top] of [[3,14,radius,2.92],[14.5,41,11.42,5.08]]){
-  for(let d=near;d<=far;d+=.47)for(const x of [-half,0,half]){
+ for(const [near,far,half,top,mid=0] of [[3,14,radius,2.92],[14.5,41,11.42,5.08],
+  [extension+8.55,extension+29.35,9.27,7.62,32.31]]){
+  for(let d=near;d<=far;d+=.47)for(const x of [mid-half,mid,mid+half]){
    const fish=new T.Object3D(),body=smallBody(.62)
    fish.position.set(R-(R+d)*cos(angle)+x*sin(angle),base+1,-(R+d)*sin(angle)-x*cos(angle))
    assert.ok(seabed.at(fish.position.x,fish.position.z)>base+top-.02)
@@ -146,6 +170,6 @@ test('habitats respect manual music, ambience and nighttime settings',()=>{
   const [x,d]=pos,zone=areaName({x,d})
   for(const mode of ['water','reef2','abyss'])assert.equal(trackFor(mode,zone,'day'),mode)
   assert.equal(trackFor('auto',zone,'night'),'abyss')
-  assert.equal(trackFor('auto',zone,'day'),x<0||d>extension+17?'abyss':'reef')
+  assert.equal(trackFor('auto',zone,'day'),x<0||(x>7.7||d>extension+17)&&x<20.68?'abyss':'reef')
  }
 })

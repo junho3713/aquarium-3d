@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {buildKelp} from './kelp.js'
+import {buildTrench} from './spider-crabs.js'
+import {buildPenguins} from './penguins.js'
+import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
 import {medusa,pulse,jellySkin} from './deep-fauna.js'
 import {R,floorY} from './course.js'
@@ -11,9 +15,9 @@ const origin=new T.Vector3(R*(1-cos(a)),floorY(entrance),-R*sin(a))
 // Feed the actual roof footprints into the same height field as coral
 // and rock. Subdivisions keep rotated rectangles tight in the raster.
 export function reserveAnnex(seabed){
- function cover(width,start,end,top){
+ function cover(width,start,end,top,x=0){
   const g=new T.PlaneGeometry(width,end-start,Math.ceil(width*3),Math.ceil((end-start)*3))
-  g.rotateX(-PI/2).translate(0,top,-(start+end)/2)
+  g.rotateX(-PI/2).translate(x,top,-(start+end)/2)
   const cap=new T.Mesh(g)
   cap.position.copy(origin);cap.rotation.y=annexYaw
   seabed.add(cap)
@@ -21,6 +25,10 @@ export function reserveAnnex(seabed){
  }
  cover(2*(radius+.15),2,extension+5.6,.96+radius+.19)
  cover(23.48,extension+4.16,extension+32.07,5.095)
+ cover(12.6,extension+12.72,extension+25.15,6.35,17.44)
+ cover(10.16,extension+5.87,extension+13.31,5.11,16.22)
+ cover(19.3,extension+8.16,extension+29.74,7.66,32.31)
+ cover(10.24,extension+24.8,extension+32.26,6.35,16.1)
 }
 
 // Physical placards are printed once, never updated in the animation loop.
@@ -53,6 +61,18 @@ const interior=`
  vec3 pool=mix(vec3(.31,.136,.465),vec3(.067,.451,.448),smoothstep(-5.,5.,L.x));
  float side=smoothstep(3.,8.,abs(L.x))*(1.-smoothstep(4.2,6.8,abs(fd.y-13.4)));
  vec3 spill=pool*side+vec3(.066,.36,.51)*(lamp+.65*smoothstep(16.,21.,fd.y));
+ if(L.x>7.61){
+  float arctic=smoothstep(19.8,24.8,L.x);
+  float beam=pow(sat(.48+.52*cos(fd.y*1.926)),4.);
+  vec3 glow=mix(vec3(.128,.414,.301),vec3(.187,.465,.72),arctic);
+  spill=glow*(.45+.37*w+.64*smoothstep(17.,24.,fd.y)+.76*smoothstep(24.,30.,L.x));
+  spill+=mix(vec3(.432,.232,.084),vec3(.151,.364,.551),arctic)*beam;
+  if(L.x>11.7&&L.x<20.7&&fd.y<17.){
+   float trench=(1.-smoothstep(13.35,17.,fd.y))*(.53+.49*w);
+   spill=mix(spill,vec3(.164,.274,.505),trench);
+   spill+=vec3(.481,.207,.067)*exp(-abs(fd.y-13.46)*2.5);
+  }
+ }
  if(id==1.){
   vec2 tile=abs(fract(fd*vec2(.84,.84)+.5)-.5);
   float gap=min(tile.x,tile.y);
@@ -64,6 +84,11 @@ const interior=`
   float rail=abs(abs(fd.x)-1.15);
   if(fd.y<5.95)floorCol+=vec3(.024,.127,.16)*exp(-rail*5.);
   col=floorCol*(1.-.54*line);
+  if(fd.x>2.86&&fd.x<27.76){
+   float guide=abs(abs(fd.y-18.95)-.89);
+   vec3 edge=mix(vec3(.95,.664,.23),vec3(.32,.825,.99),smoothstep(17.,21.,fd.x));
+   col+=edge*(.63*(1.-smoothstep(.016,.026+fwidth(guide),guide))+.137*exp(-guide*13.));
+  }
   // Two continuous floor inlays meet in front of and behind the island.
   float r=length((fd-vec2(0.,13.25))/vec2(5.34,5.79));
   float guide=abs(r-1.)*5.34;
@@ -135,7 +160,7 @@ const acrylic=`
  alpha=.082+.274*rim+.101*band+.062*streak;
 `
 
-export function buildAnnex({grid,material,school,clown,ray,anemone}){
+export function buildAnnex({grid,material,school,clown,ray,anemone,turtle}){
  const root=new T.Group(),scene=new T.Group()
  root.position.copy(origin);root.rotation.y=annexYaw
  scene.position.z=-extension;root.add(scene)
@@ -159,7 +184,12 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
  outer(0,4.88,18.23,23.09,.39,27.72)
  outer(0,2.32,31.87,22.96,4.85,.29)
  for(const side of [-1,1]){
-  outer(side*11.36,2.32,18.16,.29,4.85,27.45)
+  if(side<0)outer(-11.36,2.32,18.16,.29,4.85,27.45)
+  else{
+   outer(11.36,2.32,10.92,.29,4.85,12.97)
+   outer(11.36,2.32,26.19,.29,4.85,11.39)
+   outer(11.36,4.17,18.95,.29,1.16,3.1)
+  }
   outer(side*(11.5+radius)/2,2.32,4.92,11.5-radius,4.85,1.03)
   outer(side*4.925,2.23,5.48,5.93,4.46,.23,ink)
   for(let i=0;i<6;i++){
@@ -167,7 +197,7 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
    outer(x,1.12,4.38,.226,7.44,.25,lip)
    outer(x,1.12,4.23,.069,7.44,.061,metal)
   }
-  for(let j=0;j<9;j++)outer(side*11.565,1.04,5.04+3.2*j,.21,7.55,.26,lip)
+  for(let j=0;j<9;j++)if(j!==4||side<0)outer(side*11.565,1.04,5.04+3.2*j,.21,7.55,.26,lip)
   for(const h of [-.19,.23,3.76,4.47])outer(side*6.74,h,4.32,9.5,.132,.22,lip)
   panel(side*4.88,.136,5.616,5.89,.031,.021,light,3)
  }
@@ -193,10 +223,11 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
  const blade=5.45-extension
  panel(0,2.472,blade,1.68,.345,.069,ink)
  for(const side of [-1,1])rod(V(side*.61,2.56,-blade),V(side*.61,2.836,-blade),.014,metal,4)
- sign(hull,0,2.472,blade-.039,1.65,.32,'별관  ↑','G A L L E R Y','#96edda')
- sign(hull,0,2.472,blade+.039,1.65,.32,'원형 터널  ↑','M A I N   L O O P','#96edda',PI)
- sign(hull,0,3.835,4.35,2.55,.504,'해파리 · 산호초 · 가오리','A Q U A R I U M     G A L L E R Y','#80dce1')
- sign(hull,0,3.348,5.627,2.62,.53,'원형 터널  ↑','M A I N    L O O P','#90e8f8',PI)
+ sign(hull,0,2.472,blade-.039,1.65,.32,'02  열대 바다관  ↑','T R O P I C A L   S E A S','#96edda')
+ sign(hull,0,2.472,blade+.039,1.65,.32,'01  해저 터널  ↑','M A I N   L O O P','#96edda',PI)
+ sign(hull,0,3.835,4.35,2.55,.504,'02  열대 바다관','T R O P I C A L    S E A S','#80dce1')
+ sign(hull,0,3.348,5.627,2.62,.53,'01  해저 터널  ↑','M A I N    L O O P','#90e8f8',PI)
+ exterior(outer,lip)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -206,20 +237,23 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
  for(let i=-15;i<=15;i++)panel(.505*i,4.382,13.31,.122,.145,15.42,[.112,.127,.139],6)
  for(const side of [-1,1]){
   const tint=side<0?violet:aqua
-  panel(side*7.946,.269,13.3,.42,.538,15.48)
-  panel(side*7.7,.19,13.3,.07,.033,15.48,tint,3)
-  panel(side*7.914,.544,13.3,.49,.091,15.48,metal,4)
-  panel(side*7.886,4.076,13.3,.49,.85,15.48)
-  panel(side*7.6,3.677,13.3,.08,.04,15.48,tint,3)
-  for(const depth of [6.32,20.3])panel(side*7.91,2.2,depth,.46,4.4,1.63)
-  for(const depth of [7.07,11.22,15.56,19.51]){
+  // The reef ends at the actual opening, including the back pane.
+  const mid=side<0?13.3:11.49,span=side<0?15.48:11.82
+  panel(side*7.946,.269,mid,.42,.538,span)
+  panel(side*7.7,.19,mid,.07,.033,span,tint,3)
+  panel(side*7.914,.544,mid,.49,.091,span,metal,4)
+  panel(side*7.886,4.076,mid,.49,.85,span)
+  panel(side*7.6,3.677,mid,.08,.04,span,tint,3)
+  for(const depth of side<0?[6.32,20.3]:[6.32])panel(side*7.91,2.2,depth,.46,4.4,1.63)
+  if(side>0)panel(7.91,2.2,17.31,.46,4.4,.23)
+  for(const depth of side<0?[7.07,11.22,15.56,19.51]:[7.07,10.47,13.85,17.18]){
    panel(side*7.904,2.1,depth,.209,3.32,.081,metal,4)
    panel(side*7.775,2.1,depth,.052,3.32,.023,ink)
   }
-  panel(side*11.1,2.2,13.34,.2,4.7,15.75,side<0?[.151,.078,.444]:[.009,.359,.529],5)
-  panel(side*9.54,.303,13.33,3.29,.22,15.52,ink)
-  panel(side*9.54,3.889,13.33,3.29,.22,15.52,side<0?[.412,.281,.973]:[.108,.716,.857],8)
-  for(const depth of [5.87,20.86])panel(side*9.53,2.21,depth,3.25,4.4,.2)
+  panel(side*11.1,2.2,mid,.2,4.7,span,side<0?[.151,.078,.444]:[.009,.359,.529],5)
+  panel(side*9.54,.303,mid,3.29,.22,span,ink)
+  panel(side*9.54,3.889,mid,3.29,.22,span,side<0?[.412,.281,.973]:[.108,.716,.857],8)
+  for(const depth of [5.87,side<0?20.86:17.28])panel(side*9.53,2.21,depth,3.25,4.4,.2)
   for(const x of [1.02,4.8,6.47])panel(x*side,4.295,13.3,.054,.034,15.26,x>2?tint:light,3)
   for(const d of [6.74,9.58,13.34,16.84,19.83])slight(5.64*side,d)
  }
@@ -251,11 +285,12 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
   panel(x,3.045,9.77,2.548,.644,.097)
   for(const edge of [-1,1])rod(V(x+edge*.948,3.33,-9.77),V(x+edge*.948,4.42,-9.77),.014,metal,4)
   sign(scene,x,3.045,9.714,2.515,.613,side<0?'←  '+label:label+'  →',en,tint)
-  sign(scene,side*7.61,4.012,13.33,2.68,.566,label,en,tint,-side*PI/2)
+  sign(scene,side*7.61,4.012,side<0?13.33:12.14,2.68,.566,label,en,tint,-side*PI/2)
   sign(scene,side*4.94,3.259,5.63,2.78,.622,'해저 터널  '+(side>0?'→':'←'),'O C E A N    T U N N E L','#8be1f1',PI)
  }
  sign(scene,0,4.04,20.673,2.85,.627,'가오리관','S T I N G R A Y    L A G O O N','#8edfff')
  sign(scene,0,3.952,16.22,2.4,.496,'해저 터널','T U N N E L    ↙    ↘','#81e4e4',PI)
+ galleries({k,panel,scene,sign,metal,ink,light})
  flush(null,false,skin)
 
  // Live rock, table corals and branching colonies. Bake the static reef
@@ -268,12 +303,12 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
   k.colony(x,.557+.919*height,-d,roll(.37,.746),i%3===0)
  }
  for(let i=0;i<39;i++){
-  const d=6.83+i*.334,x=roll(9.77,10.54),h=roll(.53,1.42)+.47*Math.sin(.84*d)
+  const d=6.83+i*.256,x=roll(9.77,10.54),h=roll(.53,1.42)+.47*Math.sin(.84*d)
   rock(x,.35,d,.57,h,.81)
   k.colony(x,.34+h*.928,-d,roll(.48,1.26),i%2===0)
  }
  for(let i=0;i<93;i++){
-  const d=roll(7,19.6),x=roll(8.11,9.24)
+  const d=roll(7,16.87),x=roll(8.11,9.24)
   rock(x,.406,d,.202,roll(.065,.324),.26)
   if(i%3===1)k.colony(x,.554,-d,roll(.27,.45),false)
  }
@@ -314,8 +349,8 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
   const o=animal(reefFish[(i+2)%5],roll(.29,.555),0,0,0)
   motion.push(t=>{
    const a=.217*t+phase
-   o.position.set(8.754+.375*cos(a),1.11+.779*level+.238*sin(1.54*a+i),-13.29+5.438*sin(a))
-   o.rotation.set(.09*sin(a),Math.atan2(-5.438*cos(a),-.375*sin(a)),.089*cos(t*.54+i),'YZX')
+   o.position.set(8.754+.375*cos(a),1.11+.779*level+.238*sin(1.54*a+i),-12.09+4.455*sin(a))
+   o.rotation.set(.09*sin(a),Math.atan2(-4.455*cos(a),-.375*sin(a)),.089*cos(t*.54+i),'YZX')
   })
  }
  for(let i=0;i<3;i++){
@@ -345,12 +380,45 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
   })
  }
  for(const side of [-1,1]){
-  add(new T.PlaneGeometry(12.6,3.17).rotateY(-side*PI/2).translate(side*7.86,2.12,-13.31),side<0?violet:aqua,7)
+  add(new T.PlaneGeometry(side<0?12.6:10.17,3.17).rotateY(-side*PI/2).translate(side*7.86,2.12,side<0?-13.31:-12.12),side<0?violet:aqua,7)
  }
  add(new T.PlaneGeometry(15.83,3.17).translate(0,2.096,-20.81),light,7)
  ring(2.08,tankRadius,2.99,light,7)
+ add(new T.PlaneGeometry(8.85,5.49).translate(16.22,2.935,-24.45),[.302,.72,.64],7)
+ add(new T.PlaneGeometry(8.85,4.2).rotateY(PI).translate(16.225,2.3,-13.35),[.176,.322,.491],7)
+ add(new T.PlaneGeometry(20,6.88).rotateY(-PI/2).translate(30.25,3.63,-18.95),[.56,.807,.959],7)
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
+
+ // Keep each large habitat in a separate group. Narrow doorways let us
+ // skip both animation and rendering for animals behind opaque walls.
+ for(const info of residents)info.room=2
+ function habitat(room,build,seed,bounds){
+  const group=new T.Group(),moves=[]
+  scene.add(group)
+  const k=kit({grid,material,mesh(g,m){const o=new T.Mesh(g,m);group.add(o);return o}},null,seed)
+  const spawn=(...args)=>{
+   const o=animal(...args)
+   if(args[0]===turtle){
+    const {vertexShader,fragmentShader,side,uniforms,defines}=o.material
+    o.material=new T.ShaderMaterial({vertexShader,fragmentShader,side,uniforms,defines:{...defines,KELP_FOREST:1}})
+   }
+   group.add(o)
+   return o
+  }
+  const start=residents.length
+  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents})
+  for(let i=start;i<residents.length;i++)residents[i].room=room
+  const box=new T.Box3(...bounds)
+  group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
+  return (frustum,time,possible)=>{
+   group.visible=possible&&frustum.intersectsBox(box)
+   if(group.visible)for(const move of moves)move(time)
+  }
+ }
+ const forest=habitat(3,buildKelp,2174,[V(11.68,-.2,-31.76),V(20.76,5.94,-24.36)])
+ const trench=habitat(3,buildTrench,8261,[V(11.71,-.2,-13.36),V(20.73,4.62,-6.5)])
+ const polar=habitat(4,buildPenguins,3691,[V(30.17,-.2,-29),V(41.3,7.2,-8.9)])
  // Cull only things hidden behind the solid end of the gallery.
  // All visible geometry shares the same camera and depth buffer.
  const opening=new T.Box3(V(-radius,0,-extension-5.72),V(radius,3,-extension-4.28))
@@ -359,10 +427,17 @@ export function buildAnnex({grid,material,school,clown,ray,anemone}){
  const localEye=V()
  function prepare(eye,frustum,time){
   const p=root.worldToLocal(localEye.copy(eye.position))
-  const indoors=-p.z>extension+5.38&&Math.abs(p.x)<8
+  const indoors=-p.z>extension+5.38&&p.x>=-8&&p.x<30.24
   const sightline=frustum.intersectsBox(opening)
   scene.visible=indoors||sightline
-  if(scene.visible)for(const move of motion)move(time)
+  if(scene.visible){
+   for(const move of motion)move(time)
+   forest(frustum,time,indoors&&p.x>1.5&&p.x<28)
+   // The south pane is still visible diagonally through the aisle from
+   // the far end of the wider polar gallery.
+   trench(frustum,time,indoors&&p.x>1.5&&-p.z>extension+13.35)
+   polar(frustum,time,indoors&&-p.z>extension+8.3)
+  }
   return !indoors||sightline
  }
  return {root,origin,residents,prepare}

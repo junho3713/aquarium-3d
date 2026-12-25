@@ -31,10 +31,34 @@ export const stops={
  gallery:[0,extension+5.98,0],
  'jelly-hall':[-4.48,extension+12.34,1.73],
  'reef-hall':[4.37,extension+12.9,-1.65],
- 'lagoon-hall':[0,extension+17.94,0]
+ 'lagoon-hall':[0,extension+17.94,0],
+ 'kelp-entry':[4.73,extension+18.95,-Math.PI/2],
+ kelp:[16.22,extension+19.22,0,.016],
+ trench:[16.22,extension+17.41,Math.PI,-.207],
+ 'spider-crab':[16.22,extension+14.16,Math.PI,-.352,1.422],
+ penguins:[26.45,extension+18.96,-Math.PI/2,-.056],
+ 'penguin-close':[28.38,extension+18.96,-Math.PI/2,-.194],
+ 'king-family':[29.06,extension+21.065,-Math.PI/2,-.11,3.21,.72],
+ 'gentoo-pair':[29.04,extension+16.67,-Math.PI/2,-.122,3.17,.72],
+ adelie:[28.87,extension+19.06,-Math.PI/2,-.073,2.12,.82]
+}
+// The two observation rooms open onto one continuous east-west walk.
+// Walking boundaries are inset from the glass and the door jambs.
+export const walkways={
+ hall:7.16,kelp:12.22,kelpEnd:20.14,penguins:23.94,glass:29.68,
+ front:extension+13.91,back:extension+23.85,
+ polarFront:extension+10.04,polarBack:extension+27.86,
+ near:extension+17.97,far:extension+19.94
+}
+export function section({x}){
+ return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
- if(d<extension+8.6||(abs(x)<1.95&&d<centre))return d<extension+5.3?'연결 통로':'별관 중앙홀'
+ if(x>23.4)return '펭귄 수조'
+ if(x>20.68)return '극지 통로'
+ if(x>11.7)return d<extension+17.9?'일본거미게 수조':'해중림 수조'
+ if(x>7.7)return '숲길'
+ if(d<extension+8.6||(abs(x)<1.95&&d<centre))return d<extension+5.3?'연결 통로':'중앙 수조'
  if(d>extension+17.1||abs(x)<1.95)return '가오리관'
  return x<0?'해파리관':'산호초관'
 }
@@ -46,7 +70,17 @@ export function advance(p,turn,forward,right){
   const d=p.d+dd/n
   let x=p.x+dx/n
   if(p.d<foyer)x=limit(-clearWidth,clearWidth,x)
-  p.x=limit(-7.16,7.16,x)
+  const w=walkways
+  if(p.d>=w.near&&p.d<=w.far)p.x=limit(-w.hall,w.glass,x)
+  else if(p.x>=w.penguins)p.x=limit(w.penguins,w.glass,x)
+  else if(p.x>=w.kelp)p.x=limit(w.kelp,w.kelpEnd,x)
+  else p.x=limit(-w.hall,w.hall,x)
+  if(p.x>w.hall){
+   if(p.x>=w.penguins)p.d=limit(w.polarFront,w.polarBack,d)
+   else if(p.x>=w.kelp&&p.x<=w.kelpEnd)p.d=limit(w.front,w.back,d)
+   else p.d=limit(w.near,w.far,d)
+   continue
+  }
   p.d=limit(abs(p.x)>clearWidth?foyer:0,extension+20.22,d)
   const r=hypot(p.x,p.d-centre),clear=tankRadius+.59
   if(r<clear){
@@ -62,7 +96,16 @@ export function advance(p,turn,forward,right){
 // and rear connection as the paths in the floor and visitor map.
 export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  [-5.25,14.48],[-4.57,16.81],[-2.58,18.32],[0,18.78],[2.58,18.32],
- [4.57,16.81],[5.25,14.48],[5.25,12.42],[4.78,9.91],[2.89,8.11]].map(([x,d])=>[x,d+extension])
+ // A third coordinate turns the visitor towards the exhibit while
+ // walking past it. Follow the aisle on the way back to the island.
+ [5.42,18.95,-1.57],[9,18.95,-1.57],[12.72,18.95,-1.25],
+ [14.28,19.44,-.36],[16.36,20.16,0],[18.32,19.61,.16],
+ [19.88,18.95,-1.36],[22,18.95,-1.57],[24.55,18.95,-1.57],
+ [26.2,20.53,-1.66],[27.47,19.82,-1.47],[27.45,17.47,-1.78],
+ [25.73,17.4,-2.03],[24.29,18.94,1.58],[20,18.95,1.57],
+ [18.97,18.52,2.53],[17.57,17.59,3.04],[15.22,17.24,3.27],[13.6,18.13,2.56],[12.52,18.95,1.61],
+ [9,18.95,1.57],[5.72,18.95,1.57],
+ [4.57,16.81],[5.25,14.48],[5.25,12.42],[4.78,9.91],[2.89,8.11]].map(([x,d,look])=>[x,d+extension,look])
 export function nextStop(p){
  if(p.d<extension+6.8)return 0
  let best=Infinity,index=0
@@ -80,6 +123,7 @@ export function tour(p,dt){
  }
  const angle=atan2(p.x-x,d-p.d)
  advance(p,angle,dt*1.22,0)
+ if(circuit[p.next][2]!=null)return circuit[p.next][2]
  // Look obliquely into each outer habitat while keeping the route in view.
  const outward=atan2(-p.x,p.d-centre)
  const delta=atan2(sin(outward-angle),cos(outward-angle))

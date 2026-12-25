@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {buildAnnex} from '../src/annex.js'
+import {extension,stops,walkways} from '../src/annex-route.js'
+import {divePeriod,splashAt} from '../src/penguins.js'
+
+// Build the real walls, glazing, habitats and birds. Only placard printing,
+// GPU materials and the existing open-ocean animal models need stand-ins.
+function galleries(){
+ const grid=(n,m,fn)=>{
+  const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position
+  for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(i%(n+1)/n,Math.floor(i/(n+1))/m))
+  return g
+ }
+ const material=(_,__,opts,uniforms={})=>new T.ShaderMaterial({side:T.DoubleSide,...opts,uniforms})
+ const model=()=>[new T.BoxGeometry(1,.25,.25),material()]
+ const original=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){}})})}
+ try{
+  return buildAnnex({grid,material,school:Array.from({length:6},model),
+   clown:model(),anemone:model(),ray:model(),turtle:model()})
+ }finally{
+  if(original===undefined)delete globalThis.document
+  else globalThis.document=original
+ }
+}
+
+const {root,prepare,residents}=galleries()
+const point=(x,y,d)=>root.localToWorld(new T.Vector3(x,y,-d))
+const eye={position:point(stops.kelp[0],1.58,stops.kelp[1])}
+const frame=(t,visible=true)=>prepare(eye,{intersectsBox:()=>visible},t)
+frame(0)
+root.updateMatrixWorld()
+const animals=new Set(residents.map(r=>r.o))
+const structure=[]
+root.traverse(o=>{
+ if(!o.isMesh||animals.has(o))return
+ o.geometry.computeBoundingBox()
+ structure.push(o)
+})
+function cast(x,y,d,axis,far){
+ const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
+ return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
+}
+
+test('both doorways have continuous floor and roof, with no wall or glass across the path',()=>{
+ const [start,mid]=stops['kelp-entry']
+ for(const d of [walkways.near,mid,walkways.far]){
+  for(const h of [.36,1.58,2.1]){
+   const end=cast(start,h,d,[1,0,0],35)
+   assert.ok(end?.object.material.transparent,'first obstruction should be the penguin glass')
+   assert.ok(start+end.distance>walkways.glass&&start+end.distance<walkways.glass+1)
+  }
+ }
+ for(let x=start;x<walkways.glass;x+=.45){
+  const floor=cast(x,1.58,mid,[0,-1,0],1.62)
+  assert.ok(Math.abs(floor?.distance-1.58)<.002,'floor at x='+x)
+  const roof=cast(x,1.58,mid,[0,1,0],6)
+  assert.ok(roof?.distance>.6,'roof at x='+x)
+ }
+ const pane=cast(stops.kelp[0],1.58,walkways.back,[0,0,-1],1)
+ assert.ok(pane?.object.material.transparent,'the forest ends at a real pane')
+})
+
+test('the Japanese spider crab tank faces the kelp forest across uninterrupted glazing',()=>{
+ const d=extension+17.35
+ for(const x of [walkways.kelp,16.22,walkways.kelpEnd]){
+  for(const y of [.29,1.58,4.31]){
+   const pane=cast(x,y,d,[0,0,1],5)
+   assert.ok(pane?.object.material.transparent)
+   assert.ok(Math.abs(pane.distance-4)<.001)
+  }
+ }
+ const outer=cast(16.22,1.58,extension+4,[0,0,-1],3)
+ assert.ok(outer&&!outer.object.material.transparent&&outer.distance<2.4)
+})
+
+test('the panoramic polar room remains enclosed and glazed to both ends',()=>{
+ for(const d of [walkways.polarFront,walkways.polarBack]){
+  for(const x of [walkways.penguins,26.5,walkways.glass]){
+   const roof=cast(x,1.58,d,[0,1,0],6),floor=cast(x,1.58,d,[0,-1,0],1.62)
+   assert.ok(roof?.distance>5.3)
+   assert.ok(Math.abs(floor?.distance-1.58)<.002)
+   for(const y of [.36,1.58,6.39]){
+    const pane=cast(x,y,d,[1,0,0],7)
+    assert.ok(pane?.object.material.transparent)
+    assert.ok(Math.abs(x+pane.distance-30.25)<.001)
+   }
+  }
+ }
+})
+
+test('habitat animals move continuously inside their tanks and recover after culling',()=>{
+ const kelp=new T.Box3(new T.Vector3(11.75,0,-31.6),new T.Vector3(20.7,5.86,-24.45))
+ const trench=new T.Box3(new T.Vector3(11.76,0,-13.31),new T.Vector3(20.68,4.57,-6.55))
+ const polar=new T.Box3(new T.Vector3(30.25,0,-28.95),new T.Vector3(41.25,7.15,-8.95))
+ const live=residents.filter(r=>r.room===3||r.room===4)
+ const tanks=live.map(({o,room})=>room===4?polar:o.position.z< -18?kelp:trench)
+ assert.equal(new Set(tanks).size,3)
+ assert.ok(live.some((r,i)=>r.model==='spider-crab'&&tanks[i]===trench))
+ assert.ok(live.some(r=>r.model==='penguin'))
+ frame(0,false)
+ for(const {o} of live)assert.equal(o.parent.visible,false)
+ frame(0)
+ const last=live.map(({o})=>o.position.clone()),facing=live.map(({o})=>o.quaternion.clone())
+ const animated=new Set()
+ for(let tick=1;tick<=divePeriod*30+1;tick++){
+  frame(tick/30)
+  live.forEach(({o,room,model},i)=>{
+   assert.ok(o.parent.visible&&tanks[i].containsPoint(o.position))
+   assert.ok(Math.abs(o.quaternion.length()-1)<1e-6)
+   if(model==='penguin'){
+    const {birdPose,bodyPose}=o.material.uniforms
+    assert.ok(Number.isFinite(birdPose.value.lengthSq()+bodyPose.value.lengthSq()))
+    assert.equal(bodyPose.value.x,o.position.y)
+   }
+   const step=last[i].distanceTo(o.position)
+   assert.ok(step<.2,'jump in room '+room+' at frame '+tick)
+   // Birds resting on the rocks turn in place.
+   if(step>.0001||o.quaternion.angleTo(facing[i])>.01)animated.add(o)
+   last[i].copy(o.position)
+  })
+ }
+ assert.equal(animated.size,live.length)
+})
+
+test('a single penguin crosses the pool surface on cue and returns to its ledge',()=>{
+ const birds=residents.filter(r=>r.model==='penguin').map(r=>r.o)
+ const water=cast(32.2,4,extension+18.95,[0,-1,0],4)
+ assert.ok(water?.object.material.transparent)
+ const level=4-water.distance
+ frame(0)
+ const ledge=birds.filter(o=>o.position.y>level)
+ assert.ok(ledge.length&&ledge.length<birds.length)
+ frame(splashAt)
+ const diving=ledge.filter(o=>Math.abs(o.position.y-level)<.03)
+ assert.equal(diving.length,1)
+ const [diver]=diving
+ frame(splashAt+.8)
+ assert.ok(diver.position.y<level-.5)
+ frame(divePeriod)
+ assert.ok(diver.position.y>level+.3)
+ for(const geometry of new Set(birds.map(o=>o.geometry)))
+  for(const attr of Object.values(geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
+})
