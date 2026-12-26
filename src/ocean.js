@@ -89,6 +89,7 @@ import {visitorMap} from './visitor-map.js'
 import {fieldGuide} from './field-guide.js'
 import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
+import {polarFrame} from './penguin-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
 import {riverPass,riverCenter,gulpAt} from './pirarucu.js'
 import {shoalCenter} from './river-shoal.js'
@@ -2871,7 +2872,10 @@ function reefZoom(){
 }
 function habitatZoom(){
  if(wing.view==='chambers')return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*3.07*min(1/3.69,camera.aspect/3.39))
- if(wing.showDive)return max(baseZoom(),min(1.54,camera.aspect*1.64))
+ if(wing.showDive||wing.view==='penguin-swim'){
+  if(reduced)return max(baseZoom(),min(1.26,camera.aspect*1.24))
+  return max(baseZoom(),polarFrame(t,!wing.showDive,camera.aspect,camera.fov,polarLens).zoom)
+ }
  if(wing.view==='eagle-ray')return watchLagoon()
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
@@ -2943,10 +2947,15 @@ function resize(){
 addEventListener('resize',resize)
 let lightTime=-Infinity
 const macroOptics=macroFocus()
+const polarPortraits=new Map([['king-family',4.61],['gentoo-pair',4.67],['adelie',5.51]])
 function exposeScene(){
  const lens=watch?.sub?.lens
  if(lens instanceof NestLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture)
+ }else if(wing&&polarPortraits.has(wing.view)){
+  macroOptics.render(renderer,world,camera,polarPortraits.get(wing.view),.012)
+ }else if(!reduced&&wing&&(wing.showDive||wing.view==='penguin-swim')){
+  macroOptics.render(renderer,world,camera,polarLens.focus,.013)
  }else{
   macroOptics.release()
   renderer.render(dive?observatory.scene:world,camera)
@@ -3491,6 +3500,16 @@ function watchOtter(){
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(p[1]+.076-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
+const polarLens={}
+function watchPenguin(){
+ const frame=polarFrame(t,!wing.showDive,camera.aspect,camera.fov,polarLens)
+ wing.x=frame.x
+ wing.d=extension-frame.z
+ wing.lift=frame.y-eye
+ tarYaw=branchYaw+frame.heading
+ tarPitch=frame.pitch
+ if(!wing.freeLens)zoomGoal=frame.zoom
+}
 function watchSeal(){
  const p=frontSeal(t,sealPoint)
  const dx=wing.x-p[1],dd=extension+p[3]-wing.d
@@ -3502,7 +3521,7 @@ const macroTarget=new Float64Array(7)
 const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
 const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
 function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,id)}
-function isCloseView(id){return id==='eagle-ray'||isMacro(id)||annex.targets.has(id)}
+function isCloseView(id){return id==='eagle-ray'||id==='penguin-swim'||id==='penguin-dive'||polarPortraits.has(id)||isMacro(id)||annex.targets.has(id)}
 function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,id)}
 function nearCase(){
  if(!wing||section(wing)>=9)return null
@@ -3553,7 +3572,7 @@ diveWatch.onclick=()=>{
  else if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
  else if(wing&&section(wing)===7)lookAtAnimal(riverViews.has(wing.view)?'amazon':'pirarucu')
  else if(wing&&section(wing)===5)lookAtAnimal(wing.view==='seal-close'?'seals':'seal-close')
- else lookAtAnimal(wing?.showDive?'penguins':'penguin-dive')
+ else lookAtAnimal(wing?.view==='penguin-swim'?'penguins':wing?.showDive?'penguin-swim':'penguin-dive')
 }
 const updateVenue=visitorMap(lookAtAnimal,()=>{
  if(!themes.active)walk(false)
@@ -3651,7 +3670,7 @@ function updateArea(){
    atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
    atRiver?(riverViews.has(wing.view)?'침수림 전체 보기':'피라루쿠 숨 고르기 ↗'):
    atSeals?(wing.view==='seal-close'?'물범관 전체 보기':breathing>6.25&&breathing<9.45?'숨 고르는 중 ↗':reduced?'가까이 보기':'물범 따라보기 ↗'):
-   wing.showDive?'펭귄관 전체 보기':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
+   wing.view==='penguin-swim'?'펭귄관 전체 보기':wing.showDive?'젠투펭귄과 나란히 ↗':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
   if(diveWatch.textContent!==text)diveWatch.textContent=text
  }
  if(wingMap.hidden===!!wing){
@@ -3694,6 +3713,9 @@ function updateArea(){
    if(value>score){score=value;best=info}
  }
  if(wing?.view==='seal-close'&&!reduced)best=annex.residents.find(f=>f.featuredSeal)
+ if(wing?.view==='adelie')best=annex.residents.find(f=>f.featuredAdelie)
+ if(wing?.showDive&&!reduced)best=annex.residents.find(f=>f.featuredDiver)
+ if(wing?.view==='penguin-swim'&&!reduced)best=annex.residents.find(f=>f.featuredSwimmer)
  if(wing?.view==='otter-close')best=annex.residents.find(f=>f.featuredOtter)
  if(dive==='vents')best=null
  if(riverViews.has(wing?.view)&&!reduced)best=annex.residents.find(f=>f.model===wing.view)
@@ -4134,10 +4156,7 @@ function frame(now){
    tarYaw=branchYaw+Math.atan2(dx,dd)
    tarPitch=Math.atan2(p.y-eye-.025,Math.hypot(dx,dd))-.17
   }
-  if(wing?.showDive&&!reduced){
-   const at=t%divePeriod
-   tarPitch=.035-.312*(eased(splashAt-.75,splashAt+.87,at)-eased(11.63,13.21,at))
-  }
+  if(!reduced&&(wing?.showDive||wing?.view==='penguin-swim'))watchPenguin()
   if(auto&&wing){
    const heading=tour(wing,dt)+branchYaw
    tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
@@ -4495,7 +4514,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   s=entrance
   const [x,d,heading,tilt,,lift]=annexStops[id]||[0,-1.23,0]
   if(id==='passage')offset=-d
-  else if(id==='penguin-dive')wing={x:28.27,d:extension+18.95,view:id,showDive:true}
+  else if(id==='penguin-dive')wing={x:reduced?26.45:28.34,d:extension+18.95,view:id,showDive:true}
   else wing={x,d,view:id,lift}
   if(id==='chambers')growthStart=t-.92
   if(!reduced&&(id===shoreViews.cuttlefish||id===shoreViews['garden-eel']))wing.shelf=nearCase()
@@ -4524,6 +4543,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
   if(id==='seal-close'){
    watchSeal()
+   yaw=tarYaw;pitch=tarPitch
+  }
+  if(!reduced&&(wing?.showDive||id==='penguin-swim')){
+   watchPenguin()
    yaw=tarYaw;pitch=tarPitch
   }
   if(id==='otter-close'){

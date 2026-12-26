@@ -175,6 +175,20 @@ export const programs=[
    shot('blue','터널에서 올려다본 흰긴수염고래',13),
    shot('blue-close','흰긴수염고래의 눈에서 꼬리까지',68)
   ]
+ },
+ {
+  id:'polar',title:'빙하 해안의 하루',
+  description:'남극의 펭귄이 뛰어드는 물살을 따라가요. 밤이 오면 북극 물범관에 오로라가 펼쳐져요.',
+  shots:[
+   moonlit('king-family','아침을 맞은 왕펭귄 가족',15,'day'),
+   shot('adelie','걸음을 옮기는 아델리펭귄',13),
+   shot('gentoo-pair','고개를 숙여 인사하는 두 마리',19),
+   shot('penguin-dive','바위에서 뛰어드는 젠투펭귄',30),
+   shot('penguin-swim','날개로 물살을 가르며',21),
+   moonlit('penguins','노을이 비치는 펭귄 해안',14,'dusk'),
+   shot('seal-close','북극의 얼음 틈에서 숨 쉬는 물범',41),
+   moonlit('seals','물범관에 내려온 오로라',21)
+  ]
  }
 ]
 

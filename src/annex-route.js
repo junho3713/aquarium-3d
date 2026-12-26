@@ -63,9 +63,10 @@ export const stops={
  'garden-eel':[19.935,extension+shoreD['garden-eel'],-Math.PI/2,-.55],
  penguins:[26.45,extension+18.96,-Math.PI/2,-.056],
  'penguin-close':[28.38,extension+18.96,-Math.PI/2,-.194],
+ 'penguin-swim':[28.52,extension+18.95,-Math.PI/2,-.17,1.24,-.559],
  'king-family':[29.06,extension+21.065,-Math.PI/2,-.11,3.21,.72],
  'gentoo-pair':[29.04,extension+16.67,-Math.PI/2,-.122,3.17,.72],
- adelie:[28.87,extension+19.06,-Math.PI/2,-.073,2.12,.82],
+ adelie:[29.35,extension+17.96,-Math.PI/2,-.251,4.57,1.92],
  seals:[28.76,extension+33.32,0,-.148,1,.621],
  'seal-close':[28.36,extension+35.72,0,-.17,2.05,.605]
 }
