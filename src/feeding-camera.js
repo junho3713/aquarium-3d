@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {lensPath} from './lens-path.js'
 
 const {min,max,sin,cos,tan,PI,exp}=Math
 const limit=(lo,hi,n)=>max(lo,min(hi,n))
@@ -13,7 +14,11 @@ const frame={
  'whale-feed':['remora','빨판상어 수중 카메라'],
  remora:['whaleshark','고래상어 전체 보기'],
  manta:['manta-feed','만타가오리 먹이 시간'],
- 'manta-feed':['manta','만타가오리 전체 보기']
+ 'manta-feed':['manta','만타가오리 전체 보기'],
+ whale:['whale-family','새끼와 함께 헤엄치기'],
+ 'whale-family':['whale','혹등고래 전체 보기'],
+ blue:['blue-close','흰긴수염고래 곁으로'],
+ 'blue-close':['blue','흰긴수염고래 전체 보기']
 }
 export function nextWindow(id){
  return Object.hasOwn(frame,id)?frame[id]:null
@@ -59,21 +64,6 @@ const ray=[
  [29.7,2.94,-.64,1.89,.57,4.87,2.91]
 ]
 
-// Periodic, nonuniform cubic Hermite spline. Matching derivatives stop
-// the camera lurching when the loop crosses the saved photograph time.
-function pose(curve,t,out){
- const n=curve.length
- let i=n-1
- while(i>0&&curve[i][0]>t)i--
- const a=curve[(i+n-1)%n],b=curve[i],c=curve[(i+1)%n],d=curve[(i+2)%n]
- const span=(c[0]-b[0]+feedingPeriod)%feedingPeriod
- const u=(t-b[0])/span,v=1-u
- const m=span/((c[0]-a[0]+feedingPeriod)%feedingPeriod)
- const k=span/((d[0]-b[0]+feedingPeriod)%feedingPeriod)
- for(let j=1;j<=6;j++)out[j]=b[j]*(1+2*u)*v*v+c[j]*(1+2*v)*u*u
-  +u*v*(v*m*(c[j]-a[j])-u*k*(d[j]-b[j]))
- return out
-}
 export class FilterLens{
  constructor(manta,start,fixed=false){
   this.manta=manta
@@ -91,7 +81,7 @@ export class FilterLens{
  update(host,time,camera){
   const {eye,target,manta,fixed}=this
   const curve=manta?ray:shark
-  const [,front,up,side,back,width,height]=fixed?curve[1]:pose(curve,this.age(time),this.coords)
+  const [,front,up,side,back,width,height]=fixed?curve[1]:lensPath(curve,this.age(time),this.coords,feedingPeriod)
   // The first few stations of the whale's course are a rigid skull.
   target.set(manta?.832:.498,manta?-.023:-.014,0)
   if(!manta)host.userData.course.deform(target)

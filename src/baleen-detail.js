@@ -1,4 +1,4 @@
-import {Float32BufferAttribute,Vector3} from 'three'
+import {BufferAttribute,Float32BufferAttribute,Vector3} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {section} from './anatomy.js'
 
@@ -35,13 +35,19 @@ const humpRows=[
 ]
 
 function at(rows,x){
- let a=0,b=1
- for(let i=0;i<13;i++){
-  const u=(a+b)*.5
-  if(section(rows,u)[0]<x)a=u
-  else b=u
+ // Invert the longitudinal Catmull-Rom segment before sampling the
+ // profile. Only one full interpolation per point on a small growth.
+ let i=0,j=rows.length-1
+ while(j-i>1){
+  const k=(i+j)>>1
+  if(rows[k][0]<x)i=k
+  else j=k
  }
- return section(rows,(a+b)*.5)
+ const a=rows[max(0,i-1)][0],b=rows[i][0],c=rows[j][0],d=rows[min(j+1,rows.length-1)][0]
+ const m=.5*(c-a),n=a-2.5*b+2*c-.5*d,p=1.5*(b-c)+.5*(d-a)
+ let q=(x-b)/(c-b)
+ for(let k=0;k<3;k++)q-=(b-x+q*(m+q*(n+q*p)))/(m+q*(2*n+3*p*q))
+ return section(rows,(i+min(1,max(0,q)))/(rows.length-1))
 }
 
 function skinSurface(blue,rows,add){
@@ -51,7 +57,7 @@ function skinSurface(blue,rows,add){
  function point(row,angle){
   const [x,high,low,w,lip]=row
   const s=sin(angle),c=cos(angle)
-  const mouth=1-ramp(468,blue?515:622,x)
+  const mouth=(1-ramp(468,blue?515:622,x))*ramp(1,23,w)
   const rostrum=(1-ramp(322,634,x))*ramp(8,108,x)
   const chin=1-ramp(321,506,x)
   let y=lerp(high,low,.5-.5*c)
@@ -87,14 +93,14 @@ function skinSurface(blue,rows,add){
   // Fit a corneal dome, lids and folds to the existing cheek wall.
   add(15,28,(u,v)=>{
    const a=2*PI*v
-   const x=eyeX+27*u*cos(a),y=eyeY+17*u*sin(a)*(1-.29*cos(a)**2)+.089*(x-eyeX)
+   const x=eyeX+28*u*cos(a),y=eyeY+17.8*u*sin(a)*(1-.36*cos(a)**2)+.106*(x-eyeX)
    const row=at(rows,x)
    const angle=Math.acos(1-2*(y-row[1])/(row[2]-row[1]))
    const [,py,z]=point(row,angle)
-   const lens=6.2*max(0,1-(u/.539)**2)**.68
-   const lid=4.1*bell((u-.606)/.152)*(1-.53*sin(a))
-   const fold=1.72*bell((u-.854)/.095)
-   return [x,py,side*(z+lens+lid+fold+1.04-3.4*u**6),4,u,sin(a),x/2172,y/724]
+   const lens=6.2*max(0,1-(u/.514)**2)**.72
+   const lid=4.17*bell((u-.595+.022*sin(2*a))/.123)*(1-.36*sin(a))
+   const fold=1.8*bell((u-.802-.042*cos(3*a))/.09)
+   return [x,py,side*(z+lens+lid+fold+1.09-4.4*u**7),4,u,sin(a),x/2172,y/724]
   })
   // Paired blowholes with raised soft-tissue margins.
   add(9,18,(r,v)=>{
@@ -110,18 +116,47 @@ function skinSurface(blue,rows,add){
  if(!blue){
   function bump(x,theta,r){
    add(5,9,(u,v)=>{
-    const a=2*PI*v,dx=r*u*cos(a),row=at(rows,x+dx)
-    const angle=theta+r*u*sin(a)/max(24,row[3])
+    const a=2*PI*v,seed=x*.164+theta*3
+    const t=r*u*(1+.102*sin(3*a+seed)-.045*cos(2*a-seed))
+    const dx=t*cos(a)*1.084,row=at(rows,x+dx)
+    const width=Math.hypot(.5*(row[2]-row[1])*sin(theta),row[3]*cos(theta))
+    const angle=theta+t*sin(a)/max(25,width)
     const [,y,z]=point(row,angle)
-    const h=r*(.73*bell(u/.594)-.051*bell(u/.193)-.34*u**4)
+    const h=r*((.706+.11*cos(seed))*bell(u/.633)-.078*bell(u/.152)-.50*u**4)
     return [x+dx,y-cos(theta)*h,z+sin(theta)*h,6,u,sin(a),(x+dx)/2172,y/724]
    })
   }
-  for(let i=0;i<8;i++)bump(44+40*i+.97*i*i,.019*sin(i*7.7),8.6+1.82*cos(3*i))
+  for(let i=0;i<8;i++)bump(46+40*i+.97*i*i+6*sin(i*2.8),.044*sin(i*7.7),10+2.17*cos(3*i))
   for(const side of [-1,1]){
-   for(let i=0;i<9;i++)bump(46+i*43+5*sin(i+side),side*(.484+.078*cos(i)),10+1.93*sin(i*2.8))
-   for(let i=0;i<7;i++)bump(48+i*39+8*sin(3*i+side),side*(1.34+.15*sin(i*.86)),13.3+2.89*sin(i*5.2))
+   for(let i=0;i<9;i++)bump(46+i*43+7*sin(2*i+side),side*(.48+.093*cos(i+.6*side)),11.5+2.5*sin(i*2.8+side))
+   for(let i=0;i<7;i++)bump(48+i*39+8*sin(3*i+side),side*(1.34+.14*sin(i*.86+.37*side)),13.5+3.14*sin(i*5.2+side))
   }
+  // Low, fluted crowns embedded in small colonies under the jaw. Their
+  // broad bases follow the chin itself, even on the curve at the tip.
+  function colony(x,theta,size,count,seed){
+   const w=at(rows,x),span=Math.hypot(.5*(w[2]-w[1])*sin(theta),w[3]*cos(theta))
+   for(let i=0;i<count;i++){
+    const t=seed+2.38*i,r=size*(i===0?1:.63+.19*sin(5.23*t))
+    const offset=i?1.78*size*(1+.096*i):0
+    const cx=x+offset*cos(t),arc=theta+offset*sin(t)/span
+    add(4,8,(u,v)=>{
+     const a=2*PI*v+t
+     const reach=r*[0,.32,.62,.916,1.16][4*u]*(1+.086*cos(5*a)+.081*sin(3*a+t))
+     const px=cx+reach*cos(a),row=at(rows,px)
+     const [,y,z]=point(row,arc+reach*sin(a)/span)
+     const h=r*([.41,.64,.89,.498,-.69][4*u]+.053*u*sin(3*a))
+     return [px,y-h*cos(arc),z+h*sin(arc),7,u,arc,v,seed+.35*i]
+    })
+   }
+  }
+  colony(30,2.08,5.28,5,.46)
+  colony(44,-2.21,5.81,4,3.64)
+  colony(101,1.86,5.14,4,1.72)
+  colony(136,-1.79,4.83,4,2.13)
+  colony(219,1.841,4.27,3,5.73)
+  colony(257,-1.70,4.6,3,.84)
+  colony(187,.316,4.3,3,3.93)
+  colony(281,-.334,3.9,3,1.26)
  }
 }
 
@@ -131,7 +166,7 @@ const blueArm=[
  [635,750,90,362,28,12],[654,752,131,371,25,13],
  [709,798,170,402,20,10],[762,852,210,432,16,11],
  [831,904,247,465,13,8],[898,957,280,496,9,6],
- [953,992,300,515,5,3],[990,1008,305,525,2,1],[1010,1011,306,528,.3,0]
+ [953,992,297,513,5,3],[986,1007,302,523,2.4,1],[1008,1012,306,528,.38,0]
 ]
 const humpArm=[
  [579,749,111,198,46,9],[606,760,171,211,41,14],
@@ -149,13 +184,14 @@ function fins(blue,add){
    let knob=0
    if(!blue){
     for(let i=0;i<10;i++){
-     const center=.178+.091*i-.00118*i*i
-     knob+=bell((u-center)/(.022-.00065*i))*(1+.16*sin(i*1.36+side))
+     const center=.178+.091*i-.00118*i*i+.008*sin(2.31*i+.4*side)
+     knob+=bell((u-center)/(.024-.00071*i))*(1+.22*sin(i*1.36+side))
     }
-    knob*=ramp(.24,1,c)
+    knob*=ramp(.23,1,c)*(1-ramp(.9,.958,u))
    }
-   const x=lerp(lead,trail,.5-.5*c)-knob*15
-   const h=y-twist*c-r*s*(1+.249*c+.29*knob)
+   const nick=(blue?1.18:3.86)*ramp(.68,1,-c)*sin(PI*u)*(sin(69*u+side)+.55*sin(123*u+side))
+   const x=lerp(lead,trail,.5-.5*c)-knob*16.73+nick
+   const h=y-twist*c-r*s*(1+.249*c+.34*knob)-1.23*knob*cos(39*u+side)
    return [x,h,reach*side,2,side*u,s,c,knob]
   })
   // A swept span with a notch at the midline and canted tips.
@@ -163,7 +199,8 @@ function fins(blue,add){
    const a=2*PI*v,s=sin(a),c=cos(a)
    const lead=1883+(blue?54:102)*u+(blue?231:183)*u**2
    let trail=2059+75*(1-exp(-10*u))+34*u*u
-   if(!blue)trail+=4.2*sin(68*u)*sin(PI*u)
+   if(!blue)trail+=(4.8*sin(68*u+.61*side)+2.8*sin(43*u+side))*sin(PI*u)
+   if(u===1)trail=lead
    const y=(blue?337:207)-(blue?18:34)*u*u+8*u*(1-u)*side
    const z=(blue?311:413)*u
    const r=(blue?15:19)*(1-u)**.59
@@ -171,8 +208,8 @@ function fins(blue,add){
   })
  }
  const dorsal=blue?
-  [[1498,1701,245,17],[1539,1676,229,13],[1579,1640,216,9],[1621,1647,206,4],[1651,1652,205,.24]]:
-  [[1239,1497,74,23],[1306,1442,43,17],[1346,1417,23,13],[1387,1419,9,7],[1418,1419,5,.39]]
+  [[1498,1701,245,17],[1539,1676,229,13],[1579,1640,217,9],[1621,1647,209,4],[1651,1654,205,.34]]:
+  [[1239,1497,94,23],[1306,1442,43,17],[1346,1417,23,13],[1387,1419,9,7],[1418,1419,5,.39]]
  add(20,14,(u,v)=>{
   const [x1,x2,y,r]=section(dorsal,u)
   const a=2*PI*v
@@ -198,11 +235,24 @@ export function buildBaleen({grid,material,map,kind}){
    normal.setXYZ(i,...p)
    normal.setXYZ(j,...p)
   }
-  if(tag[0]>=4){
+  const pole=tag[0]===3?n:tag[0]===0||tag[0]>=4?0:-1
+  if(pole!==-1){
+   // Each fan has one useful triangle per cell. Keep the separate
+   // polar UVs but drop its collapsed neighbour from the draw.
+   const idx=g.index.array
+   let write=0
+   for(let i=0;i<idx.length;i+=3){
+    const a=idx[i],b=idx[i+1],c=idx[i+2]
+    if((a%(n+1)===pole)+(b%(n+1)===pole)+(c%(n+1)===pole)>=2)continue
+    idx[write++]=a;idx[write++]=b;idx[write++]=c
+   }
+   g.setIndex(new BufferAttribute(idx.subarray(0,write),1))
+  }
+  if(tag[0]>=4||tag[0]===3){
    p.setScalar(0)
-   for(let i=0;i<m;i++)p.add(q.fromBufferAttribute(normal,1+i*(n+1)))
+   for(let i=0;i<m;i++)p.add(q.fromBufferAttribute(normal,(pole?n-1:1)+i*(n+1)))
    p.normalize()
-   for(let i=0;i<=m;i++)normal.setXYZ(i*(n+1),...p)
+   for(let i=0;i<=m;i++)normal.setXYZ(pole+i*(n+1),...p)
   }
   if(tag[0]===0)for(let i=0;i<=m;i++)normal.setXYZ(i*(n+1),1,0,0)
   g.setAttribute('uv',new Float32BufferAttribute(uv,2))
@@ -213,7 +263,8 @@ export function buildBaleen({grid,material,map,kind}){
  fins(blue,add)
  const geo=mergeGeometries(parts)
  geo.userData.species=kind
- return [geo,material(coat(blue),motion(blue),{},{pattern:{value:map.tex}},'uniform sampler2D pattern;')]
+ const age='flat varying vec2 whaleAge;'
+ return [geo,material(coat(blue),motion(blue),{},{pattern:{value:map.tex}},'uniform sampler2D pattern;'+age,age)]
 }
 
 // Match swim-space's pitched stroke. CoursePose supplies the bank and
@@ -221,6 +272,10 @@ export function buildBaleen({grid,material,map,kind}){
 function motion(blue){
  return `
  float len=length(modelMatrix[0].xyz);
+ // Shared geometry for the family. The youngest animal has only a few
+ // small attached shells. Sink the other crowns into the underlying jaw.
+ whaleAge=vec2(1.-smoothstep(7.6,10.6,len),1.-smoothstep(13.3,16.1,len));
+ if(B.x==7.)p.yz-=.0047*whaleAge.x*step(.83,U.y)*vec2(cos(B.z),sin(B.z));
  float phase=t*${blue?'.66':'.89'}*(.92+.12*sin(44.*len))+len*188.+.37*sin(t*.99+len*22.);
  float u=.5-p.x,amp=${blue?'.071':'.099'};
  #ifdef COURSE_POSE
@@ -239,13 +294,17 @@ function coat(blue){
  return `
  float part=floor(B.x+.5);
  float station=.5-L.x;
+ float calf=${blue?'0.':'whaleAge.x'};
+ float individual=whaleAge.y+.41*calf;
  float h=abs(B.z);
  float outer=smoothstep(.008,.056,abs(L.z));
+ float footprint=max(length(dFdx(L)),length(dFdy(L)));
+ float nearSkin=1.-smoothstep(.00037,.00169,footprint);
  // Sample a clear swatch of the dorsal skin under projected fins,
  // around the belly and across both sides of the head. The signed
  // offset in z keeps the mottling asymmetrical around the animal.
- vec2 site=L.xy+L.z*vec2(.311,-.636);
- vec2 arch=L.xz+L.y*vec2(.076,.38);
+ vec2 site=L.xy+L.z*vec2(.311,-.636)+individual*vec2(.117,.098);
+ vec2 arch=L.xz+L.y*vec2(.076,.38)+individual*vec2(.081,.233);
  float crown=part==0.?smoothstep(.64,1.,abs(cos(h))):1.;
  vec2 chip=${blue?'vec2(.431,.328)':'vec2(.374,.094)'};
  vec2 size=${blue?'vec2(.222,.149)':'vec2(.183,.161)'};
@@ -255,15 +314,21 @@ function coat(blue){
  float bloom=mix(n(site*32.),n(arch*32.),crown);
  float fleck=mix(n(site*162.),n(arch*162.),crown);
  float grain=mix(n(site*711.+fleck),n(arch*711.+fleck),crown);
+ grain=.5+(grain-.5)*nearSkin;
+ vec2 hidePoint=mix(site,arch,crown);
+ vec4 marbling=ns(hidePoint*vec2(57.,81.)+.69*bloom);
+ float stipple=(n(hidePoint*vec2(899.,1354.)+1.18*fleck)-.5)*nearSkin;
  vec4 photograph=texture(pattern,U);
  float pigment=valueOf(swatch);
  float scars=smoothstep(.38,.69,pigment+.24*fleck-.063);
- vec3 ink=${blue?'vec3(.198,.278,.352)':'vec3(.103,.123,.147)'};
- vec3 pearl=${blue?'vec3(.631,.706,.752)':'vec3(.478,.495,.513)'};
- vec3 grey=mix(ink,pearl,.41*scars+.247*bloom+.167*fleck);
- vec3 coatColor=mix(grey,swatch,.34);
- vec3 ivory=vec3(.774,.778,.745)+.16*(fleck-.5)+.163*(bloom-.5);
- float relief=.0038*pigment+.0019*grain+.0019*fleck;
+ vec3 ink=${blue?'vec3(.116,.177,.236)':'vec3(.049,.062,.076)'};
+ vec3 pearl=${blue?'vec3(.647,.711,.734)':'vec3(.384,.409,.431)'};
+ float islands=smoothstep(.47,.787,.491*marbling.x+.338*bloom+.154*fleck+.057*grain);
+ vec3 grey=mix(ink,pearl,.25*scars+.232*bloom+.114*fleck+${blue?'.462':'.177'}*islands);
+ vec3 coatColor=mix(grey,swatch,.294)+.042*stipple;
+ coatColor=mix(coatColor,vec3(.237,.258,.283)+.103*(bloom-.5),.39*calf);
+ vec3 ivory=vec3(.742,.751,.715)+.137*(fleck-.5)+.192*(bloom-.5);
+ float relief=.00253*pigment+.00153*grain+.0013*fleck+.00053*stipple;
  float gloss=1.;
  col=coatColor;
  if(part==0.){
@@ -272,7 +337,23 @@ function coat(blue){
   float shoulder=smoothstep(.249,.318,station)*(1.-smoothstep(.44,.501,station));
   float sideView=(1.-crown)*smoothstep(1.37,1.73,h)*outer;
   sideView*=1.-shoulder*(1.-smoothstep(1.61,1.96,h));
-  col=mix(col,photograph.rgb,sideView*smoothstep(.7,.99,photograph.a)*.74);
+  float atlas=sideView*smoothstep(.7,.99,photograph.a)*(.614-.447*calf);
+  col=mix(col,max(photograph.rgb*1.14-.061,ink*.52),atlas);
+  col*=.939+.137*marbling.b;
+  ${blue?`
+   float mottled=(islands-.252)*(.52+.48*marbling.y);
+   col+=vec3(.183,.202,.196)*mottled*(.381+.619*smoothstep(.12,.33,station));
+  `:`
+   // Faint residual transverse folds on the flanks of a young calf.
+   float crease=station+.23*L.y+.55*L.y*L.y+.0024*(marbling.y-.5);
+   float folds=abs(crease-.365);
+   folds=min(folds,abs(crease-.433-.0051*sin(26.*L.y)));
+   folds=min(folds,abs(crease-.528+.0026*cos(32.*L.y)));
+   float faded=calf*outer*(1.-smoothstep(.019,.078,abs(L.y+.01)));
+   float trace=exp(-folds*283.);
+   col+=vec3(.109,.116,.114)*faded*trace;
+   relief-=.0023*faded*trace;
+  `}
   float chin=smoothstep(.014,.082,station);
   float fan=exp(-pow(abs(station-.195)*7.4,2.));
   float end=smoothstep(${blue?'.505,.685':'.415,.594'},station);
@@ -280,7 +361,7 @@ function coat(blue){
   float broken=(bloom-.5)*.28+(fleck-.5)*.22+(grain-.5)*.13;
   float pale=1.-smoothstep(border-.33,border+.035,h+broken);
   pale*=chin*(1.-smoothstep(.605,.864,station));
-  vec3 throat=${blue?'mix(ivory,vec3(.378,.497,.589),.43)':'ivory'};
+  vec3 throat=${blue?'mix(ivory,vec3(.329,.412,.485),.52)':'ivory'};
   col=mix(col,throat,pale*.939);
   // Signed arcs converge at the chin and fan around the jaw hinge.
   // Carve the narrow clefts into rounded folds, then filter before
@@ -294,6 +375,27 @@ function coat(blue){
   float crest=sin(fold+.47);
   col*=1.+weight*(clean*(.069*crest-.236*cleft)-.042);
   relief+=weight*clean*(.0032*crest-${blue?'.013':'.016'}*cleft);
+  // Faint curved scratches of uneven length, individual to each flank.
+  float flank=sign(L.z);
+  float along=station-.303-.059*flank-.082*individual;
+  float jag=.00054*(grain-.5)+.00087*(fleck-.5);
+  float scratch=L.y-.027+.012*flank+along*(.208+2.73*along)+jag;
+  float hair=max(.00071,footprint);
+  float tracks=exp(-abs(scratch)/hair)*(1.-smoothstep(.022,.077,abs(along)));
+  tracks+=.64*exp(-abs(scratch+.0036-.041*along)/hair)*(1.-smoothstep(.007,.05,abs(along-.019)));
+  float nick=L.y+.009-.028*flank+sin(station*39.+individual)*.009+jag;
+  tracks+=.7*exp(-abs(nick)/hair)*(1.-smoothstep(.016,.064,abs(station-.677+.1*flank)));
+  tracks*=outer*(1.-calf)*(.43+.57*fleck)*(1.-smoothstep(.0012,.0038,footprint));
+  col=mix(col,ivory,.359*tracks);
+  relief-=.0014*tracks;
+  // The skin folds behind each corner of the eye ease into the cheek.
+  vec2 orbit=L.xy-${blue?'vec2(.280847,.006906)':'vec2(.274074,.022222)'};
+  float orbitY=orbit.y-.107*orbit.x+.00022*(grain-.5);
+  float radius=length(vec2(orbit.x*67.,orbitY*105.));
+  float wrinkle=sin(18.*radius+.81*sin(527.*orbitY)+.331*fleck);
+  float edgeFold=outer*exp(-abs(radius-1.051)*1.67)*(.571+.429*nearSkin);
+  col*=1.-edgeFold*(.36+.183*wrinkle);
+  relief+=.00179*wrinkle*edgeFold;
   // Closed, recessed lip. Preserve the bevel in the mesh.
   col*=1.-.84*B.y;
   relief-=.006*B.y;
@@ -303,54 +405,80 @@ function coat(blue){
  }else if(part==2.){
   float reach=abs(B.y);
   float underside=1.-smoothstep(-.43,.38,B.z);
+  float border=smoothstep(.74,.977,abs(U.x)+.142*(marbling.g-.5)+.085*(fleck-.5));
   ${blue?`
    col=mix(col,ivory*.85,underside*.47*smoothstep(.01,.39,reach));
-   col*=.97+.12*scars;
+   col*=.924+.17*islands-.247*border;
   `:`
    float curb=.33*U.x+.48*U.y+.51*(bloom-.5)+.45*(fleck-.5)+.344*(grain-.5);
-   float white=smoothstep(.219,.629,reach+.29*underside+curb-.112);
+   float white=smoothstep(.261,.531,reach+.29*underside+curb-.148+.084*sign(B.y));
+   white*=1.-.684*smoothstep(.58,.93,marbling.r+.138*fleck)*smoothstep(.54,.95,reach);
    col=mix(col,ivory,white*smoothstep(.048,.239,reach));
-   col=mix(col,vec3(.466,.394,.302),.36*U.y*fleck);
-   relief+=.0047*U.y*grain;
+   // Fragmented pale shell encrustation near the raised leading scallops.
+   float wear=U.y*border*(1.-calf)*smoothstep(.376,.84,.51*grain+.45*fleck+.24*marbling.y);
+   col*=1.-.23*border*(1.-underside);
+   col=mix(col,vec3(.451,.384,.307)+.214*stipple,sat(wear));
+   relief+=.0027*U.y*fleck+.0039*wear;
   `}
+  col*=.624+.376*smoothstep(.08,.357,reach);
  }else if(part==3.){
   float underside=1.-smoothstep(-.56,.071,B.z);
   ${blue?`
    col=mix(col,ivory*.77,.55*underside);
   `:`
-   float fleckMask=.54*bloom+.26*fleck+.18*grain+.517*B.y-.28*abs(U.x);
+   float fleckMask=.54*bloom+.26*fleck+.18*grain+.517*B.y-.28*abs(U.x)+.158*(marbling.g-.5);
    col=mix(col,ivory,underside*smoothstep(.338,.768,fleckMask));
    col*=1.-.305*smoothstep(.719,1.,abs(U.x));
   `}
  }else if(part==4.){
-  col=mix(col,photograph.rgb,.293*smoothstep(.6,.85,B.y));
-  col*=.69+.31*smoothstep(.55,.94,B.y);
+  float lid=exp(-abs(B.y-.577-.018*B.z)*11.);
+  float fold=sin(46.*B.y+1.4*B.z+.35*grain);
+  col=mix(col,photograph.rgb,.297*smoothstep(.6,.85,B.y));
+  col*=.54+.46*smoothstep(.55,.94,B.y)+.11*fold;
+  col+=vec3(.078,.055,.038)*lid;
+  relief=.00107*fold*smoothstep(.55,.742,B.y);
  }else if(part==5.){
   col*=.11+.89*smoothstep(.32,.62,B.y);
  }else if(part==6.){
-  float growth=smoothstep(.456,.862,grain+.43*fleck)*(1.-smoothstep(.25,.94,B.y));
-  col=mix(col,vec3(.606,.537,.398),growth*.869);
-  relief+=growth*.0061;
+  // Natural tubercles are part of the skin, with a small apical pore.
+  float pore=1.-smoothstep(.016,.169,B.y);
+  float cuff=exp(-abs(B.y-.75)*10.);
+  float growth=smoothstep(.681,.884,.51*grain+.443*fleck+.268*marbling.b);
+  growth*=(1.-calf)*(1.-smoothstep(.32,.91,B.y));
+  col=mix(col,vec3(.549,.474,.337),growth*.638);
+  col*=1.-.494*pore-.237*cuff;
+  relief+=.0021*growth-.00083*pore;
+ }else if(part==7.){
+  float valves=smoothstep(.161,.376,B.y+.058*stipple);
+  float ridges=cos(U.x*37.699+U.y*6.1+.26*grain);
+  float shell=.72+.182*ridges+.091*sin(7.86*U.y)+.19*stipple;
+  col=mix(vec3(.072,.057,.042),vec3(.714,.641,.506)*shell,valves);
+  col*=1.-.624*smoothstep(.58,.919,B.y);
+  relief=.00053*ridges+.0004*grain;
+  gloss=.35;
  }
  col*=.913+.121*grain+.059*fleck;
- vec3 Nw=microNormal(P,norm,part==4.?0.:relief);
+ vec3 Nw=microNormal(P,norm,relief*(1.-.56*calf));
  float sky=sat(dot(Nw,sun)),up=sat(Nw.y);
  float pool=smoothstep(-.23,1.,-Nw.y);
  float rim=pow(sat(1.+dot(rd,Nw)),3.1);
  float shine=sat(dot(reflect(rd,Nw),sun));
  float k=caustic(P,1.68);
- vec3 fill=vec3(.549,.656,.719)+vec3(.261,.318,.337)*pool;
- col*=fill+vec3(.778,.792,.831)*(.771*sky+.268*up)+k*(.196+.59*sky);
- float wet=.143*pow(shine,19.)+.181*pow(shine,74.)+.157*rim;
+ vec3 fill=vec3(.517,.637,.696)+vec3(.212,.263,.283)*pool;
+ col*=fill+vec3(.736,.757,.814)*(.709*sky+.235*up)+k*(.161+.513*sky);
+ float wet=.114*pow(shine,19.)+.159*pow(shine,74.)+.127*rim;
  col+=vec3(.511,.731,.818)*wet*(.58+.71*grain)*gloss;
  if(part==4.){
   // A small dark limbus under the upper lid with a moving reflection.
-  float ring=smoothstep(.26,.38,B.y)*(1.-smoothstep(.4,.495,B.y));
-  vec3 eye=vec3(.009,.012,.015)+vec3(.173,.122,.082)*ring*(.58+.53*fleck);
-  float reflected=sat(dot(reflect(rd,norm),normalize(vec3(.22,1.,-.34))));
-  eye+=vec3(.51,.76,.87)*(.173*rim+.136*pow(reflected,8.)+.74*pow(reflected,68.));
-  col=mix(eye,col,smoothstep(.458,.543,B.y));
+  float ring=smoothstep(.234,.331,B.y)*(1.-smoothstep(.371,.48,B.y));
+  vec3 eye=vec3(.008,.011,.013)+vec3(.183,.121,.073)*ring*(.66+.51*fleck+.208*B.z);
+  vec3 window=reflect(rd,norm);
+  float reflected=sat(dot(window,normalize(vec3(.22,1.,-.34))));
+  float gleam=.099*smoothstep(.063,.72,window.y)+.142*exp(-abs(window.y-.46)*24.);
+  eye+=vec3(.489,.731,.86)*(.118*rim+gleam+.098*pow(reflected,8.)+.62*pow(reflected,68.));
+  col=mix(eye,col,smoothstep(.437,.519,B.y));
  }
- col=mist(bounceLight(col,Nw,rd),rd,d*.787)+rays(rd,d)*.578;
+ float waterPath=d*mix(.756,${blue?'.538':'.591'},smoothstep(4.5,23.,d));
+ col=mist(bounceLight(col,Nw,rd),rd,waterPath)+rays(rd,d)*.467;
  `
 }

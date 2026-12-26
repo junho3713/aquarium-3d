@@ -31,6 +31,8 @@ import {sharksucker} from './sharksucker.js'
 import {makeHitches,HitchLens,hitchPeriod} from './remora-motion.js'
 import {filterPlankton} from './filter-plankton.js'
 import {filterStroke,FilterLens,feedingViews,feedingPeriod,nextWindow} from './feeding-camera.js'
+import {WhaleLens,whaleViews,whaleTitles,familyPeriod} from './whale-window.js'
+import {whaleBreath} from './whale-breath.js'
 import {SubCamera} from './sub-camera.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
 if(!gl){$('loading').hidden=true;$('fail').hidden=false;throw Error('WebGL 2')}
@@ -1254,7 +1256,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // School lanes stay within 2.4 m of their nominal ring station. A
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
  if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
-    ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o)||
+    ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o&&watch.companion!==info)||
     (watch?.family&&watch.family!==model&&!(watch.encounter&&info===playFish))||
     (watch?.openWater&&!watch.family&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
     (watch?.podHunt&&model!==orca&&model!==whaleShark)){
@@ -1263,7 +1265,10 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  }
  let p=route(t)
  if(info.jaw)strikeMotion(info,t)
- o.visible=p.distanceToSquared(camera.position)<(size>=6||model===manta||watch?.specimen===info||watch?.family===model?44:28)**2
+ // Offshore cameras are positioned after the animals. Don't cull their
+ // subjects against the visitor's previous location inside the tunnel.
+ o.visible=!!(watch?.sub&&(watch.specimen===info||watch.companion===info))||
+  p.distanceToSquared(camera.position)<(size>=6||model===manta||watch?.specimen===info||watch?.family===model?44:28)**2
  if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,3.9))o.visible=false
  if(!o.visible)return
  if(route===pufferRoute){
@@ -1403,8 +1408,9 @@ swimmer(blacktip,1.7,sharkRoute(272,1.7,-.117,1.83,2.74,currentPhase),-.04,'tip'
 swimmer(ray,.82,cruise(185,7.41,.096,3.6,5),.02)
 swimmer(mola,1.65,orbit(31,-6.22,2.96,1.26,6.32,.073,1.48,1.06),.022,'mola')
 const passes=largeRoutes()
-swimmer(whale,16.6,passes.whale,-.098,'whale')
-swimmer(blueWhale,28.4,passes.blue,.055,'blue')
+const whaleMother=swimmer(whale,16.6,passes.whale,-.098,'whale')
+const humpbackCalf=swimmer(whale,6.2,passes.calf,-.036)
+const blueGiant=swimmer(blueWhale,28.4,passes.blue,.055,'blue')
 swimmer(orca,7.6,passes.orcas[0],-.11,'orca')
 swimmer(orca,6.55,passes.orcas[1],.035)
 swimmer(orca,4.75,passes.orcas[2],-.058)
@@ -2138,6 +2144,7 @@ function excursion(home,side,gap,run,wide,depth,rate,phase){
 const filterFeeder=swimmer(whaleShark,10.6,passes.whaleshark,-.052,'whaleshark')
 const mantaRay=swimmer(manta,1.18,passes.manta,.02,'manta')
 const food=filterPlankton(scene,bubbleScale)
+const whaleBubbles=whaleBreath(scene,bubbleScale,familyPeriod)
 for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
  swimmer(dolphin,size,i===4?playfulRoute():dolphinRoute(i),.035*sin(i),i?'':'dolphin')
 }
@@ -2925,6 +2932,7 @@ function draw(){
  filterFeeder.o.material.uniforms.feast.value.set(0,0,0,0)
  mantaRay.o.material.uniforms.feast.value.set(0,0,0,0)
  food.hide()
+ whaleBubbles.hide()
  if(dive){
   camera.position.set(0,0,0)
   camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
@@ -3018,8 +3026,8 @@ const book=new Map([
  [mega,['메갈로돈','멸종한 거대 상어입니다. 남아 있는 이빨과 척추뼈를 바탕으로 크기와 생김새를 추정합니다.','추정 복원']],
  [liv,['리비아탄','리비아탄 멜빌레이는 페루에서 화석이 발견된 고대 향유고래류입니다. 위아래 턱에 모두 큰 이빨이 있었어요.','가상 전시']],
  [orca,['범고래','눈처럼 보이는 흰 반점 앞쪽에 작은 눈이 있어요. 가족 무리와 소리로 연락하고 함께 사냥합니다.']],
- [whale,['혹등고래','몸길이의 약 3분의 1에 이르는 긴 가슴지느러미가 특징입니다. 수컷은 긴 노래를 반복해서 불러요.']],
- [blueWhale,['흰긴수염고래','대왕고래라고도 불립니다. 거대한 입으로 바닷물과 크릴을 삼킨 뒤 수염판으로 크릴을 걸러 먹어요.']],
+ [whale,['혹등고래','어미 곁을 오가는 새끼를 찾아보세요. 혹등고래의 가슴지느러미는 몸길이의 약 3분의 1이나 돼요. 머리와 턱에는 둥근 돌기가 줄지어 있어요.']],
+ [blueWhale,['흰긴수염고래','대왕고래라고도 불려요. 넓적한 머리에서 꼬리까지 천천히 살펴보세요. 푸른 회색 피부의 얼룩무늬는 한 마리마다 달라요.']],
  [ray,['점무늬 가오리','등에는 흰 점이 흩어져 있고 눈 뒤에는 물을 들이는 숨구멍이 있어요. 터널에서 올려다보면 하얀 배 양쪽에 아가미구멍이 다섯 개씩 보여요.','너비']],
  [manta,['만타가오리','입 양옆에 말려 있던 머리지느러미를 펼쳐 플랑크톤을 입으로 모아요. 창 위로 지나갈 때는 하얀 배의 검은 반점과 다섯 쌍의 아가미구멍을 찾아보세요.','너비']],
  [turtle,['바다거북','푸른바다거북은 앞지느러미로 물을 밀고 뒷지느러미로 방향을 잡습니다. 숨을 쉬러 수면에 올라와요.']],
@@ -3155,6 +3163,12 @@ function showInfo(info){
  }else if(info.model==='remora'||(info===filterFeeder||info===mantaRay)&&watch?.windowId){
   focus.hidden=false
   const [id,label]=info.model==='remora'&&watch?.windowId!=='remora'?nextWindow('whale-feed'):nextWindow(watch.windowId)
+  focus.textContent=label
+  focus.onclick=()=>lookAtAnimal(id)
+ }else if(info.model===whale||info.model===blueWhale){
+  const base=info.model===whale?'whale':'blue'
+  const [id,label]=nextWindow(watch?.sub&&watch.specimen.model===info.model?watch.windowId:base)
+  focus.hidden=false
   focus.textContent=label
   focus.onclick=()=>lookAtAnimal(id)
  }else if(info.model===ray){
@@ -3880,7 +3894,8 @@ function photoSubject(){
 function captureView(){
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
- const title=watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area
+ const title=whaleTitles[whaleViews.indexOf(watch?.windowId)]||
+  (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
@@ -3888,6 +3903,7 @@ function captureView(){
  if(watch?.sub){
   view.framing=watch.sub.snapshot()
   if(feedingViews.includes(view.subject))view.feedingTime=watch.sub.lens.age(t)
+  if(whaleViews.includes(view.subject))view.whaleTime=watch.sub.lens.age(t)
  }
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  const normal=renderer.getPixelRatio()
@@ -3916,7 +3932,7 @@ function revisit(view){
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
- const follow=id&&(id==='remora'||feedingViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(id==='remora'||feedingViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -3929,6 +3945,7 @@ function revisit(view){
   if(watch?.sub){
    watch.sub.restore(view.framing)
    if(feedingViews.includes(id)&&Number.isFinite(view.feedingTime))watch.sub.lens.start=t-view.feedingTime%feedingPeriod
+    if(whaleViews.includes(id)&&Number.isFinite(view.whaleTime))watch.sub.lens.start=t-view.whaleTime%watch.sub.lens.period
   }
  }else{
   s=view.s;offset=view.offset
@@ -4008,7 +4025,7 @@ addEventListener('keydown',e=>{
   entering=false
   if(watch?.sub){
    if(!card.hidden||!help.hidden){showInfo(null);showHelp(false);return}
-   return lookAtAnimal(watch.windowId==='manta-feed'?'manta':'whaleshark')
+   return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0])
   }
   if(wing&&card.hidden&&help.hidden){lookAtAnimal('ring-return');return}
   if(dive&&card.hidden&&help.hidden)lookAtAnimal('canyon')
@@ -4290,6 +4307,9 @@ function aimAtFish(info){
    const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
    lens.update(info.o,t,camera)
    food.update(info,age,feast,lens.manta,lighting.value.y)
+  }else if(lens instanceof WhaleLens){
+   lens.update(info.o,watch.companion?.o,t,camera)
+   if(watch.companion)whaleBubbles.update(info.o,watch.companion.o,lens.age(t),lighting.value.y,t)
   }else lens.update(info.o,escorts.riders[0].info,camera)
   const power=sub.compose()
   camera.position.copy(lens.eye)
@@ -4396,6 +4416,13 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(whaleViews.includes(id)){
+  const solo=id==='blue-close',specimen=solo?blueGiant:whaleMother
+  const lens=new WhaleLens(solo,t,reduced,seabed)
+  s=halls[1];offset=solo?1.35:-1.35
+  watch={specimen,companion:solo?null:humpbackCalf,quiet:true,openWater:true,windowId:id,sub:new SubCamera(id,lens)}
+  dirty=true;hints();return
+ }
  if(id==='remora'||feedingViews.includes(id)){
   const ray=id==='manta-feed'
   s=ray?174.85:173.6;offset=-1.34
@@ -4684,7 +4711,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta')}
  }
  if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
- if(specimen===filterFeeder||specimen===mantaRay){
+ if(specimen===filterFeeder||specimen===mantaRay||specimen===whaleMother||specimen===blueGiant){
   watch??={still:true}
   watch.windowId=id
  }

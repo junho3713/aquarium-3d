@@ -20,8 +20,9 @@ export class SubCamera{
   // A camera following a sucker sits just below the host's gills.
   // Keep it on the water side of the belly even as the host banks.
   const tight=this.id==='remora'
-  this.yaw=clamp(this.yaw+dx,tight?.34:.62)
-  this.pitch=clamp(this.pitch+dy,tight?.157:.316)
+  const whale=this.id==='whale-family'||this.id==='blue-close'
+  this.yaw=clamp(this.yaw+dx,tight?.34:whale?.32:.62)
+  this.pitch=clamp(this.pitch+dy,tight?.157:whale?.214:.316)
  }
  magnify(ratio){
   this.scale=min(3.9,max(.68,this.scale*ratio))
@@ -45,6 +46,7 @@ export class SubCamera{
    eye.set(sin(a)*cos(b),sin(b),cos(a)*cos(b)).multiplyScalar(radius).add(target)
    if(eye.y>8.23)eye.y=8.23+.19*(1-exp(-(eye.y-8.23)/.19))
   }
+  this.lens.confine?.()
   return min(14,max(.32,this.scale*this.lens.zoom))
  }
 }

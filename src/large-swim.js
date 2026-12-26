@@ -62,13 +62,29 @@ function deepPass(home,blue){
 }
 
 export function largeRoutes(){
- const hump=(offset,far)=>bay(252.2,far?17.4:13.4,11.2,10,1.33,offset,
+ const home=252.2,start=-3.4,speed=1.33,gap=13.4
+ const radius=11.2,stretch=10,track=circuit(radius,stretch),at=plane(home)
+ const hump=(offset,far)=>bay(home,far?17.4:gap,radius,stretch,speed,offset,
   (t,a)=>far?1.88+.28*cos(2*a):3.45+.41*sin(2*a+.9)+.24*sin(.11*t))
+ // Share the adult's distance clock, with less drift in the current.
+ // Lead past the long flipper before climbing or diving. The outside
+ // normal of the circuit keeps the calf on the same flank through turns.
+ function calf(t){
+  const current=.9*sin(.107*t+home)+.47*sin(.058*t+start)
+  const d=start+speed*t+.72*current
+  const phase=(d+1.11)*tau/track.length,rise=sin(phase)
+  const lead=6.45+1.14*cos(2*phase)+.63*rise
+  const {along,side,a}=track.sample(d+lead)
+  const flank=4.57+.59*rise+.164*sin(.24*t)
+  const height=3.56+3.48*rise+.16*sin(.36*t)+.13*sin(.135*t)
+  return at(R+gap+track.half-side-flank*cos(a),along+flank*sin(a),height)
+ }
  return {
   blue:deepPass(249.6,true),
   liv:deepPass(halls[0],false),
-  whale:hump(-3.4,false),
-  second:hump(-3.4+circuit(11.2,10).length*.5,true),
+  whale:hump(start,false),
+  second:hump(start+track.length*.5,true),
+  calf,
   mega:bay(halls[0],10.66,12.6,15,1.62,-7.6,
    (t,a)=>1.78+.61*sin(2*a+.6)+.32*sin(.087*t-2.4)),
   // Rise past the deep-water shark on the west turn, descend on the

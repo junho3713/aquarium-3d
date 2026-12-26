@@ -8,7 +8,7 @@ const width=288,height=192,cols=6
 // The default is [0, 1, .5, .5], the whole frame.
 const shots={
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
- manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[2,1.13], blue:[9,1.04],
+ manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],
  white:[1,1.08], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
  squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[14,4.5,.438,.42],
  copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
@@ -86,7 +86,8 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false
    if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
     throw Error('사진 범위를 확인하세요 — '+id)
    await new Promise(requestAnimationFrame)
-   shoot(id,time)
+   const cameraStop={whale:'whale-family',blue:'blue-close'}
+   shoot(cameraStop[id]||id,time)
    // Copy immediately, while the default WebGL framebuffer is still valid.
    if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')
    const w=source.width/scale,h=source.height/scale

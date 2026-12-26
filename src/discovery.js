@@ -162,6 +162,18 @@ export const programs=[
    shot('gentoo-pair','젠투펭귄의 맞인사',21),
    shot('king-family','부모 사이의 아기 왕펭귄',19)
   ]
+ },
+ {
+  id:'whales',title:'고래와 나란히',
+  description:'어미 곁을 오가는 새끼 혹등고래를 만나요. 흰긴수염고래의 눈에서 꼬리까지 천천히 헤엄쳐요.',
+  shots:[
+   shot('whale-family','나란히 헤엄치는 어미와 새끼',48),
+   shot('whale','물살을 가르는 긴 가슴지느러미',13),
+   shot('dolphin','큰돌고래의 잔잔한 몸짓',12),
+   shot('orca-close','함께 방향을 트는 범고래',13),
+   shot('blue','터널에서 올려다본 흰긴수염고래',13),
+   shot('blue-close','흰긴수염고래의 눈에서 꼬리까지',68)
+  ]
  }
 ]
 
