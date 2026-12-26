@@ -27,6 +27,9 @@ function sample(u,out){
 }
 const ahead=new Vector3(),next=new Vector3()
 export function swimmerAt(t,i,pt,delta){
+ // Start the near lane clear of the diver's beak during the first
+ // feeding pass. The swimming camera follows this same shifted path.
+ t+=2
  const p=t*.058+i/7+.007*sin(t*1.24+i)+.009*sin(t*.36+i*2.37)
  const u=p-Math.floor(p)
  sample(u,pt)
@@ -76,7 +79,8 @@ export function polarFrame(t,swimming,aspect,fov,out={}){
   const lift=stepLift*(.66*Math.abs(a.step)+.34*Math.abs(b.step))
   ty=.66*a.y+.34*b.y-lift+.056-.105*a.swim
   tz=a.z+.73*(b.z-a.z)
-  zoom=2*h*min(.517,aspect*.46)*hypot(tx-x,tz-z)
+  const chase=ease(6.42,8.14,age)-ease(8.71,10.59,age)
+  zoom=2*h*min(.517*(1+.156*chase),aspect*.46)*hypot(tx-x,tz-z)
  }
  out.x=x
  out.y=y

@@ -9,7 +9,7 @@ import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {diveCue,diveAt} from '../src/penguin-path.js'
 import {breathPeriod} from '../src/seal-time.js'
-import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
+import {gulpAt,riverCenter,riverPass,riverPeriod,riverBreaths} from '../src/pirarucu.js'
 import {shoalCenter,discusCenter} from '../src/river-shoal.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
@@ -273,13 +273,21 @@ test('west aisle runs from the tropical lagoon to the full-width Amazon pane',()
 
 test('river closeups and rings match real poses through the breath and the return turn',()=>{
  const river=residents.filter(r=>r.room===7)
- const hero=river.find(r=>r.model==='pirarucu').o
+ const giants=river.filter(r=>r.model==='pirarucu')
+ const hero=giants[0].o
  const small=river.filter(r=>r.model==='piranha')
  const silver=river.filter(r=>r.model==='arowana')
  const discs=river.filter(r=>r.model==='discus')
  assert.equal(small.length,36)
  assert.equal(discs.length,20)
- assert.equal(silver.length,2)
+ assert.equal(silver.length,4)
+ assert.equal(giants.length,2)
+ assert.equal(river.length,62)
+ for(const group of [silver,giants])assert.equal(new Set(group.map(r=>r.o.geometry)).size,1)
+ const large=river.filter(r=>!r.batch)
+ assert.equal(new Set(large.map(r=>r.o.material.uniforms.riverSpine.value)).size,6)
+ const shadows=hero.parent.children.find(o=>o.material?.uniforms.swimShadow).material.uniforms.swimShadow.value
+ assert.equal(shadows.length,large.length*3)
  const shoals=[...small,...discs]
  const batches=new Set(shoals.map(r=>r.batch))
  assert.equal(batches.size,5)
@@ -290,17 +298,30 @@ test('river closeups and rings match real poses through the breath and the retur
  eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
  const water=hero.parent.children.find(o=>o.material?.uniforms.disturbance)
  assert.ok(water)
- let surface=0
+ const surface=[0,0]
  for(let i=0;i<riverPeriod*24;i++){
   const time=i/24
   frame(time)
-  const lip=riverPass(time)
+  const lips=riverBreaths.map(({slot})=>riverPass(time,slot))
   const splash=water.material.uniforms.disturbance.value
-  assert.equal(splash.z,lip[3])
-  if(lip[1]>2.48){
-   surface++
-   assert.ok(Math.abs(time-gulpAt)<.61)
-   assert.ok(lip[3]>.5)
+  assert.equal(splash.z,Math.max(lips[0][3],lips[1][3]))
+  for(const [j,lip] of lips.entries()){
+   assert.equal(giants[j].o.material.uniforms.riverPose.value.y,lip[3])
+   if(lip[1]>2.48){
+    surface[j]++
+    const dt=time-(gulpAt+riverPeriod-riverBreaths[j].advance)%riverPeriod
+    assert.ok(Math.abs(dt)<.61)
+    assert.ok(lip[3]>.5)
+    assert.ok(Math.abs(splash.w-dt-.114)<1e-6)
+    if(dt<.09)assert.ok(Math.hypot(splash.x-lip[0],splash.y-lip[2])<1e-7)
+   }
+  }
+  for(const [slot,{o,length}] of large.entries()){
+   const joints=o.material.uniforms.riverSpine.value
+   for(let j=0;j<3;j++){
+    const p=joints[3+j*8].clone().multiplyScalar(length).add(o.position)
+    assert.ok(p.distanceTo(shadows[slot*3+j])<1e-7)
+   }
   }
   assert.ok(hero.position.distanceTo(new T.Vector3(...riverCenter(time)))<1e-7)
   assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1)))<1e-7)
@@ -321,11 +342,40 @@ test('river closeups and rings match real poses through the breath and the retur
    }
   }
  }
- assert.ok(surface>2&&surface<24)
+ for(const frames of surface)assert.ok(frames>2&&frames<24)
  frame(0,false)
  assert.equal(hero.parent.visible,false)
  frame(gulpAt)
  assert.ok(hero.parent.visible&&water.material.uniforms.disturbance.value.z>.99)
+ eye.position=previous
+})
+
+test('both arapaima and four arowanas clear the banks and each other through the full lap cycle',()=>{
+ const previous=eye.position
+ eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
+ const fish=residents.filter(r=>r.room===7&&!r.batch).map(({o,length})=>({
+  o,length,spine:o.material.uniforms.riverSpine.value,
+  joints:Array.from({length:25},()=>new T.Vector3())
+ }))
+ // The tracks repeat together every 612 seconds. Use a body envelope
+ // around each turning spine and include lateral fin and tail motion.
+ for(let tick=0;tick<612*4;tick++){
+  frame(tick/4)
+  for(const [i,a] of fish.entries()){
+   const radius=.157*a.length
+   for(let j=0;j<a.joints.length;j++){
+    const p=a.joints[j].copy(a.spine[j]).multiplyScalar(a.length).add(a.o.position)
+    assert.ok(Math.abs(p.x)+radius<6.92&&p.z+radius<0&&p.z-radius> -5.44&&p.y-radius>.39)
+   }
+   for(let k=0;k<i;k++){
+    const b=fish[k],gap=.157*(a.length+b.length)
+    if(a.o.position.distanceToSquared(b.o.position)>(.5*(a.length+b.length)+gap)**2)continue
+    for(const p of a.joints)for(const q of b.joints){
+     if(p.distanceToSquared(q)<gap*gap)assert.fail('lanes '+i+'/'+k+' at '+tick/4+' s')
+    }
+   }
+  }
+ }
  eye.position=previous
 })
 

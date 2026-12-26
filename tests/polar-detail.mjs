@@ -203,33 +203,68 @@ test('pupils stay exposed and orbital rims stay embedded during preening and swi
  }
 })
 
+// Mirror the vertex shader's planted foot branch. Height alone would
+// exclude the chick at rest, where its centre is only 2.386 m high.
+function planted(o){
+ o.updateMatrix()
+ const m=o.matrix.elements,size=o.scale.x,step=o.material.uniforms.birdPose.value.w
+ const {position:p,uv}=o.geometry.attributes,points=[]
+ assert.ok(m[5]/size>=.91)
+ for(let j=0;j<p.count;j++){
+  if(uv.getX(j)!==5||p.getY(j)>.001)continue
+  const a=V().fromBufferAttribute(p,j),stride=step*Math.sign(a.z)
+  if(stride>0)continue
+  assert.equal(uv.getY(j),1)
+  a.y-=.46;a.x+=stride*.05
+  const slope=m[1]*a.x+(m[5]-size)*a.y+m[9]*a.z
+  a.y-=(slope+.017*Math.abs(stride))/m[5]
+  points.push(a.applyMatrix4(o.matrix))
+ }
+ assert.ok(points.length>=4)
+ return points
+}
+
 test('a planted heel and all three toes touch the same ledge as the bird leans and strides',()=>{
  let steps=0
  for(let i=0;i<81;i++){
   update(i*.15)
   for(const {o} of residents){
    const step=o.material.uniforms.birdPose.value.w
-   if(o.material.uniforms.birdPose.value.x>0||o.position.y<2.4)continue
-   o.updateMatrix()
-   const m=o.matrix.elements,size=o.scale.x
-   const {position:p,uv}=o.geometry.attributes
-   const level=o.position.y-.46*size-.017*Math.abs(step)
-   let points=0
-   for(let j=0;j<p.count;j++){
-    if(uv.getX(j)!==5||p.getY(j)>.001)continue
-    const a=V().fromBufferAttribute(p,j),stride=step*Math.sign(a.z)
-    if(stride>0)continue
-    assert.equal(uv.getY(j),1)
-    a.y-=.46;a.x+=stride*.05
-    const slope=m[1]*a.x+(m[5]-size)*a.y+m[9]*a.z
-    a.y-= (slope+.017*Math.abs(stride))/m[5]
-    const height=a.applyMatrix4(o.matrix).y
-    assert.ok(Math.abs(height-level)<.001)
-    points++
-   }
-   assert.ok(points>=4)
+   if(o.material.uniforms.birdPose.value.x>0)continue
+   const level=o.position.y-.46*o.scale.x-.017*Math.abs(step)
+   for(const p of planted(o))assert.ok(Math.abs(p.y-level)<.001)
    if(Math.abs(step)>.7)steps++
   }
  }
  assert.ok(steps>10)
+})
+
+test('the chick has snow under every planted toe through both turns at the lip',()=>{
+ // Raycast the actual indexed shore, including its irregular front edge.
+ // The nominal 2.14 m ledge height misses local depressions in this mesh.
+ const chick=residents.find(r=>r.model==='king-chick').o
+ const shore=group.children.find(o=>o.isMesh&&!o.material.transparent&&!o.material.uniforms.birdPose)
+ const {index,attributes:{position}}=shore.geometry
+ const area=new T.Box3(V(33.34,2,-21.3),V(33.76,2.28,-20.75))
+ const triangle=new T.Triangle(),near=[]
+ for(let i=0;i<index.count;i+=3){
+  triangle.setFromAttributeAndIndices(position,index.getX(i),index.getX(i+1),index.getX(i+2))
+  if(area.intersectsTriangle(triangle))near.push(triangle.clone())
+ }
+ const ray=new T.Ray(V(),V(0,-1,0)),hit=V()
+ let worst=0,when=0
+ for(let i=0;i<=familyPeriod*30;i++){
+  const t=i/30
+  update(t)
+  for(const p of planted(chick)){
+   ray.origin.set(p.x,area.max.y,p.z)
+   let y=-Infinity
+   for(const {a,b,c} of near){
+    if(ray.intersectTriangle(a,b,c,false,hit))y=Math.max(y,hit.y)
+   }
+   const gap=Math.abs(p.y-y)
+   if(gap>worst){worst=gap;when=t}
+  }
+ }
+ assert.ok(worst<.0013,`foot-to-snow gap ${worst*1000} mm at ${when} s`)
 })

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {buildForest} from './flood-forest.js'
-import {buildRiverFish,riverPass,riverPeriod,gulpAt} from './pirarucu.js'
+import {buildRiverFish,riverPass,riverPeriod,gulpAt,riverBreaths} from './pirarucu.js'
 import {buildShoal} from './river-shoal.js'
 
 const width=16,depth=8,level=2.48
@@ -62,7 +62,7 @@ const surface=`
  col=mix(vec3(.053,.251,.206),reflection,.424)+golden*(.098+.23*shine+.37*glint+.114*beam);
  col+=vec3(.941,.944,.792)*abs(radial)*6.7;
  col+=golden*disturbance.z*exp(-near*7.8)*(.25+.7*shine);
- alpha=.324+.333*glint+.19*shine+.094*(1.-fade);
+ alpha=.324+.333*glint+.19*shine+.094*(1.-fade)*disturbance.z;
 `
 const chop=`
  riverRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;
@@ -112,13 +112,24 @@ export function floodplain({group,k,material,motion,residents}){
  k.flush(null,false,skin).renderOrder=3
  motes(k,material)
  shafts(k,material)
- const start=riverPass(gulpAt)
+ const lip=new Float64Array(4)
+ const breaths=riverBreaths.map(({slot,advance})=>{
+  const at=gulpAt-advance
+  return {slot,at,start:riverPass(at,slot)}
+ })
  motion.push(time=>{
-  const cycle=(time-gulpAt)/riverPeriod
-  const elapsed=(cycle-Math.floor(cycle+.5))*riverPeriod
-  const lip=riverPass(time)
-  const lock=T.MathUtils.smoothstep(elapsed,.09,.331)
-  disturbance.set(lip[0]+lock*(start[0]-lip[0]),lip[2]+lock*(start[2]-lip[2]),lip[3],elapsed+.114)
+  // The two breaths are separated by over twelve seconds. Reuse one
+  // ripple field and stop sampling the jaw once the rings have faded.
+  for(const {slot,at,start} of breaths){
+   const cycle=(time-at)/riverPeriod
+   const elapsed=(cycle-Math.floor(cycle+.5))*riverPeriod
+   if(elapsed<-.71||elapsed>2.83)continue
+   riverPass(time,slot,lip)
+   const lock=T.MathUtils.smoothstep(elapsed,.09,.331)
+   disturbance.set(lip[0]+lock*(start[0]-lip[0]),lip[2]+lock*(start[2]-lip[2]),lip[3],elapsed+.114)
+   return
+  }
+  disturbance.set(0,0,0,3)
  })
 }
 

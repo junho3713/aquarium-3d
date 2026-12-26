@@ -70,6 +70,27 @@ test('body sections distinguish adults even without markings and keep the chickâ
  assert.ok(section('king-chick',.71).z>section('king-chick',.9).z*1.45)
 })
 
+test('the breast curves up from both haunches and the toe pads bear weight along their length',()=>{
+ for(const [kind,{geometry}] of birds){
+  const {position:p,uv}=geometry.attributes
+  const pad=[new Set(),new Set()]
+  let thigh=1,front=1
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),part=uv.getX(i)
+   if(part===5&&y<.001){
+    // Divide the heel-to-tip span into 25 mm strips at unit scale.
+    // Counting the tips alone misses the gap under the middle joints.
+    pad[z>0?1:0].add(Math.floor((x+.045)/.025))
+   }
+   if(part!==1||kind==='king-chick')continue
+   if(Math.abs(z)>.06)thigh=Math.min(thigh,y)
+   if(x>.047&&Math.abs(z)<.033)front=Math.min(front,y)
+  }
+  for(const sole of pad)for(let j=0;j<=5;j++)assert.ok(sole.has(j),kind+' pad '+j)
+  if(kind!=='king-chick')assert.ok(front>thigh+.037,kind+' lifted breast')
+ }
+})
+
 test('both corneas and recessed nares are visible at rest, with the lid skirt beneath the cheek',()=>{
  for(const {geometry} of birds.values()){
   // The production sphere is centered on the animated sternum. Restore

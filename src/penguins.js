@@ -4,11 +4,15 @@ import {polarLighting,polarSky,polarLight} from './polar-night.js'
 import {polarShelf,polarRock} from './polar-shelf.js'
 import {swimmerAt} from './penguin-window.js'
 import {penguinWake,wakeSurface} from './penguin-wake.js'
+import {polarPrey} from './polar-prey.js'
 import {diveAt,level,divePeriod,splashAt,ease} from './penguin-path.js'
 export {divePeriod,splashAt}
 
 const {PI,sin,cos,abs,atan2}=Math
 const turn=2*PI
+export const penguinCatchAt=8.4
+const upperLift=.18,lowerLift=-.34
+const gentooGape=v=>.885-.004*v-.0024*sin(v*PI)-.009*v**7+.008*sin(v*PI*.93)
 
 // Continuous rump, breast, nape and crown. Each section stores its neutral
 // centreline in uv.y so the same skin can stretch out for a dive.
@@ -19,29 +23,29 @@ function penguinBody({grid,add,V},kind){
  // the orbit share an index for the rig, not the same body proportions.
  const body=king?[
   // Long sternum, near vertical back, high breast and a slim throat.
-  [.044,-.034,.001,.001],[.061,-.024,.095,.101],[.091,-.022,.139,.135],
-  [.17,-.023,.174,.153],[.322,-.014,.186,.158],[.467,-.008,.182,.15],
-  [.588,-.003,.168,.136],[.687,.007,.142,.119],[.747,.015,.112,.099],
+  [.064,-.049,.001,.001],[.079,-.032,.085,.109],[.106,-.021,.128,.142],
+  [.18,-.023,.164,.158],[.333,-.017,.18,.168],[.475,-.009,.183,.168],
+  [.599,-.003,.17,.151],[.695,.007,.143,.127],[.751,.015,.112,.099],
   [.788,.032,.091,.084],[.83,.052,.095,.09],[.882,.064,.105,.096],
   [.93,.058,.103,.09],[.966,.048,.082,.068],[.991,.042,.046,.039],[1,.04,.0005,.0005]
  ]:young?[
   // The down forms a deep, loose ruff nearly level with the chin.
-  [.041,-.038,.001,.001],[.055,-.032,.135,.137],[.096,-.022,.205,.193],
-  [.186,-.015,.243,.221],[.345,-.02,.259,.234],[.515,-.014,.255,.231],
+  [.099,-.048,.001,.001],[.118,-.04,.12,.138],[.153,-.027,.192,.203],
+  [.228,-.011,.244,.237],[.364,-.013,.264,.254],[.515,-.014,.246,.231],
   [.623,-.006,.236,.219],[.71,.002,.213,.205],[.769,.023,.175,.165],
   [.801,.04,.14,.141],[.848,.059,.133,.129],[.894,.064,.142,.13],
   [.934,.058,.132,.12],[.969,.048,.105,.095],[.992,.044,.059,.054],[1,.041,.0005,.0005]
  ]:adelie?[
   // Low haunches, a broad collar and short, nearly level forehead.
-  [.04,-.057,.001,.001],[.059,-.049,.111,.122],[.099,-.043,.167,.166],
-  [.185,-.033,.199,.191],[.321,-.026,.214,.2],[.485,-.013,.21,.19],
+  [.078,-.058,.001,.001],[.096,-.052,.097,.116],[.128,-.046,.154,.167],
+  [.207,-.033,.196,.204],[.341,-.026,.216,.217],[.492,-.013,.21,.19],
   [.619,.006,.193,.163],[.712,.018,.172,.149],[.757,.028,.147,.13],
   [.79,.036,.122,.111],[.829,.047,.122,.108],[.882,.064,.122,.111],
   [.93,.057,.119,.104],[.968,.047,.094,.082],[.991,.041,.054,.051],[1,.037,.0005,.0005]
  ]:[
   // Gentoo. A continuous sloping mantle replaces the waist at the nape.
-  [.038,-.061,.001,.001],[.055,-.051,.112,.11],[.096,-.046,.159,.149],
-  [.184,-.04,.189,.177],[.344,-.026,.205,.183],[.496,-.009,.204,.174],
+  [.074,-.062,.001,.001],[.09,-.054,.099,.11],[.124,-.047,.146,.151],
+  [.209,-.04,.189,.182],[.356,-.018,.214,.197],[.496,-.009,.204,.174],
   [.614,.003,.19,.157],[.713,.016,.168,.138],[.761,.026,.142,.12],
   [.792,.031,.119,.107],[.835,.044,.115,.102],[.882,.064,.116,.106],
   [.93,.052,.108,.099],[.96,.037,.087,.078],[.986,.029,.054,.048],[1,.02,.0005,.0005]
@@ -74,7 +78,13 @@ function penguinBody({grid,add,V},kind){
   const bridge=(young?.008:king?.009:adelie?.019:.016)*Math.exp(-((y-.885)**2)/.00188)*Math.max(0,cos(a))**9
   const nape=(king?.008:.016)*Math.exp(-((y-.797)**2)/.007)*Math.min(0,cos(a))**3
   const flank=Math.exp(-((y-.58)**2)/.015)*Math.exp(-((cos(a)-.19)**2)/.089)
-  return V(row(v,1)+cos(a)*(row(v,2)+fuzz)+bridge+nape,y,sin(a)*(row(v,3)+fuzz+orbit-.008*flank))
+  // Round the breast up off the ground but carry two lobes of short
+  // feathers down over the legs. Blend to the keel above the knees.
+  const r=row(v,2),w=row(v,3),fore=cos(a),z=sin(a)*(w+fuzz+orbit-.008*flank)
+  const hem=1-ease(young?.116:.086,young?.24:.198,y)
+  const thigh=hem*ease(.002,.081,abs(z))*(1-ease(.103,.184,abs(z)))
+  const fold=(king?.022:young?.031:.037)*Math.max(fore,0)*hem*ease(0,.106,r)
+  return V(row(v,1)+fore*(r+fuzz)+bridge+nape,y+fold-(king?.032:.029)*thigh,z)
  }
  const n=young?56:40,m=young?54:44
  add(lathe(n,m,coat),(x,y,z,i)=>[cos(turn*(i%(n+1))/n),sin(turn*(i%(n+1))/n),y],1,
@@ -115,23 +125,39 @@ function penguinBody({grid,add,V},kind){
   const a=[0,.097,.32,.492,.633,.97,PI/2][q%2?6-f:f]
   return q%2?(q+1)*PI/2-a:q*PI/2+a
  }
- const bill=lathe(24,cuts.length-1,(u,t)=>{
-  const a=angle(Math.round(24*u)),q=abs(sin(a))<1e-7?0:sin(a),v=cuts[Math.round(t*(cuts.length-1))]
-  const gape=billY-(king?.013:adelie?.002:.004)*v-.0024*sin(v*PI)-(king?.017:.009)*v**7
-    +(kind===0?.008*sin(v*PI*.93):0)
+ function billPoint(i,t){
+  const a=angle(i),q=abs(sin(a))<1e-7?0:sin(a),v=cuts[Math.round(t*(cuts.length-1))]
+  const gape=kind===0?gentooGape(v):billY-(king?.013:adelie?.002:.004)*v-.0024*sin(v*PI)-(king?.017:.009)*v**7
   const hook=ease(.817,1,v)
   const taper=(1-.9996*v)**(adelie?.24:king?.39:young?.32:.269)*(1-(king?.206:.136)*v+.088*hook)
   const hole=Math.exp(-(((v-vent)/.059)**2+((q-.59)/.125)**2))
   const edge=1-.119*Math.exp(-q*q*311)-.142*hole
-  const upper=(king?.029:adelie?.035:.036)*(1-.24*v+.41*hook+.68*(1-v)**4)
-  const lower=(king?.026:.028)*(1-.573*hook+1.38*(1-v)**4)
+  const upper=(king?.029:young?.027:adelie?.035:.036)*(1-.24*v+.41*hook+.68*(1-v)**4)
+  const lower=(king?.026:young?.021:.028)*(1-.573*hook+1.38*(1-v)**4)
   const jaw=q<0?.902:1
   const x=base+reach*v+.0049*hook*q*(1-v**17)
   const flange=1+.61*(1-v)**4*(1-q*q)
   return V(x,gape+(q>0?upper:lower)*q*taper,width*taper*cos(a)*edge*jaw*flange)
- })
- add(bill,(_x,_y,_z,i)=>[cuts[Math.floor(i/25)],cos(angle(i%25)),sin(angle(i%25))],2,
-  (_x,_y,_z,i)=>(cuts[Math.floor(i/25)]-vent)/.064)
+ }
+ if(kind===0){
+  // The two shells share a closed outline, but have separate vertices at
+  // both lips. An inner strip on each jaw seals the underside in profile.
+  for(const sign of [1,-1]){
+   const start=sign>0?0:12
+   for(const n of [12,1]){
+    const jaw=grid(n,cuts.length-1,(u,t)=>billPoint(start+Math.round(12*u),t))
+    const at=i=>cuts[Math.floor(i/(n+1))]
+    add(jaw,(_x,_y,_z,i)=>{
+     const a=angle(start+i%(n+1)*12/n)
+     return [at(i),cos(a),sign*(n===1?2:Math.max(.0001,abs(sin(a))))]
+    },2,(_x,_y,_z,i)=>(at(i)-vent)/.064)
+   }
+  }
+ }else{
+  const bill=lathe(24,cuts.length-1,(u,t)=>billPoint(Math.round(24*u),t))
+  add(bill,(_x,_y,_z,i)=>[cuts[Math.floor(i/25)],cos(angle(i%25)),sin(angle(i%25))],2,
+   (_x,_y,_z,i)=>(cuts[Math.floor(i/25)]-vent)/.064)
+ }
 
  for(const side of [-1,1]){
   // Lens and sloping orbital margin in the tangent plane of the cheek.
@@ -162,26 +188,32 @@ function penguinBody({grid,add,V},kind){
   const shoulder=young?.19:king?.108:adelie?.14:.132
   add(lathe(16,18,(u,v)=>{
    const a=u*turn,h=sin(PI*v)**.66
-   const w=(.067+.025*h)*(1-.998*v**2)**.51*Math.min(1,Math.sqrt(.025+v*7))
+   const w=(.062+.022*h)*(1-.998*v**2)**.51*Math.min(1,Math.sqrt(.025+v*7))
    const sweep=king?.112:young?.121:.157
    // Let the leading edge emerge gradually through the mantle.
    const root=shoulder-.047*(1-v)**8
    const blade=root+(young?.067:king?.078:.075)*v+.054*h
    const camber=(.033+.012*cos(a))*(.63+.37*ease(0,.284,v))
    return V(.022-sweep*v+(king?.012:.031)*sin(v*PI)+w*cos(a)-.014*(1-v)**6,
-    .655-(young?.388:king?.502:.487)*v+.022*cos(a)*h*(1-v),
+    .655-(young?.438:king?.54:.49)*v+.022*cos(a)*h*(1-v),
     side*(blade+camber*(1-.995*v)**.68*sin(a)))
   }),(x,y,z,i)=>[cos(turn*(i%17)/16),sin(turn*(i%17)/16),Math.floor(i/17)/18],4)
   // Tapered feather cuffs overlap the tarsus and three raised toe tendons.
   // uv.y is the foot's articulation weight, zero well inside the haunch.
-  const heel=king?.071:young?.085:.078
+  const heel=king?.08:young?.094:.085
+  const ankle=[.0003,.0006,.01,.029,.045,.06,.083,.11,.145,.18]
   add(lathe(14,9,(u,v)=>{
-   const r=(.027+.029*v+.017*sin(PI*v)**2)*Math.min(1,.03+9*v)
-   return V(-.046+.024*v+r*(1+.167*sin(PI*v))*cos(turn*u),.0005+.1525*v,
-    side*(heel+r*.82*sin(turn*u)))
+   const y=ankle[Math.round(v*9)]
+   const ankleWidth=young?.034:.029
+   const r=(ankleWidth+.002*cos(114*y)+(king?.047:.043)*ease(king?.018:young?.069:.041,.117,y))
+    *Math.min(1,.045+v*6.81)
+   return V(-.049+.168*y+r*(1+.214*ease(.042,.128,y))*cos(turn*u),y,
+    side*(heel+r*.78*sin(turn*u)))
   }),(x,y,z)=>{
-   const forward=ease(-.064,-.021,x-.18*(y-.07)),cuff=ease(.025,.056,y+.13*x)
-   const plume=young?[.33,.227,.17]:[.79,.816,.835]
+   const h=y+.08*x+.003*cos(z*203)
+   const cuff=king?ease(.025,.039,h):young?ease(.076,.105,h):ease(.048,.063,h)
+   const forward=young?1:ease(-.112,-.064,x-.16*(y-.07))
+   const plume=young?[.33,.227,.17]:[.922,.922,.88]
    return web.map((v,i)=>v+(dark[i]+forward*(plume[i]-dark[i])-v)*cuff)
   },5,(x,y)=>Math.min(1,Math.max(0,(.129-y)/.076)))
   function toe(v,j){
@@ -196,7 +228,12 @@ function penguinBody({grid,add,V},kind){
    }),web,5)
    add(lathe(8,8,(u,v)=>{
     const p=toe(v,i),r=.014-.005*v+.0019*sin(v*PI*4)
-    p.z+=r*cos(turn*u);p.y+=r*sin(turn*u)
+    // The upper tendon stays arched. Broaden the underside where
+    // the toes take the bird's weight, from the heel to each tip.
+    const a=turn*u,s=sin(a)
+    p.z+=r*cos(a)
+    if(s<0)p.y=.00032+(p.y-.00032)*(1-Math.min(1,-1.391*s))
+    else p.y+=r*s
     return p
    }),(x,y,z)=>web.map(a=>a*(.998+.068*cos(151*x))),5)
    add(lathe(6,3,(u,v)=>{
@@ -225,6 +262,7 @@ const joints=`
  uniform vec4 birdPose;
  uniform vec4 bodyPose;
  uniform vec2 birdCycle;
+ uniform vec2 birdMeal;
  varying float aboveWater;
  mat2 hinge(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 `
@@ -305,7 +343,18 @@ const deform=`
    L.xy=mix(L.xy,hinge(-pitch)*(p.xy-pivot.xy)+pivot.xy,max(swim,ruff)*skull);
    p.z*=1.-.099*swim*(1.-neck);
    p.x+=.005*(1.-swim)*max(0.,B.x)*sin(clockBird*2.6)*smoothstep(.18,.389,h)*(1.-neck);
+   if(birdMeal.y>0.&&birdMeal.y<1.){
+    // A small travelling expansion beneath the chin as the fish slides back.
+    float swallow=1.-smoothstep(.014,.102,abs(h-(.874-.318*birdMeal.y)));
+    p.x+=.012*swallow*sin(3.141593*birdMeal.y)*smoothstep(.09,.97,B.x);
+   }
   }else{
+   if(part==2.&&birdMeal.x>0.){
+    mat2 jawTurn=hinge((B.z>0.?${upperLift}:${lowerLift})*birdMeal.x*smoothstep(.148,.193,p.x));
+    vec2 joint=vec2(.15,.885);
+    p.xy=jawTurn*(p.xy-joint)+joint;
+    norm.xy=jawTurn*norm.xy;
+   }
    mat2 nod=hinge(pitch);
    p.xy=nod*(p.xy-pivot.xy)+pivot.xy;
    norm.xy=nod*norm.xy;
@@ -375,7 +424,8 @@ const feathers=`
   // The mantle continues over the flipper joint. Its lower margin
   // sweeps back into the pale flank below the folded wing.
   float mantle=smoothstep(.44,.65,h)*(1.-smoothstep(.662,.795,h));
-  edge+=mantle*(species==1.?.355:.374);
+  edge+=mantle*(species==1.?.218:.324);
+  edge-=(species==1.?.23:.136)*(1.-smoothstep(.14,.37,h));
   float chest=smoothstep(-.019,.02,B.x-edge+5.3*barb);
   float collar=(species==1.?.698:species==2.?.771:.79)-.13*(1.-B.x)*(1.-B.x);
   if(species==2.)collar+=.041*sin(3.74*B.x);
@@ -390,13 +440,13 @@ const feathers=`
    albedo=mix(coat,mix(.43,.92,U.y)*white,chest);
   }else if(species==1.){
    // The auricular patch narrows down the neck to meet the upper bib.
-   float throat=smoothstep(.526,.683,h+.022*B.x+barb);
+   float throat=smoothstep(.579,.687,h+.022*B.x+barb);
    vec3 bib=mix(white,vec3(1.,.812,.243),throat*throat);
    bib=mix(bib,vec3(1.,.528,.039),.81*smoothstep(.636,.721,h+barb));
    float a=mix(h,L.y,.42)+barb;
    float lateral=mix(L.x,U.y+.105*B.x,.50);
    float earX=.032-.036*smoothstep(.714,.867,a)+.04*(1.-smoothstep(.632,.746,a));
-   float earW=.004+.048*smoothstep(.72,.833,a);
+   float earW=.003+.042*smoothstep(.72,.838,a);
    float band=length(vec2(lateral-earX,.91*max(a-.839,0.)))+.53*barb;
    float ear=(1.-smoothstep(earW-.003,earW+.002,band))*smoothstep(.626,.663,a);
    coat+=vec3(.177,.181,.192)*(1.-smoothstep(.533,.781,h));
@@ -428,7 +478,7 @@ const feathers=`
    albedo=mix(vec3(.205,.13,.081),vec3(.683,.515,.367),fleece);
    float mask=length((L.xy-vec2(.144,.899))*vec2(10.4,21.));
    albedo*=1.-.42*(1.-smoothstep(.38,1.05,mask+.193*grain));
-   albedo*=.85+.22*smoothstep(.43,.847,h);
+   albedo*=.663+.51*smoothstep(.281,.947,h);
    if(part==4.)albedo*=.695;
    groove=.7*valueOf(breastPlume)+.3*fleece;
    float guard=smoothstep(.68,.92,clump)*smoothstep(.32,.81,grain);
@@ -445,6 +495,13 @@ const feathers=`
     float fold=exp(-abs(h-collar+.006+barb)*87.);
     albedo*=1.-fold*(species==1.?.154:.231)*smoothstep(-.49,.2,B.x);
     albedo*=1.-.13*smoothstep(.34,.94,grain)*(1.-smoothstep(.069,.196,h));
+    // Feather tracts meet along the belly. The shallow central crease
+    // fades into the chest and curls outward into a fold over each leg.
+    float centre=abs(L.z+.004*sin(16.*h)+barb*.51);
+    float seam=exp(-centre*127.)*(1.-smoothstep(.154,.46,h));
+    float cuff=h-.087-.16*centre+barb;
+    float shade=exp(-abs(cuff)*91.)*smoothstep(.015,.095,centre);
+    albedo*=1.-(.218*seam+.27*shade)*smoothstep(.08,.45,B.x);
    }
    // Snow catches the pale tips of the short mantle feathers.
    float flecks=smoothstep(.62,.842,tip)*smoothstep(.47,.76,grain);
@@ -478,6 +535,10 @@ const feathers=`
   albedo+=vec3(.077,.058,.041)*rim;
   norm=microNormal(P,norm,.00023*ridgelet+.0005*rim);
   gleam=.16+.89*seam*smoothstep(.607,1.06,vent);
+  if(abs(ridge)>1.5){
+   albedo=mix(vec3(.094,.037,.029),vec3(.351,.118,.074),v)*(.81+.19*grain);
+   gleam=.17;
+  }
  }else if(part==3.){
   float r=length(B.xy),aa=clamp(fwidth(r)*.59,.018,.152);
   vec2 pupil=B.xy-vec2(.038,.013);
@@ -505,7 +566,12 @@ const feathers=`
   albedo=mix(margin,eye,lens);
   gleam=.154+.24*lens;
  }else if(part==5.){
-  albedo*=(.93+.143*grain)*(.78+.22*smoothstep(.006,.054,L.y));
+  float tendon=smoothstep(.008,.027,L.y)*(1.-smoothstep(.038,.071,L.y));
+  float scale=n(vec2(129.*L.x+112.*L.y,233.*L.z)+grain*.64);
+  float crease=sin(277.*L.x+7.*scale);
+  albedo*=.888+.158*grain+tendon*(.163*scale+.064*crease);
+  albedo*=.348+.652*smoothstep(.001,.063,L.y);
+  gleam=.48+.349*tendon;
  }
  vec3 key=normalize(vec3(-.26,.91,.387));
  float gloss=pow(sat(1.+dot(norm,rd)),3.);
@@ -697,16 +763,36 @@ function family(t,i,x,z,h,yaw,place){
   glance*(1-watch),(i?.54:.64)*bow)
 }
 
+// Average the two rotating lip tips, then apply the diver's nod, head
+// turn and body frame in the same order as the vertex shader. The prey
+// swims in tank space, so the gallery's global transform stays out.
+function locateBill(o,pose,body,clock,gape,mouth,forward){
+ const angle=(upperLift+lowerLift)*gape*.5,span=cos((upperLift-lowerLift)*gape*.5)
+ const dy=gentooGape(1)-.885
+ const x=.15-.064+span*(.16*cos(angle)-dy*sin(angle))
+ const y=.885-.889+span*(.16*sin(angle)+dy*cos(angle))
+ const swim=pose.x,look=pose.z,pitch=body.z+1.572*swim
+ const bow=Math.max(0,-pitch)
+ const dx=x*cos(pitch)-y*sin(pitch)
+ const shiftX=(1-swim)*(.014+.026*bow)-.064*swim
+ const shiftY=(1-swim)*(-.039*(.85+.15*sin(.74*clock))+.029*bow)+.022*swim
+ mouth.set(.064+dx*cos(look)+shiftX,.889-.46+x*sin(pitch)+y*cos(pitch)+shiftY,
+  dx*sin(look)+.028*look).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion).add(o.position)
+ const u=cos(pitch+angle)
+ forward.set(u*cos(look),sin(pitch+angle),u*sin(look)).applyQuaternion(o.quaternion)
+}
+
 export function buildPenguins({k,material,group,residents,motion,diveClock={offset:0}}){
  const {V,flush,add}=k
  const wakeTime={value:0}
  shore(k,material,wakeTime)
  const wake=penguinWake(k,material,wakeTime)
  const shade=material(`
-  col=vec3(.033,.061,.104);
+  col=vec3(.017,.035,.052);
   float r=length(B.xy);
-  float foot=length(vec2(1.24*B.x,abs(B.y)-.261));
-  alpha=.32*(1.-smoothstep(.012,.43,foot))+.57*(1.-smoothstep(.04,1.,r));
+  float foot=length(vec2(1.09*(B.x-.076),abs(B.y)-.337));
+  float contact=1.-smoothstep(.101,.51,foot);
+  alpha=.61*(1.-smoothstep(.087,1.,r))+.304*contact;
  `,'',{transparent:true,depthWrite:false,forceSinglePass:true})
  add(new T.PlaneGeometry(.77,.502).rotateX(-PI*.5),(x,y,z)=>[x/.385,z/.251,0])
  const shadow=flush(null,false,shade)
@@ -714,8 +800,10 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
  const models=[]
  function bird(size,phase,ledge,kind=0,diving=false){
   const pose=new T.Vector4(),body=new T.Vector4(),cycle=new T.Vector2()
+  const meal=new T.Vector2()
   const skin=material(feathers.replace('BIRD_KIND',kind+'.'),deform,{defines:{POLAR_BIRD:1}},
-   {birdPose:{value:pose},bodyPose:{value:body},birdCycle:{value:cycle}},detail+'varying float aboveWater;',joints)
+   {birdPose:{value:pose},bodyPose:{value:body},birdCycle:{value:cycle},birdMeal:{value:meal}},
+   detail+'varying float aboveWater;',joints)
   if(!models[kind])penguinBody(k,kind)
   const o=models[kind]?new T.Mesh(models[kind],skin):flush(null,false,skin)
   if(models[kind])group.add(o)
@@ -754,9 +842,19 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
    o.position.set(x,y,z)
    o.rotation.set(.098*step,yaw,tilt,'YZX')
    if(bank)o.rotateY(bank)
+   if(diving){
+    const dt=t-penguinCatchAt,age=dt-divePeriod*Math.floor(dt/divePeriod+.5)
+    meal.set(ease(-.46,-.25,age)-ease(.07,.185,age),ease(.065,.68,age))
+    // A short upward toss helps the fish pass the throat after closure.
+    body.z+=.096*(ease(.07,.23,age)-ease(.23,.56,age))
+    locateBill(o,pose,body,clock,meal.x,mouth,forward)
+    feed(t,age,mouth,forward)
+   }
    if(patch){
     patch.visible=x>33.27&&y>ledge
-    patch.position.set(x,ledge+.003,z)
+    // The feet lie behind the sternum as the bird leans forward.
+    const back=size*(.46*sin(tilt)+.018)
+    patch.position.set(x+back*cos(yaw),ledge+.0014,z-back*sin(yaw))
     patch.scale.setScalar(size)
     patch.rotation.y=yaw
    }
@@ -810,6 +908,9 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
  }
  const diver=bird(.851,.8,2.14,0,true)
  residents.at(-1).featuredDiver=true
+ const mouth=V(),forward=V()
+ residents.at(-1).bill={mouth,forward}
+ const feed=polarPrey({k,material,group,residents},'penguin')
  const pose={}
  motion.push(t=>{
   const at=t+diveClock.offset,b=diveAt(at,pose)

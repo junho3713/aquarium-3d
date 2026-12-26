@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {riverShadows} from './pirarucu.js'
 
 const {PI,sin,cos,min,max,abs,floor,hypot}=Math
 const tau=2*PI,water=2.48
@@ -76,7 +77,7 @@ const wood=`
 `
 const shadows=`
  uniform sampler2D riverShade;
- uniform vec3 swimShadow[9];
+ uniform vec3 swimShadow[${riverShadows.length*3}];
  vec2 foot(vec3 body){
   return body.xz+max(.0,body.y-.17)*vec2(.41,.237);
  }
@@ -86,8 +87,12 @@ const shadows=`
  }
  float fishShade(vec3 a,vec3 b,vec3 c,float r){
   vec2 centre=foot(b);
-  float delta=min(distanceToSegment(L.xz,foot(a),centre),distanceToSegment(L.xz,centre,foot(c)));
   float size=r+.26*b.y;
+  // Reject distant fragments before projecting both ends of the fish.
+  // Four radii cover eight spine segments and their oblique projection.
+  float reach=size+4.*r;
+  if(dot(L.xz-centre,L.xz-centre)>reach*reach)return 0.;
+  float delta=min(distanceToSegment(L.xz,foot(a),centre),distanceToSegment(L.xz,centre,foot(c)));
   return (1.-smoothstep(.0,size,delta))*r/max(.01,size);
  }
 `
@@ -100,9 +105,8 @@ const gravel=`
  float shadeMap=texture(riverShade,(L.xz+8.)/vec2(16.,8.)).r;
  float pebble=step(.5,U.x);
  float contact=mix(shadeMap,1.,pebble*.91);
- float swimmers=fishShade(swimShadow[0],swimShadow[1],swimShadow[2],.38)
-    +fishShade(swimShadow[3],swimShadow[4],swimShadow[5],.135)
-    +fishShade(swimShadow[6],swimShadow[7],swimShadow[8],.115);
+ float swimmers=${riverShadows.map((radius,i)=>
+  `fishShade(swimShadow[${3*i}],swimShadow[${3*i+1}],swimShadow[${3*i+2}],${radius})`).join('+')};
  contact*=1.-.62*sat(swimmers);
  vec3 face=microNormal(P,norm,.003*grit+.005*valueOf(sand));
  float direct=sat(dot(face,forestLight));
@@ -390,7 +394,7 @@ function crown(k,{sprays,rosettes,runners,tips},shade){
 
 export function buildForest({k,material}){
  const {map,shade}=contactMap()
- const points=Array.from({length:9},()=>k.V(0,0,-20))
+ const points=Array.from({length:riverShadows.length*3},()=>k.V(0,0,-20))
  const decl='varying vec3 forestLight;'
  function batch(body,deform='',extra={},header=''){
   const shader=material(light+body+mist,vertex+deform,{},extra,decl+header,decl)

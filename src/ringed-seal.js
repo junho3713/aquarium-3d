@@ -1,9 +1,13 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {breathPeriod,ease} from './seal-time.js'
+import {polarPrey} from './polar-prey.js'
 
 const {PI,cos,sin,abs,min,max,sqrt,exp}=Math,tau=2*PI
 const bell=x=>exp(-x*x)
 const mix=(a,b,u)=>a+(b-a)*u
+export const sealCatch=20.4
+const hingeX=.418,hingeY=.031,opening=.738
 
 // Rest pose in body lengths, looking along +X. The neck tapers just
 // before the round skull, then steps down to the short, broad muzzle.
@@ -26,16 +30,52 @@ function row(u){
   return y+a*(b+a*(3*(r[j]-y)-2*b-c+a*(2*(y-r[j])+b+c)))
  })
 }
+const lipHeight=z=>.029+.003*bell(z/.011)-.003*bell((abs(z)-.023)/.012)
 function hide(section,a){
  const [x,cy,h,w]=section
  const c=cos(a),s=sin(a),y=cy+h*c,z=w*s
  const orbit=bell((x-.432)/.016)*bell((y-.069)/.013)
  const brow=bell((x-.424)/.021)*bell((y-.085)/.008)
  const pad=bell((x-.473)/.023)*bell((y-.044)/.016)
- const lip=.029+.003*bell(z/.011)-.003*bell((abs(z)-.023)/.012)
+ const lip=lipHeight(z)
  const fold=bell((y-lip)/.0028)*bell((x-.472)/.026)
  return [x+.005*pad*bell((abs(z)-.019)/.013)-.0022*fold,y,
   z+s*(.0036*brow-.005*orbit+.0047*pad-.0028*fold),c,s,0]
+}
+
+// Reserve six edges on each cheek for the folded mouth lining. They
+// follow the existing lip line and recede into the skull, so the opening
+// between the pads has depth even in a head-on view. The two sides
+// meet on the centreline underneath the nose.
+function muzzle(section){
+ const [x,cy,h,w]=section
+ const blend=ease((x-.404)/.021)
+ let lo=PI*.5,hi=PI
+ for(let i=0;i<18;i++){
+  const a=(lo+hi)*.5
+  if(cy+h*cos(a)>lipHeight(w*sin(a)))lo=a
+  else hi=a
+ }
+ const rim=cy-h>=lipHeight(0)?PI:(lo+hi)*.5
+ return a=>{
+  if(!blend)return hide(section,a)
+  const side=a>PI?-1:1,k=Math.round(Math.min(a,tau-a)*64/tau)
+  const angle=k<=18?rim*k/18:rim+(PI-rim)*max(0,k-24)/8
+  const q=hide(section,mix(side<0?a-tau:a,side*angle,blend))
+  if(k===32||rim===PI&&k===18)q[2]=0
+  if(k<=18)return q
+  // End the lower jaw at the last station below the lip. Beyond it the
+  // remaining rings belong to the upper muzzle alone.
+  if(rim===PI){
+   q[0]=.486;q[1]=lipHeight(0);q[2]=0
+  }
+  const fold=[0,.025,.27,.68,.27,.025,0][min(k-18,6)]*blend
+  q[0]=mix(q[0],hingeX,fold)
+  q[1]+=fold*(21-k)*.008
+  q[2]*=1-fold
+  q[5]=min(1,(k-18)/6)
+  return q
+ }
 }
 
 // U.x selects a part, while B stores its own continuous surface coordinates.
@@ -61,8 +101,8 @@ function sealGeometry({grid}){
   parts.push(g)
  }
  const last=sections.length-1
- const stations=Array.from({length:last*6+1},(_,i)=>row(i/6))
- loft(1,last*6,64,(u,a)=>hide(stations[Math.round(u*last*6)],a))
+ const stations=Array.from({length:last*6+1},(_,i)=>muzzle(row(i/6)))
+ loft(1,last*6,64,(u,a)=>stations[Math.round(u*last*6)](a))
 
  // The two oblique nostrils are carved into a shared wet pad. At the
  // outer rim the surface turns back and disappears inside the muzzle.
@@ -145,6 +185,7 @@ function sealGeometry({grid}){
 const joints=`
  uniform vec4 sealPose;
  uniform vec3 sealState;
+ uniform vec3 sealBite;
  varying float sealHeight;
  mat2 hinge(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
  void steer(inout vec3 p,inout vec3 norm,float joint,float a){
@@ -159,6 +200,15 @@ const swim=`
  float time=sealState.x,side=sign(L.z);
  float phase=time*4.28+.42*sin(time*1.24)+sealState.y*3.92;
  float push=.085+.915*power;
+ if(id==1.){
+  float jaw=B.z*smoothstep(.418,.45,L.x);
+  mat2 lower=hinge(-${opening}*sealBite.x*jaw);
+  vec2 pivot=vec2(${hingeX},${hingeY});
+  p.xy=pivot+lower*(p.xy-pivot);
+  norm.xy=lower*norm.xy;
+  float throat=sealBite.y*(1.-smoothstep(.0,.068,abs(L.x-sealBite.z)));
+  p.y-=.012*throat*(1.-smoothstep(-.97,-.23,B.x));
+ }
  if(id==2.||id==3.){
   // Slide both lids across the globe and tuck it under the closed seam.
   float weight=blink*B.z;
@@ -272,6 +322,11 @@ const coat=`
    col*=1.-.47*exp(-z*z/.0000025)*smoothstep(.031,.036,y)*(1.-smoothstep(.048,.056,y));
    float freckle=smoothstep(.66,.87,n(L.yz*496.+x*123.));
    col*=1.-.34*freckle*smoothstep(.439,.468,x);
+   float lining=smoothstep(.64,.71,U.y)*smoothstep(.013,.143,B.z)*(1.-smoothstep(.857,.987,B.z));
+   float tongue=smoothstep(.53,.81,B.z);
+   vec3 tissue=mix(vec3(.102,.043,.047),vec3(.373,.178,.153),tongue);
+   col=mix(col,tissue*(.38+.82*smoothstep(.447,.486,x)+.13*grain),lining);
+   shine+=.12*lining;
   }
  }else if(id==2.){
   // Dark, wet cornea with a thin iris. Its reflections follow the view.
@@ -319,16 +374,49 @@ const coat=`
  col+=mood.y*water*vec3(.087,.146,.114)*light*ca;
 `
 
+// Match the shader's steering and nod before transforming the lip midpoint
+// into tank space. Both the feeding path and the seal can be time-scrubbed.
+function capture(o,feed,bite){
+ const mouth=new T.Vector3(),forward=new T.Vector3()
+ return (time,variation,power,look)=>{
+  const delta=time-sealCatch
+  const age=delta-breathPeriod*Math.floor(delta/breathPeriod+.5)
+  const gape=ease((age+.51)/.26)*(1-ease((age-.07)/.215))
+  const swallow=ease((age-.104)/.17)*(1-ease((age-.539)/.34))
+  bite.set(gape,swallow,mix(.42,.228,ease((age-.114)/.785)))
+  const phase=time*4.28+.42*sin(time*1.24)+variation*3.92
+  const yaw=.396*look+.027*(.085+.915*power)*sin(phase+.21)
+  const nod=.039*sin(.97*time+.7*variation)-.036*power
+  const angle=opening*gape
+  const reach=(.486-hingeX)*.5
+  const jawX=hingeX+reach*(1+cos(angle)),jawY=hingeY-reach*sin(angle)
+  const x=.29+cos(yaw)*(jawX-.29)-.301,y=jawY-.021
+  mouth.set(.301+x*cos(nod)-y*sin(nod),.021+x*sin(nod)+y*cos(nod),sin(yaw)*(jawX-.29))
+  mouth.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position)
+  forward.set(cos(yaw)*cos(nod),cos(yaw)*sin(nod),sin(yaw)).applyQuaternion(o.quaternion)
+  feed(time,age,mouth,forward)
+ }
+}
+
 export function buildRingedSeal({k,material,group,residents}){
  const geometry=sealGeometry(k)
+ const feed=polarPrey({k,material,group,residents},'seal')
+ let front=true
  return function spawn(length,variation=0){
   const sealPose=new T.Vector4(0,0,0,0),sealState=new T.Vector3(0,variation,0)
-  const skin=material(coat,swim,{},{sealPose:{value:sealPose},sealState:{value:sealState}},pelage,joints)
+  const sealBite=new T.Vector3()
+  const skin=material(coat,swim,{},{sealPose:{value:sealPose},sealState:{value:sealState},sealBite:{value:sealBite}},pelage,joints)
   const o=new T.Mesh(geometry,skin)
   o.scale.setScalar(length)
   group.add(o)
   residents.push({o,model:'ringed-seal',length})
+  const eat=front?capture(o,feed,sealBite):null
+  front=false
   function pose(time,bend=0,effort=0,look=0,blink=0){
+   if(eat){
+    eat(time,variation,effort,look)
+    blink=max(blink,.44*sealBite.y)
+   }
    sealPose.set(bend,effort,look,blink)
    sealState.set(time,variation,o.position.y)
   }

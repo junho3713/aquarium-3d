@@ -33,13 +33,16 @@ export function polarShelf({grid,add,V,roll,tint,blob},slate){
   }
   const ridge=(1-ease(1.96,2.69,d))*(1-tail)
   const front=1-ease(0,.172,a)
+  // Packed snow under the chick's turning foot. Level only the inner
+  // row of the lip, retaining the rough face and its irregular outline.
+  const packed=ease(.09,.14,a)*(1-ease(.15,.21,abs(z+21.027)))
   const rise=ease(.71,1.17,a+.7*grain)
   const upper=rise*ridge
   const cliff=4*rise*(1-rise)*ridge
   const rear=ease(1.84,2.68,a)
   const unoccupied=ease(2.84,3.1,d)*(1-ease(4.03,4.29,d))+ease(7.91,8.94,d)
   const back=rear*(.158*sin(4.7*s+1.3*a)+.142*cos(a*4.11+s)+grain)
-  const y=h+upper*.5+front*(grain*.96-.062)+back
+  const y=h+upper*.5+front*(1-packed)*(grain*.96-.062)+back
     +(cliff+.51*unoccupied)*(grain-.055*crack**5)+.007*grain
   const x=foot+a+shift*front+(grain+.02*sin(3.8*s))*cliff
   return V(min(41.18,x),y,z)

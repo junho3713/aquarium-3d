@@ -15,6 +15,17 @@ const fish=[
  [.88,4.81,.479,-4.039,34,.636]
 ]
 
+// Keep the original three passes for the close-up cameras. A second
+// arapaima rounds the near bend after the first has cleared it. Each
+// pair of silver fish shares a depth band, a quarter lap apart.
+const passes=[
+ // Lane, time advance, inset on both sides, cruising height offset.
+ [0,0],[1,0],[2,0],
+ [0,riverPeriod*.34,.087,.265],[1,fish[1][4]/4],[2,fish[2][4]/4]
+]
+export const riverBreaths=passes.flatMap(([lane,advance],slot)=>lane===0?[{slot,advance}]:[])
+export const riverShadows=passes.map(([lane])=>[.38,.135,.115][lane])
+
 function rig(){
  return {spine:vectors(),axes:vectors(),pose:new T.Vector4(),center:vector()}
 }
@@ -22,8 +33,13 @@ function rig(){
 // Follow a continuous track with tangent, semicircular turns. Each joint
 // samples the path behind the head and keeps its rest distance from the
 // preceding vertebra, so even a hard turn preserves length and girth.
-function swim({spine,axes,pose,center},index,time){
- const [length,span,r,near,period,shift]=fish[index]
+function swim({spine,axes,pose,center},slot,time){
+ const [index,advance,inset=0,lift=0]=passes[slot]
+ time+=advance
+ const [length,span,radius,near,period,shift]=fish[index]
+ // Keep the inner lap away from the discus at the glass and the
+ // arowanas on the far side without changing the timing of the turn.
+ const r=radius-inset
  const silver=index!==0
  const clock=(time-gulpAt)/period+shift
  const cycle=clock-floor(clock+.5),angle=tau*cycle
@@ -46,14 +62,14 @@ function swim({spine,axes,pose,center},index,time){
   const beat=sin(wave-u*7.54)+.113*sin(wave*1.6-u*8.)
   const bend=length*stride*(.032-.121*u+1.089*u*u)*beat
   const x=dir*(min(s,span)+(r+bend)*sin(a))
-  const z=near-r+dir*(r+bend)*cos(a)
+  const z=near-radius+dir*(r+bend)*cos(a)
   let y
   if(silver){
    y=(index===1?2.051:1.645)+.094*sin(angle*3-.48*u)+.028*sin(wave*.44-u*3.)
   }else{
    // Raise the snout first. The body follows in a shallower arc, then
    // flattens out after the jaw closes and the mantle of water returns.
-   const cruise=1.318+.149*sin(2*angle-.933*u)+.077*cos(angle*5-u*2.4)
+   const cruise=1.318+lift+.149*sin(2*angle-.933*u)+.077*cos(angle*5-u*2.4)
    const offset=elapsed-2.773*u
    const heave=exp(-offset*offset/9.81)
    y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave
@@ -81,23 +97,22 @@ export function riverCenter(time,index=0){
 
 // Camera target at the centre of the moving upper lip. The fourth
 // component is the opening fraction for the matching surface disturbance.
-export function riverPass(time){
- swim(cursor,0,time)
+export function riverPass(time,slot=0,out=[]){
+ swim(cursor,slot,time)
  const {center,spine,axes,pose}=cursor
- const f=axes[0],l=fish[0][0],j=pose.y
+ const f=axes[0],l=pose.w,j=pose.y
  const n=1/sqrt(f.x*f.x+f.z*f.z)
  const a=.118*j,c=cos(a),s=sin(a)
  const x=.105*c-.028*s-.113,y=.105*s+.028*c
- return [
-  center.x+l*(spine[0].x+f.x*x-f.y*f.x*n*y),
-  center.y+l*(spine[0].y+f.y*x+y/n),
-  center.z+l*(spine[0].z+f.z*x-f.y*f.z*n*y),
-  j
- ]
+ out[0]=center.x+l*(spine[0].x+f.x*x-f.y*f.x*n*y)
+ out[1]=center.y+l*(spine[0].y+f.y*x+y/n)
+ out[2]=center.z+l*(spine[0].z+f.z*x-f.y*f.z*n*y)
+ out[3]=j
+ return out
 }
-function shadow(state,index,points){
- for(let j=0;j<3;j++)points[index*3+j].copy(state.spine[3+j*8])
-  .multiplyScalar(fish[index][0]).add(state.center)
+function shadow(state,slot,points){
+ for(let j=0;j<3;j++)points[slot*3+j].copy(state.spine[3+j*8])
+  .multiplyScalar(state.pose.w).add(state.center)
 }
 
 const joints=`
@@ -523,8 +538,9 @@ const colour=`
 `
 
 export function buildRiverFish({k,group,material,residents,motion,points}){
- let arowana
- fish.forEach(([length],i)=>{
+ const geometry={}
+ passes.forEach(([lane],slot)=>{
+  const length=fish[lane][0],silver=lane!==0,model=silver?'arowana':'pirarucu'
   const state=rig()
   const uniforms={
    riverSpine:{value:state.spine},riverAxis:{value:state.axes},
@@ -532,23 +548,23 @@ export function buildRiverFish({k,group,material,residents,motion,points}){
   }
   const surface=material(colour,flex,{},uniforms,skin,joints)
   let o
-  if(i===2){
-   o=new T.Mesh(arowana,surface)
+  if(geometry[model]){
+   o=new T.Mesh(geometry[model],surface)
    group.add(o)
   }else{
-   body(k,i>0)
-   fins(k,i>0)
+   body(k,silver)
+   fins(k,silver)
    o=k.flush(null,false,surface)
-   if(i===1)arowana=o.geometry
+   geometry[model]=o.geometry
    // A turning tail can move outside the straight rest bounds.
    o.geometry.boundingSphere=new T.Sphere(vector(),.634)
   }
   o.scale.setScalar(length)
-  residents.push({o,model:i?'arowana':'pirarucu',length})
+  residents.push({o,model,length})
   const update=time=>{
-   swim(state,i,time)
+   swim(state,slot,time)
    o.position.copy(state.center)
-   if(points)shadow(state,i,points)
+   if(points)shadow(state,slot,points)
   }
   update(0)
   motion.push(update)

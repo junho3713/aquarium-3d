@@ -14,7 +14,8 @@ test('flooded forest keeps the river channel clear and shares fish shadows with 
  const material=(_,__,opts,uniforms)=>new T.ShaderMaterial({uniforms})
  const k=kit({grid,mesh:(g,m)=>new T.Mesh(g,m),material},null,1972)
  const points=buildForest({k,material})
- assert.equal(points.length,9)
+ assert.equal(points.length,18)
+ assert.equal(new Set(points).size,18)
  assert.ok(k.objects.some(o=>o.material.uniforms.swimShadow?.value===points))
  assert.ok(k.objects.length<=4)
  let triangles=0
