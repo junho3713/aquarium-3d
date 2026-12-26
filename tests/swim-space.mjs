@@ -35,6 +35,35 @@ test('collision cells forget stale neighbours after a crowd thins, pauses or mov
  assert.equal(sea.contact(b,previous,null),0)
 })
 
+// Coming back from a one-school portrait can make a much larger
+// neighbour visible where a small fish is already swimming.
+for(const hz of [30,60,120])test('returning to the tunnel does not launch a displaced fry at '+hz+' Hz',()=>{
+ const sea=new SwimSpace({columns:[],sand:-2,at:()=>-2},26,.96,2.735,8.75)
+ const small=smallBody(.128),large=smallBody(.43)
+ const o=new Object3D(),neighbour=new Object3D()
+ const limit=1.06+2.25*small.length
+ const prev=new Vector3()
+ for(let frame=-4;frame<12;frame++){
+  const t=1+frame/hz
+  sea.begin(t)
+  if(frame>=0){
+   neighbour.position.set(-8+.24*t,3,0)
+   sea.place(large,neighbour)
+  }
+  prev.copy(o.position)
+  o.position.set(-8+.24*t,3,.038)
+  sea.place(small,o)
+  if(frame<0)continue
+  for(const p of small.balls)for(const q of large.balls)
+   assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>=p.r+q.r-.00011)
+  const speed=prev.distanceTo(o.position)*hz
+  if(frame===0)assert.ok(speed>limit*2,'fixture must force an immediate correction')
+  else assert.ok(speed<=limit+.01,'kept the speed of the displacement '+speed)
+  assert.ok(small.travel.length()<=limit+1e-8)
+  assert.ok(small.velocity.length()<=limit+1e-8)
+ }
+})
+
 // Two free swimmers in open water, far enough from the tunnel and floor
 // that all deviations come from the encounter. Lengths and speeds in SI.
 function encounter(hz,angle,speed,offset){

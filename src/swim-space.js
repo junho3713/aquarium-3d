@@ -175,6 +175,7 @@ function body(kind,balls,length){
 }
 export function smallBody(length,girth=.235){
   const b=body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
+  b.burst=min(2.18,1.06+2.25*length)
   b.crowd=new Vector3()
   b.travel=new Vector3()
   b.wake=new Vector3()
@@ -660,7 +661,7 @@ export class SwimSpace {
     }else if(dt>0){
       const p=o.position,velocity=b.velocity
       const intended=this.step.subVectors(p,b.position).multiplyScalar(1/dt)
-      const burst=min(2.18,1.06+2.25*b.length)
+      const burst=b.burst
       if(intended.lengthSq()>burst*burst)intended.setLength(burst)
       if(b.started){
         const change=this.heading.subVectors(intended,velocity)
@@ -796,7 +797,12 @@ export class SwimSpace {
     }else if(dt>0){
       b.drift.subVectors(p,this.home).sub(b.shift).multiplyScalar(1/dt)
       if(b.drift.lengthSq()>4)b.drift.setLength(2)
-      b.velocity.lerp(this.step.subVectors(p,b.position).multiplyScalar(1/dt),!b.started?1:dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
+      this.step.subVectors(p,b.position).multiplyScalar(1/dt)
+      // Reappearing neighbours can force a one-frame correction larger
+      // than a swimming stroke. Keep the safe position, but never coast
+      // with the speed of that correction or pass it to the next fish.
+      if(free&&this.step.lengthSq()>b.burst*b.burst)this.step.setLength(b.burst)
+      b.velocity.lerp(this.step,!b.started?1:dt===this.dt?this.velocityBlend:1-Math.exp(-dt*9))
       if(b.travel)b.travel.copy(this.step)
       b.started=true
     }

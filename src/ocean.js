@@ -44,7 +44,7 @@ let seed=113
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],mul=(a,f)=>a.map(x=>x*f),lerp=(a,b,t)=>a+(b-a)*t,clamp=(a,b,x)=>max(a,min(b,x))
 import {R,C,first,step,gates,gateHalf,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
 import {inflation,playView,playWindow,playfulRoute,pufferRoute,posePuffer,pufferSkin} from './puffer-play.js'
-import {tunaCourse,tunaWindow} from './tuna.js'
+import {tunaCourse,tunaWindow,tunaFormation} from './tuna.js'
 import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
@@ -2239,9 +2239,7 @@ for(let j=0;j<3;j++){
 }
 const tunaPath=tunaCourse(seabed)
 for(let group=0;group<2;group++){
- const formation=[[0,0,0,1.94],[1.53,1.08,.59,1.65],[2.11,-.91,-.53,1.51],
-                  [3.47,1.51,-.29,1.72],[4.12,-.15,.49,1.42]]
- for(const [j,[behind,lane,depth,len]] of formation.entries()){
+ for(const [j,[behind,lane,depth,len]] of tunaFormation.entries()){
   swimmer(tuna,len-.07*group,tunaPath(group,behind,lane,depth,j),.05*cos(j),!j&&!group?'tuna':'')
  }
 }
@@ -2327,6 +2325,8 @@ for(const [home,gap,y,count,size=.322,kind,visible] of [
 const cloud=schoolBatches(schools,material,atlas.tex,scene)
 const fishCloud=cloud.batches[0].mesh
 const schoolPortraits=new Map(schools.filter(g=>g.showcase).map(g=>[g.showcase,g]))
+const jackPortrait=schools.find(g=>g.s0===jackShelf)
+let watchedSchool=null
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
 const frustum=new T.Frustum(),clipMatrix=new T.Matrix4(),testSphere=new T.Sphere()
 function inView(point,radius){
@@ -2544,6 +2544,13 @@ anim.push(time=>{
  // Keep the live prey in a close pass, even when other schools are hidden.
  const closeHunt=watch?.sub?.lens instanceof SharkLens?target.hunt:null
  const drive=watch?.podHunt
+ // Leaving a single-school view reveals neighbours that were absent
+ // a frame ago. Let the visible school keep its water for this one
+ // step. Incoming small fish can then settle around it, in size order.
+ const lastTime=space.time
+ const returning=!watch&&watchedSchool&&time>=lastTime&&time-lastTime<.16?watchedSchool:null
+ watchedSchool=watch?.bait?(watch.schoolId?schoolPortraits.get(watch.schoolId):jackPortrait):null
+ const arrivals=returning?[]:null
  space.begin(time)
  for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
  for(const info of bySize)if(info.model!==moray&&info.o.visible){
@@ -2551,6 +2558,10 @@ anim.push(time=>{
   // determines the final view after placement, so include every contender.
   if(!target&&info.length<1&&info.body.kind==='fish'&&!inView(info.o.position,3.4)){
    info.o.visible=false
+   continue
+  }
+  if(returning&&info.length<1.12&&info.body.kind==='fish'&&info.body.time!==lastTime&&!info.hunt&&info!==playFish){
+   arrivals.push(info)
    continue
   }
   space.place(info.body,info.o,null,!!info.hunt||info===playFish||info===calf&&inflation(time)>0)
@@ -2579,17 +2590,22 @@ anim.push(time=>{
  const offshore=!!watch?.sub
  cullReef(camera.position,frustum,offshore)
  reefDetail(camera,renderer.domElement?.height)
- for(let g of schools){
+ if(returning){
+  swimSchool(returning)
+  for(const info of arrivals)space.place(info.body,info.o)
+ }
+ for(const g of schools)if(g!==returning)swimSchool(g)
+ function swimSchool(g){
    // Keep the overhead and offshore schools in long-lens shots while
    // leaving the first lane clear for the full duration of the pass.
    if(watch?.bait?(watch.schoolId?g.showcase!==watch.schoolId:g.s0!==jackShelf):
-      portrait?g!==closeHunt?.group:drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)continue
+      portrait?g!==closeHunt?.group:drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)return
    let arc=(g.s0+g.speed*time)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.over?13:g.whirl?6:g.span*1.5+4
    if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
      for(const f of g.members)f.eaten=false
-     continue
+     return
    }
    // Reject distant predators once for the whole school, before sampling
    // the position and heading of every member.
