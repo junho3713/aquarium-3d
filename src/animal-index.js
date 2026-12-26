@@ -11,7 +11,7 @@ export const animals=[
  entry(1,'manta','만타가오리','Reef manta ray',['물고기'],'쥐가오리','만타레이'),
  entry(1,'ray','가오리 한 쌍','Spotted eagle rays',['물고기'],'매가오리','점박이가오리'),
  entry(1,'turtle','바다거북','Green sea turtle',['파충류'],'푸른바다거북','바다거북이'),
- entry(1,'whale','혹등고래','Humpback whale',['포유류']),
+ entry(1,'whale','혹등고래','Humpback whale',['포유류'],'새끼 혹등고래','어미와 새끼'),
  entry(1,'blue','흰긴수염고래','Blue whale',['포유류'],'대왕고래','흰수염고래'),
  entry(1,'white','백상아리','Great white shark',['물고기'],'백상어','죠스','Jaws'),
  entry(1,'hammer','귀상어','Hammerhead shark',['물고기'],'망치상어'),
@@ -76,7 +76,8 @@ export const animals=[
  entry(1,'sea-urchin','긴가시성게','Long-spined sea urchin',['무척추동물','산호초'],'Diadema setosum'),
  entry(11,'dugong','듀공','Dugong',['포유류'],'Dugong dugon','바다소','해우목','해초'),
  entry(11,'rabbitfish','흰점독가시치','White-spotted rabbitfish',['물고기','무리'],'Siganus canaliculatus','독가시치','흰점','해초'),
- entry(1,'remora','빨판상어','Sharksucker',['물고기'],'Echeneis naucrates','Remora','빨판','수중 카메라')
+ entry(1,'remora','빨판상어','Sharksucker',['물고기'],'Echeneis naucrates','Remora','빨판'),
+ entry(1,'anemone-shrimp','토르꼬마새우','Squat anemone shrimp',['무척추동물','산호초'],'Thor amboinensis','스쿼트새우','말미잘새우','춤추는 새우','섹시새우')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
@@ -103,8 +104,13 @@ const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
 // consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.
 const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)))
+const cameraStops=new Set(['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
+// A complete alternate name takes precedence over the same letters
+// embedded in an unrelated English name (e.g. nemo within anemone).
+const aliases=new Set(animals.flatMap(a=>a.aliases.filter(s=>/^[a-z]{3,}$/i.test(s)).map(fold)))
 const terms=animals.map(a=>{
  const keys=[a.name,a.english,...a.aliases,...a.tags,...(companions[a.id]??[]),...venues[a.room-1]].map(fold)
+ if(cameraStops.has(a.id))keys.push('수중카메라')
  // fold strips whitespace, so a match cannot span two unrelated fields.
  return [...new Set([...keys,...keys.map(initials)])].join('\n')
 })
@@ -122,5 +128,5 @@ export function findAnimals(text='',room=0,tag=''){
   else words.push(word)
  }
  return animals.filter((a,i)=>(area===0||a.room===area)&&(!tag||a.tags.includes(tag))&&
-  words.every(word=>terms[i].includes(word)))
+  words.every(word=>aliases.has(word)?terms[i].split('\n').includes(word):terms[i].includes(word)))
 }

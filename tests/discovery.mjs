@@ -97,8 +97,8 @@ test('all cuts, including wraparound, occur entirely under the blue dip',()=>{
 test('the pairs tour keeps the attachment, cleaning visit and both greeting bows in view',()=>{
  const pairs=programs.find(p=>p.id==='pairs')
  assert.equal(pairs.title,'함께 사는 바다')
- assert.equal(length(pairs),155)
- assert.deepEqual(pairs.shots.map(s=>s.id),['whaleshark','remora','moray','clown','garden-eel',
+ assert.equal(length(pairs),171)
+ assert.deepEqual(pairs.shots.map(s=>s.id),['whaleshark','remora','moray','clown','anemone-shrimp','garden-eel',
   'bait','lantern-school','gentoo-pair','king-family'])
  assert.ok(pairs.shots.every(s=>!s.light))
  const [host,rider,eel]=pairs.shots
@@ -144,7 +144,7 @@ test('the pairs button advances through the family, loops and exits cleanly duri
     assert.equal(player.stop(),false)
     selected.push(id)
    }})
-  assert.deepEqual(button.children.map(n=>n.textContent),[pairs.title,'9장면 · 2분 35초',pairs.description])
+  assert.deepEqual(button.children.map(n=>n.textContent),[pairs.title,'10장면 · 2분 51초',pairs.description])
   element('visitorMap').open=true
   button.onclick()
   assert.equal(element('visitorMap').open,false)

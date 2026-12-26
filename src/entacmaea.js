@@ -101,14 +101,14 @@ export function bubbleTip({grid,paint,material}){
  geo.userData.species='anemone'
  geo.computeBoundingSphere()
  geo.boundingSphere.radius+=.056
- const morph='varying float colony;'
+ const morph='varying vec3 canopy;'
  return [geo,material(tissue,swell,{},{},morph,morph)]
 }
 
 // The flow varies across the reef but stays coherent through a group
 // of adjacent tentacles. The last whorl trails the reversing surge.
 const swell=`
- colony=.5+.5*sin(modelMatrix[3].z*.649+modelMatrix[3].x*.483);
+ canopy.x=.5+.5*sin(modelMatrix[3].z*.649+modelMatrix[3].x*.483);
  if(B.x>.5){
   float h=U.x;
   float phase=modelMatrix[3].z*.693+modelMatrix[3].x*.418;
@@ -124,64 +124,93 @@ const swell=`
   p.y+=reach*(.006*sin(eddy-.633)+.004*cos(wave)-.163*length(flow));
   norm.y-=slack*h*dot(norm.xz,flow)*(6.93+3.51*B.z);
  }
+ // Shade from the mass of tentacles, in world orientation but in units
+ // of the unscaled colony. The outer fringe has more open water above it.
+ vec3 local=mat3(modelMatrix)*p/length(modelMatrix[0].xyz);
+ vec3 bank=local*vec3(3.46,4.09,3.46);
+ canopy.y=smoothstep(.54,1.22,length(bank+vec3(-.19,.27,-.17)));
+ canopy.z=smoothstep(.11,.32,length(local.xz));
 `
 
-// Wrapped lighting and an illuminated inner rim give the tissue depth
-// without alpha sorting 168 intersecting, continuously moving surfaces.
+// Approximate transmission through a rounded arm with a shorter light
+// path near the rim. Keep one opaque pass for overlapping tentacles.
 const tissue=`
  bool arm=B.x>.5;
  float h=arm?U.x:0.;
- float phase=B.y;
  float angular=arm?U.y:U.x;
- vec2 q=L.xy+L.z*vec2(.72,-.381);
- float cloud=.59*n(q*31.)+.41*n((L.xz+.517*L.y)*37.);
- float pore=n(q*663.+cloud);
- float flake=n((L.yz-L.x*vec2(.51,.731))*274.+.71*pore);
- float rim=pow(sat(1.+dot(norm,rd)),2.31);
- float height=smoothstep(.013,.796,h);
- float lightLevel=.416+.584*height;
- float warm=sat(.109+.461*colony+.167*sin(2.173*phase)+.174*cloud+.12*B.z);
- float blush=smoothstep(.323,.893,h+.039*cloud);
+ // Rest coordinates keep the pigment on the flexing skin. Suppress
+ // detail smaller than a pixel in distant views and along silhouettes.
+ vec3 footprint=fwidth(L);
+ float pixel=max(footprint.x,max(footprint.y,footprint.z));
+ float fine=1.-smoothstep(.00041,.00179,pixel);
+ float detail=1.-smoothstep(.0013,.0057,pixel);
+ vec2 q=L.xy+L.z*vec2(.72,-.381),r=L.yz-L.x*vec2(.51,.731);
+ vec3 mottle=ns(q*27.).rgb;
+ float cloud=.55*mottle.r+.45*n(r*42.);
+ vec3 cells=mix(vec3(.5),ns(r*246.+.92*cloud).rgb,detail);
+ vec3 grain=mix(vec3(.5),ns(q*853.+.75*cells.g).rgb,fine);
+ float height=smoothstep(.054,.865,h);
+ float blush=0.,thin=.072;
+ float ambient=.39+.39*height+.16*canopy.y+.096*canopy.z;
  vec3 pigment;
- float relief=.000037*flake+.000027*pore;
+ float relief=.000072*cells.b+.000026*grain.r;
  if(!arm){
   float radius=B.y;
-  float rib=.5+.5*cos(213.6283*angular-3.64*radius+1.83*cloud);
+  float fold=.5+.5*cos(213.6283*angular-3.64*radius+1.83*cloud);
+  fold=fold*fold*fold*smoothstep(.059,.234,radius);
   float lip=exp(-41.*abs(radius-.121));
-  float fold=pow(rib,3.);
-  pigment=mix(vec3(.184,.095,.052),vec3(.472,.346,.17),.42*fold+.53*cloud);
-  pigment=mix(pigment,vec3(.752,.343,.244),.67*lip);
-  pigment*=.47+.53*smoothstep(.052,.113,radius);
-  lightLevel=.682-.378*smoothstep(.494,.806,U.y);
-  relief+=.000473*fold;
+  pigment=mix(vec3(.194,.099,.058),vec3(.527,.351,.179),.37*fold+.61*cloud);
+  pigment=mix(pigment,vec3(.672,.307,.24),.69*lip);
+  pigment*=.43+.57*smoothstep(.052,.113,radius);
+  ambient=.662-.326*smoothstep(.494,.806,U.y);
+  relief+=.000364*fold;
  }else{
-  vec3 stalk=mix(vec3(.156,.442,.37),vec3(.568,.563,.273),warm);
-  vec3 rose=mix(vec3(.884,.244,.337),vec3(.993,.564,.326),warm);
-  vec3 core=mix(vec3(.311,.428,.183),vec3(.753,.35,.167),warm);
-  float stripe=.5+.5*sin(31.41593*angular+3.691*h+1.781*cloud);
-  float veins=pow(stripe,6.)*(.32+.62*flake);
-  // Tiny pale speckles beneath the vesicle and a fine ivory ring
-  // where the inflated shoulder narrows again towards the tip.
-  float motes=smoothstep(.761,.961,.71*flake+.29*pore);
-  float neck=exp(-73.*abs(h-.917+.007*cloud+.006*sin(phase)));
-  float cap=smoothstep(.927,.998,h);
-  pigment=mix(vec3(.137,.138,.075),stalk,smoothstep(.028,.415,h));
-  pigment=mix(pigment,core,.23*smoothstep(.219,.51,h));
+  // Different amounts of pigmentation per arm. Fade the longitudinal
+  // fibres before the UVs meet at a point, including on the coarse mesh.
+  vec3 seed=ns(vec2(B.y*44.,B.z*28.)).rgb;
+  float warm=sat(.433*canopy.x+.368*seed.x+.119*cloud+.151*B.z);
+  vec3 stalk=mix(vec3(.189,.411,.342),vec3(.513,.456,.229),warm);
+  vec3 rose=mix(vec3(.796,.135,.231),vec3(.953,.467,.277),warm);
+  rose=mix(rose,vec3(.972,.56,.487),.364*seed.z+.13*mottle.b);
+  float colour=h+.208*(seed.y-.5)+.125*(cloud-.5)+.045*(cells.b-.5);
+  blush=smoothstep(.362,.795,colour);
+  float shoulder=smoothstep(.618,.81,h)*(1.-smoothstep(.811,.963,h));
+  float cap=smoothstep(.918,.995,h);
+  float bend=6.283185*angular+B.y+.615*sin(4.71*h+B.y)+1.4*mottle.g;
+  float thread=.5+.5*cos(6.*bend+.929*sin(bend+7.*h));
+  float fibres=thread*thread*thread*(.17+.74*cells.g)*detail*(1.-cap);
+  float stripe=h-.914+.045*(seed.x-.5)+.035*(mottle.r-.5)+.014*(cells.g-.5);
+  float collar=exp(-abs(stripe)*72.)*(.17+.353*mottle.b);
+  float specks=smoothstep(.706,.913,.695*cells.r+.305*grain.g);
+  pigment=mix(vec3(.173,.117,.084),stalk,smoothstep(.012,.322,h));
+  pigment=mix(pigment,vec3(.469,.216,.155),.47*sin(3.141593*blush));
   pigment=mix(pigment,rose,blush);
-  pigment*=.886+.147*cloud+.11*veins;
-  pigment=mix(pigment,vec3(.984,.868,.697),.513*cap+.36*neck+.439*motes);
-  lightLevel+=.092*B.z*(1.-height);
-  relief+=.000028*veins;
+  pigment*=.779+.228*cloud+.134*fibres+.076*grain.b+.078*cells.g;
+  pigment=mix(pigment,vec3(.952,.832,.636),sat(.405*cap+collar+.491*specks));
+  thin=.441+.42*cap+.124*seed.g-.263*shoulder;
+  relief+=.000084*fibres+.000046*specks;
  }
  vec3 tissueNormal=microNormal(P,norm,relief);
- float light=caustic(P,1.68);
+ float rim=pow(sat(1.+dot(tissueNormal,rd)),2.45);
  float beam=dot(tissueNormal,sun);
- float key=.442+.511*sat(.747*beam+.31)+.193*top;
- float scatter=sat(.627-.584*beam)*(.41+.59*rim);
- float glint=sat(dot(reflect(rd,tissueNormal),sun));
- float gloss=sat(dot(reflect(rd,tissueNormal),normalize(vec3(.226,.889,.389))));
- col=pigment*(key+.291*light)*(.914+.141*pore+.072*flake);
- col+=mix(vec3(.318,.591,.31),vec3(.926,.404,.239),blush)*scatter*height*.496;
- col+=vec3(.659,.817,.841)*(.189*rim+.278*pow(gloss,21.)+.227*pow(glint,48.))*(.361+.639*height);
- col=mist(col*lightLevel,rd,d)+rays(rd,d)*.568;
+ float sky=.628+.372*canopy.y;
+ float key=sat(.73*beam+.36);
+ float light=caustic(P,1.68);
+ vec3 fill=mix(vec3(.364,.435,.487),vec3(.517,.503,.475),height);
+ col=pigment*(fill+sky*(.426*key+.129*top+.283*light*(.54+.46*key)));
+ // Warm lateral diffusion and light transmitted through the tips.
+ float scatter=(.193+.64*sat(-beam)+.41*sat(dot(rd,sun)))*sky;
+ vec3 tintLight=mix(vec3(.328,.553,.297),vec3(.973,.393,.243),blush);
+ col+=tintLight*scatter*(.089+.41*thin+.316*rim);
+ vec3 reflected=reflect(rd,tissueNormal);
+ float glint=pow(sat(dot(reflected,sun)),54.);
+ float window=pow(sat(dot(reflected,normalize(vec3(.226,.889,.389)))),14.);
+ float gloss=(.25+.75*height)*(.753+.45*grain.g);
+ col+=vec3(.724,.883,.937)*gloss*(.148*rim+sky*(.155*window+.239*glint));
+ col*=ambient;
+ // A smooth highlight shoulder keeps detail in the red channel under
+ // moving caustics while retaining the contrast of the shaded foot.
+ vec3 excess=max(vec3(0.),col-.743);
+ col-=excess*excess/(excess+.25);
+ col=mist(col,rd,d)+rays(rd,d)*.568;
 `

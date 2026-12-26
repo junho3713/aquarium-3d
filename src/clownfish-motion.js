@@ -89,5 +89,11 @@ export function clownfishMotion(center,side,index){
    }else settle(j,dt)
   }
  }
- return {routes,update,hidden}
+ // A close camera starts in an undisturbed patch. Dropping a previous
+ // alarm here also clears the staggered delays and their velocities.
+ function settleAtHome(time){
+  last=time;alarm=false;changed=-Infinity
+  goals.fill(0);speed.fill(0);hidden.fill(0)
+ }
+ return {routes,update,hidden,settleAtHome}
 }

@@ -10,7 +10,7 @@ const shots={
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
  manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],
  white:[1,1.08], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
- squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[14,4.5,.438,.42],
+ squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[3.6,1.45],
  copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
  'clam-close':[0,1.18], 'canyon-moray':[1,1.05], lobster:[0,1.12],
  mega:[.8,1.02], liv:[.3,1.05], 'moon-jelly':[0,1.48,.598,.36],
@@ -24,7 +24,7 @@ const shots={
  'sea-fan':[0,1.08], 'blue-star':[0,1.115], 'tree-worms':[2,1.54,.5,.474],
  wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
  dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
- remora:[6.8,1.2,.5,.52]
+ remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18]
 }
 
 function preview(sheet){

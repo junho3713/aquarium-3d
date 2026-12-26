@@ -1,5 +1,6 @@
 import {Vector3,CatmullRomCurve3,Float32BufferAttribute} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {clownSurfaces,clownSkin,clownMotion} from './clown-detail.js'
 
 // Stations and outlines are registered to a 1254 px skin atlas. The two
 // flanks share pigment coordinates, with independent world-space lighting.
@@ -8,7 +9,7 @@ const {PI,sin,cos,exp}=Math
 const models={
  clown:{
   origin:[263,1058,752],eye:[329,1022,21],stroke:[13.2,.152,.18,5.9],
-  body:[[264,1048,1056,1],[271,1033,1076,16],[286,1013,1096,32],[309,990,1119,52],
+  body:[[264,1052,1056,9],[271,1033,1076,18],[286,1013,1096,32],[309,990,1119,52],
     [337,976,1137,66],[379,951,1154,79],[420,929,1167,87],[469,908,1176,90],
     [534,892,1173,86],[595,893,1169,79],[653,906,1177,68],[717,907,1154,54],
     [764,973,1129,39],[807,1000,1115,26],[845,1001,1121,18],[874,1019,1108,5]],
@@ -80,8 +81,13 @@ function build(kind,grid,material,texture){
   g.setAttribute('uv',new Float32BufferAttribute(uv,2))
   g.setAttribute('tint',new Float32BufferAttribute(tint,3))
   pieces.push(g)
+  return g
  }
  const line=curve(body.map(([x,y,z])=>[x,y,z])),halfWidth=curve(body.map(p=>[p[3],0,0]))
+ if(clown){
+  clownSurfaces({part,line,halfWidth,curve,fins,paired,ex,ey,er})
+  return finish(clownSkin,swim(stroke,true)+clownMotion)
+ }
  // The eye and its socket are relief in the cheek itself, so the globe
  // cannot intersect the skin or lose half of its pupil when viewed obliquely.
  part(0,140,52,(u,v)=>{
@@ -90,11 +96,11 @@ function build(kind,grid,material,texture){
   const r2=((x-ex)**2+(y-ey)**2)/(er*er)
   const relief=er*(.215*exp(-r2*1.42)-.066*exp(-((r2-1.08)**2)*3.6))
   const z=halfWidth.getPoint(u).x*sin(angle)+relief*Math.sign(sin(angle))
-  const inset=Math.min((lo-hi)*.26,clown?3:bill&&x<212?1.6:4.5)
+  const inset=Math.min((lo-hi)*.26,bill&&x<212?1.6:4.5)
   const tx=Math.max(nose+(bill?14:7),x)
   let ty=y-inset*cos(angle)
   // Keep the paired lips joined at the leading edge of the snout.
-  if(!clown&&!bill&&x<85)ty+=Math.min(11,Math.max(0,657-ty)*.27)*(1-(x-39)/46)
+  if(!bill&&x<85)ty+=Math.min(11,Math.max(0,657-ty)*.27)*(1-(x-39)/46)
   return [x,y,z,tx,ty]
  })
  function fin(rows,side,tag,w,n=24){
@@ -124,12 +130,15 @@ function build(kind,grid,material,texture){
         [x+6*f,y+h,x+5*f,y+.83*h]],0,3,2.3,6)
   }))
  }
- const g=mergeGeometries(pieces)
- g.userData.stroke=stroke
- g.computeBoundingSphere()
- g.boundingSphere.radius+=.085
- const uniforms={hideMap:{value:texture}}
- return [g,material(skin(clown,bill,ex,ey,er),swim(stroke,clown),{},uniforms,'uniform sampler2D hideMap;')]
+ return finish(skin(bill,ex,ey,er),swim(stroke,clown))
+ function finish(coat,pose){
+  const g=mergeGeometries(pieces)
+  g.userData.stroke=stroke
+  g.computeBoundingSphere()
+  g.boundingSphere.radius+=.085
+  const uniforms={hideMap:{value:texture}}
+  return [g,material(coat,pose,{},uniforms,'uniform sampler2D hideMap;')]
+ }
 }
 
 export function galleryFish(grid,material,texture){
@@ -153,22 +162,15 @@ function swim(stroke,clown){
  norm.x+=norm.z*(slope*stroke.y-2.*stroke.z*trail);
  if(B.x>1.5 && B.x<2.5){
   float pulse=sin(cycle*${clown?'.71':'.36'}-1.3*B.y+sign(L.z)*.21);
-  p.z+=sign(L.z)*B.y*B.y*pulse*${clown?'.045':'.013'};
-  p.y+=B.y*pulse*${clown?'.019':'.008'};
+  p.z+=sign(L.z)*B.y*B.y*pulse*${clown?'mix(.009,.045,smoothstep(-.145,-.122,L.y))':'.013'};
+  p.y+=B.y*pulse*${clown?'mix(.006,.019,smoothstep(-.145,-.122,L.y))':'.008'};
  }
  `
 }
 
-function skin(clown,bill,ex,ey,er){
+function skin(bill,ex,ey,er){
  // Folded fins in the source atlas must not appear twice when a fin lifts.
- const finShadow=clown?`
-  float f=sat((px.x-440.)/147.);
-  vec2 ray=vec2((px.x-529.)/58.,(px.y-1080.)/78.);
-  float mask=max(1.-smoothstep(.84,1.13,length(ray)),
-    (1.-smoothstep(18.,39.,abs(px.y-1095.)))*smoothstep(433.,506.,px.x)*(1.-smoothstep(544.,577.,px.x)));
-  vec3 under=texture(hideMap,vec2(464.+.50*(px.x-440.),952.+.53*(px.y-998.))/1254.).rgb;
-  base=mix(base,under*(.86+.12*f),mask);
- `:bill?`
+ const finShadow=bill?`
   float f=sat((px.x-394.)/176.);
   float mask=(1.-smoothstep(9.,19.,abs(px.y-(275.+12.*f))))*smoothstep(392.,412.,px.x)*(1.-smoothstep(559.,575.,px.x));
   base=mix(base,texture(hideMap,vec2(px.x,296.+(px.y-282.)*.29)/1254.).rgb,mask*.93);
@@ -198,7 +200,7 @@ function skin(clown,bill,ex,ey,er){
    // Small, translucent fin edges can pick up the white background of the
    // reference at low mip levels. Tint those edges in the submerged colour.
    float fade=smoothstep(.78,.96,min(base.r,min(base.g,base.b)));
-   base=mix(base,${clown?'vec3(.183,.119,.094)':bill?'vec3(.075,.129,.218)':'vec3(.186,.214,.232)'},fade);
+   base=mix(base,${bill?'vec3(.075,.129,.218)':'vec3(.186,.214,.232)'},fade);
    shade=.78+.22*B.y;
   }
  }
@@ -212,8 +214,8 @@ function skin(clown,bill,ex,ey,er){
  float sheen=pow(sat(dot(ref,normalize(vec3(-sun.x,.69,-sun.z)))),17.);
  float sparkle=pow(sat(dot(ref,sun)),42.);
  float light=.53+.38*up+.195*facing+.072*fb(P.xz*1.6-P.y*.4);
- col=base*shade*(1.+.074*grain)*vec3(${clown?'1.06,.98,.94':'.865,.978,1.066'})*(light+ripple*(.096+.65*facing));
- col+=vec3(.62,.868,1.)*(.13*rim+sheen*${clown?'.054':'.177'}+sparkle*.162)*(1.-iris*.8);
+ col=base*shade*(1.+.074*grain)*vec3(.865,.978,1.066)*(light+ripple*(.096+.65*facing));
+ col+=vec3(.62,.868,1.)*(.13*rim+sheen*.177+sparkle*.162)*(1.-iris*.8);
  col+=vec3(.64,.83,.91)*iris*pow(sat(dot(ref,sun)),89.)*.26;
  col=bounceLight(col,norm,rd);
  vec3 transmission=exp(-vec3(.082,.046,.033)*max(0.,d-2.47));

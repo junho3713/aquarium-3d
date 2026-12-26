@@ -48,6 +48,10 @@ import {dolphinRoute,DolphinPose} from './dolphins.js'
 import {SquidPose,jetTime} from './squid-motion.js'
 import {reefLife,cleanerPose,cleaning} from './reef-life.js'
 import {clownfishMotion} from './clownfish-motion.js'
+import {NestLens,nestViews,nestFrame,shrimpLength} from './anemone-window.js'
+import {anemonePerch} from './anemone-perch.js'
+import {anemoneShrimp} from './anemone-shrimp.js'
+import {macroFocus} from './macro-focus.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow} from './window-light.js'
@@ -2170,16 +2174,19 @@ for(let i=0;i<24;i++){
 }
 
 const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
+const firstNest=nestFrame(nests[0].center)
 // Each family keeps its own feeding patches even when startled.
 for(const [i,{center,side,ledge}] of nests.entries()){
  const family=clownfishMotion(center,side,i)
+ if(!i)firstNest.family=family
  anim.push(time=>{
   const dist=center.distanceToSquared(camera.position)
   ledge.visible=dist<28**2
-  if(dist<=13**2)family.update(time,visitors)
+  if(dist<=13**2)family.update(time,!i&&watch?.sub?.lens instanceof NestLens?Infinity:visitors)
  })
  for(const [j,route] of family.routes.entries()){
-  swimmer(clown,route.size,route,route.tilt,!i&&!j?'clown':'')
+  const member=swimmer(clown,route.size,route,route.tilt,!i&&!j?'clown':'')
+  if(!i&&!j)firstNest.fish=member
  }
 }
 // Marlin cruise alone. Tuna hold staggered positions on the same curved
@@ -2359,6 +2366,14 @@ for(const nest of nests){
  const host=onReef(anemone,.72,nest.center,null,13)
  host.o.rotation.y=nest.side*PI*.5
 }
+const saddle=mesh(...anemonePerch({grid,material}))
+saddle.position.copy(firstNest.perch)
+saddle.rotation.y=firstNest.yaw
+const thor=anemoneShrimp({grid,material})
+const dancingShrimp=onReef(thor,shrimpLength,firstNest.perch,null,5.5)
+dancingShrimp.o.scale.setScalar(shrimpLength)
+dancingShrimp.o.rotation.y=firstNest.yaw+PI+.27
+anim.push(()=>{saddle.visible=dancingShrimp.o.visible})
 const dolphins=bySize.filter(i=>i.model===dolphin)
 const calf=dolphins.at(-1)
 const pod=bySize.filter(i=>i.model===orca)
@@ -2927,6 +2942,16 @@ function resize(){
 }
 addEventListener('resize',resize)
 let lightTime=-Infinity
+const macroOptics=macroFocus()
+function exposeScene(){
+ const lens=watch?.sub?.lens
+ if(lens instanceof NestLens){
+  macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture)
+ }else{
+  macroOptics.release()
+  renderer.render(dive?observatory.scene:world,camera)
+ }
+}
 function draw(){
  // Close both mouths when leaving a feeding camera, even on pause.
  filterFeeder.o.material.uniforms.feast.value.set(0,0,0,0)
@@ -2939,7 +2964,7 @@ function draw(){
   uT.value=t
   observatory.animate(t)
   updateArea()
-  renderer.render(observatory.scene,camera)
+  exposeScene()
   return
  }
  advanceHunts(t)
@@ -2997,7 +3022,7 @@ function draw(){
  }else skylight.aim(camera.position,lighting.value)
  fishDetail(camera,renderer.domElement?.height,watch?.specimen??annex.targets.get(wing?.view)?.info)
  jellyDetail(camera,renderer.domElement?.height,watch?.specimen)
- renderer.render(world,camera)
+ exposeScene()
  updateArea()
 }
 // A small ID render uses the same deformed vertices, alpha masks and depth
@@ -3018,6 +3043,7 @@ const book=new Map([
  [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
  [jelly,['바다쐐기해파리','반투명한 갓 아래로 주름진 입팔 네 개가 늘어져요. 갓이 물을 밀어내면 가장자리의 가는 촉수들이 한 박자 늦게 물결쳐요.','우산 지름']],
  [clown,['흰동가리','주황색 몸에 흰 띠가 세 줄 있어요. 가운데 띠는 머리 쪽으로 볼록합니다. 큰 생물이 다가오면 말미잘에 숨었다가 한 마리씩 다시 나와요.']],
+ [thor,['토르꼬마새우','말미잘 곁에서 꼬리를 등 위로 치켜들고 몸을 살랑살랑 흔들어요. 흰 반점 둘레에 가느다란 푸른 테가 있어요.']],
  [marlin,['청새치','창처럼 길게 뻗은 위턱과 앞쪽이 높이 솟은 등지느러미가 특징이에요. 푸른 등 아래로 옅은 줄무늬가 이어집니다.']],
  [tuna,['참치 · 참다랑어','등은 짙은 청색이고 배는 은빛이에요. 초승달 모양의 꼬리 앞에 작은 노란 지느러미가 줄지어 있습니다.']],
  [whiteShark,['백상아리','빠른 순간 가속으로 물개나 물고기에 접근해요. 등과 배의 색이 달라 위아래에서 몸을 숨기기 좋습니다.']],
@@ -3165,6 +3191,13 @@ function showInfo(info){
   const [id,label]=info.model==='remora'&&watch?.windowId!=='remora'?nextWindow('whale-feed'):nextWindow(watch.windowId)
   focus.textContent=label
   focus.onclick=()=>lookAtAnimal(id)
+ }else if(info===dancingShrimp||info.model===clown||info.model===anemone){
+  const here=watch?.windowId
+  const from=info===dancingShrimp?(here==='anemone-shrimp'?here:'clown'):here==='clown'?here:'clown-reef'
+  const [id,label]=nextWindow(from)
+  focus.hidden=false
+  focus.textContent=label
+  focus.onclick=()=>lookAtAnimal(id)
  }else if(info.model===whale||info.model===blueWhale){
   const base=info.model===whale?'whale':'blue'
   const [id,label]=nextWindow(watch?.sub&&watch.specimen.model===info.model?watch.windowId:base)
@@ -3228,7 +3261,8 @@ function showInfo(info){
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
  const measure=info.shelf&&note?note:note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
  const status=info.model==='ammonite'?'가상 복원':note==='추정 복원'||note==='가상 전시'?note:''
- $('measure').textContent=(status?status+'  ·  ':'')+measure+' 약 '+(info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m')
+ const amount=info.length<.1?Math.round(info.length*1000)/10+' cm':info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m'
+ $('measure').textContent=(status?status+'  ·  ':'')+measure+' 약 '+amount
  card.hidden=false
 }
 $('dismiss').onclick=()=>showInfo(null)
@@ -3879,7 +3913,7 @@ function photoSubject(){
  if(f.model===orca&&!watch.podHunt)return watch.family?'orca-close':'orca'
  if(watch.play)return 'play'
  if(f.model===dolphin)return 'dolphin'
- if(f.model===clown||f.model===tuna||f.model===marlin)return f.model===clown?'clown':f.model===tuna?'tuna':'marlin'
+ if(f.model===clown||f.model===tuna||f.model===marlin)return f.model===clown?'clown-reef':f.model===tuna?'tuna':'marlin'
  if(watch.pan)return followStops.get(f.model)
  if(watch.reef){
   if(f===resident)return 'moray'
@@ -3904,6 +3938,7 @@ function captureView(){
   view.framing=watch.sub.snapshot()
   if(feedingViews.includes(view.subject))view.feedingTime=watch.sub.lens.age(t)
   if(whaleViews.includes(view.subject))view.whaleTime=watch.sub.lens.age(t)
+  if(nestViews.includes(view.subject))view.nestTime=watch.sub.lens.age(t)
  }
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  const normal=renderer.getPixelRatio()
@@ -3913,13 +3948,13 @@ function captureView(){
    renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
    bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
   }
-  renderer.render(dive?observatory.scene:world,camera)
+  exposeScene()
   return photograph(canvas,{created:Date.now(),title,zone,view})
  }finally{
   if(normal<ratio){
    renderer.setDrawingBufferSize(innerWidth,innerHeight,normal)
    bubbleScale.value=originalScale
-   renderer.render(dive?observatory.scene:world,camera)
+   exposeScene()
   }
   warmup=2
   hints()
@@ -3933,7 +3968,7 @@ function revisit(view){
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
  const follow=id&&(id==='remora'||feedingViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
-  studyModels.has(id)||['ray','orca','dolphin','clown','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||dens.has(id)||wreckResidents.has(id))
  if(follow){
   if(annex.targets.get(id)?.meadow){
@@ -3946,6 +3981,7 @@ function revisit(view){
    watch.sub.restore(view.framing)
    if(feedingViews.includes(id)&&Number.isFinite(view.feedingTime))watch.sub.lens.start=t-view.feedingTime%feedingPeriod
     if(whaleViews.includes(id)&&Number.isFinite(view.whaleTime))watch.sub.lens.start=t-view.whaleTime%watch.sub.lens.period
+    if(nestViews.includes(id)&&Number.isFinite(view.nestTime))watch.sub.lens.start=t-view.nestTime%watch.sub.lens.period
   }
  }else{
   s=view.s;offset=view.offset
@@ -4025,6 +4061,7 @@ addEventListener('keydown',e=>{
   entering=false
   if(watch?.sub){
    if(!card.hidden||!help.hidden){showInfo(null);showHelp(false);return}
+   if(nestViews.includes(watch.windowId))return lookAtAnimal('clown-reef')
    return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0])
   }
   if(wing&&card.hidden&&help.hidden){lookAtAnimal('ring-return');return}
@@ -4307,6 +4344,8 @@ function aimAtFish(info){
    const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
    lens.update(info.o,t,camera)
    food.update(info,age,feast,lens.manta,lighting.value.y)
+  }else if(lens instanceof NestLens){
+   lens.update(info.o,t,camera)
   }else if(lens instanceof WhaleLens){
    lens.update(info.o,watch.companion?.o,t,camera)
    if(watch.companion)whaleBubbles.update(info.o,watch.companion.o,lens.age(t),lighting.value.y,t)
@@ -4399,7 +4438,10 @@ function followFish(id){
   if(score>best){
    best=score
    watch=small?{specimen:f,openWater:true}:{specimen:f,lead,direction,clear:true,openWater:true,pan:new StudyCamera(id)}
-   if(small)watch.reef=nests[0].center.clone().add(v(0,.185,0))
+   if(small){
+    watch.reef=nests[0].center.clone().add(v(0,.185,0))
+    watch.windowId='clown-reef'
+   }
    s=small?first+.5*step:openStation(arc+lead)
   }
  }
@@ -4416,6 +4458,14 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(nestViews.includes(id)){
+  const macro=id==='anemone-shrimp'
+  const lens=new NestLens(firstNest,macro,t,reduced)
+  s=patches[0];offset=1.78
+  firstNest.family.settleAtHome(t)
+  watch={specimen:macro?dancingShrimp:firstNest.fish,openWater:true,family:clown,windowId:id,sub:new SubCamera(id,lens)}
+  dirty=true;hints();return
+ }
  if(whaleViews.includes(id)){
   const solo=id==='blue-close',specimen=solo?blueGiant:whaleMother
   const lens=new WhaleLens(solo,t,reduced,seabed)
@@ -4581,7 +4631,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   zoomGoal=podHunt?clamp(baseZoom(),1.48,camera.aspect*.83):baseZoom()
   dirty=true;hints();return
  }
- if(['clown','marlin','tuna'].includes(id)){followFish(id);return}
+ if(['clown-reef','marlin','tuna'].includes(id)){followFish(id==='clown-reef'?'clown':id);return}
  if(studyModels.has(id)){
   const feature=featuredReef.has(id)
   const pane=featuredReef.get(id)??studyWindow(bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish),t,viewerAt,seabed,nests)

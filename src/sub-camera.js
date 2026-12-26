@@ -21,8 +21,9 @@ export class SubCamera{
   // Keep it on the water side of the belly even as the host banks.
   const tight=this.id==='remora'
   const whale=this.id==='whale-family'||this.id==='blue-close'
-  this.yaw=clamp(this.yaw+dx,tight?.34:whale?.32:.62)
-  this.pitch=clamp(this.pitch+dy,tight?.157:whale?.214:.316)
+  const reef=this.id==='clown'||this.id==='anemone-shrimp'
+  this.yaw=clamp(this.yaw+dx,tight?.34:whale?.32:reef?.46:.62)
+  this.pitch=clamp(this.pitch+dy,tight?.157:whale?.214:reef?.285:.316)
  }
  magnify(ratio){
   this.scale=min(3.9,max(.68,this.scale*ratio))

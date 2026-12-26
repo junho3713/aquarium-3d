@@ -18,7 +18,10 @@ const frame={
  whale:['whale-family','새끼와 함께 헤엄치기'],
  'whale-family':['whale','혹등고래 전체 보기'],
  blue:['blue-close','흰긴수염고래 곁으로'],
- 'blue-close':['blue','흰긴수염고래 전체 보기']
+ 'blue-close':['blue','흰긴수염고래 전체 보기'],
+ 'clown-reef':['clown','흰동가리 가까이'],
+ clown:['anemone-shrimp','토르꼬마새우 찾기'],
+ 'anemone-shrimp':['clown-reef','말미잘 전체 보기']
 }
 export function nextWindow(id){
  return Object.hasOwn(frame,id)?frame[id]:null

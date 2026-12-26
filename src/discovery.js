@@ -156,6 +156,7 @@ export const programs=[
    shot('remora','다시 달라붙는 빨판상어',16),
    shot('moray','곰치 입을 닦는 청소새우',25),
    shot('clown','말미잘 속 흰동가리',17),
+   shot('anemone-shrimp','말미잘 아래서 춤추는 토르꼬마새우',16),
    shot('garden-eel','나란히 고개 든 가든일',18),
    shot('bait','전갱이 떼의 은빛 물결',15),
    shot('lantern-school','어둠 속 샛비늘치 무리',12),

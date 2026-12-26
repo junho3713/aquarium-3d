@@ -12,7 +12,8 @@ export function guideOrder(results,saved){
 const linger={
  'seal-close':41,'tree-worms':37,'gentoo-pair':18,'vampire-squid':27,
  'otter-close':18,barreleye:19,moray:20,cuttlefish:23,dugong:34,
- 'garden-eel':22,'spider-crab':20,'comb-jelly':19,'flower-hat':18,remora:16
+ 'garden-eel':22,'spider-crab':20,'comb-jelly':19,'flower-hat':18,remora:16,
+ clown:21,'anemone-shrimp':18
 }
 export function guideTour(animals,saved=false){
  return {

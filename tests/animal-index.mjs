@@ -51,7 +51,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'isopod medusa pirarucu arowana piranha otter-close',
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
-  'wrasse sea-urchin dugong rabbitfish remora'
+  'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp'
  ].join(' ').split(' '))
 })
 
@@ -61,8 +61,9 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11])
- assert.equal(animals.length,71)
- assert.deepEqual(ids('수중 카메라'),['remora'])
+ assert.equal(animals.length,72)
+ assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
+ assert.deepEqual(ids('어미와 새끼'),['whale'])
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
   assert.ok(views.has(a.id),a.id)
@@ -95,13 +96,15 @@ test('every room and tag is browsable, and filters intersect without changing th
 
 test('English and Korean names, aliases and companions find the close observation',()=>{
  for(const [term,id] of [
-  ['니모','clown'],['  Ne mO ','clown'],['말미잘','clown'],['도리','blue-tang'],
+  ['니모','clown'],['  Ne mO ','clown'],['말미잘 새우','anemone-shrimp'],['도리','blue-tang'],
   ['청소 새우','moray'],['어린 왕펭귄','king-family'],['adelie','adelie'],
   ['스파이더 킹크랩','spider-crab'],['청 새치','marlin'],['참치','tuna'],
   ['가든일','garden-eel'],[' GaRDen-EeL ','garden-eel'],['broad club','cuttlefish'],
   ['대왕고래','blue'],['KILLER wha','orca-close'],['고리 무늬','seal-close'],
   ['otter','otter-close'],['piraRUcu','pirarucu'],['red bellied','piranha']
  ])assert.deepEqual(ids(term),[id],term)
+ assert.deepEqual(ids('말미잘'),['clown','anemone-shrimp'])
+ assert.deepEqual(ids('Thor amboinensis'),['anemone-shrimp'])
  assert.deepEqual(ids('해파리'),['jelly','moon-jelly','medusa',...bloomAnimals])
  assert.deepEqual(ids('jelly'),ids('해파리'))
  assert.deepEqual(ids('jelly fish'),ids('해파리'))
