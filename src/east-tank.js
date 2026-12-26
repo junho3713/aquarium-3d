@@ -6,12 +6,12 @@ import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
-const levels=[1.663,2.133,5.16,2.622,1.821]
+const levels=[1.663,2.133,8.71,2.622,1.821]
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
-const lengths={
+export const lengths={
  archer:[.491,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
  'island-turtle':[1.168,.746],'lagoon-ray':[.924,.647],hermit:[.191,.147,.192,.148,.173],'reef-pup':[1.217,.921,1.085],
- 'mosa-pass':[5.88],elasmo:[3.916],archelon:[2.117],
+ 'mosa-pass':[9.62],elasmo:[6.54],archelon:[3.38],
  beluga:[2.526,1.653],narwhal:[2.851],walrus:[1.949],
  koi:Array.from({length:10},(_,i)=>.697+.123*cos(i*2.64)),
  goldfish:Array.from({length:10},(_,i)=>.219+.058*cos(i*1.396)),
@@ -22,11 +22,11 @@ const lengths={
 const routes={
  // Last column limits vertical travel to leave room for extended
  // flippers and the narwhal's tusk on turns at the viewing window.
- 'mosa-pass':[-.24,2.422,-3.658,2.612,1.056,.166,3.08,.456],
- elasmo:[.13,3.986,-3.623,2.136,1.127,.171,3.063,.456],
- archelon:[-.42,1.162,-3.327,2.374,1.06,.29,-.957,.354],
- beluga:[-.511,1.796,-2.593,2.447,.816,.273,.064,.642],
- narwhal:[-.211,.899,-3.061,2.115,1.172,.201,3.216,.47],
+ 'mosa-pass':[-.62,4.125,-7.14,5.71,2.38,.128,.12,.94],
+ elasmo:[.41,6.786,-7.296,5.051,2.22,.15,3.822,.918],
+ archelon:[-.59,1.864,-5.684,5.723,2.179,.189,-.568,.89],
+ beluga:[-.511,1.796,-2.593,2.447,.816,.242,.37,.642],
+ narwhal:[-.211,.899,-3.061,2.115,1.172,.192,3.702,.47],
  'island-turtle':[-.486,1.217,-2.658,2.624,.923,.229,-.288],
  'lagoon-ray':[0,.642,-2.368,2.766,.936,.279,.091],
  'reef-pup':[.464,1.764,-3.092,2.728,1.124,.367,.238]
@@ -134,8 +134,8 @@ function windowLife(context,targets,area,clock,pelagic){
   eastPose(id,0,pose)
   const start=pose.position.clone()
   const near=routes[id],body=size*({
-   hermit:1.213,archelon:1.685,walrus:1.239,goldfish:1.239,elasmo:1.34,
-   narwhal:1.47,'lagoon-ray':1.821
+   hermit:1.213,archelon:1.412,walrus:1.184,goldfish:1.239,elasmo:1.216,'mosa-pass':1.077,
+   narwhal:1.324,'lagoon-ray':1.821
   }[id]??1)
   const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
   const h=id==='archer'?2.217:id==='koi'?2.14:body*.816
@@ -162,9 +162,9 @@ function windowLife(context,targets,area,clock,pelagic){
  }
 }
 const localX=new Vector3()
-function surface({k,level,material},i,ring){
+function surface({k,level,material},i,ring,{span,depth}){
  const {add,grid,flush}=k
- add(grid(117,59,(u,v)=>[(u-.5)*14.176,0,-8.42*v]),[1,1,1])
+ add(grid(117,59,(u,v)=>[(u-.5)*(span-.424),0,-(depth-.13)*v]),[1,1,1])
  const o=flush(null,false,material(`
   vec2 q=L.xz;
   vec2 ripple=wave(q*2.81+vec2(t*.193,t*.05))*.35+wave(q*6.8-.287*t)*.147;
@@ -175,6 +175,8 @@ function surface({k,level,material},i,ring){
   float sparkle=pow(sat(.22+textureLod(lightMap,q*.263+.157*ripple,2.).r),6.);
   col=mix(vec3(${waterColor[i]}),vec3(.851,.997,.994),sat(sparkle+.49*rim+.24*edge));
   alpha=.179+.497*edge+.272*sparkle+.334*abs(rim);
+  ${i===2?`alpha*=1.-smoothstep(9.6,14.49,-q.y);
+  alpha*=1.-smoothstep(8.9,12.52,abs(q.x));`:''}
  `,`
   p.y=eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t);
  `,{transparent:true,depthWrite:false,forceSinglePass:true},{eastLevel:level,ring},'uniform vec4 ring;','uniform float eastLevel;'))
@@ -279,8 +281,8 @@ export function eastTank(area,targets,pelagic){
   context.skinVertex='varying vec3 restAxis;'
   context.shadowCount=0
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
-  landscape(context,i)
-  surface(context,i,ring)
+  landscape(context,i,area)
+  surface(context,i,ring,area)
   windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,ring)
   if(i===4)petals(context,clock,ring)

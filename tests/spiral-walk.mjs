@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,areaName,circuit,extension,nextStop,section,stops,tour} from '../src/annex-route.js'
-import {eastEnd,eastStart,span} from '../src/east-route.js'
+import {eastEnd,eastStart,east} from '../src/east-route.js'
 import {bay,stream} from '../src/meadow-route.js'
 import {bloom} from '../src/bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from '../src/spiral-route.js'
@@ -80,8 +80,8 @@ function stride(p,step){
   else if(p.x<bay.left+.61)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6+1e-7)
   else {
    assert.ok(p.d>=extension+bay.front+.61&&p.d<=extension+bay.glass-.62&&p.x<=eastEnd-.61)
-   const post=eastStart+Math.round((p.x-eastStart)/span)*span
-   if(p.x>bay.right-.61&&(p.x<eastStart||abs(p.x-post)<.61))assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6+1e-7)
+   const atPost=east.some(a=>abs(p.x-a.west)<.61)
+   if(p.x>bay.right-.61&&(p.x<eastStart||atPost))assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6+1e-7)
   }
  }
  if(p.d<=exit)assert.ok(hypot(p.x-bloom.x,p.d-extension-bloom.d)>=bloom.r+.59-1e-7)

@@ -8,20 +8,20 @@ const hide=[.494,.323,.256],feet=[.317,.205,.167],muzzle=[.565,.375,.286]
 const haul=[
  [-.466,-.059,.002,.002,.002],[-.445,-.054,.061,.072,.068],
  [-.386,-.03,.118,.128,.111],[-.29,-.008,.165,.162,.139],
- [-.193,.008,.199,.19,.158],[-.101,.007,.213,.201,.159],
- [-.015,.003,.214,.204,.154],[.059,.011,.198,.194,.163],
- [.112,.037,.19,.187,.186],[.163,.069,.177,.18,.208],
- [.203,.117,.162,.169,.223],[.239,.172,.145,.154,.222],
+ [-.193,.007,.213,.203,.156],[-.101,.006,.225,.217,.157],
+ [-.015,.003,.226,.217,.154],[.059,.011,.218,.207,.163],
+ [.112,.037,.202,.199,.186],[.163,.069,.187,.193,.208],
+ [.203,.117,.163,.181,.231],[.239,.172,.145,.162,.236],
  [.258,.214,.125,.139,.201],[.28,.25,.114,.128,.174],
- [.305,.274,.105,.124,.142],[.337,.283,.102,.122,.124],
- [.37,.279,.093,.12,.11],[.396,.27,.083,.112,.098],
+ [.305,.274,.096,.129,.142],[.337,.283,.089,.127,.124],
+ [.37,.279,.082,.124,.11],[.396,.27,.079,.117,.098],
  [.419,.258,.073,.107,.089],[.449,.246,.053,.097,.079],
  [.47,.238,.034,.071,.066],[.48,.233,.001,.001,.001]
 ]
 
 function blubber(x,y,h,w){
  const skin=x+.388*y+.016*sin(12*y+8*x)+.014*h*h
- const roll=(.007*sin(89*skin)+.0024*sin(148*skin+12*h))*bell((x-.11)/.173)
+ const roll=(.0091*sin(73*skin)+.0031*sin(122*skin+12*h))*bell((x-.11)/.173)
  const fold=.011*bell((x+.289*y-.326)/.017)*bell((y-.176)/.114)
  const crease=.006*bell((x+.53*y-.223)/.012)*bell((y-.129)/.11)
  const orbit=.012*bell((x-.379)/.025)*bell((y-.309)/.019)
@@ -34,13 +34,13 @@ function blubber(x,y,h,w){
 // Evaluate it again for every follicle so the roots follow the skin.
 function pad(z,y){
  const zz=abs(z)
- const ridge=.014*bell((zz-.067)/.036)-.012*bell(z/.012)
- const edge=sqrt(Math.max(0,1-(zz/.137)**2))
- return .424+edge*(.092+ridge+.007*y)
+ const ridge=.017*bell((zz-.058)/.041)-.015*bell(z/.018)
+ const edge=sqrt(Math.max(0,1-(zz/.147)**2))
+ return .424+edge*(.088+ridge+.012*y)
 }
 function snout(k){
  k.surface(50,40,(u,a)=>{
-  const z=.137*(2*u-1),edge=sqrt(Math.max(0,1-(z/.137)**2))
+  const z=.147*(2*u-1),edge=sqrt(Math.max(0,1-(z/.147)**2))
   const y=sin(a),width=pad(z,y)-.424
   return k.V(.424+cos(a)*width,.229-.011*bell(z/.017)+edge*y*(y>0?.068:.074),z)
  },muzzle,1)
@@ -56,29 +56,29 @@ function snout(k){
    [.514,.286,s*.028,.79],[.518,.274,s*.017,.19]],.0031,hide,1,7,3)
   for(let i=0;i<188;i++){
    const z=.003+.128*((i*.61803399+.051*s+1)%1)
-   const r=sqrt(Math.max(0,1-(z/.137)**2))
+   const r=sqrt(Math.max(0,1-(z/.147)**2))
    const h=-.89+1.61*(i+.5)/188
    const root=.424+(pad(z,h)-.424)*sqrt(1-h*h)
    const y=.229-.011*bell(z/.017)+r*h*(h>0?.068:.074)
    if(y>.266&&z<.051)continue
-   const length=.057+.008*sin(i*1.455)+.006*cos(6.73*i)-.014*h
-   const spread=.039*z/.137+.006*cos(i*1.12)+.006*s*sin(i*.43)
+   const length=.047+.008*sin(i*1.455)+.007*cos(6.73*i)-.013*h
+   const spread=.028*z/.147+.006*cos(i*1.12)+.006*s*sin(i*.43)
    const brush=[]
    for(let j=0;j<5;j++){
     const u=j/4
-    brush.push([root-.004+length*(1.37*u-.76*u*u)*(1.1-.44*z/.137),
+    brush.push([root-.004+length*(1.27*u-.883*u*u)*(1.1-.44*z/.147),
      y-length*u*(.41+.66*u),s*(z+spread*u),1.15-.996*u])
    }
-   k.line(brush,.00142,shade([.882,.738,.555],.826+.124*cos(i*37)+.075*sin(i*6.19)),3,4)
+   k.line(brush,.00142,shade([.793,.698,.547],.826+.124*cos(i*37)+.075*sin(i*6.19)),3,4)
   }
-  const l=s>0?.302:.284
+  const l=s>0?.303:.292
   k.surface(43,18,(u,a)=>{
-   const w=(.0262-.013*u-.002*u*u)*(.72+.28*ramp(u*6))*sqrt(ramp((1-u)*15))
-   return k.V(.446+.113*u-.079*u*u+w*sin(a),.218-l*u,
-    s*(.091+.02*u-.026*u*u+.003*s*u+w*cos(a)))
+   const w=(.0268-.011*u-.006*u*u)*(.72+.28*ramp(u*6))*sqrt(ramp((1-u)*15))
+   return k.V(.446+.096*u-.081*u*u+w*sin(a),.218-l*u,
+    s*(.091+.018*u-.014*u*u+.003*s*u+w*cos(a)))
   },(x,y,z,i)=>{
    const u=(i%44)/43
-   return shade([.921,.814,.63],(.571+.419*ramp(u*3.3))*(1+.034*sin(106*u+57*z)))
+   return shade([.979,.907,.741],(.571+.419*ramp(u*3.3))*(1+.034*sin(106*u+57*z)))
   },2)
  }
 }
@@ -87,7 +87,7 @@ function haulOut(k){
  const side=trunk(k,haul,hide,blubber,{steps:8,sides:68})
  snout(k)
  for(const s of [-1,1]){
-  eye(k,s,.379,.309,side,.0131,hide,[.227,.154,.092],.612)
+  eye(k,s,.379,.309,side,.0138,hide,[.227,.154,.092],.701)
   for(let i=0;i<3;i++){
    const y=.297-i*.009
    crease(k,s,side,[[.298,y+.019,.06],[.335,y+.005,.66],
@@ -127,9 +127,9 @@ export const walrus={
  motion:`
   float alive=.5+.5*sin(1.691*age+.25*sin(age*.62));
   float neck=part==4.?0.:smoothstep(.177,.386,p.x+.22*p.y);
-  float scan=.146*sin(.573*age+.54*cos(.478*age))+.096;
+  float scan=.183*sin(.463*age+.54*cos(.425*age))-.077;
   float yaw=neck*scan;
-  float nod=neck*(.086*sin(.791*age)+.04*cos(1.235*age)-.025);
+  float nod=neck*(.081*sin(.68*age)+.032*cos(.934*age)-.079);
   mat2 swivel=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
   mat2 tilt=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
   vec3 base=vec3(.239,.204,0.);
@@ -151,17 +151,22 @@ export const walrus={
   if(part<=1.||part==4.){
    float band=L.x+.43*L.y+.017*sin(12.*L.y+8.*L.x);
    float folds=n(vec2(47.*band,12.*L.y));
-   col=mix(col,dermis*vec3(1.04,.964,.911),part==4.?.369:.641);
-   col*=.761+.233*folds+.139*mottling+.119*dust;
+   col=mix(col,dermis*vec3(.984,1.014,.982),part==4.?.331:.478);
+   float ring=L.y-.62*L.x+.011*sin(17.*L.x)+.004*mottling;
+   float folds2=pow(sat(cos(ring*96.+2.4*sin(27.*L.y))),4.);
+   float shoulder=smoothstep(.012,.15,L.x)*(1.-smoothstep(.236,.342,L.x));
+   col*=.785+.172*folds+.159*mottling+.124*dust;
+   col*=1.-.241*folds2*shoulder;
+   col+=vec3(.097,.089,.067)*smoothstep(.59,.81,mottling);
    col*=.523+.477*smoothstep(-.142,-.034,L.y);
    if(part==0.){
     float crease=abs(L.x+.29*L.y-.326);
     float neck=abs(L.x+.53*L.y-.223);
     vec2 socket=(L.xy-vec2(.379,.309))*vec2(32.,43.);
     col*=1.-.462*exp(-dot(socket,socket))-.235*exp(-79.*crease)-.244*exp(-89.*neck);
-    col+=vec3(.096,.054,.028)*smoothstep(.173,.377,L.y);
+    col+=vec3(.083,.063,.043)*smoothstep(.173,.377,L.y);
    }
-   if(part==1.)col*=.784+.179*mottling;
+   if(part==1.)col*=.789+.212*mottling;
    if(part==4.)col*=.796;
   }
   if(part==2.){

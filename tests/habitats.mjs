@@ -25,7 +25,9 @@ function galleries(){
   for(let i=0;i<p.count;i++)p.setXYZ(i,...fn(i%(n+1)/n,Math.floor(i/(n+1))/m))
   return g
  }
- const material=(_,__,opts,uniforms={})=>new T.ShaderMaterial({side:T.DoubleSide,...opts,uniforms})
+ const material=(body,deform,opts,uniforms={},decl='',vertexDecl='')=>new T.ShaderMaterial({
+  side:T.DoubleSide,...opts,uniforms,fragmentShader:decl+body,vertexShader:vertexDecl+deform
+ })
  const model=()=>[new T.BoxGeometry(1,.25,.25),material()]
  const original=globalThis.document
  globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){}})})}
@@ -56,6 +58,16 @@ function cast(x,y,d,axis,far){
  const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
+
+test('pond fish keep an exact pigment selector across every triangle',()=>{
+ for(const id of ['koi','goldfish']){
+  const {batch}=targets.get(id).info
+  assert.equal(batch.count,10)
+  assert.match(batch.material.vertexShader,/individual\s*=\s*float\(gl_InstanceID\)/)
+  for(const shader of [batch.material.vertexShader,batch.material.fragmentShader])
+   assert.match(shader,/\bflat\s+varying\s+float\s+individual\s*;/)
+ }
+})
 
 test('pelagic exhibits use the east exhibit clock and independent selection',()=>{
  const {info:turtle}=targets.get('island-turtle')
@@ -144,7 +156,7 @@ test('the five east tanks share one batch per species and keep hidden clocks sti
     assert.ok(group.every(r=>r.batch===info.batch))
     assert.equal(info.batch.material.uniforms.brookTime.value,15.2)
     const focus=aim(15.2,new T.Vector3())
-    assert.ok(Math.abs(focus.x-x)<7&&focus.y>=.18&&focus.y<5.2&&focus.z< -54)
+    assert.ok(Math.abs(focus.x-x)<area.span/2-.3&&focus.y>=.18&&focus.y<area.height-.23&&focus.z< -54)
     const changes=info.batch.instanceMatrix.version
     frame(15.3,false)
     assert.equal(info.batch.instanceMatrix.version,changes)

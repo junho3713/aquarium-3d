@@ -2,7 +2,7 @@ import {extension,threshold,walkways as w} from './annex-route.js'
 import {bloom} from './bloom-route.js'
 import {spiral} from './spiral-route.js'
 import {bay,stream} from './meadow-route.js'
-import {east,byRoom,span,eastStart,eastGate} from './east-route.js'
+import {east,byRoom,eastStart,eastGate} from './east-route.js'
 
 // Like the full plan, the sea tunnel is south and the far windows are
 // north. Enlarge each room to fit the same small frame. The labels sit
@@ -58,7 +58,7 @@ const halls={
  }
 }
 
-for(const {room,x,index} of east){
+for(const {room,x,index,span} of east){
  const exits={west:[bay.axis,index?east[index-1].name:'해초 초원']}
  if(east[index+1])exits.east=[bay.axis,east[index+1].name]
  halls[room]={bounds:[x-span/2,bay.front,x+span/2,bay.glass],rect:[79,36,56,40],exits,glass:'M82 36H132'}

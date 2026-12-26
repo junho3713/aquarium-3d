@@ -1,6 +1,8 @@
 // Exhibit numbers are signage, not indices. Keep gaps when a proposed
 // gallery hasn't been built, including in the guide and visit stamps.
-export const eastStart=36.3,span=14.6,eastGate=33.45
+export const eastStart=36.3,eastGate=33.45
+// Keep a straight public aisle while the tall tank steps up and back.
+let edge=eastStart
 export const east=[
  {room:13,id:'mangrove',name:'맹그로브의 숲',en:'Mangrove forest',color:'#a0e48e',animals:[
   {id:'archer',name:'물총고기',english:'Archerfish',tags:['물고기'],x:-1.26,text:'수면 위로 뻗은 나뭇가지를 살펴보세요. 물총고기가 곤충을 겨냥해 짧게 물줄기를 쏘아요.'},
@@ -29,13 +31,19 @@ export const east=[
   {id:'goldfish',name:'금붕어',english:'Goldfish',tags:['물고기','무리'],x:1.49,text:'하늘거리는 꼬리를 흔들며 연못을 누벼요. 긴 꼬리가 몸통보다 조금 늦게 휘어져요.'},
   {id:'softshell',name:'자라',english:'Softshell turtle',tags:['파충류'],x:-2.18,text:'납작한 등딱지와 가느다란 관 모양 코를 지녔어요. 연못 바닥에서 목을 뻗는 모습을 찾아보세요.'}
  ]}
-].map((a,i)=>({...a,index:i,x:eastStart+(i+.5)*span}))
-export const eastEnd=eastStart+span*east.length
+].map((a,index)=>{
+ const large=a.room===16
+ const span=large?25.6:14.6,height=large?8.98:5.43,depth=large?14.65:8.55
+ const west=edge
+ edge+=span
+ return {...a,index,span,height,depth,west,east:edge,x:west+span/2}
+})
+export const eastEnd=edge
 export const byRoom=new Map(east.map(a=>[a.room,a]))
 export const eastAnimals=east.flatMap(a=>a.animals.map(b=>({...b,room:a.room})))
 export function eastAt(x,d){
  if(x<=eastGate||d<46.81)return null
- return east[Math.min(east.length-1,Math.max(0,Math.floor((x-eastStart)/span)))]
+ return east.find(a=>x<a.east)??east.at(-1)
 }
 export function eastNext(room,id){
  const bay=byRoom.get(room)
@@ -46,10 +54,11 @@ export function eastStops(extension){
  const stops={}
  for(const a of east){
   const lift=[.889,1.178,0,.138,.944][a.index]
-  stops[a.id]=[a.x,extension+47.73,0,-.087-lift*.148,1,lift]
+  stops[a.id]=a.room===16?[a.x,extension+47.57,0,-.048,.777,1.69]:
+   [a.x,extension+47.73,0,-.087-lift*.148,1,lift]
   for(const b of a.animals)stops[b.id]=[a.x+b.x,extension+(b.id==='elasmo'?53.32:53.04),0,0,1,
    ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':-.57,softshell:-.61,
-    'mosa-pass':.99,elasmo:2.167,archelon:.421,narwhal:-.496,beluga:.34,
+    'mosa-pass':2.34,elasmo:4.94,archelon:.87,narwhal:-.496,beluga:.34,
     walrus:2.031,mudskipper:.731,rockskipper:.785})[b.id]??.004]
  }
  return stops
@@ -62,20 +71,22 @@ export function enterEast(p,x,d,offset){
  const clamp=(a,b,v)=>Math.max(a,Math.min(b,v))
  const open=Math.abs(d-mid)<=half+1e-8
  if(p.x<=eastGate-.61&&(!open||x<=eastGate-.61))return false
- const slot=Math.min(east.length-1,Math.floor((p.x-eastStart)/span))
- const left=eastStart+slot*span
- if(slot<0||p.x<left+.61-1e-8||p.x>left+span-.61+1e-8){
+ const hall=eastAt(p.x,mid-offset)
+ if(!hall||p.x<hall.west+.61-1e-8||p.x>hall.east-.61+1e-8){
   p.x=x
   p.d=clamp(mid-half,mid+half,d)
  }else{
-  p.x=clamp(open?eastGate-.61:left+.61,open?eastEnd-.61:left+span-.61,x)
+  p.x=clamp(open?eastGate-.61:hall.west+.61,open?eastEnd-.61:hall.east-.61,x)
   p.d=clamp(offset+47.42,offset+53.4,d)
  }
  return true
 }
 export const eastWalk=[
  [32.46,48.34,-1.57],[34.8,48.34,-1.57],
- ...east.flatMap(({x})=>[[x-5.87,48.34,-1.17],[x-3.67,49.42,-.63],[x,50.02,.014],[x+3.61,49.53,.63],[x+5.77,48.34,.66]]),
+ ...east.flatMap(({x,room})=>room===16?[
+  [x-11.32,48.34,-1.17],[x-7.42,49.31,-.69],[x-3.3,49.54,-.35],
+  [x,49.87,.014],[x+4.62,49.46,.49],[x+8.95,48.76,.72],[x+11.33,48.34,.88]
+ ]:[[x-5.87,48.34,-1.17],[x-3.67,49.42,-.63],[x,50.02,.014],[x+3.61,49.53,.63],[x+5.77,48.34,.66]]),
  ...east.slice().reverse().flatMap(({x})=>[[x+3.62,48.02,1.18],[x,48.18,.36],[x-4.9,48.29,1.33]]),
  [35.2,48.34,1.57],[32.64,48.34,1.42]
 ]
