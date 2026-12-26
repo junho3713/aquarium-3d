@@ -102,6 +102,91 @@ test('the ventral snout stays closed from the nose to the first mouth station',(
  }
 })
 
+test('the leading ring has a rounded cap in both jaw poses',()=>{
+ const [n,m]=shapes[0]
+ // The last seam vertex belongs only to a collapsed triangle at the pole.
+ for(const attr of [geometry.attributes.normal,geometry.attributes.jawNormal]){
+  const axis=v().fromBufferAttribute(attr,0)
+  for(let row=1;row<m;row++){
+   const normal=v().fromBufferAttribute(attr,row*(n+1))
+   assert.ok(axis.angleTo(normal)<.15,'pinched specular highlight on nose')
+  }
+ }
+})
+
+test('no folded triangles or sudden change of light between the nostril and the upper lip',()=>{
+ const stride=shapes[0][0]+1
+ const {normal,jawNormal}=geometry.attributes
+ for(const open of [0,.43,1]){
+  pose(open)
+  const direction=i=>v().fromBufferAttribute(normal,i)
+   .lerp(v().fromBufferAttribute(jawNormal,i),open).normalize()
+  let samples=0
+  for(let i=stride;i<offsets[1];i++){
+   const x=887-1725*rest.getX(i),y=681-1725*rest.getY(i)
+   if(x<94||x>122||y<686||y>734)continue
+   const a=at(i-stride),b=at(i-stride+1),c=at(i+1),d=at(i)
+   const expected=direction(i)
+   assert.ok(expected.angleTo(direction(i+1))<.245)
+   assert.ok(T.Triangle.getNormal(a,b,c,v()).dot(expected)>.89)
+   assert.ok(T.Triangle.getNormal(a,c,d,v()).dot(expected)>.89)
+   samples++
+  }
+  assert.ok(samples>250)
+ }
+})
+
+test('each asymmetric crown stays in its socket and tapers toward the palate',()=>{
+ pose(0)
+ const widths=[]
+ for(let i=0;i<parts.length;i++){
+  if(tag(parts[i])!==6)continue
+  assert.equal(tag(parts[i-1]),9)
+  const [n,m]=shapes[i],start=offsets[i],other=start+(n+1)*m/2
+  const axis=at(start).sub(at(other)).multiplyScalar(.5)
+  const radius=axis.length(),centre=at(start).lerp(at(other),.5)
+  const out=v(abs(axis.z),0,-Math.sign(axis.z)*axis.x).normalize()
+  const gum=offsets[i-1],[around,rows]=shapes[i-1]
+  const socket=at(gum).lerp(at(gum+around/2),.5)
+  assert.ok(socket.distanceTo(centre)<.13*radius)
+  const tip=at(start+n),upper=parts[i].userData.jaw>0
+  assert.ok(tip.distanceTo(at(other+n))<1e-7)
+  const depth=centre.clone().sub(tip).dot(out)/radius
+  assert.ok(upper?depth>.55&&depth<.87:depth>.81&&depth<1.16)
+  // The base remains recessed while the free end clears the gum ridge.
+  assert.ok((at(gum+rows*(around+1)).y-tip.y)*(upper?1:-1)>.6*radius)
+  const width=at(start+n/2).distanceTo(at(other+n/2))/(2*radius)
+  assert.ok(width>.48&&width<.74)
+  if(abs(centre.z)*1725<40){
+   assert.ok(width>(upper?.66:.62),'the front teeth must keep broad triangular faces')
+   const cross=Array.from({length:m},(_,j)=>at(start+j*(n+1)+n/2).dot(out))
+   const thickness=(max(...cross)-min(...cross))/(2*radius*width)
+   assert.ok(thickness>.07&&thickness<.15,'flattened enamel, with enough volume for a bevel')
+  }
+  widths.push(width)
+ }
+ assert.equal(widths.length,38)
+ assert.ok(max(...widths)-min(...widths)>.16)
+})
+
+test('an approaching observer sees both dental rows during breathing and the strike',()=>{
+ for(const open of [.36,.44,1]){
+  pose(open)
+  for(const jaw of [-1,1]){
+   let visible=0
+   for(let i=0;i<parts.length;i++){
+    if(tag(parts[i])!==6||parts[i].userData.jaw!==jaw)continue
+    const [n,m]=shapes[i],sample=offsets[i]+Math.round(.82*n)
+    const p=at(sample).lerp(at(sample+(n+1)*m/2),.5)
+    const ray=new T.Raycaster(v(1,p.y,p.z),v(-1,0,0))
+    const hit=ray.intersectObject(model,false)[0]
+    if(hit&&hit.face.a>=offsets[i]&&hit.face.a<offsets[i+1])visible++
+   }
+   assert.ok(visible>=17,`open ${open}, jaw ${jaw}, visible ${visible}`)
+  }
+ }
+})
+
 test('the strike target and both split cheeks remain registered to the original jaw',()=>{
  assert.deepEqual([...jaw],[653/1725,-67/1725,.58,.052,773/1725,-58/1725,.021,.012])
  const [top,m]=shapes[0],[lower]=shapes[1]
@@ -204,6 +289,8 @@ test('five recessed gill slits per flank, flared lip interiors and closed caudal
   const row=49
   const mid=a.position.getY(4*row)
   assert.ok(Math.abs(mid-a.position.getY(0))>.0018)
+  const corner=a.position.getY(5*row-1)-a.position.getY(row-1)
+  assert.ok(Math.abs(corner)<.00014,'dental fold must disappear into the cheek')
  }
  const tails=parts.map((p,i)=>tag(p)===1?i:-1).filter(i=>i>=0).slice(-2)
  const [upper,lower]=tails

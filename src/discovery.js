@@ -203,6 +203,34 @@ export const programs=[
    shot('whaleshark','수면 아래 다가오는 고래상어',12),
    shot('whale-feed','큰 입으로 물과 먹이를 한꺼번에',32)
   ]
+ },
+ {
+  id:'sharks',title:'상어와 나란히',
+  description:'백상아리와 눈높이를 맞추고, 귀상어의 넓은 머리와 복원한 메갈로돈의 거대한 턱을 살펴봐요.',
+  shots:[
+   shot('white-close','백상아리의 눈에서 꼬리까지',42),
+   shot('mackerel','줄무늬가 일렁이는 고등어 떼',13),
+   shot('tip','지느러미 끝이 검은 블랙팁 상어',12),
+   shot('hammer','귀상어의 머리 양쪽 끝에 달린 눈',13),
+   shot('whaleshark','별무늬가 이어지는 고래상어의 등',12),
+   shot('remora','고래상어의 배에 붙은 빨판상어',16),
+   shot('mega-close','메갈로돈과 함께 유영하기 · 추정 복원',42)
+  ]
+ },
+ {
+  id:'rivers',title:'숲속의 두 물길',
+  description:'계곡의 물살을 따라 은어와 장수도롱뇽을 찾아봐요. 아마존 침수림에선 피라루쿠가 숨을 쉬러 수면으로 올라와요.',
+  shots:[
+   shot('cascade','바위 틈에서 쏟아지는 물줄기',14),
+   shot('stream','물 위의 숲과 물 아래의 돌밭',13),
+   shot('ayu','물살 속에서 반짝이는 은어',19),
+   shot('andrias','바위와 닮은 일본장수도롱뇽',14),
+   shot('salamander-face','납작한 머리 위로 살짝 솟은 눈',13),
+   shot('amazon','아마존의 물에 잠긴 숲',13),
+   shot('arowana','수면을 따라가는 실버아로와나',16),
+   shot('piranha','나무뿌리 사이의 붉은배피라냐 무리',14),
+   shot('pirarucu','피라루쿠가 공기를 들이마시는 순간',42)
+  ]
  }
 ]
 

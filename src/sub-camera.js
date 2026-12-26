@@ -20,10 +20,11 @@ export class SubCamera{
   // A camera following a sucker sits just below the host's gills.
   // Keep it on the water side of the belly even as the host banks.
   const tight=this.id==='remora'
+  const shark=this.id==='white-close'||this.id==='mega-close'
   const whale=this.id==='whale-family'||this.id==='blue-close'
   const reef=this.id==='clown'||this.id==='anemone-shrimp'
-  this.yaw=clamp(this.yaw+dx,tight?.34:whale?.32:reef?.46:.62)
-  this.pitch=clamp(this.pitch+dy,tight?.157:whale?.214:reef?.285:.316)
+  this.yaw=clamp(this.yaw+dx,tight?.34:shark?.27:whale?.32:reef?.46:.62)
+  this.pitch=clamp(this.pitch+dy,tight?.157:shark?.18:whale?.214:reef?.285:.316)
  }
  magnify(ratio){
   this.scale=min(3.9,max(.68,this.scale*ratio))

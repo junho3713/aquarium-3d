@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=nares73" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=pass74" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Match TextureLoader's CORS mode, including on same-origin hosts. -->
 <link rel="preload" as="image" href="./assets/reef.webp" type="image/webp" crossorigin="anonymous">
@@ -272,7 +272,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=19">
+<link rel="stylesheet" href="./guide.css?v=20">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 왼쪽 길은 계곡의 숲으로, 오른쪽 길은 해초 초원으로 이어져요.">
@@ -687,6 +687,43 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <g fill="#afeef8"><circle cx="51" cy="18" r="2"/><circle cx="57" cy="12" r="1"/><circle cx="63" cy="21" r="1.4"/></g>
   </svg>
  </button>
+ <button data-program="sharks">
+  <svg viewBox="0 0 76 76" aria-hidden="true">
+   <defs>
+    <linearGradient id="sharkSea" x2=".29" y2="1"><stop stop-color="#158ea6"/><stop offset="1" stop-color="#052640"/></linearGradient>
+    <linearGradient id="sharkBack" x2=".12" y2="1"><stop stop-color="#acdfe3"/><stop offset=".62" stop-color="#42708a"/><stop offset="1" stop-color="#173954"/></linearGradient>
+   </defs>
+   <path fill="url(#sharkSea)" d="M0 0H76V76H0Z"/>
+   <path fill="#8cf8f6" opacity=".27" d="M15 0H24L3 49ZM28 0H34L12 55ZM55 0H61L36 34Z"/>
+   <g transform="rotate(-9 38 38)">
+    <path fill="url(#sharkBack)" d="M-6 30Q8 26 22 26Q27 17 28 10Q33 13 35 26C53 27 71 35 75 42Q76 47 58 47L66 51Q55 59 31 56L-6 52Z"/>
+    <path fill="#d3edf0" d="M-4 45L21 44L28 46L34 43L38 44L41 42L45 43Q62 40 75 43Q72 46 58 47L66 51Q55 59 31 56L-6 52Z"/>
+    <path fill="#0d2b40" d="M49 49Q54 46 58 47L67 51Q59 51 55 49Z"/>
+    <path fill="#e8fcff" d="M54 47.9H57L56.1 49.1ZM57.3 47.8L60 48.2L59 49.5Z"/>
+    <path fill="#325774" d="M23 46Q13 47 3 66Q17 62 30 49"/>
+    <path fill="none" stroke="#143852" stroke-width="1.2" d="M28 33Q24 40 28 48M31 32Q27 40 31 48M34 32Q30 39 34 47M37 33Q33 39 37 46M40 34Q36 40 40 45"/>
+    <circle cx="57" cy="38" r="2" fill="#061b2c"/><circle cx="57.5" cy="37.5" r=".5" fill="#bde7f0"/>
+   </g>
+  </svg>
+ </button>
+ <button data-program="rivers">
+  <svg viewBox="0 0 76 76" aria-hidden="true">
+   <defs><linearGradient id="riverStream" x2="0" y2="1"><stop stop-color="#63b997"/><stop offset="1" stop-color="#075064"/></linearGradient></defs>
+   <path fill="#1b5143" d="M0 0H76V76H0Z"/>
+   <path fill="#709f59" d="M-3 29Q-4 11 12 16Q9 7 27 7Q25-3 46 0L56 16L42 32Z"/>
+   <path fill="#183d3c" d="M-2 32Q6 14 21 19L52 10Q64 17 66 30L77 36V53H0Z"/>
+   <path fill="url(#riverStream)" d="M0 41L76 39V76H0Z"/>
+   <path fill="#88cace" d="M29 17L48 13Q50 33 60 41L17 43Q25 35 29 17Z"/>
+   <path stroke="#d3f6ea" stroke-width="2.6" fill="none" d="M32 17Q32 29 27 40M38 16L37 41M44 15Q45 28 50 40"/>
+   <path fill="#4c843e" d="M45 18Q54 0 66 8Q74 6 78 13V37Q63 40 62 25Q48 27 45 18Z"/>
+   <path fill="#c5f3e1" d="M10 43Q23 40 28 37Q35 40 43 36L52 39L65 43L42 44L49 46L22 47L32 44Z"/>
+   <g transform="rotate(-9 41 57)">
+    <path fill="#bfdfcd" d="M17 59L10 53L11 65L18 60Q39 68 61 58Q52 53 38 54L32 51L31 55Z"/>
+    <path fill="#3b7381" d="M18 59Q41 50 61 58L42 57Z"/>
+    <path fill="#e3bc56" d="M40 59L48 58L45 61Z"/><circle cx="54" cy="57.4" r="1" fill="#142e39"/>
+   </g>
+  </svg>
+ </button>
  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -720,12 +757,16 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-whales">고래와 나란히</option>
  <option value="film-polar">빙하 해안의 하루</option>
  <option value="film-feeding">수족관의 식사 시간</option>
+ <option value="film-sharks">상어와 나란히</option>
+ <option value="film-rivers">숲속의 두 물길</option>
 </optgroup>
 <optgroup label="01 수중 카메라">
  <option value="clown">흰동가리와 말미잘</option>
  <option value="anemone-shrimp">토르꼬마새우</option>
  <option value="whale-family">혹등고래 어미와 새끼</option>
  <option value="blue-close">흰긴수염고래 곁에서</option>
+ <option value="white-close">백상아리 곁에서</option>
+ <option value="mega-close">메갈로돈 곁에서</option>
  <option value="whale-feed">고래상어 먹이 시간</option>
  <option value="remora">빨판상어 수중 카메라</option>
  <option value="manta-feed">만타가오리 먹이 시간</option>
@@ -904,4 +945,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=nares73"></script></html>
+<script src="./scene.js?v=pass74"></script></html>

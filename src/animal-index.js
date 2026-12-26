@@ -110,7 +110,7 @@ const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
 // consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.
 const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)))
-const cameraStops=new Set(['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
+const cameraStops=new Set(['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp'])
 // A complete alternate name takes precedence over the same letters
 // embedded in an unrelated English name (e.g. nemo within anemone).
 const aliases=new Set(animals.flatMap(a=>a.aliases.filter(s=>/^[a-z]{3,}$/i.test(s)).map(fold)))

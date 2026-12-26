@@ -136,6 +136,21 @@ for(const [name,length,limit,reference,axis,gills] of limits){
    }
   }
  })
+ if(name==='whiteShark')test('offset tooth rows keep clear of one another during normal swimming',()=>{
+  const teeth=[]
+  for(let i=0;i<p.count;i++)if(b.getX(i)===6&&(i===0||b.getX(i-1)!==6)){
+   // Each crown is an indexed 10 by 10 grid. Inspect each tip once.
+   for(;i<p.count&&b.getX(i)===6;i+=121)teeth.push(i+10)
+  }
+  assert.equal(teeth.length,46)
+  for(const k of [.33,.358,.386]){
+   pose(k)
+   const rows=[[],[]]
+   for(const i of teeth)rows[Number(point(i).y>point(i-10).y)].push(point(i))
+   assert.deepEqual(rows.map(row=>row.length),[23,23])
+   for(const a of rows[0])for(const b of rows[1])assert.ok(a.distanceTo(b)*length>2.7)
+  }
+ })
  if(name==='whiteShark')test('white shark corneas sit low in the orbit at both detail levels',()=>{
   const distant=new T.Mesh(shadowLOD(g),m)
   for(const open of [0,.48,1]){

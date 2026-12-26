@@ -69,6 +69,71 @@ function face(add,parts,profile,width){
  }
 }
 
+// At the start of the mouth the jaw loft abruptly changes from a full
+// ring to a cut one. Redistribute the short strip over that turn, leaving
+// both lip edges, the nasal fold and the eye socket anchored. Do this once
+// before the bite rig computes its open and closed normals.
+function fairSnout(part,n,m){
+ const {position:p,uv}=part.attributes
+ let start=0
+ while(start<n&&887-1725*p.getX(start)<92)start++
+ let end=start
+ while(end<n&&887-1725*p.getX(end)<120)end++
+ const row=new Float32Array(3*(end-start+2))
+ for(let j=1;j<m;j++){
+  const k=j*(n+1)+start
+  const strength=.54*ramp(0,3,min(j,m-j))
+  for(let pass=0;pass<18;pass++){
+   row.set(p.array.subarray(3*(k-1),3*(k+end-start+1)))
+   for(let i=k;i<k+end-start;i++){
+    const t=strength*(1-ramp(114,120,887-1725*p.getX(i)))
+    const a=3*(i-k+1)
+    for(let d=0;d<3;d++)p.array[3*i+d]=mix(row[a+d],.5*(row[a+d-3]+row[a+d+3]),t)
+   }
+  }
+  // The atlas has no usable enamel in this region. Follow the re-lofted
+  // cheek above the lip and sample unmarked skin across its lower edge.
+  for(let i=k;i<k+end-start;i++)uv.setXY(i,(887-1725*p.getX(i))/1774,(681-1725*p.getY(i))/887)
+ }
+ part.computeVertexNormals()
+}
+
+// The two opposite ends of the root give the local tangent of its
+// socket. Project the crown along its own outward normal, so the
+// lateral teeth turn with the jaw instead of all pointing forward.
+function crown(point){
+ const left=point(0,0),right=point(0,.5)
+ const dx=.5*(left[0]-right[0]),dz=.5*(left[2]-right[2])
+ const r=Math.hypot(dx,dz),side=Math.sign(dz)
+ const x=left[0]-dx,z=left[2]-dz,tip=point(1,0)
+ const upper=tip[1]>left[1]
+ const front=1-ramp(31,99,abs(z))
+ const phase=.231*z+.462*r
+ const wear=.04*sin(phase*2.69)-.061*bell((r-9.51)/.75)
+ const tilt=.155*sin(phase)+.071*dx/r
+ const rake=(upper?.395:.129)+.057*cos(phase)
+ const blade=1.063+.264*front+(upper?.066:0)+.043*cos(phase*.84)
+ const thickness=.408-.117*front+.034*cos(phase*1.65)
+ return (u,v)=>{
+  const p=point(u,v),s=p[5]
+  const free=ramp(.16,.86,u),shoulder=ramp(0,.32,u)
+  // The visible enamel starts above the gum. Keep its shoulder broad
+  // there, then taper linearly rather than rounding it into a cone.
+  const span=min(1-.124*shoulder,(1-u)*max(1,blade+.045*s*sin(phase)))
+  const lean=span*s+tilt*free*u
+  // A thin lenticular cross-section and a broad lit face between the
+  // two bevels. Keep the original footprint and camber within the gum.
+  const depth=.35*sin(tau*v)*(1-u*u)*mix(1,thickness,ramp(.04,.42,u))
+  const out=rake*free*u-depth+.028*sin(PI*u)**2*(1-s*s)
+  p[0]=mix(x,tip[0],u*u)+dx*lean-side*dz*out
+  p[1]+=(wear-.062*front)*free*(p[1]-left[1])
+  p[2]=mix(z,tip[2],u*u)+dz*lean+side*dx*out
+  p[4]=u+.31*u*(1-u)
+  p[5]=s*(.736+.264*s**4)
+  return p
+ }
+}
+
 // Preserve both cuff edges, including the central point used in
 // moveJaw(). Only the interior of each dental fold is rounded over.
 function shapeLips(parts){
@@ -77,7 +142,7 @@ function shapeLips(parts){
   if(b.getX(0)!==7)continue
   const side=part.userData.jaw
   for(let i=0;i<p.count;i++){
-   const u=b.getY(i),v=b.getZ(i),taper=(1-.69*u*u)
+   const u=b.getY(i),v=b.getZ(i),taper=(1-.69*u*u)*(1-.97*ramp(.83,1,u))
    const bulge=sin(PI*v)*taper*(1+.12*sin(41*u))
    const back=ramp(.025,.45,u)
    p.setXYZ(i,p.getX(i)+.0012*bulge*(1-back),p.getY(i)-side*.00137*bulge,
@@ -97,6 +162,10 @@ export function megaBody(add,parts,profile,width,sharkBody){
   if(p[3]!==0)return p
   const [x,y,z,,,,,,top,bottom,w]=p,side=Math.sign(z)
   const span=abs(z)/max(w,.01)
+  // A quadratic cap makes the collapsed front ring approach one normal.
+  // At full length the displacement is at most 1.8 profile pixels.
+  const tip=x-megaSections[0][0]
+  if(tip<12)p[0]-=tip*(1-tip/12)**2
   if(x<268&&y<732){
    const skin=cheek(x,y,top,bottom,w)
    // The jaw loft raised the snout underside above the original profile.
@@ -124,7 +193,12 @@ export function megaBody(add,parts,profile,width,sharkBody){
   p[2]+=side*span*(11.2*ridge-8.6*hollow+6.13*keel+4.07*throat)*ramp(238,278,x)
   return p
  },closed)
- const jaw=sharkBody(refined,parts,profile,surface,887,681,1725,'mega',278,60)
+ function sculpt(n,m,point,closed){
+  if(point(0,0)[3]===6)add(n,m,crown(point),closed)
+  else refined(n,m,point,closed)
+  if(parts.length===1)fairSnout(parts[0],n,m)
+ }
+ const jaw=sharkBody(sculpt,parts,profile,surface,887,681,1725,'mega',278,60)
  shapeLips(parts)
  face(add,parts,profile,width)
  return jaw
@@ -196,7 +270,10 @@ export const megaTone=`
  float cheekMask=1.-smoothstep(224.,431.,mx);
  vec2 irisPx=(vec2(mx,my)-vec2(137.,668.))/vec2(10.23,8.94);
  float eyeDist=length(irisPx);
- float focus=1.-smoothstep(.10,.68,length(fwidth(vec2(mx,my)*.209)));
+ float breadth=1725.*L.z;
+ float arc=breadth+.59*(mx-27.)*clamp(breadth/31.,-1.,1.);
+ vec2 dotGrid=vec2(arc,my)*.209;
+ float focus=1.-smoothstep(.10,.68,length(fwidth(dotGrid)));
  if(B.x<.5||B.x>2.75&&B.x<3.5){
   // Replace the painted shoulder below the joint, where a separate
   // solid blade now articulates. Stay within the opaque flank texture.
@@ -204,6 +281,15 @@ export const megaTone=`
   float pale=smoothstep(710.,776.,y+33.*(bloom-.5));
   vec3 flank=texture(pattern,vec2(.503+.062*sin(11.*L.x),.71+.078*L.z)).rgb;
   base=mix(base,flank,shoulder*pale);
+  // A side projection collapses to a line at the leading edge. Carry
+  // one continuous sample across the bridge, using the signed breadth
+  // instead of a mirrored pair. The patch fades before the nasal flaps.
+  float bridge=(1.-smoothstep(38.,79.,mx))*(1.-smoothstep(32.,55.,abs(breadth)));
+  if(bridge>0.){
+   vec2 front=vec2(918.+breadth+.147*(my-676.),639.+.73*(my-677.));
+   vec3 skin=textureLod(pattern,front/vec2(1774.,887.),.47).rgb;
+   base=mix(base,skin,bridge);
+  }
   // The painted eye is wider than the visible cornea. Carry mottled
   // skin across those original texels on both the lid and the cheek.
   base=mix(flank,base,smoothstep(.931,1.404,eyeDist));
@@ -217,21 +303,28 @@ export const megaTone=`
   }
   // The atlas shows real enamel in the opening. Continue the cheek
   // above the mouth only, leaving the working dental arcade unpainted.
-  float edge=smoothstep(700.,722.,my)*(1.-smoothstep(169.,236.,mx));
-  base=mix(base,flank,.73*edge);
-  float dorsal=.63*bloom+.24*grain+.13*pores;
-  float shift=47.*(dorsal-.5)+11.*(grain-.5);
+  float edge=smoothstep(698.,720.,my)*(1.-smoothstep(177.,238.,mx));
+  base=mix(base,flank,edge);
+  // Broad, slightly longitudinal changes in the grey mantle. Offset
+  // the finer field with it to break up straight noise-cell boundaries.
+  vec2 field=ns(skinCoord*vec2(21.,39.)+vec2(61.8,43.6)).gb;
+  vec2 fleck=ns(skinCoord*vec2(127.,107.)+1.43*field).gb;
+  float dorsal=.44*bloom+.24*field.x+.20*grain+.12*fleck.y;
+  float shift=31.*(dorsal-.5)+13.*(grain-.5)+11.*(fleck.x-.5);
   float joint=smoothstep(492.,558.,mx)*(1.-smoothstep(741.,884.,mx));
-  float boundary=694.+23.*smoothstep(208.,441.,mx)+26.*joint-38.*smoothstep(805.,1432.,mx);
-  boundary+=shift+7.*sin(.018*mx);
-  countershade=smoothstep(boundary-9.,boundary+15.,my)*(1.-smoothstep(1325.,1511.,mx));
-  vec3 slate=base*vec3(.72,.77,.81)*(.72+.34*bloom+.186*grain);
-  slate+=vec3(.06,.072,.091)*smoothstep(.55,.8,dorsal);
-  vec3 ivory=mix(base,vec3(.969,.952,.91),.807)*(.91+.15*grain+.042*pores);
+  float boundary=694.+29.*smoothstep(136.,388.,mx)+21.*joint-45.*smoothstep(805.,1432.,mx);
+  boundary+=shift+4.1*sin(.018*mx)+13.*(field.y-.5);
+  // Small isolated islands at the leading edge, with a wider, hazier
+  // band underneath. Hold a pale chin when the lower jaw rotates down.
+  float border=my-boundary;
+  float fringe=border+12.*(fleck.y-.5)+6.3*(pores-.5);
+  countershade=.37*smoothstep(-12.,18.,border)+.63*smoothstep(-4.,6.,fringe);
+  countershade*=1.-smoothstep(1325.,1511.,mx);
+  float smoke=.49*(dorsal-.5)+.14*(field.y-.5)+.088*(fleck.x-.5);
+  vec3 slate=base*vec3(.748,.785,.814)*(.978+smoke);
+  slate+=vec3(.041,.051,.063)*smoothstep(.53,.756,dorsal);
+  vec3 ivory=mix(base,vec3(.936,.935,.902),.825)*(.984+.154*(grain-.5)+.67*smoke);
   base=mix(slate,ivory,countershade);
-  float crease=my-706.+3.*sin(mx*.046)+5.8*(dorsal-.5);
-  float hood=smoothstep(32.,76.,mx)*(1.-smoothstep(159.,232.,mx));
-  base*=1.-hood*.22*(exp(-abs(crease)*.62)+.6*exp(-abs(crease-6.)*.57));
   float chin=cheekMask*smoothstep(740.,792.,my);
   float axilla=length((vec2(mx,my)-vec2(532.,755.))/vec2(109.,49.));
   base*=1.-.117*chin-.239*exp(-axilla*axilla);
@@ -241,10 +334,9 @@ export const megaTone=`
    base*=1.-.44*B.y;
    float rim=exp(-abs(B.y-.36)*6.);
    base+=vec3(.05,.041,.026)*rim;
-   // Fine pits are painted on the skin above the nares.
-   vec2 dotGrid=vec2(mx,my)*.209;
-   float pit=length(fract(dotGrid+.17*grain)-.5);
-   float snout=smoothstep(41.,60.,mx)*(1.-smoothstep(94.,133.,mx));
+   // Pores follow the rounded rostrum and thin out towards the cheek.
+   float pit=length(fract(dotGrid+.31*fleck+.17*grain)-.5);
+   float snout=(.61+.39*field.y)*(1.-smoothstep(94.,133.,mx));
    float ampullae=snout*(1.-smoothstep(6.,16.,abs(my-672.)));
    base*=1.-.225*(1.-smoothstep(.042,.174,pit))*ampullae*focus;
   }

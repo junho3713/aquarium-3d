@@ -10,6 +10,10 @@ const ramp=(a,b,x)=>{
 export const feedingPeriod=32
 export const feedingViews=['whale-feed','manta-feed']
 const frame={
+ white:['white-close','백상아리 곁으로'],
+ 'white-close':['white','백상아리 전체 보기'],
+ mega:['mega-close','메갈로돈 곁으로'],
+ 'mega-close':['mega','메갈로돈 전체 보기'],
  whaleshark:['whale-feed','고래상어 먹이 시간'],
  'whale-feed':['remora','빨판상어 수중 카메라'],
  remora:['whaleshark','고래상어 전체 보기'],

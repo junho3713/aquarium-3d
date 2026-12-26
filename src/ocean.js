@@ -33,6 +33,7 @@ import {makeHitches,HitchLens,hitchPeriod} from './remora-motion.js'
 import {filterPlankton} from './filter-plankton.js'
 import {filterStroke,FilterLens,feedingViews,feedingPeriod,nextWindow} from './feeding-camera.js'
 import {WhaleLens,whaleViews,whaleTitles,familyPeriod} from './whale-window.js'
+import {SharkLens,sharkViews,sharkTitles} from './shark-window.js'
 import {whaleBreath} from './whale-breath.js'
 import {SubCamera} from './sub-camera.js'
 const $=id=>document.getElementById(id),canvas=$('ocean'),gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -636,11 +637,14 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
    const lo=edge[max(i-1,0)],hi=edge[min(i+1,last-first)]
    const a=big&&i===0?0:Math.atan2(hi.x-lo.x,hi.z-lo.z)
    if(big){
-    const taper=1-.55*u*u
+    // Taper the fold to the hinge instead of leaving a square black
+    // extension on the pale cheek once the jaws overlap.
+    const fold=1-.93*eased(.83,1,u)
+    const taper=(1-.55*u*u)*fold
     const d=7.6*taper*b
     const scallop=.45*cos(.38*s+.3*side)+.15*sin(.83*s)
     const crest=sin(PI*b)*(1.65+scallop)*taper
-    return [x+d*cos(a),y+side*(crest+.74*b),sign*(z-d*sin(a)),7,u,b,ox,oy]
+    return [x+d*cos(a),y+side*(crest+.74*b*fold),sign*(z-d*sin(a)),7,u,b,ox,oy]
    }
    const r=(kind==='white'?3.6:2.5)*(1-.57*u*u)
    const d=r*(.62+cos(tau*b))
@@ -673,6 +677,7 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
   tag(2)
  }
  // The interdental spacing follows arc length, including the bend at the tip.
+ const white=kind==='white'
  const n=big?9:kind==='hammer'?13:11
  for(let side of [-1,1])for(let j=-n;j<=n;j++){
   const a=(j+(side<0?.42:0))*.74/(n+.5)
@@ -683,11 +688,15 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
   const x=lerp(p.x,q.x,t),z=lerp(p.z,q.z,t),y=lerp(p.y,q.y,t)
   const phi=Math.atan2(q.x-p.x,q.z-p.z),sign=a<0?-1:1
   const widthScale=side>0?1:.76
-  const taper=pow(1-.72*abs(a),1.15)
+  const taper=white?1-.43*abs(a):pow(1-.72*abs(a),1.15)
   const r=distance*(big?.40:.39)/n*widthScale*taper*(1+.068*sin(j*2.4+side))
-  const crown=big?(side>0?2.55:2.10):(kind==='white'?2.6:1.85)
-  const height=r*crown*(.94+.11*cos(2*j+.4*side))
-  const rootDepth=big?1.62:1.68
+  const crown=big?(side>0?2.55:2.10):white?(side>0?2.32:2.48):1.85
+  const height=r*crown*(.94+.11*cos(2*j+.4*side))*
+   (white?1-.43*T.MathUtils.smoothstep(abs(a),.33,.77)+.058*sin(j*8.71+side):1)
+  const rootDepth=big?1.62:white?1.38:1.68
+  // Wide upper blades give way to narrower, more oblique teeth at
+  // the corners. Stagger the cutting edges without moving the sockets.
+  const rake=white?(.145+.94*abs(a)+.09*cos(j*4.13+side)):0
   if(big){
    // A separate scalloped socket surrounds each crown, recessed behind
    // the skin. Do not connect the roots with a coloured perimeter.
@@ -703,9 +712,10 @@ function sharkBody(add,parts,profile,surface,ox,oy,len,kind,count,rings){
    tag(side)
   }
   add(big?22:10,big?14:10,(u,b)=>{
-   const w=r*pow(1-u,big?.73:.81)*cos(tau*b)*(big?1+.031*sin(u*59.)+.16*sin(u*PI):1)
+   const blade=white?(side>0?1.19:1.07)*(1+.128*sin(PI*u)):1
+   const w=r*pow(1-u,big?.73:white?.91:.81)*cos(tau*b)*(big?1+.031*sin(u*59.)+.16*sin(u*PI):blade)
    const inset=r*(rootDepth+.35*sin(tau*b)*(1-u*u)+.80*u*u)
-   return [x+w*sin(phi)+inset*cos(phi)+(big?u*u*r*(.25+.56*abs(a)):0),y+side*(u*height-r*.27),
+   return [x+w*sin(phi)+inset*cos(phi)+u*u*r*(big?.25+.56*abs(a):rake),y+side*(u*height-r*.27),
     sign*(z+w*cos(phi)-inset*sin(phi)),6,u,big?cos(tau*b):sin(tau*b),ox,oy]
   },false)
   tag(side)
@@ -830,6 +840,17 @@ const palateShade=`
     float crease=clamp(B.z+.085*sin(B.z*22.+B.y*6.),0.,1.);
     tissue=mix(vec3(.32,.146,.129),vec3(.106,.043,.048),smoothstep(.0,.87,crease));
     tissue*=.63+.54*grainLip+.12*sin(B.z*28.+4.*grainLip);
+   }
+   if(!blacktip&&!hammer){
+    // Submerged gums lie behind the pale folded skin at the margin.
+    if(B.x<5.5||B.x>7.5)tissue=mix(tissue,vec3(dot(tissue,vec3(.38,.43,.19))),.58);
+    else if(B.x<6.5){
+     float exposure=smoothstep(.365,.427,L.x)*.58+.42;
+     tissue*=exposure*(.81+.22*grainLip);
+    }else{
+     float margin=clamp(.53+.36*B.z+.18*(grainLip-.5),0.,1.);
+     tissue=mix(vec3(.126,.088,.085),vec3(.419,.386,.34),margin)*(.67+.46*grainLip);
+    }
    }
    vec3 inside=(tissue+wet)*vec3(.87,.92,.98)*(.68+.32*top);
    col=mix(water(rd),inside,exp(-.047*max(0.,d-2.)));
@@ -1068,7 +1089,8 @@ const megaPalate=`
     // A short roll from the weathered skin to the shadow under the edge.
     float occlusion=smoothstep(.01,.97,lateral);
     tissue=mix(vec3(.288,.232,.212),vec3(.081,.065,.068),occlusion);
-    tissue*=relief*edgeLight*(1.-.43*smoothstep(.63,1.,depth));
+    tissue*=relief*edgeLight*(1.-.19*smoothstep(.63,1.,depth));
+    tissue=mix(tissue,vec3(.573,.567,.536)*relief,.84*smoothstep(.84,1.,depth));
    }else if(B.x<8.5){
     float crease=smoothstep(.0,.83,lateral+.07*sin(lateral*25.+4.*depth));
     tissue=mix(vec3(.255,.277,.27),vec3(.046,.044,.053),crease)*relief*edgeLight;
@@ -1100,7 +1122,7 @@ function giantMaterial(kind,map,ox,oy,len){
  vec4 source=texture(pattern,U);
  vec2 skinCoord=L.xy+vec2(.17,.61)*abs(L.z);
  ${killer?'skinCoord=mix(L.zy,skinCoord,smoothstep(75.,173.,x));':''}
- ${shark?'skinCoord+=vec2(.24,-.15)*L.z;':''}
+ ${shark?'skinCoord+=vec2(.24,-.15)*L.z;skinCoord=mix(L.zy+vec2(.48,.004),skinCoord,smoothstep(37.,83.,887.-1725.*L.x));':''}
  float grain=fb(skinCoord*86.)*.65+.35*n(skinCoord*612.);
  vec3 base=mix(vec3(${killer?'.087':'.345'})*(.83+.32*grain),source.rgb,smoothstep(.32,.94,source.a));
  ${tone}
@@ -1110,7 +1132,7 @@ function giantMaterial(kind,map,ox,oy,len){
    vec3 enamel=mix(vec3(.35,.235,.18),vec3(.77,.704,.586),smoothstep(.12,.85,root));
    base=enamel*(.81+.24*grain+.09*abs(B.z)+.018*cos(B.z*39.));
  }
- float detail=${killer?'.041*grain': 'dot(base,vec3(.3,.52,.18))+.086*grain'};
+ float detail=${killer?'.041*grain': 'mix(.046*dot(base,vec3(.3,.52,.18))+.071*grain+.027*pores,dot(base,vec3(.3,.52,.18))+.086*grain,smoothstep(2.5,2.9,B.x))'};
  vec3 tangent=dFdx(P),bitangent=dFdy(P);
  vec3 grad=cross(bitangent,norm)*dFdx(detail)+cross(norm,tangent)*dFdy(detail);
  float orient=dot(tangent,cross(bitangent,norm));
@@ -1424,7 +1446,7 @@ const blueGiant=swimmer(blueWhale,28.4,passes.blue,.055,'blue')
 swimmer(orca,7.6,passes.orcas[0],-.11,'orca')
 swimmer(orca,6.55,passes.orcas[1],.035)
 swimmer(orca,4.75,passes.orcas[2],-.058)
-swimmer(mega,16,passes.mega,-.032,'mega')
+const giantShark=swimmer(mega,16,passes.mega,-.032,'mega')
 swimmer(liv,20,passes.liv,-.049,'liv')
 swimmer(ribbon,6.15,orbit(207,-7.61,2.02,2.55,9.16,.072,-.49,.78),.057,'oar')
 // One steady phase per animal. The derivative remains positive even in
@@ -2138,7 +2160,7 @@ swimmer(blacktip,1.56,sharkRoute(23.9,1.56,.116,2.13,7.83,currentPhase),.072)
 
 // Additional large specimens keep separate cruising grounds. The smaller
 // humpback circles on a deeper, wider path out of phase with the adult.
-swimmer(whiteShark,3.79,whites[2],.11)
+const outerWhite=swimmer(whiteShark,3.79,whites[2],.11)
 swimmer(hammer,3.17,sharkRoute(244,3.17,-.107,.71,7.1,currentPhase),-.059)
 swimmer(blacktip,1.42,sharkRoute(81.2,1.42,.128,3.61,3.5,currentPhase),.087)
 swimmer(ray,.91,cruise(165.3,6.43,-.106,2.31,6.59),-.054)
@@ -2325,6 +2347,7 @@ const [remoraFar]=sharksucker({grid,material,coarse:true})
 const escorts=makeHitches(filterFeeder.o,remora,mesh)
 for(const {info} of escorts.riders)info.o.userData.pickId=individuals.push(info)-1
 const pelagicModels={white:whiteShark,hammer,tip:blacktip,squid}
+const whiteIndividuals=bySize.filter(f=>f.model===whiteShark)
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
 for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
 const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
@@ -2514,6 +2537,8 @@ anim.push(time=>{
  // A selected close-up is a dedicated shot. Exclude traffic in front of
  // the lens as a group, rather than cutting individual fish at a near plane.
  const portrait=target?.portrait||watch?.quiet
+ // Keep the live prey in a close pass, even when other schools are hidden.
+ const closeHunt=watch?.sub?.lens instanceof SharkLens?target.hunt:null
  const drive=watch?.podHunt
  space.begin(time)
  for(const eel of morays)if(eel.o.visible)space.anchor(eel.body,eel.o)
@@ -2553,7 +2578,8 @@ anim.push(time=>{
  for(let g of schools){
    // Keep the overhead and offshore schools in long-lens shots while
    // leaving the first lane clear for the full duration of the pass.
-   if(watch?.bait?(watch.schoolId?g.showcase!==watch.schoolId:g.s0!==jackShelf):portrait||drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)continue
+   if(watch?.bait?(watch.schoolId?g.showcase!==watch.schoolId:g.s0!==jackShelf):
+      portrait?g!==closeHunt?.group:drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)continue
    let arc=(g.s0+g.speed*time)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.over?13:g.whirl?6:g.span*1.5+4
@@ -2569,6 +2595,7 @@ anim.push(time=>{
     if(o.visible&&center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
    }
    for(let f of g.members){
+     if(closeHunt&&f!==closeHunt.prey)continue
      if(f.chase&&time>f.chase.caught+.29*f.chase.tempo)continue
      fieldPoint(g,f,time,one,true)
      // Keep simulating just outside the window. This margin lets avoidance
@@ -2645,7 +2672,7 @@ function openAmount(fish,time,phase){
   const rhythm=time*(big?.73:.92)+fish.length*2.3
   // Keep the staggered crowns clear at rest while reserving the full
   // jaw excursion for the strike. Contact and rendering use this pose.
-  cruise=(big?.40:.46)+(big?.031:.024)*sin(rhythm)+.009*sin(.47*rhythm)
+  cruise=(big?.40:.358)+(big?.031:.019)*sin(rhythm)+.009*sin(.47*rhythm)
  }
  if(phase===undefined)return cruise
 
@@ -3236,6 +3263,12 @@ function showInfo(info){
   focus.hidden=false
   focus.textContent=label
   focus.onclick=()=>lookAtAnimal(id)
+ }else if(info.model===mega||info.model===whiteShark){
+  const base=info.model===mega?'mega':'white'
+  const [id,label]=nextWindow(watch?.sub&&watch.specimen===info?watch.windowId:base)
+  focus.hidden=false
+  focus.textContent=label
+  focus.onclick=()=>lookAtAnimal(id,false,info)
  }else if(info.model===whale||info.model===blueWhale){
   const base=info.model===whale?'whale':'blue'
   const [id,label]=nextWindow(watch?.sub&&watch.specimen.model===info.model?watch.windowId:base)
@@ -3613,7 +3646,7 @@ function watchRiver(){
 }
 diveWatch.onclick=()=>{
  if(watch?.schoolId)return lookAtAnimal(watch.tracking?watch.schoolId:schoolDetail(watch.schoolId))
- if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0])
+ if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0],false,watch.specimen??watch.shark)
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))
  if(facingTrench())return lookAtAnimal(wing.view==='crab-feed'?'trench':wing.view==='spider-crab'?'crab-feed':'spider-crab')
@@ -3793,7 +3826,7 @@ function updateArea(){
  if(room===10&&northExhibit()==='chambers'&&cos(yaw-branchYaw)>.978)best=chamberDisplay
  if(watch?.shell)best=tridacna[watch.shell==='clam-green'?1:0]
  if(watch?.restingFish)best=watch.restingFish
- if(insideGate(s)||(!wing&&entranceNear&&facingDoor()))best=null
+ if(!watch?.sub&&(insideGate(s)||(!wing&&entranceNear&&facingDoor())))best=null
  if(nearby!==best){
   nearby=best;$('nearby').hidden=!nearby
   $('nearby').textContent=nearby?book.get(nearby.model)[0]:''
@@ -4014,6 +4047,7 @@ function captureView(){
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
  const title=whaleTitles[whaleViews.indexOf(watch?.windowId)]||
+  sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
@@ -4023,6 +4057,10 @@ function captureView(){
   view.framing=watch.sub.snapshot()
   if(feedingViews.includes(view.subject))view.feedingTime=watch.sub.lens.age(t)
   if(whaleViews.includes(view.subject))view.whaleTime=watch.sub.lens.age(t)
+  if(sharkViews.includes(view.subject)){
+   view.sharkTime=watch.sub.lens.age(t)
+   if(view.subject==='white-close')view.sharkIndex=whiteIndividuals.indexOf(watch.specimen)
+  }
   if(nestViews.includes(view.subject))view.nestTime=watch.sub.lens.age(t)
  }
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
@@ -4052,7 +4090,7 @@ function revisit(view){
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
- const follow=id&&(id==='remora'||feedingViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(id==='remora'||feedingViews.includes(id)||sharkViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -4060,13 +4098,14 @@ function revisit(view){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
-  lookAtAnimal(id,true)
+  lookAtAnimal(id,true,id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
   if(id==='remora'&&Number.isFinite(view.rideTime))escorts.clock.offset=view.rideTime%hitchPeriod-t
   if(watch?.sub){
    watch.sub.restore(view.framing)
    if(feedingViews.includes(id)&&Number.isFinite(view.feedingTime))watch.sub.lens.start=t-view.feedingTime%feedingPeriod
-    if(whaleViews.includes(id)&&Number.isFinite(view.whaleTime))watch.sub.lens.start=t-view.whaleTime%watch.sub.lens.period
-    if(nestViews.includes(id)&&Number.isFinite(view.nestTime))watch.sub.lens.start=t-view.nestTime%watch.sub.lens.period
+   if(sharkViews.includes(id)&&Number.isFinite(view.sharkTime))watch.sub.lens.start=t-view.sharkTime%watch.sub.lens.period
+   if(whaleViews.includes(id)&&Number.isFinite(view.whaleTime))watch.sub.lens.start=t-view.whaleTime%watch.sub.lens.period
+   if(nestViews.includes(id)&&Number.isFinite(view.nestTime))watch.sub.lens.start=t-view.nestTime%watch.sub.lens.period
   }
  }else{
   s=view.s;offset=view.offset
@@ -4147,7 +4186,7 @@ addEventListener('keydown',e=>{
   if(watch?.sub){
    if(!card.hidden||!help.hidden){showInfo(null);showHelp(false);return}
    if(nestViews.includes(watch.windowId))return lookAtAnimal('clown-reef')
-   return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0])
+   return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0],false,watch.specimen)
   }
   if(wing&&card.hidden&&help.hidden){lookAtAnimal('ring-return');return}
   if(dive&&card.hidden&&help.hidden)lookAtAnimal('canyon')
@@ -4427,7 +4466,7 @@ function aimAtFish(info){
    const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
    lens.update(info.o,t,camera)
    food.update(info,age,feast,lens.manta,lighting.value.y)
-  }else if(lens instanceof NestLens){
+  }else if(lens instanceof NestLens||lens instanceof SharkLens){
    lens.update(info.o,t,camera)
   }else if(lens instanceof WhaleLens){
    lens.update(info.o,watch.companion?.o,t,camera)
@@ -4452,7 +4491,7 @@ function aimAtFish(info){
    zoom=camera.zoom=pan.zoom
    camera.updateProjectionMatrix()
   }
-  if(pan.done)watch={still:true,openWater:true,family:watch.family,windowId:watch.windowId,clear:watch.clear&&!!watch.family}
+  if(pan.done)watch={still:true,openWater:true,family:watch.family,windowId:watch.windowId,shark:watch.windowId==='white'?info:null,clear:watch.clear&&!!watch.family}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
@@ -4547,6 +4586,15 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   s=patches[0];offset=1.78
   firstNest.family.settleAtHome(t)
   watch={specimen:macro?dancingShrimp:firstNest.fish,openWater:true,family:clown,windowId:id,sub:new SubCamera(id,lens)}
+  dirty=true;hints();return
+ }
+ if(sharkViews.includes(id)){
+  const ancient=id==='mega-close'
+  const specimen=ancient?giantShark:preferred?.model===whiteShark?preferred:outerWhite
+  const lens=new SharkLens(ancient,t,reduced,seabed)
+  const pane=passWindow(specimen.route,t,specimen.length,camera.aspect)
+  s=pane.station;offset=pane.offset
+  watch={specimen,quiet:true,openWater:true,windowId:id,sub:new SubCamera(id,lens)}
   dirty=true;hints();return
  }
  if(whaleViews.includes(id)){
@@ -4682,12 +4730,12 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   setPaused(false);dirty=true;hints();return
  }
  if(Object.hasOwn(pelagicModels,id)){
-  const model=pelagicModels[id],candidates=bySize.filter(f=>f.model===model)
+  const model=pelagicModels[id],candidates=id==='white'?whiteIndividuals:bySize.filter(f=>f.model===model)
   const pane=pelagicWindow(candidates,t,viewerAt,seabed,camera.aspect,preferred,field)
   if(pane){
    const {info}=pane
    s=pane.station;offset=pane.offset
-   watch={specimen:info,family:model,clear:true,openWater:true,pan:new PelagicLens(t,reduced)}
+   watch={specimen:info,family:model,clear:true,openWater:true,windowId:id==='white'?id:null,pan:new PelagicLens(t,reduced)}
    dirty=true;hints();return
   }
  }
@@ -4854,7 +4902,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta',id==='blue'||id==='whale')}
  }
  if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
- if(specimen===filterFeeder||specimen===mantaRay||specimen===whaleMother||specimen===blueGiant){
+ if(specimen===filterFeeder||specimen===mantaRay||specimen===whaleMother||specimen===blueGiant||specimen===giantShark||specimen?.model===whiteShark){
   watch??={still:true}
   watch.windowId=id
  }

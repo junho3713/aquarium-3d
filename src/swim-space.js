@@ -353,28 +353,42 @@ export class SwimSpace {
     for(let y=cellY(p.y-r);y<=y1;y++)for(let z=cellZ(p.z-r);z<=z1;z++){
       const base=y*row+z*grid
       for(let i=base+x0;i<=base+x1;i++)for(let a=this.traffic[i];a;a=a.next){
-        if(!a.free||p.distanceToSquared(a.position)>(a.reach+b.reach+.32)**2)continue
-        this.sharePair(b,a)
+        if(!a.free)continue
+        const center2=p.distanceToSquared(a.position)
+        if(center2>(a.reach+b.reach+.32)**2)continue
+        this.sharePair(b,a,center2)
       }
     }
   }
-  sharePair(b,a){
+  sharePair(b,a,center2=0){
     const vx=b.travel.x-a.travel.x,vy=b.travel.y-a.travel.y,vz=b.travel.z-a.travel.z
     const margin=min(.126,.036+.31*(a.girth+b.girth))
-    let need=0,nx=0,ny=0,nz=0
-    for(const u of b.balls)for(const v of a.balls){
-      const x=u.x-v.x,y=u.y-v.y,z=u.z-v.z
-      const d2=x*x+y*y+z*z,limit=u.r+v.r
-      if(d2>(limit+.32)**2||d2<1e-12)continue
-      const d=sqrt(d2),gap=d-limit
-      const closing=-(vx*x+vy*y+vz*z)/d
-      // Limit how fast the gap can close. Use just the most restrictive
-      // pair of probes, so head, body and tail never triple the response.
-      const correction=(closing+7*(margin-gap))*smooth(.32,margin,gap)
-      if(correction<=need)continue
-      need=correction;nx=x/d;ny=y/d;nz=z/d
+    // Closing speed along any contact normal is at most relative speed.
+    // Beyond this gap even a head-on pair would get zero correction.
+    // Parallel neighbours can often skip all nine probe comparisons.
+    const gapLimit=min(.32,margin+sqrt(vx*vx+vy*vy+vz*vz)/7+1e-9)
+    if(center2>(a.reach+b.reach+gapLimit)**2)return
+    let need=0,nx=0,ny=0,nz=0,length=0
+    for(let i=0;i<b.balls.length;i++){
+      const u=b.balls[i]
+      for(let j=0;j<a.balls.length;j++){
+        const v=a.balls[j]
+        const x=u.x-v.x,y=u.y-v.y,z=u.z-v.z
+        const d2=x*x+y*y+z*z,limit=u.r+v.r
+        if(d2>(limit+gapLimit)**2||d2<1e-12)continue
+        const d=sqrt(d2),gap=d-limit
+        const closing=-(vx*x+vy*y+vz*z)/d
+        const force=closing+7*(margin-gap)
+        if(force<=need)continue
+        const correction=force*smooth(.32,margin,gap)
+        if(correction<=need)continue
+        need=correction;nx=x;ny=y;nz=z;length=d
+      }
     }
     if(need<=0)return
+    // Normalize only the most restrictive pair, keeping the original
+    // reservation order when two probes would give equal corrections.
+    nx/=length;ny/=length;nz/=length
     const share=a.length/(a.length+b.length)
     const amount=min(1.6,need)*this.roomBlend
     const left=amount*share,right=amount-left

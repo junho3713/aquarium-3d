@@ -6,6 +6,8 @@ import {tourLighting,themePlayer} from '../src/theme-player.js'
 import {cleaning} from '../src/reef-life.js'
 import {hitchPeriod} from '../src/remora-motion.js'
 import {divePeriod} from '../src/penguins.js'
+import {sharkPeriod,sharkViews} from '../src/shark-window.js'
+import {riverPeriod} from '../src/pirarucu.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {wormCycle,wormAlarm} from '../src/tree-worms.js'
 
@@ -56,6 +58,15 @@ test('programs use existing stops without restarting the tunnel clock',()=>{
    if(passes.has(shot.id))assert.ok(shot.duration<=14)
   }
  }
+})
+
+test('shark and freshwater tours give the cameras and surface breath time to play',()=>{
+ const sharks=programs.find(p=>p.id==='sharks').shots
+ const rivers=programs.find(p=>p.id==='rivers').shots
+ assert.deepEqual(sharks.filter(s=>sharkViews.includes(s.id)).map(s=>s.id),sharkViews)
+ for(const shot of sharks)if(sharkViews.includes(shot.id))assert.equal(shot.duration,sharkPeriod)
+ assert.ok(rivers.find(s=>s.id==='pirarucu').duration-2.32>riverPeriod)
+ assert.ok([...sharks,...rivers].every(s=>!s.light))
 })
 
 test('all cuts, including wraparound, occur entirely under the blue dip',()=>{

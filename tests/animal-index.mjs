@@ -63,7 +63,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12])
  assert.equal(animals.length,77)
- assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
+ assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp'])
  assert.deepEqual(ids('어미와 새끼'),['whale'])
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
  for(const a of animals){
