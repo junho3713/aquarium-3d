@@ -10,7 +10,7 @@ test('tunnel needs no gallery JPEGs and direct links share the polar detail imag
  const requests=[],uniforms={}
  const paint=galleryPaint(uniforms,{async loadAsync(url){requests.push(url);return {image:{url}}}})
  const texture=uniforms.iceFields.value
- assert.equal(galleryMask,penguins|seals|river|cove|grass|brook)
+ assert.equal(galleryMask,penguins|seals|river|cove|grass|brook|(1<<13)|(1<<19))
  assert.equal(paint.needs(1<<2),false)
  assert.equal(paint.load((1<<3)|(1<<9)),null)
  assert.equal(requests.length,0)

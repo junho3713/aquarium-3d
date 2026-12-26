@@ -17,7 +17,7 @@ test('the progress bar reaches 100 only after all scenes and the first frame',as
  for(const [,weight] of main.matchAll(/await welcome.stage\((\d+)/g))await loading.stage(Number(weight))
  for(let i=0;i<count;i++)loading.loaded()
  assert.equal(await loading.gallery(gallery()),7)
- assert.equal(status.textContent,'계곡의 숲에 물길을 내고 있어요')
+ assert.equal(status.textContent,'백악기 바다와 북극을 지나 연못으로 이어지는 길을 열고 있어요')
  assert.ok(stages.length>=10)
  for(const [i,[value]] of stages.entries()){
   assert.ok(value>(i?stages[i-1][0]:0)&&value<100)

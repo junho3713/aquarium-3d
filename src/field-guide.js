@@ -19,7 +19,10 @@ export function fieldGuide(go,play){
  const search=byId('lifeName'),room=byId('lifeRoom'),tags=byId('lifeTag')
  const counter=byId('lifeCount'),liked=byId('lifeFavorites'),reset=byId('lifeReset')
  const watch=byId('lifeTour')
- const rooms=[...dialog.querySelectorAll('.itinerary button[data-view]')].map(el=>el.querySelector('b').textContent)
+ const rooms=[]
+ ;[...dialog.querySelectorAll('.itinerary button[data-view]')].forEach((el,i)=>{
+  rooms[(Number(el.dataset.room)||i+1)-1]=el.querySelector('b').textContent
+ })
  const mapTitle=title.textContent,mapHint=hint.textContent
  const chosen=new Set(),cards=new Map()
  let onlySaved=false,top=0,focusId,resultsNow=[]
@@ -37,7 +40,7 @@ export function fieldGuide(go,play){
   if(cards.has(a))return cards.get(a)
   const node=make('article'),view=make('button'),heart=make('button'),photo=make('span')
   node.setAttribute('role','listitem')
-  const reconstruction=a.id==='ammonite'&&!a.name.includes('복원')
+  const reconstruction=(a.id==='ammonite'||a.room===16)&&!a.name.includes('복원')
   const i=palette.indexOf(a.id),label=make('b',a.name),caption=make('small',a.english+(reconstruction?' · 가상 복원':''))
   const x=i%cols/(cols-1)*100,y=Math.floor(i/cols)/(rows-1)*100
   photo.style.backgroundPosition=x+'% '+y+'%'

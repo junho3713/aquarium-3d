@@ -1,0 +1,79 @@
+// Exhibit numbers are signage, not indices. Keep gaps when a proposed
+// gallery hasn't been built, including in the guide and visit stamps.
+export const eastStart=36.3,span=14.6,eastGate=33.45
+export const east=[
+ {room:13,id:'mangrove',name:'맹그로브의 숲',en:'Mangrove forest',color:'#a0e48e',animals:[
+  {id:'archer',name:'물총고기',english:'Archerfish',tags:['물고기'],x:-1.26,text:'수면 위로 뻗은 나뭇가지를 살펴보세요. 물총고기가 곤충을 겨냥해 짧게 물줄기를 쏘아요.'},
+  {id:'mudskipper',name:'짱뚱어',english:'Blue-spotted mudskipper',tags:['물고기'],x:2.49,text:'등 위로 솟은 두 눈과 푸른 점무늬를 찾아보세요. 물이 빠진 진흙 위에서 가슴지느러미를 짚고 폴짝 뛰어요.'},
+  {id:'fiddler',name:'농게',english:'Fiddler crab',tags:['무척추동물'],x:3.33,text:'한쪽 집게만 유난히 커다란 수컷이 갯벌 위에서 손을 흔들듯 집게를 올려요.'},
+  {id:'rockskipper',name:'말뚝망둥어',english:'Shuttles hoppfish',tags:['물고기'],x:-3.4,text:'두툼한 가슴지느러미로 젖은 땅을 밀어내며 뿌리 사이를 돌아다녀요.'}
+ ]},
+ {room:14,id:'islet',name:'산호섬의 해변',en:'Coral island',color:'#76ebde',animals:[
+  {id:'island-turtle',name:'산호섬 바다거북',english:'Reef green turtle',tags:['파충류'],x:-1.99,text:'햇살이 비치는 얕은 물에서 넓은 앞지느러미를 천천히 저어요. 등딱지를 덮은 조각들의 무늬를 살펴보세요.'},
+  {id:'lagoon-ray',name:'푸른점가오리',english:'Bluespotted ribbontail ray',tags:['물고기'],x:0.21,text:'모래 위를 스치듯 헤엄쳐요. 날개처럼 물결치는 가슴지느러미에 푸른 점들이 흩어져 있어요.'},
+  {id:'hermit',name:'소라게',english:'Hermit crab',tags:['무척추동물'],x:-3.18,text:'빈 고둥 껍데기를 등에 지고 하얀 모래 위를 걸어요. 껍데기 입구에서 나오는 더듬이를 찾아보세요.'},
+  {id:'reef-pup',name:'어린 흑기흉상어',english:'Juvenile blacktip reef shark',tags:['물고기'],x:1.92,text:'얕은 산호초를 지나는 어린 상어예요. 물 위에서 보면 검은 등지느러미 끝이 특히 잘 보여요.'}
+ ]},
+ {room:16,id:'cretaceous',name:'백악기의 바다',en:'Cretaceous sea',color:'#72cbff',animals:[
+  {id:'mosa-pass',name:'모사사우루스 유영',english:'Mosasaurus',tags:['파충류','고대 생물'],x:-0.45,text:'가상 복원한 백악기 바다의 대형 해양 파충류예요. 굵은 꼬리를 좌우로 움직여 바위 협곡을 가로질러요.'},
+  {id:'elasmo',name:'엘라스모사우루스',english:'Elasmosaurus',tags:['파충류','고대 생물'],x:1.65,text:'몸통보다 긴 목과 작은 머리가 특징인 수장룡이에요. 네 지느러미의 움직임을 따라가 보세요. 가상 복원 전시예요.'},
+  {id:'archelon',name:'아르켈론',english:'Archelon',tags:['파충류','고대 생물'],x:-2.49,text:'백악기의 거대한 바다거북을 가상 복원했어요. 넓은 앞지느러미와 휘어진 부리를 살펴보세요.'}
+ ]},
+ {room:17,id:'aurora',name:'북극의 바다',en:'Arctic ocean',color:'#b8b5ff',animals:[
+  {id:'beluga',name:'벨루가',english:'Beluga whale',tags:['포유류'],x:-1.39,text:'둥근 이마와 등지느러미 없이 매끈한 등이 특징이에요. 빙하 사이의 물길을 따라 헤엄쳐요.'},
+  {id:'narwhal',name:'일각고래',english:'Narwhal',tags:['포유류'],x:1.48,text:'길게 자라난 엄니를 보세요. 비스듬히 감긴 나선과 등 쪽의 불규칙한 얼룩이 보여요.'},
+  {id:'walrus',name:'바다코끼리',english:'Walrus',tags:['포유류'],x:4.03,text:'얼음 위에 쉬고 있는 바다코끼리예요. 두 엄니 사이에 촘촘히 난 굵은 수염을 살펴보세요.'}
+ ]},
+ {room:19,id:'koi-pond',name:'황금빛 연못',en:'Golden pond',color:'#ffc88e',animals:[
+  {id:'koi',name:'비단잉어',english:'Koi',tags:['물고기','무리'],x:-0.73,text:'벚꽃잎과 함께 먹이가 떨어지면 수면으로 모여들어요. 저마다 다른 주홍빛과 검은 무늬를 비교해 보세요.'},
+  {id:'goldfish',name:'금붕어',english:'Goldfish',tags:['물고기','무리'],x:1.49,text:'하늘거리는 꼬리를 흔들며 연못을 누벼요. 긴 꼬리가 몸통보다 조금 늦게 휘어져요.'},
+  {id:'softshell',name:'자라',english:'Softshell turtle',tags:['파충류'],x:-2.18,text:'납작한 등딱지와 가느다란 관 모양 코를 지녔어요. 연못 바닥에서 목을 뻗는 모습을 찾아보세요.'}
+ ]}
+].map((a,i)=>({...a,index:i,x:eastStart+(i+.5)*span}))
+export const eastEnd=eastStart+span*east.length
+export const byRoom=new Map(east.map(a=>[a.room,a]))
+export const eastAnimals=east.flatMap(a=>a.animals.map(b=>({...b,room:a.room})))
+export function eastAt(x,d){
+ if(x<=eastGate||d<46.81)return null
+ return east[Math.min(east.length-1,Math.max(0,Math.floor((x-eastStart)/span)))]
+}
+export function eastNext(room,id){
+ const bay=byRoom.get(room)
+ const i=bay.animals.findIndex(b=>b.id===id)
+ return bay.animals[i+1]||bay
+}
+export function eastStops(extension){
+ const stops={}
+ for(const a of east){
+  const lift=[.889,1.178,0,.138,.944][a.index]
+  stops[a.id]=[a.x,extension+47.73,0,-.087-lift*.148,1,lift]
+  for(const b of a.animals)stops[b.id]=[a.x+b.x,extension+53.04,0,0,1,
+   ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':-.57,softshell:-.61,walrus:1.16,mudskipper:.731,rockskipper:.785})[b.id]??.004]
+ }
+ return stops
+}
+
+// One open aisle links five recessed windows. Slide past door posts
+// without allowing a diagonal stride to pass through the side walls.
+export function enterEast(p,x,d,offset){
+ const mid=offset+48.34,half=.655
+ const clamp=(a,b,v)=>Math.max(a,Math.min(b,v))
+ const open=Math.abs(d-mid)<=half+1e-8
+ if(p.x<=eastGate-.61&&(!open||x<=eastGate-.61))return false
+ const slot=Math.min(east.length-1,Math.floor((p.x-eastStart)/span))
+ const left=eastStart+slot*span
+ if(slot<0||p.x<left+.61-1e-8||p.x>left+span-.61+1e-8){
+  p.x=x
+  p.d=clamp(mid-half,mid+half,d)
+ }else{
+  p.x=clamp(open?eastGate-.61:left+.61,open?eastEnd-.61:left+span-.61,x)
+  p.d=clamp(offset+47.42,offset+53.4,d)
+ }
+ return true
+}
+export const eastWalk=[
+ [32.46,48.34,-1.57],[34.8,48.34,-1.57],
+ ...east.flatMap(({x})=>[[x-5.87,48.34,-1.17],[x-3.67,49.42,-.63],[x,50.02,.014],[x+3.61,49.53,.63],[x+5.77,48.34,.66]]),
+ ...east.slice().reverse().flatMap(({x})=>[[x+3.62,48.02,1.18],[x,48.18,.36],[x-4.9,48.29,1.33]]),
+ [35.2,48.34,1.57],[32.64,48.34,1.42]
+]

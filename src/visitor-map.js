@@ -6,6 +6,7 @@ export function visitorMap(go,onOpen){
  // The floor plan is laid out with CSS. Only numbered stops, in catalogue
  // order, count towards the stamp book and the field guide's room filter.
  const rooms=[...map.querySelectorAll('.itinerary button[data-view]')]
+ const numbers=rooms.map((el,i)=>Number(el.dataset.room)||i+1)
  const shortcuts=new Map([...byId('wingMap').querySelectorAll('button[data-view]')].map(b=>[b.dataset.view,b]))
  const progress=byId('visitCount'),visited=new Set()
  const storageKey='aquarium-3d.rooms'
@@ -16,7 +17,7 @@ export function visitorMap(go,onOpen){
  function stamp(){
   for(const [i,room] of rooms.entries()){
    room.classList.toggle('visited',visited.has(room))
-   const name=(i+1)+'번 '+room.querySelector('b').textContent
+   const name=numbers[i]+'번 '+room.querySelector('b').textContent
    room.setAttribute('aria-label',name+' 바로가기'+(visited.has(room)?' · 방문 완료':''))
   }
   progress.textContent=visited.size===rooms.length?'모든 전시관을 둘러봤어요!':'방문한 전시관  '+visited.size+' / '+rooms.length
@@ -46,7 +47,7 @@ export function visitorMap(go,onOpen){
   else button.click()
  })
  return number=>{
-  const room=rooms[number-1]
+  const room=rooms[numbers.indexOf(number)]
   if(!room||room===current)return
   if(current){
    current.removeAttribute('aria-current')

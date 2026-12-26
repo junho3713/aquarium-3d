@@ -2,6 +2,7 @@ import {extension,threshold,walkways as w} from './annex-route.js'
 import {bloom} from './bloom-route.js'
 import {spiral} from './spiral-route.js'
 import {bay,stream} from './meadow-route.js'
+import {east,byRoom,span,eastStart,eastGate} from './east-route.js'
 
 // Like the full plan, the sea tunnel is south and the far windows are
 // north. Enlarge each room to fit the same small frame. The labels sit
@@ -48,13 +49,19 @@ const halls={
   glass:'M82 34H102M112 34H132'
  },
  11:{
-  bounds:[bay.left,bay.front,bay.right,bay.glass],rect:[94,36,76,40],
-  exits:{west:[bay.axis,'나선의 바다']},glass:'M100 36H164'
+  bounds:[bay.left,bay.front,bay.right,bay.glass],rect:[78,36,58,40],
+  exits:{west:[bay.axis,'나선의 바다'],east:[bay.axis,'맹그로브']},glass:'M81 36H133'
  },
  12:{
   bounds:[stream.left,stream.front,stream.right,stream.glass],rect:[44,36,76,40],
   exits:{east:[bay.axis,'나선의 바다']},glass:'M50 36H114'
  }
+}
+
+for(const {room,x,index} of east){
+ const exits={west:[bay.axis,index?east[index-1].name:'해초 초원']}
+ if(east[index+1])exits.east=[bay.axis,east[index+1].name]
+ halls[room]={bounds:[x-span/2,bay.front,x+span/2,bay.glass],rect:[79,36,56,40],exits,glass:'M82 36H132'}
 }
 
 // Give each approach a little track outside the room. In particular,
@@ -73,6 +80,7 @@ function project(room,x,d){
  }
  if(room===4&&x<left)u=a-8*(left-x)/(left-20.68)
  if(room===11&&x<left)u=a-8*(left-x)/(left-spiral.right)
+ if(room===13&&x<left)u=a-8*(left-x)/(eastStart-eastGate)
  if(room===12&&x>right)u=a+width+8*(x-right)/(spiral.left-right)
  return [Math.max(a-8,Math.min(a+width+8,u)),Math.max(b-8,Math.min(b+height+8,v))]
 }
@@ -126,6 +134,7 @@ function drawRoom(map,room){
 // The room stamp is owned by visitorMap. Smaller windows get their own
 // highlight when opening the shortcut panel, without adding extra stamps.
 export function localStop(room,name){
+ if(byRoom.has(room))return byRoom.get(room).id
  if(room===2)return {'중앙 수조':'gallery','해파리관':'jelly-hall','산호초관':'reef-hall','가오리관':'lagoon-hall'}[name]
  if(room===3&&name==='일본거미게 수조')return 'trench'
  return ({3:'kelp',4:'penguins',5:'seals',7:'amazon',8:'otters',9:'jelly-gallery',

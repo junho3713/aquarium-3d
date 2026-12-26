@@ -14,6 +14,8 @@ import {shoalCenter,discusCenter} from '../src/river-shoal.js'
 import {brookViews,stream} from '../src/meadow-route.js'
 import {birdPose} from '../src/brook-birds.js'
 import {shower,strikes} from '../src/brook-weather.js'
+import {east} from '../src/east-route.js'
+import {eastPose,feeding,tide} from '../src/east-tank.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -54,6 +56,55 @@ function cast(x,y,d,axis,far){
  const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
+
+test('the five east tanks share one batch per species and keep hidden clocks still',()=>{
+ const initial=eye.position.clone()
+ try{
+  for(const area of east){
+   const [x,d]=stops[area.id]
+   eye.position.copy(point(x,1.58,d))
+   frame(15.2)
+   const inhabitants=residents.filter(r=>r.room===area.room)
+   assert.equal(new Set(inhabitants.map(r=>r.batch)).size,area.animals.length)
+   for(const {id} of area.animals){
+    const {info,aim}=targets.get(id)
+    const group=inhabitants.filter(i=>i.model===id)
+    assert.equal(info,group[0])
+    assert.equal(info.batch.count,group.length)
+    assert.ok(group.every(r=>r.batch===info.batch))
+    assert.equal(info.batch.material.uniforms.brookTime.value,15.2)
+    const focus=aim(15.2,new T.Vector3())
+    assert.ok(Math.abs(focus.x-x)<7&&focus.y>=.18&&focus.y<5.2&&focus.z< -54)
+    const changes=info.batch.instanceMatrix.version
+    frame(15.3,false)
+    assert.equal(info.batch.instanceMatrix.version,changes)
+    frame(15.2)
+   }
+  }
+ }finally{eye.position.copy(initial);frame(0)}
+})
+
+test('the archer surfaces with the moving tide and carp approach food without colliding',()=>{
+ const fish=new T.Object3D(),carp=residents.filter(i=>i.model==='koi').map(()=>new T.Object3D())
+ assert.equal(carp.length,10)
+ for(let i=0;i<4;i++){
+  const t=i*16+3.87
+  eastPose('archer',t,fish)
+  const mouth=new T.Vector3(.49,.042,0).multiplyScalar(.491).applyQuaternion(fish.quaternion).add(fish.position)
+  assert.ok(Math.abs(mouth.y-tide(t))<.025)
+ }
+ for(let frame=0;frame<23*60*3;frame++){
+  const t=frame/60
+  carp.forEach((o,j)=>{
+   eastPose('koi',t,o,j)
+   if(feeding(t)===1){
+    assert.ok(o.position.y>1.55)
+    assert.ok(Math.hypot(o.position.x,o.position.z+2.604)<1.85)
+   }
+   for(let i=0;i<j;i++)assert.ok(o.position.distanceTo(carp[i].position)>.468)
+  })
+ }
+})
 
 test('both doorways have continuous floor and roof, with no wall or glass across the path',()=>{
  const [start,mid]=stops['kelp-entry']

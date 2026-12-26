@@ -5,6 +5,7 @@ import {buildAnnex} from '../src/annex.js'
 import {circuit,entrance,extension,fromRing,stops,walkways} from '../src/annex-route.js'
 import {bloom,bloomAnimals,bloomSite} from '../src/bloom-route.js'
 import {spiral,spiralAnimals} from '../src/spiral-route.js'
+import {eastAt,east as eastAreas} from '../src/east-route.js'
 import {bay as meadow,inBay,stream,reflect} from '../src/meadow-route.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from '../src/macro-reef.js'
 
@@ -270,6 +271,16 @@ test('the solid walls between the jelly gallery and the original exhibits block 
  assert.ok(!bays[0].visible&&!bays[2].visible)
 })
 
+test('each new window animates only its own residents on a direct approach',()=>{
+ for(const area of eastAreas){
+  const [x,d]=stops[area.id]
+  view(x,1.58,d,x,extension+meadow.glass,0,0,true)
+  for(const a of eastAreas){
+   assert.equal(room(a.animals[0].id).visible,a===area,area.name+' to '+a.name)
+  }
+ }
+})
+
 test('real glass stays in view from every tour waypoint, shortcut and far corner',()=>{
  const w=walkways
  const corners=[[w.river,w.riverFront],[w.river,w.riverBack],[w.kelp,w.front],[w.kelpEnd,w.back],
@@ -278,7 +289,9 @@ test('real glass stays in view from every tour waypoint, shortcut and far corner
   const bay=bloomSite(x,d-extension)
   // Midway down the narrow passage the grazing window is behind the
   // east jamb. The west jamb still reveals the inner edge of the ammonites.
-  const [room,tx,td]=inBay(reflect(x),d-extension,spiral.right)?
+  const exhibit=eastAt(x,d-extension)
+  const [room,tx,td]=exhibit?[residents.find(r=>r.room===exhibit.room).o.parent,exhibit.x,extension+meadow.glass]:
+   inBay(reflect(x),d-extension,spiral.right)?
     x<=stream.right+1?[residents.find(r=>r.model==='andrias').o.parent,stream.x,extension+stream.glass]:
      [spirals[0][0],spiral.windows[0]+1.75,extension+spiral.back]:
    inBay(x,d-extension,spiral.right)?

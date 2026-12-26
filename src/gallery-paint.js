@@ -8,10 +8,10 @@ const images=[
  ['iceFields','glacier-bay',polar],
  ['fjordSky','fjord',arctic],
  ['plumage','polar-detail',polar|arctic],
- ['forestSky','floodplain',1<<7],
+ ['forestSky','floodplain',(1<<7)|(1<<13)],
  ['coveSky','cypress-cove',1<<8],
  ['meadowBay','seagrass-bay',1<<11],
- ['cedarShade','cedar-ravine',1<<12]
+ ['cedarShade','cedar-ravine',(1<<12)|(1<<19)]
 ]
 export const galleryMask=images.reduce((all,[,,mask])=>all|mask,0)
 

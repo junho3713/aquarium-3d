@@ -25,7 +25,7 @@ export function arrival(meter,status,next=yieldTask){
   async gallery(sequence){
    for(let batch=sequence.next();;batch=sequence.next()){
     if(batch.done)return batch.value
-    await this.stage(2.5,batch.value)
+    await this.stage(15/8,batch.value)
    }
   },
   finish(){finished=true;meter.value=meter.max}

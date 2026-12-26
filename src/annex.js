@@ -20,6 +20,9 @@ import {spiralHall,spiralShell} from './spiral-hall.js'
 import {spiralTank} from './spiral-life.js'
 import {bay,inBay,stream,reflect} from './meadow-route.js'
 import {bayShell,bayHall} from './meadow-hall.js'
+import {east as eastWing,eastStart,eastGate,eastEnd,span as eastSpan} from './east-route.js'
+import {eastShell,eastHall} from './east-hall.js'
+import {eastTank} from './east-tank.js'
 import {streamTank} from './stream-tank.js'
 import {meadowTank} from './meadow-tank.js'
 import {bloom,inBloom} from './bloom-route.js'
@@ -60,6 +63,8 @@ export function reserveAnnex(seabed){
  cover(stream.right-stream.left+.61,extension+stream.front-.26,extension+stream.end+.26,5.94,stream.x)
  cover(sp.left-stream.right+.42,extension+stream.axis-1.54,extension+stream.axis+1.54,3.71,(stream.right+sp.left)/2)
  cover(bay.right-bay.left+.61,extension+bay.front-.26,extension+bay.end+.26,5.94,bay.x)
+ cover(eastEnd-eastStart+.61,extension+bay.front-.26,extension+bay.end+.26,5.94,(eastStart+eastEnd)/2)
+ cover(eastStart-eastGate+.49,extension+bay.axis-1.54,extension+bay.axis+1.54,3.71,(eastStart+eastGate)/2)
  cover(bay.left-sp.right+.42,extension+bay.axis-1.54,extension+bay.axis+1.54,3.71,(bay.left+sp.right)/2)
  cover(30.94,extension+32.12,extension+44.03,5.12,4.6)
  cover(35.02,extension+32.93,extension+36.17,4.06,4.6)
@@ -284,6 +289,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  spiralShell(outer,lip)
  bayShell(outer,lip)
  bayShell(outer,lip,true)
+ eastShell(outer)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -354,6 +360,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const spiralRoom=spiralHall({k,material,scene,sign,growth:clocks.growth})
  const streamRoom=bayHall({k,material,scene,sign},true)
  const meadowRoom=bayHall({k,material,scene,sign})
+ const eastRooms=eastHall({k,material,scene,sign})
 
  const tropical=new T.Group()
  scene.add(tropical)
@@ -483,9 +490,17 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
  const brook=habitat(12,streamTank(targets,clocks.night),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
- const bayDoors=[sp.right,bay.left,sp.left,stream.right].map(x=>new T.Box3(
+ const displayFor=a=>habitat(a.room,eastTank(a,targets),1737+a.room,
+  [V(-7.1,0,-8.5),V(7.1,5.41,.03)])
+ yield '맹그로브와 산호섬의 물가를 만들고 있어요'
+ const displays=eastWing.slice(0,2).map(displayFor)
+ yield '백악기 바다와 북극을 지나 연못으로 이어지는 길을 열고 있어요'
+ displays.push(...eastWing.slice(2).map(displayFor))
+ const bayDoors=[sp.right,bay.left,sp.left,stream.right,eastGate,eastStart].map(x=>new T.Box3(
   V(x-.3,-.08,-extension-bay.axis-bay.half-.12),
   V(x+.3,bay.head+.13,-extension-bay.axis+bay.half+.12)))
+ const eastPanes=eastWing.map(({x})=>new T.Box3(
+  V(x-7.17,.07,-extension-bay.glass-.13),V(x+7.17,4.76,-extension-bay.glass+.13)))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
  const seagrass=habitat(2,microHabitat(1),147912,display)
  const sponges=habitat(2,microHabitat(-1),34607,display)
@@ -588,7 +603,17 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    const seesBrook=atBrook||spiralView&&view.intersectsBox(bayDoors[2])
    for(const object of streamRoom)object.visible=seesBrook
    brook(frustum,time,seesBrook&&bayPane(reflect(p.x),depth)&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
-   const atLink=atBay||spiralView&&view.intersectsBox(bayDoors[0])
+   const inEast=atBay&&p.x>eastGate-.26
+   const atLink=atBay&&(!inEast||p.x<eastStart+.31||view.intersectsBox(bayDoors[4]))||spiralView&&view.intersectsBox(bayDoors[0])
+   const eastVisible=inEast||atLink&&view.intersectsBox(bayDoors[4])
+   for(const object of eastRooms)object.visible=eastVisible
+   for(let i=0;i<displays.length;i++){
+    // A ray to the far edge of the window has to clear the last jamb.
+    const gap=Math.abs(p.x-eastWing[i].x)-eastSpan*.5
+    const clear=gap<.19||gap*(bay.glass-.12-depth)<=(gap+eastSpan)*(bay.axis+bay.half+.15-depth)
+    displays[i](frustum,time,eastVisible&&clear&&view.intersectsBox(eastPanes[i])&&
+     (inEast||view.intersectsBox(bayDoors[5])))
+   }
    for(const object of meadowRoom)object.visible=atLink
    meadowClock.detail=atBay&&(eye.zoom>1.26||-p.z-extension>bay.glass-4.1)
    meadow(frustum,time,atLink&&eastPass&&bayPane(p.x,depth))

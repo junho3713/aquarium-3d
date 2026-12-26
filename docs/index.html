@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=current84" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=current85" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -301,7 +301,26 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=22">
+<link rel="stylesheet" href="./guide.css?v=23">
+<style>
+ #wingGrid{grid-template-rows:repeat(8,clamp(43px,calc(12dvh - 10px),58px))}
+ #wingGrid>svg{height:75%}
+ #visitorMap{--step:clamp(74px,calc(16.6667dvh - 35px),132px)}
+ .itinerary{grid-template-rows:repeat(12,calc(var(--step)*.5))}
+ @media(max-height:800px){
+  .itinerary em{display:none}
+  .itinerary b{font-size:13px}
+  .itinerary .porthole{margin-bottom:1px}
+ }
+ @media(max-height:620px){
+  #visitorMap{--step:clamp(57px,calc(16.6667dvh - 28px),76px)}
+  .itinerary button{gap:1px}
+  .itinerary b{font-size:12px}
+ }
+ .itinerary .hallway{height:66.6667%}
+ .itinerary .eastPath{top:66.6667%;height:33.3333%}
+ .itinerary [data-room] em{font-size:clamp(10px,2vw,12px)}
+</style>
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="전시실 미니맵">
@@ -336,6 +355,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    <path d="M250 210V270" stroke-dasharray="3 4"/>
    <path d="M100 210C32 210 32 330 100 330S168 210 100 210Z" stroke="#74d5c7"/>
    <path d="M100 330H250"/>
+   <path d="M250 30H286Q299 30 299 45V360" stroke="#85dfb5"/>
   </svg>
   <button data-view="stream" style="--col:1;--row:1">계곡의 숲</button>
   <button data-view="spirals" style="--col:3;--row:1">나선의 바다</button>
@@ -352,6 +372,14 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
   <button data-view="trench" style="--col:5;--row:5">일본거미게</button>
   <button data-view="gallery" style="--col:2;--row:6">중앙 수조</button>
   <button data-view="ring-return" style="--col:5;--row:6" aria-label="해저 터널로 돌아가기">해저 터널</button>
+  <svg style="top:75%;height:25%" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
+   <path d="M299 0V19Q299 30 285 30H50V90H150" stroke="#85dfb5"/>
+  </svg>
+  <button data-view="mangrove" style="--col:5;--row:7">맹그로브의 숲</button>
+  <button data-view="islet" style="--col:3;--row:7">산호섬의 해변</button>
+  <button data-view="cretaceous" style="--col:1;--row:7">백악기의 바다</button>
+  <button data-view="aurora" style="--col:1;--row:8">북극의 바다</button>
+  <button data-view="koi-pond" style="--col:3;--row:8">황금빛 연못</button>
  </div>
 </dialog>
 </aside>
@@ -391,10 +419,10 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <div id="lifeResults" role="list" aria-label="관찰 지점"></div>
  <div id="lifeEmpty" hidden><b></b><p></p></div>
 </section>
-<div class="itinerary" role="group" aria-label="전시관 안내도. 열대 바다관에서 양쪽으로 갈라진 길은 해달 만과 북극 물범관 사이의 빛의 해파리관에서 만나요. 해파리관 뒤의 두 통로는 나선의 바다로 이어져요. 왼쪽은 계곡의 숲, 오른쪽은 해초 초원이에요.">
+<div class="itinerary" role="group" aria-label="전시관 안내도. 열대 바다관에서 양쪽으로 갈라진 길은 해달 만과 북극 물범관 사이의 빛의 해파리관에서 만나요. 해파리관 뒤의 두 통로는 나선의 바다로 이어져요. 왼쪽은 계곡의 숲, 오른쪽은 해초 초원이에요. 초원 오른쪽에서 맹그로브, 산호섬, 백악기, 북극, 황금빛 연못 순서로 이어져요.">
  <svg class="hallway" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">
   <path vector-effect="non-scaling-stroke" stroke="#efb399" d="M150 28.5H116Q103 28.5 103 42V115Q103 128.5 116 128.5H184Q197 128.5 197 115V42Q197 28.5 184 28.5Z"/>
-  <path vector-effect="non-scaling-stroke" stroke="#85dfb5" d="M174 28.5H250M50 28.5H126"/>
+  <path vector-effect="non-scaling-stroke" stroke="#85dfb5" d="M174 28.5H276Q294 28.5 294 47V400M50 28.5H126"/>
   <path vector-effect="non-scaling-stroke" d="M50 128.5H116M184 128.5H250"/>
   <path vector-effect="non-scaling-stroke" d="M50 146V228.5H181Q200 228.5 200 247V311Q200 328.5 220 328.5H250M250 196V228.5M250 296V328.5"/>
   <path vector-effect="non-scaling-stroke" stroke="#87e0e9" d="M150 296V328.5H50"/>
@@ -570,6 +598,44 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    <path fill="#e2f8c7" d="M57 54Q66 48 78 53L83 50 82 57 77 55Q65 59 57 54"/>
   </svg></span>
   <span><i>12</i> <b>계곡의 숲</b></span><em>아마고 · 물총새 · 장수도롱뇽</em>
+ </button>
+ <svg class="hallway eastPath" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+  <path vector-effect="non-scaling-stroke" stroke="#85dfb5" d="M294 0V12Q294 28.5 278 28.5H50V128.5H150"/>
+ </svg>
+ <button data-view="mangrove" data-room="13" style="--room:#a0e48e;--column:3;--row:9">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#237571" d="M0 0H100V100H0Z"/>
+   <path fill="#5d9249" d="M0 0H100V42L63 20L16 40L0 54Z"/><path fill="none" stroke="#7a4832" stroke-width="7" d="M31 0Q44 30 14 87M35 13Q42 48 76 68L80 100M28 35Q50 57 40 95"/><path fill="#c8e5c7" d="M48 61L26 47V76L48 68Q75 80 91 54Q62 44 48 61Z"/><path stroke="#182d31" stroke-width="6" d="M57 57L60 68M70 52L73 64"/>
+  </svg></span>
+  <span><i>13</i> <b>맹그로브의 숲</b></span><em>물총고기 · 짱뚱어</em>
+ </button>
+ <button data-view="islet" data-room="14" style="--room:#76ebde;--column:2;--row:9">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#208a97" d="M0 0H100V100H0Z"/>
+   <path fill="#93e0d3" d="M0 0H100V43H0Z"/><path fill="#f5d597" d="M0 45Q42 12 92 45Z"/><path stroke="#7e602d" stroke-width="4" d="M30 40L44 15"/><path fill="#317850" d="M44 12Q26 0 10 21L41 15Q65 4 77 19L45 16L57 36Z"/><path fill="#83a053" d="M24 61Q3 42 43 52Q71 41 76 63Q57 82 24 61M53 61Q28 76 41 92L60 64"/><ellipse cx="77" cy="59" rx="11" ry="7" fill="#b8ca7a"/>
+  </svg></span>
+  <span><i>14</i> <b>산호섬의 해변</b></span><em>바다거북 · 어린 상어</em>
+ </button>
+ <button data-view="cretaceous" data-room="16" style="--room:#72cbff;--column:1;--row:9">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#104365" d="M0 0H100V100H0Z"/>
+   <path fill="#6398b1" d="M0 0H100L52 18L18 62Z"/><path fill="#97bac2" d="M7 58L48 53Q61 51 62 38Q67 17 83 19Q102 28 81 29Q70 26 69 44Q71 59 50 68L65 91L39 69L20 84L27 65Z"/><path fill="#406976" d="M20 58Q54 47 64 43L64 58L34 59Z"/>
+  </svg></span>
+  <span><i>16</i> <b>백악기의 바다</b></span><em>모사사우루스 · 엘라스모사우루스</em>
+ </button>
+ <button data-view="aurora" data-room="17" style="--room:#b8b5ff;--column:1;--row:11">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#23607d" d="M0 0H100V100H0Z"/>
+   <path fill="#517eac" d="M0 0H100V41H0Z"/><path fill="#c4f0fd" d="M0 48L23 20L34 28L47 12L72 40L89 17L100 43V52Z"/><path fill="#eef6ff" d="M13 53L30 64Q80 41 89 61Q97 74 77 74L58 73L48 88L42 73L29 69L12 77L22 65Z"/><circle cx="78" cy="63" r="2"/>
+  </svg></span>
+  <span><i>17</i> <b>북극의 바다</b></span><em>벨루가 · 일각고래 · 바다코끼리</em>
+ </button>
+ <button data-view="koi-pond" data-room="19" style="--room:#ffc88e;--column:2;--row:11">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <path fill="#616344" d="M0 0H100V100H0Z"/>
+   <path fill="#adb152" d="M40 10A33 27 0 1 0 14 51L24 32Z"/><path fill="#fff2c7" d="M24 72Q80 18 90 43Q93 68 29 78L11 93L11 65Z"/><path fill="#ee693f" d="M64 40Q72 50 74 64L50 73L46 52Z"/><circle cx="80" cy="43" r="5" fill="#e66947"/>
+  </svg></span>
+  <span><i>19</i> <b>황금빛 연못</b></span><em>비단잉어 · 금붕어 · 자라</em>
  </button>
 </div>
 <section id="themeList" hidden>
@@ -770,6 +836,18 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
     <path fill="#112633" d="M50 21L71 28L50 25Z"/><circle fill="#112633" cx="44" cy="20" r="2"/>
    </svg>
   </button>
+  <button data-program="east">
+   <svg viewBox="0 0 76 76" aria-hidden="true">
+    <path fill="#194862" d="M0 0H76V76H0Z"/>
+    <path fill="#52c7b9" d="M0 40V26L16 8L27 23L49 3L76 24V42Z"/>
+    <path fill="#d8f9ee" d="M0 31L19 19L26 26L44 12L58 26L65 20L76 33Z"/>
+    <path fill="#2897a1" d="M0 36Q23 31 45 37T76 37V76H0Z"/>
+    <path fill="#fff2cf" d="M18 53Q45 33 63 46Q71 55 51 57Q35 59 19 55L6 65L9 53L3 46Z"/>
+    <path fill="#e97944" d="M28 47L32 55L45 57L39 43Z M51 43L54 49L64 47Q60 43 51 43"/>
+    <circle cx="58" cy="50" r="1.5" fill="#2a241b"/>
+    <path stroke="#91dfcb" d="M1 41H30M12 69H42M49 62H73"/>
+   </svg>
+  </button>
   <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
@@ -806,6 +884,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="film-sharks">상어와 나란히</option>
  <option value="film-rivers">숲속의 두 물길</option>
  <option value="film-brook">계곡의 작은 사냥꾼들</option>
+ <option value="film-east">다섯 물길을 따라서</option>
 </optgroup>
 <optgroup label="01 수중 카메라">
  <option value="clown">흰동가리와 말미잘</option>
@@ -911,6 +990,38 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="dragonfly">잠자리의 비행</option>
  <option value="strider">소금쟁이의 물결</option>
 </optgroup>
+<optgroup label="13 맹그로브의 숲">
+ <option value="mangrove">맹그로브의 숲 전체 보기</option>
+ <option value="archer">물총고기의 사냥</option>
+ <option value="mudskipper">짱뚱어</option>
+ <option value="fiddler">농게</option>
+ <option value="rockskipper">말뚝망둥어</option>
+</optgroup>
+<optgroup label="14 산호섬의 해변">
+ <option value="islet">산호섬의 해변 전체 보기</option>
+ <option value="island-turtle">산호섬 바다거북</option>
+ <option value="lagoon-ray">푸른점가오리</option>
+ <option value="hermit">소라게</option>
+ <option value="reef-pup">어린 흑기흉상어</option>
+</optgroup>
+<optgroup label="16 백악기의 바다">
+ <option value="cretaceous">백악기의 바다 전체 보기</option>
+ <option value="mosa-pass">모사사우루스 유영</option>
+ <option value="elasmo">엘라스모사우루스</option>
+ <option value="archelon">아르켈론</option>
+</optgroup>
+<optgroup label="17 북극의 바다">
+ <option value="aurora">북극의 바다 전체 보기</option>
+ <option value="beluga">벨루가</option>
+ <option value="narwhal">일각고래</option>
+ <option value="walrus">바다코끼리</option>
+</optgroup>
+<optgroup label="19 황금빛 연못">
+ <option value="koi-pond">황금빛 연못 전체 보기</option>
+ <option value="koi">비단잉어 먹이 시간</option>
+ <option value="goldfish">금붕어</option>
+ <option value="softshell">자라</option>
+</optgroup>
 <optgroup label="해적선 생태계">
  <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
  <option value="lobster">바닷가재</option><option value="wreck-moray">해적선 곰치</option>
@@ -959,6 +1070,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 <p>가오리관에서 왼쪽으로 가면 아마존 침수림이에요. 침수림 끝의 나무 산책로를 따라가면 해달 만이 나와요.</p>
 <p>해달 만과 북극 물범관 사이에는 빛의 해파리관이 있어요. 세 수조를 따라 걸으면 반대편으로 나와 한 바퀴 돌 수 있어요.</p>
 <p>빛의 해파리관 뒤쪽 두 통로는 나선의 바다로 이어져요. 앵무조개 왼쪽 길은 일본장수도롱뇽이 사는 계곡의 숲으로, 암모나이트 오른쪽 길은 듀공의 해초 초원으로 이어져요.</p>
+<p>해초 초원 오른쪽 문으로 들어가면 맹그로브의 숲부터 황금빛 연못까지 다섯 전시관이 이어져요.</p>
 <p>협곡에서 심해로 내려가면 통안어와 흡혈오징어를 만날 수 있어요. 위쪽 화살표 옆의 생물 이름을 누르면 다음 장면으로 넘어가요.</p>
 <p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
@@ -1010,4 +1122,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current84"></script></html>
+<script src="./scene.js?v=current85"></script></html>

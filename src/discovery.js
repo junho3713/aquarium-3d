@@ -252,6 +252,26 @@ export const programs=[
    shot('tree-frog','젖은 돌 위 청개구리의 도약',14),
    shot('ayu-leap','물살을 거스르는 은어 한 쌍',10)
   ]
+ },
+ {
+  id:'east',title:'다섯 물길을 따라서',
+  description:'맹그로브 갯벌에서 출발해 산호섬과 백악기의 바다, 북극을 지나 벚꽃이 지는 연못까지 둘러보세요.',
+  shots:[
+   shot('mangrove','뿌리 사이로 드나드는 바닷물',10),
+   shot('archer','물총고기가 겨냥한 나뭇가지',10),
+   shot('fiddler','갯벌 위에서 집게를 흔드는 농게',10),
+   shot('islet','산호섬의 하얀 모래톱',10),
+   shot('lagoon-ray','모래 위를 스치는 푸른 점',12),
+   shot('island-turtle','바다거북의 느린 날갯짓',12),
+   shot('cretaceous','백악기로 돌아간 바다',10),
+   shot('elasmo','협곡을 지나는 긴 목의 수장룡',14),
+   shot('mosa-pass','모사사우루스의 커다란 꼬리',14),
+   shot('aurora','오로라가 번지는 얼음 해안',10),
+   shot('beluga','벨루가가 지나가는 물길',12),
+   shot('narwhal','물속에서 빛나는 나선형 엄니',12),
+   shot('koi-pond','벚꽃잎이 떠 있는 연못',10),
+   shot('koi','먹이를 따라 모이는 비단잉어',14)
+  ]
  }
 ]
 

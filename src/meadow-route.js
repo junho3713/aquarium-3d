@@ -1,3 +1,4 @@
+import {enterEast} from './east-route.js'
 // East of the shell displays, beyond the back of the arctic tank.
 // Same d-axis as bloom and spiral. Front glass is the z=0 plane of the tank.
 export const bay={
@@ -64,6 +65,7 @@ export function streamStops(extension){
 // Clamp each wall in the direction of the crossing. An oblique stride
 // sliding along a wall may still line up with the passage on the next step.
 export function crossBay(p,x,d,extension,edge,westWing=false){
+ if(!westWing&&enterEast(p,x,d,extension))return true
  const project=westWing?reflect:n=>n
  const px=project(p.x)
  x=project(x)

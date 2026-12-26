@@ -10,19 +10,19 @@ const routes=mini.slice(mini.indexOf('<dialog'))
 const links=[...routes.matchAll(/data-view="([^"]+)" style="--col:(\d);--row:(\d)"[^>]*>([^<]+)</g)]
 const floor=p=>section(p)<9&&Math.abs(p.x)<11.72?2:section(p)
 
-test('the folded plan has one control and the expanded plan has all 15 destinations',()=>{
+test('the folded plan has one control and the expanded plan has all 20 destinations',()=>{
  const compact=mini.substring(0,mini.indexOf('<dialog'))
  assert.equal((compact.match(/<button/g)||[]).length,1)
  assert.match(compact,/aria-controls="wingRoutes"/)
  assert.match(routes,/aria-controls="visitorMap"/)
  const ids=links.map(([,id])=>id)
  assert.deepEqual(ids.sort(),['lagoon-hall','jelly-hall','reef-hall','kelp','trench','penguins',
-  'seals','amazon','otters','jelly-gallery','spirals','stream','meadow','gallery','ring-return'].sort())
+  'seals','amazon','otters','jelly-gallery','spirals','stream','meadow','gallery','ring-return','mangrove','islet','cretaceous','aurora','koi-pond'].sort())
  const cells=new Set()
  for(const [,id,col,row,label] of links){
   assert.ok(id==='ring-return'||stops[id],id)
   for(const x of [+col,+col+1]){
-   assert.ok(x>=1&&x<=6&&+row>=1&&+row<=6)
+   assert.ok(x>=1&&x<=6&&+row>=1&&+row<=8)
    const key=x+','+row
    assert.ok(!cells.has(key),label)
    cells.add(key)
@@ -65,7 +65,7 @@ test('a north-up marker follows the actual rooms and their connecting passages',
   assert.ok(Number.isFinite(angle))
   assert.ok(u>=8&&u<=206&&v>=8&&v<=104,'marker outside frame')
  }
- assert.deepEqual([...seen].sort((a,b)=>a-b),[2,3,4,5,7,8,9,10,11,12])
+ assert.deepEqual([...seen].sort((a,b)=>a-b),[2,3,4,5,7,8,9,10,11,12,13,14,16,17,19])
  for(const [,id] of links){
   if(id==='ring-return')continue
   const [x,d]=stops[id]

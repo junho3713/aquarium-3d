@@ -2,6 +2,7 @@ import * as T from 'three'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {shower} from './brook-weather.js'
+import {east as eastWing,byRoom,eastAnimals,eastNext,eastGate} from './east-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -2889,7 +2890,9 @@ function baseZoom(){
  if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
  if(wing?.view==='stream')return clamp(.31,1,camera.aspect*.84)
+ if(wing&&eastWing.some(a=>a.id===wing.view))return clamp(.34,1,camera.aspect*1.321)
  if(wing?.view==='cascade')return cascadeZoom(camera.aspect)
+ if(wing&&byRoom.has(annex.targets.get(wing.view)?.info.room))return .36
  if(streamViews.includes(wing?.view))return .38
  if(bayViews.includes(wing?.view)){
   if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
@@ -2938,7 +2941,7 @@ function habitatZoom(){
  if(wing.view==='eagle-ray')return watchLagoon()
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
-  if(target.meadow&&!reduced)return bayZoom()
+  if((target.meadow||target.glide)&&!reduced)return bayZoom()
   const [distance,height,width]=reduced?target.still:target.tracking
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
  }
@@ -3119,6 +3122,7 @@ function draw(){
 // A small ID render uses the same deformed vertices, alpha masks and depth
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
+ ...eastAnimals.map(a=>[a.id,[a.name,a.text]]),
  ['andrias',['일본장수도롱뇽','물고기처럼 헤엄치는 양서류예요. 납작한 머리 위로 작은 눈이 살짝 솟아 있어요. 돌처럼 보이는 몸 옆의 주름과 목이 움직이는 모습을 찾아보세요.']],
  ['ayu',['은어','아가미 뒤쪽의 노란 얼룩과 등지느러미 뒤에 달린 작은 기름지느러미를 찾아보세요. 물살을 마주 보며 꼬리를 가볍게 흔들어요.']],
  ['amago',['아마고','등의 검은 점과 옆구리에 흩어진 붉은 점을 찾아보세요. 꼬리로 물살을 받으며 폭포 앞을 지켜요.']],
@@ -3383,8 +3387,8 @@ function showInfo(info){
   }
  }
  $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
- const measure=info.shelf&&note?note:note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
- const status=info.model==='ammonite'?'가상 복원':note==='추정 복원'||note==='가상 전시'?note:''
+ const measure=info.model==='lagoon-ray'?'너비':info.model==='fiddler'||info.model==='hermit'?'다리 포함 너비':info.shelf&&note?note:note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
+ const status=info.model==='ammonite'||info.room===16?'가상 복원':note==='추정 복원'||note==='가상 전시'?note:''
  const amount=info.length<.1?Math.round(info.length*1000)/10+' cm':info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m'
  $('measure').textContent=(status?status+'  ·  ':'')+measure+' 약 '+amount
  card.hidden=false
@@ -3593,6 +3597,7 @@ const streamLabels={
 }
 const bayLabels={meadow:'수조 전체 보기',dugong:'듀공 따라보기',graze:'해초 뜯는 모습','surface-breath':'숨 고르는 모습',rabbitfish:'흰점독가시치'}
 const windowFor=new Map([...bloomAnimals.map((id,i)=>[id,bloomWindows[i]]),
+ ...eastAnimals.map(a=>[a.id,byRoom.get(a.room).id]),
  ...streamViews.slice(1).map(id=>[id,'stream']),
  ...bayViews.slice(1).map(id=>[id,'meadow']),
  ...spiralAnimals.map((id,i)=>[id,spiralWindows[i]]),['chambers','spirals']])
@@ -3602,7 +3607,11 @@ function facingBrook(){
 function facingMeadow(){
  return wing.x>7.96&&abs(wing.d-extension-bay.axis)<bay.half&&-sin(yaw-branchYaw)>.68
 }
+function facingEast(){
+ return wing.x>eastGate-4.2&&facingMeadow()
+}
 function northExhibit(){
+ if(byRoom.has(section(wing)))return eastNext(section(wing),wing.view).id
  if(section(wing)===12)return streamNext(wing.view)
  if(section(wing)===11)return bayNext(wing.view)
  if(section(wing)===10&&abs(wing.x-spiral.centre)<1.53)return 'chambers'
@@ -3628,13 +3637,14 @@ function bayZoom(){
 function watchBloom(){
  const target=annex.targets.get(wing.view)
  const p=target.aim(t,bloomPoint,reduced)
+ if(target.glide&&!reduced)wing.x=p.x
  if(target.meadow&&!reduced)wing.x=clamp(bay.left+.82,bay.right-.82,p.x)
  const dx=wing.x-p.x,dd=extension-p.z-wing.d
  tarYaw=branchYaw+Math.atan2(dx,dd)
  const dy=p.y-eye-(wing.lift||0)
  tarPitch=Math.atan2(dy,Math.hypot(dx,dd))-.17
  if(target.info.room===12)wing.focusRange=Math.hypot(dx,dy,dd)
- if(target.meadow&&!reduced){
+ if((target.meadow||target.glide)&&!reduced){
   wing.focusRange=Math.hypot(dx,dy,dd)
   if(!wing.freeLens)zoomGoal=bayZoom()
  }
@@ -3729,6 +3739,8 @@ diveWatch.onclick=()=>{
  if(dive)return lookAtAnimal(nextDeepView(dive))
  if(facingTrench())return lookAtAnimal(wing.view==='crab-feed'?'trench':wing.view==='spider-crab'?'crab-feed':'spider-crab')
  if(wing&&section(wing)>=9){
+  if(byRoom.has(section(wing)))return lookAtAnimal(northExhibit())
+  if(section(wing)===11&&facingEast())return lookAtAnimal('mangrove')
   if(section(wing)===12)return lookAtAnimal(streamNext(wing.view))
   if(section(wing)===10&&facingBrook())return lookAtAnimal('stream')
   if(section(wing)===11)return lookAtAnimal(bayNext(wing.view))
@@ -3808,6 +3820,7 @@ function updateArea(){
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
  if(room===10&&facingBrook())name='계곡의 숲 입구'
  if(room===10&&facingMeadow())name='해초 초원 입구'
+ if(room===11&&facingEast())name='동쪽 관람로'
  const micro=nearCase()
  if(micro&&(isShore(micro)?-sin(yaw-branchYaw):cos(yaw-branchYaw))>.51)name=caseNames[micro]
  else if(wing&&!atBloom&&wing.x>11.7&&wing.x<20.68){
@@ -3836,6 +3849,8 @@ function updateArea(){
    pelagic?pelagic[1]+' ↗':
    atTrench?(wing.view==='crab-feed'?'수조 전체 보기':wing.view==='spider-crab'?'먹이 집는 모습 ↗':'일본거미게 가까이 ↗'):
    room===12?streamLabels[streamNext(wing.view)]+' →':
+   byRoom.has(room)?eastNext(room,wing.view).name+' →':
+   room===11&&facingEast()?'맹그로브의 숲 →':
    room===10&&facingBrook()?'계곡의 숲으로 →':
    room===11?bayLabels[bayNext(wing.view)]+' →':
    room===10&&facingMeadow()?'해초 초원으로 →':

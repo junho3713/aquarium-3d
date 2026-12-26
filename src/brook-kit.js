@@ -61,7 +61,7 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   col=B;
   ${skin}
   float highlight=pow(sat(dot(shineDir,normalize(vec3(-.24,.89,.37)))),38.);
-  float waterline=1.-smoothstep(1.634,1.667,heightInRoom);
+  float waterline=1.-smoothstep(habitatLevel-.016,habitatLevel+.017,heightInRoom);
   col*=.64+.34*top+.19*facing+.09*dust;
   col+=wet*vec3(.82,.929,.955)*(.49*highlight+.162*edgeLight);
   if(waterline>0.){
@@ -78,7 +78,7 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   p=(instanceMatrix*vec4(p,1.)).xyz;
   heightInRoom=rootHeight+(mat3(modelMatrix)*p).y;
   norm=mat3(instanceMatrix)*norm;
- `,{},{brookTime:seconds,rootHeight,...extra},fragment,vertex+'uniform float rootHeight;'+
+ `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},fragment+'uniform float habitatLevel;',vertex+'uniform float rootHeight;'+
    Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+';').join(''))
  shape(sculpt(k))
  const template=k.flush(null,false,shader)

@@ -1,0 +1,225 @@
+import {Object3D,Vector3,Vector4} from 'three'
+import {colony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
+import {landscape} from './east-land.js'
+import {species} from './east-fauna.js'
+const {sin,cos,PI,atan2}=Math
+export const tide=t=>1.663-.218*cos(t*tau/64)
+const levels=[1.663,2.133,5.16,2.622,1.821]
+const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
+const lengths={
+ archer:[.491,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
+ 'island-turtle':[1.168,.746],'lagoon-ray':[.924,.647],hermit:[.191,.147,.192,.148,.173],'reef-pup':[1.217,.921,1.085],
+ 'mosa-pass':[5.88],elasmo:[3.916],archelon:[2.117],
+ beluga:[2.526,1.653],narwhal:[2.851],walrus:[1.949],
+ koi:Array.from({length:10},(_,i)=>.697+.123*cos(i*2.64)),
+ goldfish:Array.from({length:10},(_,i)=>.219+.058*cos(i*1.396)),
+ softshell:[.641,.49]
+}
+// The axis is a shallow ellipse, with the animal already turning as
+// the end comes into view. Forward velocity remains nonzero on the arc.
+const routes={
+ 'mosa-pass':[-.31,2.26,-3.483,2.695,1.077,.166,3.08],
+ elasmo:[.13,3.692,-3.712,2.136,1.127,.171,3.063],
+ archelon:[-.42,1.028,-2.861,2.374,1.241,.29,-.957],
+ beluga:[-.636,1.697,-2.593,2.573,.816,.273,.064],
+ narwhal:[-.211,.942,-3.061,2.115,1.172,.201,3.216],
+ 'island-turtle':[-.486,1.217,-2.658,2.624,.923,.229,-.288],
+ 'lagoon-ray':[0,.642,-2.368,2.766,.936,.279,.091],
+ 'reef-pup':[.464,1.764,-3.092,2.728,1.124,.367,.238]
+}
+const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
+export const feeding=t=>pulse(1.15,4.51,9.8,14.6,wrap(t,23))
+export function eastPose(id,t,o,j=0){
+ const a=t+j*5.13,p=o.position
+ let yaw=0,pitch=0,roll=0
+ if(routes[id]){
+  const [cx,y,z,w,d,f,start]=routes[id],s=f*t+start+j*tau/lengths[id].length
+  const child=id==='beluga'&&j===1
+  p.set(cx+w*sin(s),y+.109*sin(2*s+.7)+.078*cos(a*.6)+(child?.162:0),z+d*cos(s))
+  yaw=atan2(d*sin(s),w*cos(s))
+  roll=.096*sin(2.24*s)
+  pitch=.074*cos(.626*a)
+  if(id==='beluga')p.y+=.31*pulse(.82,1.46,1.79,2.26,wrap(s,tau))
+ }else if(id==='walrus'){
+  p.set(4.03,3.171,-4.78)
+  yaw=PI+.913+.043*cos(.93*a)
+ }else if(id==='archer'){
+  if(!j){
+   const aim=archerAim(t)
+   p.set(-1.428+.101*sin(.829*a),tide(t)-.352+.133*aim,-2.346)
+   pitch=.061+.868*aim
+   yaw=.083*sin(a*.91)*(1-aim)
+  }else{
+   const s=.341*t+j*1.571
+   p.set(1.599*sin(s),.859+.126*sin(1.2*a),-2.652+.977*cos(s))
+   yaw=atan2(.977*sin(s),1.599*cos(s))
+  }
+ }else if(id==='fiddler'){
+  p.set([3.273,2.693,-3.048,-3.691][j],1.791,[-2.176,-2.013,-2.908,-2.66][j]+.068*sin(1.72*a))
+  yaw=-1.032+.127*sin(a)
+ }else if(id==='mudskipper'||id==='rockskipper'){
+  const sign=id==='mudskipper'?1:-1
+  const hop=pulse(2.4,2.99,7.5,8.09,wrap(a,12))
+  p.set(sign*(2.411+(sign===1?0:.854)+.251*hop+j*.458),1.819+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.784-.279*j)
+  pitch=.082*sin(2*PI*hop)
+  yaw=-.367+PI*pulse(6.385,7.43,10.7,11.53,wrap(a,12))
+ }else if(id==='hermit'){
+  p.set(-3.156+1.512*j+.086*sin(1.2*a),.294,-1.352-.267*cos(j*2.628))
+  yaw=-.876+.347*sin(a*.413)
+ }else if(id==='softshell'){
+  p.set((j?2.854:-2.18)+.213*sin(t*.658),.406,-1.214-.378*j+.086*cos(a))
+  yaw=-.467+.228*cos(.64*a)
+ }else if(id==='koi'){
+  const u=.185*t+tau*j/10-.183
+  const l=feeding(t),b=u+.041*sin(a*.6)
+  const r=j%2===0?1.203:1.831
+  const x=4.673*sin(u),z=-2.728+1.837*cos(u)
+  const dx=r*sin(b),dz=-2.604+r*.673*cos(b)
+  p.set(x+l*(dx-x),1.067+.104*(1-l)*sin(a*.861)+l*(.551+.038*cos(4.62*a)),z+l*(dz-z))
+  const heading=atan2(1.837*sin(u),4.673*cos(u))
+  const delta=atan2(.673*cos(b),-sin(b))-heading
+  yaw=heading+l*atan2(sin(delta),cos(delta))
+  pitch=.048*cos(a)+.467*l
+ }else{
+  const b=.333*t+j*tau/10+.37
+  p.set(4.156*sin(b),.747+.057*sin(a),-2.283+.927*cos(b))
+  yaw=atan2(.927*sin(b),4.156*cos(b))
+  pitch=.116*cos(a*.58)
+ }
+ o.rotation.set(roll,yaw,pitch,'YZX')
+}
+function windowLife(context,targets,area,clock){
+ for(const animal of area.animals){
+  const {id}=animal,{shape,motion,skin}=species(id)
+  const size=lengths[id][0]
+  const event=id==='archer'||id==='koi'
+  const acting=event?clock:null
+  const info=colony(context,id,lengths[id],shape,(t,o,j)=>eastPose(id,t,o,j),skin,motion,acting)
+  const pose=new Object3D()
+  eastPose(id,0,pose)
+  const start=pose.position.clone()
+  const near=routes[id],body=size*(id==='walrus'||id==='goldfish'||id==='archelon'?1.239:1)*(id==='elasmo'?1.34:id==='narwhal'?1.47:id==='lagoon-ray'?1.821:1)
+  const w=id==='archer'?2.334:id==='koi'?4.989:body*1.466
+  const h=id==='archer'?2.39:id==='koi'?2.14:body*.816
+  const still=near?[1-near[2],h*1.168,2*near[3]+body*1.19]:[1-start.z,h*1.23,w*1.45]
+  const center=near?[near[0],near[1],near[2]]:start.toArray()
+  if(id==='goldfish'){center.splice(0,3,0,.72,-2.661);still.splice(0,3,3.78,2.41,10.63)}
+  if(id==='archer')center.splice(0,3,-1.083,1.979,-2.346)
+  if(id==='koi')center.splice(0,3,0,1.32,-2.598)
+  if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
+  if(id==='hermit'||id==='softshell')still[2]+=.322
+  portrait(context,targets,info,[1-center[2],h,w],center,{clock:acting,still,track(t,out){
+   if(event)return out.set(...center)
+   eastPose(id,t,pose)
+   out.copy(pose.position)
+   if(id==='hermit')out.y+=.062
+   if(id==='walrus')out.y+=.172
+   if(id==='fiddler')out.y+=.038
+   if(id==='narwhal')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),.478)
+   if(id==='lagoon-ray')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),-.201)
+  }})
+  targets.get(id).glide=!!near||id==='goldfish'
+ }
+}
+const localX=new Vector3()
+function surface({k,level,material},i,ring){
+ const {add,grid,flush}=k
+ add(grid(117,59,(u,v)=>[(u-.5)*14.176,0,-8.42*v]),[1,1,1])
+ const o=flush(null,false,material(`
+  vec2 q=L.xz;
+  vec2 ripple=wave(q*2.81+vec2(t*.193,t*.05))*.35+wave(q*6.8-.287*t)*.147;
+  float dist=length(q-ring.xy);
+  float rim=sin(87.*dist-ring.z*7.)*ring.w*exp(-8.*abs(dist-ring.z));
+  vec3 face=normalize(vec3(ripple.x,1.,ripple.y+rim*.41));
+  float edge=pow(1.-abs(dot(rd,face)),4.);
+  float sparkle=pow(sat(.22+textureLod(lightMap,q*.263+.157*ripple,2.).r),6.);
+  col=mix(vec3(${waterColor[i]}),vec3(.851,.997,.994),sat(sparkle+.49*rim+.24*edge));
+  alpha=.179+.497*edge+.272*sparkle+.334*abs(rim);
+ `,`
+  p.y=eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t);
+ `,{transparent:true,depthWrite:false,forceSinglePass:true},{eastLevel:level,ring},'uniform vec4 ring;','uniform float eastLevel;'))
+ o.frustumCulled=false
+ o.renderOrder=2
+}
+
+function strike({k,level,material,motion},clock,ring){
+ const aim=new Vector3(-.691,2.862,-2.346)
+ const jet={value:new Vector3()},cycle={value:0},fish=new Object3D()
+ const {oval}=sculpt(k)
+ for(let i=0;i<62;i++)oval(0,0,0,.014,.018,.014,[i/61,sin(41*i),cos(53*i)],0,0,6,4)
+ oval(0,0,0,.052,.025,.022,[.221,.12,.05],1)
+ for(const s of [-1,1])oval(-.033,.018,.026*s,.053,.006,.018,[.796,.637,.295],1,.42)
+ const drops=k.flush(null,false,material(`
+  col=U.x<.5?mix(vec3(.363,.788,.917),vec3(1.),.46+.466*top):B*(.63+.54*top);
+ `,`
+  float fall=max(phase-4.01,0.);
+  if(U.x<.5){
+   float flight=(phase-3.52-B.x*.306)/.423;
+   float scatter=max(.0,flight-1.);
+   if(flight<0.||scatter>1.48)p=mouth;
+   else{
+    float u=min(flight,1.);
+    p+=mix(mouth,target,u)+vec3(0.,.38*u*(1.-u),0.);
+    p+=vec3(B.y,.73*B.z,B.z)*(.006+.271*scatter);
+    p.y-=.926*scatter*scatter;
+   }
+  }else{
+   p+=target+vec3(.18*fall,-4.7*fall*fall,.051*fall);
+  }
+ `,{},{mouth:jet,phase:cycle,target:{value:aim}},'','uniform vec3 mouth,target;uniform float phase;'))
+ drops.frustumCulled=false
+ motion.push(t=>{
+  const now=t+clock.offset
+  level.value=tide(now)
+  cycle.value=wrap(now,16)
+  eastPose('archer',now,fish)
+  jet.value.set(.49*.491,.042*.491,0).applyQuaternion(fish.quaternion).add(fish.position)
+  const impact=cycle.value-4.01-Math.sqrt((aim.y-level.value)/4.7)
+  ring.value.set(aim.x+.09,aim.z+.026,Math.max(0,impact*.456),pulse(0,.102,.236,1.82,impact))
+ })
+}
+
+function petals({k,material,motion},clock,ring){
+ const {oval}=sculpt(k)
+ const cycle={value:0}
+ for(let i=0;i<84;i++){
+  oval(0,0,0,.047,.008,.026,[sin(i*17.1)*4.674,-3.27+2.227*cos(i*43.1),i/84],0,0,6,4)
+ }
+ for(let i=0;i<28;i++){
+  oval(0,0,0,.022,.021,.019,[sin(i*15.3),cos(i*15.3),i/28],1,0,6,4)
+ }
+ const o=k.flush(null,false,material(`
+  col=(U.x<.5?vec3(1.,.596,.663):vec3(.79,.457,.141))*(.88+.312*top);
+ `,`
+  if(U.x<.5){
+   float a=fract(t*.078+B.z);
+   float h=max(0.,3.418-a*5.48);
+   float flap=sin(39.*a+B.x)*min(h*4.,1.);
+   p.y+=flap*p.x;
+   p+=vec3(B.x+1.27*a+.243*sin(17.*a+B.y),1.846+h+.011*sin(t*3.69+B.x),B.y+.29*sin(a*12.+B.x));
+  }else{
+   float a=phase-2.137-6.41*B.z;
+   if(a<0.||a>2.316)p=vec3(0.);
+   else p+=vec3(B.x*.84*a,1.831+max(0.,2.74-6.16*a*a)-.741*max(0.,a-1.37),-2.604+B.y*.618*a);
+  }
+ `,{},{phase:cycle},'','uniform float phase;'))
+ o.frustumCulled=false
+ motion.push(t=>{
+  const p=cycle.value=wrap(t+clock.offset,23)
+  const ripple=wrap(p-2.807,1.315)
+  ring.value.set(0,-2.604,.773*ripple,pulse(2.65,3.51,8.7,10.6,p)*pulse(0,.13,.44,1.312,ripple))
+ })
+}
+export function eastTank(area,targets){
+ return context=>{
+  const i=area.index,level={value:levels[i]},ring={value:new Vector4()}
+  const clock={offset:0,period:i===0?16:23,peak:i===0?3.938:6.07}
+  context.group.position.set(area.x,0,-54.02)
+  context.level=level
+  landscape(context,i)
+  surface(context,i,ring)
+  windowLife(context,targets,area,clock)
+  if(i===0)strike(context,clock,ring)
+  if(i===4)petals(context,clock,ring)
+ }
+}

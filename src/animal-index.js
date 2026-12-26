@@ -1,3 +1,4 @@
+import {east,eastAnimals} from './east-route.js'
 // Each id is a real observation stop. The first tag is the animal group.
 export const animalTags=['물고기','포유류','조류','파충류','양서류','무척추동물','산호초','무리','위장','고대 생물','해적선']
 
@@ -94,7 +95,8 @@ export const animals=[
  entry(12,'dipper','물까마귀','Brown dipper',['조류'],'Cinclus pallasii'),
  entry(12,'tree-frog','청개구리','Tree frog',['양서류','위장'],'개구리'),
  entry(12,'dragonfly','잠자리','Dragonfly',['무척추동물'],'곤충'),
- entry(12,'strider','소금쟁이','Water strider',['무척추동물'],'곤충')
+ entry(12,'strider','소금쟁이','Water strider',['무척추동물'],'곤충'),
+ ...eastAnimals.map(a=>entry(a.room,a.id,a.name,a.english,a.tags,...(a.room===16?['가상 복원']:[])))
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
@@ -118,6 +120,7 @@ const venues=[
  ['해초 초원','Seagrass bay'],
  ['계곡의 숲','Mountain stream']
 ]
+for(const area of east)venues[area.room-1]=[area.name,area.en]
 const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\s·_’'–-]/g,'')
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
 // consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.

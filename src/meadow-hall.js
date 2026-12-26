@@ -12,13 +12,14 @@ export function bayShell(build,trim,west=false){
  outer(b.x,5.694,center,width+.44,.313,length+.47)
  outer(b.x,2.71,b.end+.108,width+.34,5.74,.187)
  outer(b.x,2.71,b.front-.107,width+.34,5.74,.184)
- outer(b.right+.105,2.71,center,.193,5.74,length+.34)
+ if(west)outer(b.right+.105,2.71,center,.193,5.74,length+.34)
+ else bayOpening(outer,b.right+.105,b.front-.1,b.end+.11,b.height+.122,.181)
  bayOpening(outer,b.left-.108,b.front-.1,b.end+.11,b.height+.122,.181)
  for(const side of [-1,1]){
   outer(link,1.62,b.axis+side*(b.half+.126),corridor,.018+b.head,.176)
   for(let i=0;i<5;i++){
    const d=b.front+.723+3.543*i
-   if(side<0&&d<b.axis+b.half)continue
+   if((side<0||!west)&&d<b.axis+b.half)continue
    outer(b.x+side*(width/2+.215),1.24,d,.141,8.596,.24,trim)
   }
  }
@@ -75,7 +76,8 @@ export function bayHall({k,material,scene,sign},west=false){
  panel(b.x,-.107,mid,width,.214,depth,slate,1)
  panel(b.x,b.height+.054,mid,width,.108,depth,dark)
  panel(b.x,b.height*.5,b.front,width,b.height,.116,dark)
- panel(b.right,b.height*.5,mid,.137,b.height,depth,dark)
+ if(west)panel(b.right,b.height*.5,mid,.137,b.height,depth,dark)
+ else bayOpening(panel,b.right,b.front,b.glass,b.height,.12)
  bayOpening(panel,b.left,b.front,b.glass,b.height,.12)
  panel(link,-.11,b.axis,corridor,.22,b.half*2,slate,1)
  panel(link,b.head+.056,b.axis,corridor,.112,b.half*2,dark)
@@ -97,7 +99,7 @@ export function bayHall({k,material,scene,sign},west=false){
   edge(x-side*.137,2.426,b.glass-.226,.019,4.52,.026)
   for(let j=0;j<39;j++){
    const d=b.front+.14+.181*j
-   if(side<0&&Math.abs(d-b.axis)<b.half+.104)continue
+   if((side<0||!west)&&Math.abs(d-b.axis)<b.half+.104)continue
    const w=.12+.088*(.5+.5*cos(j*.413))
    panel(b.x+side*(width/2-w*.591),2.66,d,w,5.28,.087,bamboo,3)
   }
@@ -138,7 +140,7 @@ export function bayHall({k,material,scene,sign},west=false){
  sign(scene,b.left+.286,3.745,b.axis,2.82,.564,'10   나선의 바다','S P I R A L S','#ffce9d',PI/2)
  sign(scene,b.x,4.952,b.glass-.329,3.479,.533,'듀공의 해초 초원','1 1    /    D U G O N G','#b1f8c6')
  sign(scene,b.x,2.26,b.front+.251,3.96,.815,'나선의 바다로   →','S P I R A L S    /    1 0','#f9c098',PI)
- sign(scene,b.right-.268,2.15,b.axis,2.619,.589,'←   듀공 수조','D U G O N G','#b1f8c6',-PI/2)
+ sign(scene,b.right-.268,3.745,b.axis,2.94,.576,'13   맹그로브의 숲   ↑','E A S T    G A L L E R I E S','#b1f8c6',-PI/2)
  }
  flush(null,false,material(shader(finish)))
  add(new T.PlaneGeometry(16.5,4.56).translate(project(b.x),2.389,-b.glass+.006),foam)
