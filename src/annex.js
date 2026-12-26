@@ -357,6 +357,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
 
  const tropical=new T.Group()
  scene.add(tropical)
+ // Compile each tank independently. A single room can have several
+ // windows with quite different materials, e.g. kelp and spider crabs.
+ const exhibits=[[2,tropical]]
  const corals=tropicalCorals({k,material,centre})
  tropical.add(corals)
  const reef=corals.geometry,islandCount=islandPrefix(reef)
@@ -430,11 +433,12 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  // Keep each large habitat in a separate group. Narrow doorways let us
  // skip both animation and rendering for animals behind opaque walls.
  for(const info of residents)info.room=2
- const otterClock={offset:0}
+ const otterClock={offset:0},diveClock={offset:0}
  let visibleRooms=0
  function habitat(room,build,seed,bounds){
   const group=new T.Group(),moves=[]
   scene.add(group)
+  exhibits.push([room,group])
   const k=kit({grid,material,mesh(g,m){const o=new T.Mesh(g,m);group.add(o);return o}},null,seed)
   const spawn=(...args)=>{
    const o=animal(...args)
@@ -446,7 +450,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    return o
   }
   const start=residents.length
-  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock})
+  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock})
   for(let i=start;i<residents.length;i++)residents[i].room=room
   // Two translated exhibits can share the same local bounds.
   const box=new T.Box3().set(...bounds)
@@ -601,6 +605,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    river(frustum,time+riverClock.offset,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible){
+    visibleRooms|=1<<2
     for(const move of motion)move(time)
     seeMoon(p,view,time)
     reef.setDrawRange(0,seeReef(p,view,time)?Infinity:islandCount)
@@ -627,5 +632,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
   }
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
- return {root,origin,residents,prepare,riverClock,otterClock,meadowClock,targets,get visibleRooms(){return visibleRooms}}
+ return {root,hull,exhibits,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
 }

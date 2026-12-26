@@ -7,6 +7,7 @@ import {extension,stops,walkways} from '../src/annex-route.js'
 import {bloom,bloomAnimals} from '../src/bloom-route.js'
 import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
+import {diveCue,diveAt} from '../src/penguin-path.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
 import {shoalCenter,discusCenter} from '../src/river-shoal.js'
@@ -32,7 +33,7 @@ function galleries(){
  }
 }
 
-const {root,prepare,residents,targets}=galleries()
+const {root,prepare,residents,targets,diveClock}=galleries()
 const point=(x,y,d)=>root.localToWorld(new T.Vector3(x,y,-d))
 const eye={position:point(stops.kelp[0],1.58,stops.kelp[1])}
 const frame=(t,visible=true)=>prepare(eye,{intersectsBox:()=>visible},t)
@@ -153,6 +154,52 @@ test('a single penguin crosses the pool surface on cue and returns to its ledge'
  assert.ok(diver.position.y<level-.5)
  frame(divePeriod)
  assert.ok(diver.position.y>level+.3)
+})
+
+test('the gentoo looks toward the pool and braces before folding both wings for entry',()=>{
+ const {birdPose,bodyPose,birdCycle}=residents.find(r=>r.featuredDiver).o.material.uniforms
+ for(const off of [0,16,112]){
+  frame(off+2.2)
+  assert.ok(birdPose.value.z>.37)
+  frame(off+3.62)
+  assert.ok(Math.abs(birdPose.value.z)<.07&&bodyPose.value.z<-.13)
+  frame(off+3.95)
+  assert.ok(birdPose.value.y>.26)
+  frame(off+4.5)
+  assert.ok(birdPose.value.y<-.19)
+  assert.equal(birdCycle.value.y,0)
+ }
+ frame(0)
+})
+
+test('diving camera cues just the diver, surface rings and spray without advancing the colony',()=>{
+ const featured=residents.find(r=>r.featuredDiver).o
+ const others=residents.filter(r=>r.room===4&&r.o!==featured)
+ const water=cast(32.2,4,extension+18.95,[0,-1,0],4).object
+ const spray=structure.find(o=>o.material.uniforms?.wakeTime&&o!==water)
+ assert.equal(spray.material.uniforms.wakeTime,water.material.uniforms.wakeTime)
+ const now=156.2
+ try{
+  frame(now)
+  const base=others.map(({o})=>o.position.clone())
+  const start=diveCue(now,true,false)
+  assert.equal(start,2)
+  diveClock.offset=start-now
+  frame(now)
+  assert.ok(!spray.visible)
+  assert.ok(others.every(({o},i)=>base[i].equals(o.position)))
+  for(const age of [splashAt+.03,4.97,8,12.49,14.5]){
+   frame(now+age-start)
+   const p=diveAt(age)
+   assert.ok(Math.abs(featured.material.uniforms.birdCycle.value.x-age-.851*113)<1e-8)
+   assert.ok(featured.position.distanceTo(new T.Vector3(p.x,p.y,p.z))<1e-8)
+   assert.ok(Math.abs(water.material.uniforms.wakeTime.value-age)<1e-8)
+   assert.equal(spray.visible,age<14)
+  }
+  for(const at of [2,3.97,4.63,5.6])assert.ok(Math.abs(diveCue(at+48,true,false)-at)<1e-8)
+  const freeze=diveAt(diveCue(11,false,true))
+  assert.ok(freeze.y>2.5&&freeze.swim>.6)
+ }finally{diveClock.offset=0;frame(0)}
 })
 
 test('penguin gallery opens onto an unobstructed lower passage and a full-width seal tank',()=>{

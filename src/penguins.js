@@ -223,13 +223,14 @@ function penguinBody({grid,add,V},kind){
 const joints=`
  uniform vec4 birdPose;
  uniform vec4 bodyPose;
+ uniform vec2 birdCycle;
  varying float aboveWater;
  mat2 hinge(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 `
 const deform=`
  float swim=birdPose.x;
  float side=sign(p.z),kind=bodyPose.w,part=floor(U.x+.5);
- float size=length(modelMatrix[1].xyz),clockBird=t+size*113.;
+ float size=length(modelMatrix[1].xyz),clockBird=birdCycle.x;
  if(part==4.){
   float reach=B.z;
   U.y=swim;
@@ -262,7 +263,7 @@ const deform=`
  }else{
   float h=p.y;
   float skull=part==1.?smoothstep(.516,.822,h):1.;
-  float preen=smoothstep(.921,.998,cos(clockBird*.271))*(1.-swim);
+  float preen=birdCycle.y;
   preen*=smoothstep(-.49,-.142,bodyPose.z)*(1.-.86*abs(birdPose.w));
   // During a family exchange the birds look at one another. Only the
   // resting adults use the independent shoulder-preening cycle.
@@ -587,7 +588,7 @@ const surface=`
 const tide=`
  p.y+=.014*sin(8.8*p.x+2.65*t+1.84*p.z)+.019*sin(4.7*p.z-t*2.31+.55*p.x);
 `
-function shore(k,material){
+function shore(k,material,wakeTime){
  const {V,grid,add,box,blob,roll,flush,tint}=k
  const slate=[.276,.314,.352],snow=[.826,.927,.985],charcoal=[.163,.192,.219]
  const middle=-18.95
@@ -635,7 +636,8 @@ function shore(k,material){
  flush(null,false,material(rock,'',{},lamps,detail+'uniform sampler2D iceFields;'+polarSky))
  add(grid(42,116,(u,v)=>V(30.264+10.88*u,level,-28.922+19.944*v)),snow,0)
  add(grid(116,1,(u,v)=>V(30.264,level+.026*(v-.5),-28.922+19.944*u)),snow,1)
- const water=flush(null,false,material(surface,tide,{transparent:true,depthWrite:false,forceSinglePass:true},lamps,polarLight))
+ const water=flush(null,false,material(surface,tide,{transparent:true,depthWrite:false,forceSinglePass:true},
+  {...lamps,wakeTime},polarLight+'uniform float wakeTime;'))
  water.renderOrder=2
 }
 
@@ -669,10 +671,11 @@ function family(t,i,x,z,h,yaw,place){
   glance*(1-watch),(i?.54:.64)*bow)
 }
 
-export function buildPenguins({k,material,group,residents,motion}){
+export function buildPenguins({k,material,group,residents,motion,diveClock={offset:0}}){
  const {V,flush,add}=k
- shore(k,material)
- motion.push(penguinWake(k,material))
+ const wakeTime={value:0}
+ shore(k,material,wakeTime)
+ const wake=penguinWake(k,material,wakeTime)
  const shade=material(`
   col=vec3(.033,.061,.104);
   float r=length(B.xy);
@@ -683,9 +686,10 @@ export function buildPenguins({k,material,group,residents,motion}){
  const shadow=flush(null,false,shade)
  let usedShadow=false
  const models=[]
- function bird(size,phase,ledge,kind=0){
-  const pose=new T.Vector4(),body=new T.Vector4()
-  const skin=material(feathers.replace('BIRD_KIND',kind+'.'),deform,{defines:{POLAR_BIRD:1}},{birdPose:{value:pose},bodyPose:{value:body}},detail+'varying float aboveWater;',joints)
+ function bird(size,phase,ledge,kind=0,diving=false){
+  const pose=new T.Vector4(),body=new T.Vector4(),cycle=new T.Vector2()
+  const skin=material(feathers.replace('BIRD_KIND',kind+'.'),deform,{defines:{POLAR_BIRD:1}},
+   {birdPose:{value:pose},bodyPose:{value:body},birdCycle:{value:cycle}},detail+'varying float aboveWater;',joints)
   if(!models[kind])penguinBody(k,kind)
   const o=models[kind]?new T.Mesh(models[kind],skin):flush(null,false,skin)
   if(models[kind])group.add(o)
@@ -701,9 +705,22 @@ export function buildPenguins({k,material,group,residents,motion}){
   }
   return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0,gaze=null,bend=0)=>{
    const a=t+phase,stroke=sin(a*9.1+.81*sin(a*2.1)),rest=1-swim
-   const turn=.52*sin(a*1.24)+.26*sin(a*2.32)
-   const swoop=rest*(.081*sin(a*1.16)+.17*abs(step))
+   const clock=t+size*113
+   cycle.set(clock,diving||!rest?0:rest*ease(.921,.998,cos(clock*.271)))
+   let turn=.52*sin(a*1.24)+.26*sin(a*2.32)
+   let swoop=rest*(.081*sin(a*1.16)+.17*abs(step))
      +swim*(.19*stroke-.405*(1-ease(3.3,5.3,abs(z+18.95))))
+   if(diving){
+    // Look down the approach, brace on the lip, then fold the flippers
+    // before the breast enters the water. Balance again on the landing.
+    const age=t-divePeriod*Math.floor(t/divePeriod)
+    const aim=ease(1.28,2.16,age)-ease(4.2,4.52,age)
+    const lower=ease(2.77,3.64,age)-ease(3.73,4.17,age)
+    turn+=aim*(.44-.39*lower-turn)
+    nod-=.232*lower
+    swoop+=.71*(ease(3.32,3.95,age)-ease(4.01,4.48,age))
+      +.45*(ease(12.66,13.16,age)-ease(13.39,13.98,age))
+   }
    pose.set(swim,swoop,gaze??rest*turn,step)
    // On land the unused stroke channel carries the adult neck bend.
    const pitch=gaze===null?rest*(.115*sin(a*2.16)-.036+nod)+swim*.046*sin(a*3.):nod
@@ -726,7 +743,7 @@ export function buildPenguins({k,material,group,residents,motion}){
   [33.75,-20.61,2.14,.944,2.12,0,1],
   [33.55,-21.027,2.14,.534,PI,0,3],
   // Keep the rear walker out of the parents' profiles from the glass.
-  [34.87,-19.55,2.64,.682,-2.75,.347,2],
+  [34.87,-20.43,2.64,.682,-2.75,.296,2],
   [34.82,-17.96,2.64,.721,2.1,.556,2],
   [33.72,-17.11,2.14,.82,-1.81,0,0],
   [33.66,-16.23,2.14,.771,1.93,0,0],
@@ -764,11 +781,12 @@ export function buildPenguins({k,material,group,residents,motion}){
    place(t,pt.x,pt.y,pt.z,atan2(-delta.z,delta.x),Math.asin(delta.y)-PI/2,1,0,roll)
   })
  }
- const diver=bird(.851,.8,2.14)
+ const diver=bird(.851,.8,2.14,0,true)
  residents.at(-1).featuredDiver=true
  const pose={}
  motion.push(t=>{
-  const b=diveAt(t,pose)
-  diver(t,b.x,b.y,b.z,b.yaw,b.tilt,b.swim,b.step)
+  const at=t+diveClock.offset,b=diveAt(at,pose)
+  wake(at)
+  diver(at,b.x,b.y,b.z,b.yaw,b.tilt,b.swim,b.step)
  })
 }

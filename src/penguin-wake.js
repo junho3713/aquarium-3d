@@ -10,7 +10,7 @@ const xz=p=>'vec2('+p.x.toFixed(4)+','+p.z.toFixed(4)+')'
 // Put the expanding disturbance on the moving pool surface itself.
 export const wakeSurface=`
  if(U.x<.5&&L.x>30.61&&L.x<34.63&&abs(L.z+18.95)<2.){
-  float clock=mod(t,${divePeriod.toFixed(1)});
+  float clock=wakeTime;
   bool exitPool=clock>10.;
   float age=clock-(exitPool?${emergeAt}:${splashAt})+.112;
   if(age>0.&&age<2.57){
@@ -157,7 +157,7 @@ function sheet(k,point,time,power){
  },4,(x,y,z,i)=>power*(.71+.186*sin(6*packet[i*4])))
 }
 
-export function penguinWake(k,material){
+export function penguinWake(k,material,wakeTime={value:0}){
  let seed=415
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
  const trail=[],plume=[],spray=[]
@@ -196,7 +196,6 @@ export function penguinWake(k,material){
  beads(k,1,trail)
  beads(k,2,plume)
  beads(k,3,spray)
- const wakeTime={value:0}
  const mat=material(sparkle,move,{transparent:true,depthWrite:false,forceSinglePass:true},{wakeTime},film,motion)
  const o=k.flush(null,false,mat)
  o.renderOrder=3

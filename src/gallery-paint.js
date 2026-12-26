@@ -15,42 +15,70 @@ const images=[
 ]
 export const galleryMask=images.reduce((all,[,,mask])=>all|mask,0)
 
+export const tunnel=1<<1,abyss=1<<6
+const reef=1<<2,kelp=1<<3
+// A material may also be used in a second tank, e.g. the green turtle
+// and the silver shoal in the kelp forest. All 16 maps serve the tunnel.
+export const skins={
+ reef:tunnel|reef|kelp,clown:tunnel|reef,turtle:tunnel|kelp,
+ habitat:tunnel|reef|kelp|arctic|abyss|(1<<7)|(1<<8),
+ sand:tunnel|reef|kelp|(1<<10)|(1<<11),
+ rock:tunnel|(1<<10)|(1<<11)|(1<<12)
+}
+
 export function galleryPaint(uniforms,loader){
- // Bind a stable texture before building materials, without a network
- // request. Each request populates the original uniform, even after retry.
- let missing=galleryMask
- const entries=images.map(([name,file,mask])=>{
+ const entries=[]
+ let missing=0
+ function register(mask,start){
+  entries.push({mask,start,request:null,done:false})
+  missing|=mask
+ }
+ function texture(url,mask){
+  // Bind once. When a fallback or retry succeeds all materials still
+  // reference this texture, including the shared picking shaders.
   const tex=new Texture()
   tex.flipY=false
   tex.anisotropy=4
-  uniforms[name]={value:tex}
-  return {tex,mask,url:'./assets/'+file+'.jpg',request:null}
- })
- function fetchImage(entry){
-  if(!entry.request){
-   entry.request=loader.loadAsync(entry.url).then(original=>{
-    entry.tex.image=original.image
-    entry.tex.needsUpdate=true
+  register(mask,async()=>{
+   const preferred=url.replace(/\.png$/,'.webp')
+   let original
+   try{original=await loader.loadAsync(preferred)}
+   catch(error){
+    if(preferred===url)throw error
+    original=await loader.loadAsync(url)
+   }
+   tex.image=original.image
+   tex.needsUpdate=true
+  })
+  return tex
+ }
+ for(const [name,file,mask] of images)uniforms[name]={value:texture('./assets/'+file+'.jpg',mask)}
+ async function start(e){return e.start()}
+ function request(e){
+  if(!e.request){
+   e.request=start(e).then(()=>{
+    e.done=true
     missing=0
-    for(const e of entries)if(!e.tex.image)missing|=e.mask
+    for(const other of entries)if(!other.done)missing|=other.mask
    }).catch(error=>{
-    // Do not mark failed speculative requests as completed. The next
-    // real visit should be able to retry, including when back online.
-    entry.request=null
+    e.request=null
     throw error
    })
   }
-  return entry.request
+  return e.request
  }
- function load(mask){
-  if(!(mask&missing))return null
-  const todo=[]
-  for(const e of entries)if((mask&e.mask)&&!e.tex.image)todo.push(fetchImage(e))
-  return Promise.all(todo)
+ function load(mask,meter){
+  if(!(mask&missing)){
+   if(meter){meter.files(1);meter.loaded()}
+   return null
+  }
+  const todo=entries.filter(e=>!e.done&&(e.mask&mask))
+  meter?.files(todo.length)
+  return Promise.all(todo.map(e=>meter?request(e).then(()=>meter.loaded()):request(e)))
  }
  return {
-  load,
-  warm(mask=galleryMask){load(mask)?.catch(()=>{})},
+  texture,register,load,
+  warm(mask=galleryMask,meter){load(mask,meter)?.catch(()=>{})},
   needs(mask){return !!(missing&mask)}
  }
 }
@@ -70,7 +98,7 @@ export function galleryGate(paint,dialog,resume){
  function show(){
   if(!dialog.open)dialog.showModal()
  }
- function wait(mask){
+ function wait(mask,opening=false){
   const task=paint.load(mask)
   if(!task){
    if(active)close(false)
@@ -80,13 +108,14 @@ export function galleryGate(paint,dialog,resume){
   active=task
   retry.hidden=true
   label.textContent='전시관을 준비하고 있어요.'
-  timer=setTimeout(show,185)
+  // On a direct link the first-frame progress screen is still visible.
+  if(!opening)timer=setTimeout(show,185)
   task.then(()=>{
    if(task===active)close(false)
   },()=>{
    if(task!==active)return
    clearTimeout(timer)
-   label.textContent='전시관 배경을 불러오지 못했어요.'
+   label.textContent='전시관을 불러오지 못했어요.'
    retry.hidden=false
    retry.onclick=()=>wait(mask)
    show()

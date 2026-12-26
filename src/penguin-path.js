@@ -1,5 +1,13 @@
 const {PI,sin}=Math
-export const divePeriod=16,splashAt=4.4,level=1.85
+export const divePeriod=16,splashAt=4.4,level=1.85,stepLift=.015
+
+// On a cut to the diving camera the bird takes its first steps, then
+// splashes down 2.4 s later. Never rewind a takeoff already in view.
+export function diveCue(now,watching,still){
+ const at=now-Math.floor(now/divePeriod)*divePeriod
+ if(still)return 4.09
+ return watching&&at>=2&&at<=splashAt+1.5?at:2
+}
 
 export const ease=(a,b,t)=>{
  const u=Math.min(1,Math.max(0,(t-a)/(b-a)))
@@ -45,9 +53,12 @@ export function diveAt(t,out={}){
   const n=q[j]===p[j]||q[j]===b[j]?0:dt*(b[j]-p[j])/(b[0]-p[0])
   return p[j]+u*(m+u*(3*(q[j]-p[j])-n-2*m+u*(2*(p[j]-q[j])+m+n)))
  }
- const step=sin(at*11)*Math.max(ease(2,2.36,at)-ease(3.25,3.62,at),ease(13.74,14.23,at)-ease(15.24,15.85,at))
+ const gait=sin(at*11)*Math.max(ease(2,2.36,at)-ease(3.25,3.62,at),ease(13.74,14.23,at)-ease(15.24,15.85,at))
+ // Ease weight transfer through the planted foot. A raw |sine| would
+ // flip the vertical velocity instantaneously at each heel strike.
+ const weight=Math.abs(gait),step=gait*weight*(2-weight)
  out.x=sample(1)
- out.y=sample(2)+.015*Math.abs(step)
+ out.y=sample(2)+stepLift*Math.abs(step)
  out.z=sample(3)
  out.yaw=sample(4)
  out.tilt=sample(5)

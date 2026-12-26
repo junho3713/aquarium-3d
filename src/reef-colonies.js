@@ -1,5 +1,6 @@
 import {BufferGeometry,BufferAttribute,Float32BufferAttribute,Vector3,IcosahedronGeometry} from 'three'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
+import {gridNormals} from './mesh-build.js'
 
 const {sin,cos,PI,abs,max}=Math,tau=PI*2
 const v=(x,y,z)=>new Vector3(x,y,z)
@@ -15,7 +16,10 @@ export function rockBuilder(){
    g.deleteAttribute('normal');g.deleteAttribute('uv')
    forms.set(detail,mergeVertices(g))
   }
-  const geo=forms.get(detail).clone(),arr=geo.attributes.position
+  // mergeVertices retains the IcosahedronGeometry constructor. Calling
+  // clone() on it would generate another sphere before copying the data.
+  const form=forms.get(detail),arr=form.attributes.position.clone()
+  const geo=new BufferGeometry().setAttribute('position',arr).setIndex(form.index.clone())
   const tint=new Float32Array(3*arr.count),uv=new Float32Array(2*arr.count)
   const power=.856+.097*sin(phase*1.4)
   for(let i=0;i<arr.count;i++){
@@ -33,7 +37,7 @@ export function rockBuilder(){
   }
   geo.setAttribute('tint',new BufferAttribute(tint,3))
   geo.setAttribute('uv',new BufferAttribute(uv,2))
-  geo.computeVertexNormals()
+  gridNormals(geo)
   return geo.rotateY(phase).translate(...center)
  }
 }
@@ -63,7 +67,7 @@ function compactWhorl(position,n){
  g.setAttribute('position',new BufferAttribute(verts,3))
  g.setAttribute('uv',new BufferAttribute(uv,2))
  g.setIndex(faces)
- g.computeVertexNormals()
+ gridNormals(g)
  return g
 }
 
@@ -74,26 +78,35 @@ export function foliose(grid,p,r,phase,lean=0,n=29,m=10){
  const offset=.186*sin(phase+.71),roll=phase*1.87
  const cup=.20+.126*cos(phase*1.3)
  const lip=.068+.044*sin(phase*2.48)
- const point=(u,t)=>{
-  const a=tau*u,s=t===1?0:sin(t*PI)
+ // Every ring follows the same outline. Sample each angle only once,
+ // keeping the endpoint of the large grid distinct until seam smoothing.
+ const around=Array.from({length:n+1},(_,i)=>{
+  const a=tau*(i/n)
   const d=sin(5*a+phase)+.49*sin(9*a-roll)
   const lobe=.143*cos(3*a-phase)+.071*sin(2*a+roll)+.071*d
-  const radius=r*s*(.937+lobe)
-  const at=radius*cos(a),across=radius*sin(a)
-  const thickness=.062*cos(t*PI)*(1.47-.92*s)
-  const wave=lip*d+.047*sin(3*a+roll)
-  const h=r*(thickness+s*(cup*s+wave*s+offset*cos(a+phase)))
-  return [p.x+at+.176*across*sin(phase),p.y+h+lean*across,p.z+across*(.85+.126*sin(phase))]
+  return {x:cos(a),z:sin(a),span:.937+lobe,wave:lip*d+.047*sin(3*a+roll),lift:offset*cos(a+phase)}
+ })
+ const rows=Array.from({length:m+1},(_,j)=>{
+  const t=j/m,s=t===1?0:sin(t*PI)
+  return {s,thickness:.062*cos(t*PI)*(1.47-.92*s)}
+ })
+ const tilt=sin(phase),width=.85+.126*tilt
+ const point=(u,t)=>{
+  const {x,z,span,wave,lift}=around[Math.round(u*n)]
+  const {s,thickness}=rows[Math.round(t*m)]
+  const radius=r*s*span,at=radius*x,across=radius*z
+  const h=r*(thickness+s*(cup*s+wave*s+lift))
+  return [p.x+at+.176*across*tilt,p.y+h+lean*across,p.z+across*width]
  }
  if(m===4)return compactWhorl(point,n)
  const g=grid(n,m,point)
  const normal=g.attributes.normal,uv=g.attributes.uv
  for(let j=0;j<=m;j++){
-  const first=j*(n+1),last=first+n
+  const first=j*(n+1),last=first+n,growth=j===m?0:sin(j*PI/m)
   const seam=v().fromBufferAttribute(normal,first).add(v().fromBufferAttribute(normal,last)).normalize()
   if(j===0||j===m)seam.set(0,j===0?1:-1,0)
   for(let i=first;i<=last;i++){
-   uv.setXY(i,3,j===m?0:sin(j*PI/m))
+   uv.setXY(i,3,growth)
    if(i===first||i===last||j===0||j===m)normal.setXYZ(i,seam.x,seam.y,seam.z)
   }
  }
@@ -133,7 +146,7 @@ function skeleton(fan){
   // This keeps the rim smooth without adding a second set of vertices.
   const full=g.setIndex(indices.concat(roots)).index
   g.setIndex(new BufferAttribute(full.array.subarray(0,indices.length),1))
-  g.computeVertexNormals()
+  gridNormals(g)
   return g.setIndex(full)
  }
  return {limb,finish}

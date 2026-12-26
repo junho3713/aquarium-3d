@@ -6,8 +6,9 @@ function yieldTask(){
 }
 
 export function arrival(meter,status,next=yieldTask){
- let files=0,total=0,phase=0
+ let files=0,total=0,phase=0,finished=false
  function report(){
+  if(finished)return
   // Use actual completed work. Don't finish the meter until the first
   // render, even when the texture cache satisfies every request at once.
   meter.value=phase+(total?28*files/total:0)
@@ -27,7 +28,7 @@ export function arrival(meter,status,next=yieldTask){
     await this.stage(2.5,batch.value)
    }
   },
-  finish(){meter.value=meter.max}
+  finish(){finished=true;meter.value=meter.max}
  }
 }
 

@@ -66,6 +66,9 @@ function view(x,y,d,tx,td,format=0,edge=0,checkGlass=false,{ty=y,zoom=1}={}){
  }
  const before=frustum.clone()
  const main=prepare(camera,frustum,tick++/60)
+ let expected=0
+ for(const [room,group] of annex.exhibits)if(group.visible&&group.parent.visible)expected|=1<<room
+ assert.equal(annex.visibleRooms,expected)
  for(const [index,group] of [[4,polar],[5,seals],[7,river],[8,otters]]){
   assert.equal(!!(annex.visibleRooms&(1<<index)),group.visible&&group.parent.visible,'visible room '+index)
  }

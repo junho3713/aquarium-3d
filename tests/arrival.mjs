@@ -25,6 +25,8 @@ test('the progress bar reaches 100 only after all scenes and the first frame',as
  assert.equal(meter.value,97)
  loading.finish()
  assert.equal(meter.value,100)
+ loading.loaded() // Late completion of an abandoned first destination.
+ assert.equal(meter.value,100)
 })
 
 test('preloaded resources exist, match the script version and use the loader request mode',()=>{

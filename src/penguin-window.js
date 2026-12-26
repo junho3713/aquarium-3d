@@ -1,5 +1,5 @@
 import {Vector3,CatmullRomCurve3} from 'three'
-import {diveAt,ease} from './penguin-path.js'
+import {diveAt,ease,stepLift,divePeriod} from './penguin-path.js'
 
 const {sin,min,atan2,hypot,PI}=Math
 
@@ -9,17 +9,33 @@ const path=new CatmullRomCurve3([
   [33.64,.77,-24.39],[31.854,.706,-22.6],[31.735,1.234,-19.78],[31.695,.724,-16.94],
   [32.16,1.28,-15.01],[33.46,.893,-13.28],[33.85,1.312,-11.45],[32.61,1.28,-10.44],[31.42,.68,-11.15]
  ].map(p=>new Vector3(...p)),true)
+
+// Direct getPointAt() has small velocity jumps at its arc-length table
+// entries. Resample once and follow a periodic cubic B-spline so position,
+// velocity and acceleration stay continuous, including across the seam.
+path.arcLengthDivisions=1024
+const samples=64,knots=path.getSpacedPoints(samples)
+// getSpacedPoints includes both ends. Wrap one more point at either end.
+knots.unshift(knots[samples-1])
+knots.push(knots[2])
+function sample(u,out){
+ const v=u*samples,i=Math.floor(v),s=v-i,q=1-s
+ return out.copy(knots[i]).multiplyScalar(q*q*q/6)
+   .addScaledVector(knots[i+1],(4-6*s*s+3*s*s*s)/6)
+   .addScaledVector(knots[i+2],(4-6*q*q+3*q*q*q)/6)
+   .addScaledVector(knots[i+3],s*s*s/6)
+}
 const ahead=new Vector3(),next=new Vector3()
 export function swimmerAt(t,i,pt,delta){
  const p=t*.058+i/7+.007*sin(t*1.24+i)+.009*sin(t*.36+i*2.37)
  const u=p-Math.floor(p)
- path.getPointAt(u,pt)
+ sample(u,pt)
  // Average over a beak-to-tail span, even across the join. Avoid the
  // tiny, discontinuous finite differences of the default spline tangent.
- path.getPointAt((u+.991)%1,delta)
- path.getPointAt((u+.009)%1,next)
+ sample((u+.991)%1,delta)
+ sample((u+.009)%1,next)
  delta.subVectors(next,delta).normalize()
- path.getPointAt((u+.027)%1,ahead).sub(next).normalize()
+ sample((u+.027)%1,ahead).sub(next).normalize()
  return .121*sin(3*t+i)+.59*(ahead.x*delta.z-ahead.z*delta.x)
 }
 
@@ -38,18 +54,29 @@ export function polarFrame(t,swimming,aspect,fov,out={}){
   ty=pt.y+.084*delta.y
   tz=pt.z+.154*delta.z
   const dist=hypot(tx-x,tz-z)
-  zoom=min(3.64,2*h*dist*min(1/1.64,aspect/2.27))
+  zoom=2*h*dist*min(1/1.64,aspect/2.27)
+  // Integrate an inverted smoothstep to ease into the same 3.64x cap
+  // without snapping the lens speed to zero at each turn.
+  const low=3.32,span=.64
+  if(zoom>low){
+   const u=min(1,(zoom-low)/span)
+   zoom=low+span*u*(1-u*u*(1-.5*u))
+  }
  }else{
-  // In a fixed position, pan across the two underwater turns. A short
-  // moving average cushions the vertical change on take-off and entry.
+  // View the toes and the push off from above the waterline. Descend
+  // along the glass with the bird and rise with it on the return.
   const a=diveAt(t,diver),b=diveAt(t+.244,lead)
+  const age=t-divePeriod*Math.floor(t/divePeriod)
+  const below=ease(3.76,5.03,age)-ease(11.74,13.12,age)
   x=28.34
-  y=1.58
-  z=-18.95
+  y=2.49-1.29*below
+  z=-16.36
   tx=a.x
-  ty=.66*a.y+.34*b.y+.056-.105*a.swim
+  // Pan along the walk, keeping the individual footfalls out of the lens.
+  const lift=stepLift*(.66*Math.abs(a.step)+.34*Math.abs(b.step))
+  ty=.66*a.y+.34*b.y-lift+.056-.105*a.swim
   tz=a.z+.73*(b.z-a.z)
-  zoom=2*h*min(2.24,aspect*1.65)*(1-.085*ease(2.761,3.42,Math.abs(tz-z)))
+  zoom=2*h*min(.517,aspect*.46)*hypot(tx-x,tz-z)
  }
  out.x=x
  out.y=y

@@ -84,7 +84,7 @@ import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
 import {annexStages,annexYaw,reserveAnnex} from './annex.js'
 import {arrival,pending} from './arrival.js'
-import {galleryPaint,galleryGate} from './gallery-paint.js'
+import {galleryPaint,galleryGate,skins,tunnel,abyss} from './gallery-paint.js'
 import {programs} from './discovery.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
@@ -95,6 +95,7 @@ import {wingGuide} from './wing-map.js'
 import {fieldGuide} from './field-guide.js'
 import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
+import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
@@ -474,28 +475,16 @@ const atlasURL='./assets/reef.png'
 const sharkURL='./assets/sharks.png'
 const molaURL='./assets/mola.png'
 const deepURL='./assets/oceanic.png'
-const loading=[],loader=new T.TextureLoader()
-function skin(url,w,h){
- let tex
- loading.push(new Promise((resolve,reject)=>{
-  const done=img=>{welcome.loaded();resolve(img)}
-  const preferred=url.replace(/\.png$/,'.webp')
-  tex=loader.load(preferred,done,undefined,error=>{
-   if(preferred===url){reject(error);return}
-   // Uniforms already share this Texture. Fall back in place during deploys.
-   loader.load(url,original=>{
-    tex.image=original.image;tex.needsUpdate=true;done(tex)
-   },undefined,reject)
-  })
- }))
- tex.flipY=false;tex.anisotropy=4
- return {tex,w,h}
+const loader=new T.TextureLoader()
+const roomPaint=galleryPaint(uniforms,loader)
+function skin(url,w,h,mask=tunnel){
+ return {tex:roomPaint.texture(url,mask),w,h}
 }
-const atlas=skin(atlasURL,1254,1254),tip=skin(tipURL,2172,724),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
+const atlas=skin(atlasURL,1254,1254,skins.reef),tip=skin(tipURL,2172,724),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
 const turtleURL='./assets/turtle.png'
 const faceURL='./assets/chelonia.png'
-const headMap=skin(faceURL,1254,1254)
-const turtleMap=skin(turtleURL,1254,1254)
+const headMap=skin(faceURL,1254,1254,skins.turtle)
+const turtleMap=skin(turtleURL,1254,1254,skins.turtle)
 const blueURL='./assets/blue.png'
 const blueSkin=skin(blueURL,2172,724)
 const giantsURL='./assets/giants.png'
@@ -503,22 +492,25 @@ const livURL='./assets/liv.png'
 const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
-const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
+const fishSkin=skin('./assets/gallery-fish.png',1254,1254,skins.clown)
 const newSkin=skin('./assets/marine-skin.png',1254,1254)
-uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254).tex}
-const roomPaint=galleryPaint(uniforms,loader)
-uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
-uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254).tex}
-welcome.files(loading.length)
-const ready=pending(loading)
-// Start the first requested backdrop while GPU programs are compiling.
+uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254,skins.habitat).tex}
+uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254,skins.sand).tex}
+uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254,skins.rock).tex}
+// Predict the first window while building the models. The real frustum
+// below remains authoritative, including views through open doors.
 const params=new URLSearchParams(location.search),view=params.get('view')
 const firstShot=params.has('tour')?programs.find(p=>p.id===params.get('tour'))?.shots[0]?.id:view
-if(firstShot==='penguin-dive')roomPaint.warm(1<<4)
-else if(Object.hasOwn(annexStops,firstShot)){
- const [x,d]=annexStops[firstShot]
- roomPaint.warm(1<<section({x,d}))
+function roomMask(id){
+ if(id==='penguin-dive')return 1<<4
+ if(Object.hasOwn(deepViews,id))return abyss
+ if(!Object.hasOwn(annexStops,id))return tunnel
+ if(Object.hasOwn(closeCases,id)||id==='seahorses'||id==='sponge-reef')return 1<<2
+ const [x,d]=annexStops[id]
+ return 1<<section({x,d})
 }
+const firstMask=roomMask(firstShot)
+roomPaint.warm(firstMask,welcome)
 await welcome.stage(5,'고래와 상어의 모습을 다듬고 있어요')
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -2362,7 +2354,8 @@ for(const id of schoolIds)followStops.set(id,id)
 for(const [id,model] of Object.entries({...pelagicModels,whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 await welcome.stage(4,'심해 관측소를 준비하고 있어요')
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
-const deepLight=pending([renderer.compileAsync(pass,flat),renderer.compileAsync(observatory.scene,camera)])
+roomPaint.register(abyss,()=>renderer.compileAsync(observatory.scene,camera))
+const waterLight=pending([renderer.compileAsync(pass,flat)])
 await welcome.stage(3,'열대 바다관을 만들고 있어요')
 const clocks={time:uT,night:{value:0},growth:{value:-1},picking}
 const chamberDisplay={model:'chambers',length:2.93}
@@ -2372,10 +2365,17 @@ const nightSwimmers=bySize.filter(i=>i.o.userData.course||[dolphin,ray,manta,tun
 for(const {o} of nightSwimmers)o.material.defines.OPEN_SEA=1
 const world=new T.Scene()
 world.add(scene)
-const sunlight=pending([renderer.compileAsync(scene,camera,world)])
+roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
+roomPaint.warm(firstMask)
 const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,clocks}))
 world.add(annex.root)
-const roomLight=pending([renderer.compileAsync(annex.root,camera,world)])
+// WebGLRenderer.compileAsync traverses hidden descendants too. Use the
+// actual tank roots so distant rooms can wait until they come into view.
+roomPaint.register(tunnel,()=>renderer.compileAsync(annex.hull,camera,world))
+for(const [room,group] of annex.exhibits){
+ roomPaint.register(1<<room,()=>renderer.compileAsync(group,camera,world))
+}
+roomPaint.warm(firstMask)
 let wing=null
 let dive=null
 for(const info of annex.residents){
@@ -2932,7 +2932,7 @@ function habitatZoom(){
  if(wing.view==='chambers')return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*3.07*min(1/3.69,camera.aspect/3.39))
  if(wing.showDive||wing.view==='penguin-swim'){
   if(reduced)return max(baseZoom(),min(1.26,camera.aspect*1.24))
-  return max(baseZoom(),polarFrame(t,!wing.showDive,camera.aspect,camera.fov,polarLens).zoom)
+  return max(baseZoom(),penguinFrame().zoom)
  }
  if(wing.view==='eagle-ray')return watchLagoon()
  if(annex.targets.has(wing.view)){
@@ -3036,6 +3036,7 @@ function draw(){
  food.hide()
  whaleBubbles.hide()
  if(dive){
+  if(roomPaint.needs(abyss)&&roomGate.wait(abyss,firstPaint))return
   camera.position.set(0,0,0)
   camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
   uT.value=t
@@ -3093,7 +3094,8 @@ function draw(){
  }
  if(!watch?.specimen)viewBounds()
  scene.visible=annex.prepare(camera,frustum,t)
- if(roomPaint.needs(annex.visibleRooms)&&roomGate.wait(annex.visibleRooms))return
+ const visible=annex.visibleRooms|(scene.visible?tunnel:0)
+ if(roomPaint.needs(visible)&&roomGate.wait(visible,firstPaint))return
  if(scene.visible){
   sky.position.copy(camera.position)
   for(let f of anim)f(t)
@@ -3617,8 +3619,12 @@ function watchCrab(){
  if(!wing.freeLens)zoomGoal=pose.zoom
 }
 const polarLens={}
+function penguinFrame(){
+ const at=wing.showDive?t+annex.diveClock.offset:t
+ return polarFrame(at,!wing.showDive,camera.aspect,camera.fov,polarLens)
+}
 function watchPenguin(){
- const frame=polarFrame(t,!wing.showDive,camera.aspect,camera.fov,polarLens)
+ const frame=penguinFrame()
  wing.x=frame.x
  wing.d=extension-frame.z
  wing.lift=frame.y-eye
@@ -3782,7 +3788,7 @@ function updateArea(){
  const atPool=watch?.schoolId||pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
-  const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
+  const wait=(splashAt-(t+annex.diveClock.offset)%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
   const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
   const text=watch?.schoolId?(watch.tracking?'무리 전체 보기 ↗':'한 마리 따라보기 ↗'):dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
@@ -3910,6 +3916,7 @@ function walk(state){
 function reset(){
  wing=null
  annex.riverClock.offset=0
+ annex.diveClock.offset=0
  windowAim=null
  dive=null;portal.textContent='심해로 ↓'
  trip=null
@@ -4071,6 +4078,7 @@ function photoSubject(){
 // Request only the single drawing-buffer copy needed for a photograph.
 // Re-render the last displayed pose, including when playback is paused.
 function captureView(){
+ if(roomGate.busy)throw new Error('Waiting for gallery textures')
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
  const title=wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
@@ -4080,6 +4088,7 @@ function captureView(){
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(riverViews.has(view.subject))view.riverTime=t+annex.riverClock.offset
+ if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
  const leap=annex.targets.get(view.subject)?.leap
  if(leap)view.leapTime=(t+leap.offset)%leap.period
  if(view.subject==='remora')view.rideTime=(t+escorts.clock.offset)%hitchPeriod
@@ -4124,6 +4133,7 @@ function revisit(view){
   studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
+  if(id==='penguin-dive'&&Number.isFinite(view.diveTime))annex.diveClock.offset=view.diveTime%divePeriod-t
   if(riverViews.has(id)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
    annex.riverClock.offset=view.riverTime-t
   const leap=annex.targets.get(id)?.leap
@@ -4343,6 +4353,7 @@ function frame(now){
  if(firstPaint&&!roomGate.busy){
   firstPaint=false
   welcome.finish();$('loading').hidden=true;hints()
+  if(view==='guide'&&!params.has('tour'))guide.open()
  }
  }
  requestAnimationFrame(frame)
@@ -4612,6 +4623,10 @@ function followFish(id){
 }
 let windowAim=null
 function lookAtAnimal(id,fromPhoto=false,preferred=null){
+ if(id==='penguin-dive'&&!fromPhoto){
+  const clock=annex.diveClock
+  clock.offset=diveCue(t+clock.offset,wing&&section(wing)===4,paused||reduced)-t
+ }
  const wasRiver=wing&&section(wing)===7
  windowAim=null;watch=null;wing=null
  dive=Object.hasOwn(deepViews,id)?id:null
@@ -4964,25 +4979,29 @@ const roomGate=galleryGate(roomPaint,$('roomWait'),home=>{
  if(home)reset()
  dirty=true;warmup=5;pace=0
 })
-// A map or destination menu gives the JPEGs a head start. Honour
-// data saver by fetching only the rooms that reach the actual frustum.
+// Start the selected destination while the visitor is still reading
+// its label. Don't fetch all exhibits just because a menu opened.
 if(!navigator.connection?.saveData){
- const warmRooms=()=>roomPaint.warm()
- guideMap.addEventListener('toggle',e=>{if(e.newState==='open')warmRooms()},{once:true})
- $('stops').addEventListener('pointerdown',warmRooms,{once:true})
+ const previewRoom=e=>{
+  const id=e.target.closest('button[data-view]')?.dataset.view
+  if(id)roomPaint.warm(roomMask(id))
+ }
+ for(const map of [wingRoutes,guideMap]){
+  map.addEventListener('pointerover',previewRoom)
+  map.addEventListener('focusin',previewRoom)
+ }
 }
 setPaused(paused);resize();openingView()
 await welcome.stage(4,'생물의 무늬와 물빛을 입히고 있어요')
-const [surfaces]=await Promise.all([ready(),deepLight(),roomLight(),sunlight()])
-// Room panoramas upload on first use.
-for(const tex of surfaces)renderer.initTexture(tex)
+// Three uploads the textures actually bound by the visible materials.
+// The room gate handles late assets and retries on the first frame too.
+await waterLight()
 await welcome.stage(4,'첫 장면을 준비하고 있어요')
 if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
 if(params.has('tour'))themes.start(params.get('tour'))
 else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
 lighting.value.copy(targetLight)
 last=performance.now();frame(last);
-if(view==='guide'&&!params.has('tour'))guide.open()
 }
 openAquarium().catch(error=>{
  $('loading').hidden=true

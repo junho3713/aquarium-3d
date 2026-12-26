@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
-import {galleryPaint,galleryGate,galleryMask} from '../src/gallery-paint.js'
+import {galleryPaint,galleryGate,galleryMask,tunnel,abyss,skins} from '../src/gallery-paint.js'
 
 const penguins=1<<4,seals=1<<5,river=1<<7,cove=1<<8,grass=1<<11,brook=1<<12
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
@@ -36,6 +36,65 @@ test('tunnel needs no gallery JPEGs and direct links share the polar detail imag
  assert.equal(requests.length,7)
  assert.equal(new Set(requests).size,7)
  for(const url of requests)assert.ok(statSync(new URL('../docs/'+url,import.meta.url)).size)
+})
+
+test('direct polar and deep links skip ocean atlases and reuse maps when switching rooms',async()=>{
+ const urls=[],m={count:0,files(n){this.total=n},loaded(){this.count++}}
+ const paint=galleryPaint({},{async loadAsync(url){urls.push(url);return {image:{url}}}})
+ for(const [file,mask] of Object.entries(skins))paint.texture(file+'.png',mask)
+ const shark=paint.texture('shark.png',tunnel)
+ paint.warm(penguins,m)
+ await paint.load(penguins)
+ assert.equal(m.total,2)
+ assert.equal(m.count,2)
+ assert.equal(urls.length,2)
+ assert.equal(shark.version,0)
+ await paint.load(abyss)
+ assert.deepEqual(urls.slice(2),['habitat.webp'])
+ await paint.load((1<<2)|(1<<3))
+ assert.equal(shark.version,0)
+ assert.deepEqual(urls.slice(3).sort(),['clown.webp','reef.webp','sand.webp','turtle.webp'])
+ await paint.load(tunnel)
+ assert.equal(shark.version,1)
+ assert.equal(new Set(urls).size,urls.length)
+ assert.equal(paint.needs(abyss|tunnel|penguins),false)
+})
+
+test('a failed WebP falls back to the same texture and a retry never repeats a completed upload',async()=>{
+ const urls=[]
+ const paint=galleryPaint({},{async loadAsync(url){
+  urls.push(url)
+  if(url.endsWith('.webp'))throw Error('unsupported')
+  return {image:{url}}
+ }})
+ const texture=paint.texture('./reef.png',tunnel)
+ let attempts=0
+ paint.register(tunnel,()=>{if(!attempts++)throw Error('program unavailable')})
+ await assert.rejects(paint.load(tunnel),/program unavailable/)
+ await paint.load(tunnel)
+ assert.equal(attempts,2)
+ assert.equal(texture.version,1)
+ assert.equal(texture.image.url,'./reef.png')
+ assert.deepEqual(urls,['./reef.webp','./reef.png'])
+})
+
+test('a program registered after textures starts exactly once and keeps the gate closed until ready',async()=>{
+ const {paint,pending,gate,actions}=setup()
+ const first=paint.load(penguins)
+ pending.forEach(req=>req.finish())
+ await first
+ assert.equal(gate.wait(penguins),false)
+ let count=0,release
+ paint.register(penguins,()=>new Promise(resolve=>{count++;release=resolve}))
+ paint.warm(penguins)
+ assert.ok(gate.wait(penguins))
+ assert.equal(count,1)
+ assert.ok(gate.busy)
+ assert.deepEqual(actions,[])
+ release()
+ await flush()
+ assert.ok(!gate.busy)
+ assert.deepEqual(actions,[false])
 })
 
 function setup(){
