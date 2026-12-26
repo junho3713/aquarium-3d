@@ -1,4 +1,5 @@
 import {stream} from './meadow-route.js'
+import {wakeGeometry,wakeVertex,wakeFragment} from './ayu-splash.js'
 
 const {sin,cos,PI}=Math
 const level=stream.water
@@ -103,7 +104,7 @@ function spray(k,x,end,width){
  }
 }
 
-export function cascade({k,material}){
+export function cascade({k,material},leaps){
  for(const [x,y,start,end,width] of falls){
   const seed=k.roll(1,37)
   churn(k,x,end,width,seed)
@@ -111,6 +112,7 @@ export function cascade({k,material}){
   froth(k,x,end,width,seed)
   spray(k,x,end,width)
  }
+ const wake=leaps?wakeGeometry(k,leaps):null
  const veil=k.flush(null,false,material(`
   if(U.x<.5){
    // Both clouds break up with depth. Round lobes disperse into the
@@ -160,6 +162,7 @@ export function cascade({k,material}){
    float foam=(1.-smoothstep(height-.33,height+.02,B.y))*smoothstep(.0,.39,B.y);
    col=mix(vec3(.413,.714,.724),vec3(.976,1.,.985),.63*boil.b+.37*grain);
    alpha=foam*(.498+.43*boil.a);
+  ${wake?'}else if(U.x>4.5){'+wakeFragment:''}
   }else{
    vec2 q=2.*B.xy;
    float rr=dot(q,q);
@@ -182,6 +185,7 @@ export function cascade({k,material}){
   }else if(uv.x<2.5){
    float a=6.2831853*B.x;
    p.y+=B.y*(.023*sin(7.*a+8.37*t)+.012*cos(11.*a-11.48*t));
+  ${wake?'}else if(uv.x>4.5){'+wakeVertex:''}
   }else{
    bool bubble=uv.x<3.5;
    float speed=bubble?.61+.89*B.z:2.21+1.47*B.z;
@@ -198,7 +202,8 @@ export function cascade({k,material}){
    }
    U.y=life;
   }
- `,{transparent:true,depthWrite:false,forceSinglePass:true},{},'uniform sampler2D cedarShade;'))
+ `,{transparent:true,depthWrite:false,forceSinglePass:true},wake?{leapWake:wake}:{},
+  'uniform sampler2D cedarShade;',wake?'uniform vec4 leapWake[2];':''))
  veil.renderOrder=3
 }
 

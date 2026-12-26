@@ -28,7 +28,7 @@ export function inBay(x,d,edge){
 // still be authored in their own orientation in the west wing.
 export const reflect=x=>9.12-x
 export const stream={...bay,x:reflect(bay.x),left:reflect(bay.right),right:reflect(bay.left),water:1.65}
-export const streamViews=['stream','andrias','salamander-face','ayu','cascade']
+export const streamViews=['stream','andrias','salamander-face','ayu','cascade','ayu-leap']
 export function streamNext(id){
  return streamViews[(streamViews.indexOf(id)+1)%streamViews.length]
 }
@@ -40,7 +40,8 @@ export function streamStops(extension){
   andrias:[x-2.36,d-.89,0,-.43,1,-.487],
   'salamander-face':[x-1.99,d-.649,0,-.32,1,-.76],
   ayu:[x+1.02,d-.82,0,-.268],
-  cascade:[x-3.67,d-2.78,.067,-.065]
+  cascade:[x-3.67,d-2.78,.067,-.065],
+  'ayu-leap':[x-4.2,d-1.39,0,-.184,1,.104]
  }
 }
 // Clamp each wall in the direction of the crossing. An oblique stride

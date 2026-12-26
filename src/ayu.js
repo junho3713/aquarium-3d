@@ -1,5 +1,6 @@
 import {Matrix4,Mesh,Object3D,Sphere,Vector3,Vector4} from 'three'
 import {section,anatomy} from './anatomy.js'
+import {leapSchool} from './ayu-leap.js'
 
 const {PI,cos,sin,abs,sqrt,max,exp,hypot,atan2,floor}=Math
 const tau=PI*2
@@ -320,6 +321,14 @@ function steer(t,o,at,seed,gait,before,after){
  gait.set(cycle,effort,.416*after.z,seed===0?.97:.37+.32*sin(seed))
 }
 
+function ayuMaterial(material,station,current){
+ return material(skin,swim,{alphaToCoverage:true},
+  {station:{value:station},current:{value:current}},'varying float ayuTone;',uniforms)
+}
+export function jumpingAyu(context){
+ return leapSchool(context,model,(station,current)=>ayuMaterial(context.material,station,current))
+}
+
 // A shared low resolution mesh repeats the five bodies. Their uniforms
 // are local to the first fish so its centre remains useful for picking.
 export function ayuSchool({k,material,motion,residents}){
@@ -329,8 +338,7 @@ export function ayuSchool({k,material,motion,residents}){
  for(const [i,[length,...places]] of bands.entries()){
   const station=Array.from({length:5},()=>new Matrix4())
   const current=Array.from({length:5},()=>new Vector4())
-  const mat=material(skin,swim,{alphaToCoverage:true},
-   {station:{value:station},current:{value:current}},'varying float ayuTone;',uniforms)
+  const mat=ayuMaterial(material,station,current)
   let o
   if(i>1){
    o=new Mesh(small.geometry,mat)

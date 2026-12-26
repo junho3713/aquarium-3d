@@ -5,6 +5,8 @@ import {kit} from '../src/landscapes.js'
 import {streamBed} from '../src/stream-bed.js'
 import {stream} from '../src/meadow-route.js'
 import {falls,cascade,creekSurface} from '../src/stream-water.js'
+import {leapContacts,leapPeriod} from '../src/ayu-leap.js'
+import {surfaceHits} from '../src/ayu-splash.js'
 
 function grid(n,m,point){
  const g=new T.BufferGeometry(),xyz=[],indices=[]
@@ -24,7 +26,8 @@ const material=(body,pose,options,uniforms)=>new T.ShaderMaterial({
 })
 const api={grid,mesh,material},k=kit(api,null,4317)
 creekSurface({k,material})
-cascade({k,material})
+const motion=[]
+cascade({k,material},motion)
 const [pool,veil]=k.objects
 const {position,uv,tint,normal}=veil.geometry.attributes
 const V=(...a)=>new T.Vector3(...a)
@@ -105,7 +108,7 @@ test('aerated plumes, foam, submerged bubbles and airborne spray meet at the wat
   for(let i=0;i<position.count;i++){
    const p=point(i)
    if(Math.abs(p.x-x)>.8)continue
-   parts[uv.getX(i)].expandByPoint(p)
+   if(uv.getX(i)<parts.length)parts[uv.getX(i)].expandByPoint(p)
   }
   const [cloud,,foam,bubbles,spray]=parts
   assert.ok(cloud.min.y<stream.water-.33&&cloud.min.y>stream.water-.52)
@@ -115,5 +118,29 @@ test('aerated plumes, foam, submerged bubbles and airborne spray meet at the wat
    assert.ok(foam.intersectsBox(p))
   }
   assert.ok(foam.containsPoint(V(x,stream.water,-end)))
+ }
+})
+
+test('shared wakes follow both fish across pause, seek and loop boundaries',()=>{
+ assert.equal(motion.length,1)
+ const wake=veil.material.uniforms.leapWake.value
+ const count=type=>Array.from({length:uv.count},(_,i)=>uv.getX(i)).filter(x=>x===type).length
+ assert.equal(count(5),4*19*2)
+ assert.equal(count(6),2*30*4)
+ assert.equal(count(7),22*4)
+ for(const turns of [0,7,-2,110]){
+  for(const c of leapContacts){
+   const time=c.time+turns*leapPeriod
+   motion[0](time)
+   const data=wake[Number(c.entry)]
+   assert.ok(Math.abs(data.z-.033)<1e-8)
+   assert.equal(data.x,c.x)
+   assert.equal(data.y,c.z)
+   const original=data.clone()
+   assert.equal(surfaceHits(time,wake),wake)
+   assert.ok(original.equals(data))
+  }
+  motion[0](turns*leapPeriod+10)
+  assert.ok(wake.every(v=>v.z>=.92))
  }
 })

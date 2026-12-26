@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mergeGeometries} from './batch.js'
+import {gridNormals} from './mesh-build.js'
 import {C,R,step,first,floorY} from './course.js'
 import {galleon as wreck} from './galleon.js'
 import {ravine} from './ravine.js'
@@ -74,6 +75,20 @@ export const bottomShade=`
  col=mix(col,vec3(.001,.016,.054)+vec3(.003,.063,.117)*smoothstep(5.,39.,d),abyss*visibleBed);
 `
 
+// Weld each sphere resolution once for all the pebble and rock batches.
+// Cloning an IcosahedronGeometry rebuilds a disposable default solid before
+// Three copies its buffers. Only the indexed positions are needed here.
+const rockTemplates=new Map()
+function rockTemplate(detail){
+ if(!rockTemplates.has(detail)){
+  const raw=new T.IcosahedronGeometry(1,detail)
+  raw.deleteAttribute('uv')
+  raw.deleteAttribute('normal')
+  rockTemplates.set(detail,mergeVertices(raw))
+ }
+ return rockTemplates.get(detail)
+}
+
 // Small independent geometry batches. Scalars in uv carry material type
 // and cavity occlusion. Unrelated animals keep their original random seed.
 export function kit(api,station,seed){
@@ -87,12 +102,17 @@ export function kit(api,station,seed){
   const p=g.attributes.position,colors=new Float32Array(3*p.count),data=new Float32Array(2*p.count)
   for(let i=0;i<p.count;i++){
    const c=typeof col==='function'?col(p.getX(i),p.getY(i),p.getZ(i),i):col
-   colors.set(c,3*i);data[2*i]=type
+   colors[3*i]=c[0];colors[3*i+1]=c[1];colors[3*i+2]=c[2]
+   data[2*i]=type
    data[2*i+1]=typeof ao==='function'?ao(p.getX(i),p.getY(i),p.getZ(i),i):ao
   }
   g.setAttribute('tint',new T.BufferAttribute(colors,3))
   g.setAttribute('uv',new T.BufferAttribute(data,2))
-  if(!g.index)g.setIndex(Array.from({length:p.count},(_,i)=>i))
+  if(!g.index){
+   const index=p.count>65535?new Uint32Array(p.count):new Uint16Array(p.count)
+   for(let i=0;i<p.count;i++)index[i]=i
+   g.setIndex(new T.BufferAttribute(index,1))
+  }
   parts.push(g);return g
  }
  function box(x,y,z,w,h,d,c,k=1,ao=1){
@@ -111,22 +131,16 @@ export function kit(api,station,seed){
  function ring(x,y,z,r,t,c,k=1,face=0){
   return add(new T.TorusGeometry(r,t,7,26).rotateY(face).translate(x,y,z),c,k)
  }
- const templates=new Map()
  function blob(x,y,z,w,h,d,c,k=0,detail=2){
   if(w>.6&&z> -15.5)detail=max(detail,3)
-  if(!templates.has(detail)){
-   const raw=new T.IcosahedronGeometry(1,detail)
-   raw.deleteAttribute('uv')
-   raw.deleteAttribute('normal')
-   templates.set(detail,mergeVertices(raw))
-  }
-  const g=templates.get(detail).clone(),p=g.attributes.position,b=roll(0,6)
+  const base=rockTemplate(detail),p=base.attributes.position.clone(),b=roll(0,6)
+  const g=new T.BufferGeometry().setIndex(base.index.clone()).setAttribute('position',p)
   for(let i=0;i<p.count;i++){
    let u=p.getX(i),v=p.getY(i),q=p.getZ(i)
    const m=1+.13*sin(3.3*u+q*4+b)*cos(5*v+b)+.08*sin(11*q+2*v)*sin(6*u+b)
    p.setXYZ(i,u*m*w,v*m*h,q*m*d)
   }
-  g.computeVertexNormals()
+  gridNormals(g)
   return add(g.rotateY(roll(-.4,.4)).translate(x,y,z),c,k,(x,v)=>.74+.28*(v-y)/h)
  }
  const colors=[[.78,.227,.129],[.96,.565,.168],[.876,.368,.182],[.482,.204,.329],[.64,.76,.353],[.668,.326,.246]]

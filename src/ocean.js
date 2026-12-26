@@ -3293,6 +3293,7 @@ function showInfo(info){
   focus.onclick=()=>lookAtAnimal(close?'spirals':'chambers')
  }else if(info.room===12){
   const next=info.model==='andrias'&&wing?.view==='andrias'?'salamander-face':
+   info.model==='ayu'&&wing?.view!=='ayu-leap'&&(wing?.view==='ayu'||info===annex.targets.get('ayu-leap').info)?'ayu-leap':
    annex.targets.get(wing?.view)?.info.model===info.model?'stream':info.model
   focus.textContent=streamLabels[next]
   focus.onclick=()=>lookAtAnimal(next)
@@ -3518,7 +3519,7 @@ const diveWatch=$('diveWatch')
 const sealPoint=new Float64Array(11)
 const otterPoint=new Float64Array(5)
 const bloomPoint=v()
-const streamLabels={stream:'개울 전체 보기',andrias:'일본장수도롱뇽', 'salamander-face':'도롱뇽 얼굴 확대',ayu:'은어 따라보기',cascade:'숲속 폭포'}
+const streamLabels={stream:'개울 전체 보기',andrias:'일본장수도롱뇽', 'salamander-face':'도롱뇽 얼굴 확대',ayu:'은어 따라보기',cascade:'숲속 폭포','ayu-leap':'은어의 도약'}
 const bayLabels={meadow:'수조 전체 보기',dugong:'듀공 따라보기',graze:'해초 뜯는 모습','surface-breath':'숨 고르는 모습',rabbitfish:'흰점독가시치'}
 const windowFor=new Map([...bloomAnimals.map((id,i)=>[id,bloomWindows[i]]),
  ...streamViews.slice(1).map(id=>[id,'stream']),
@@ -4046,12 +4047,14 @@ function photoSubject(){
 function captureView(){
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
- const title=whaleTitles[whaleViews.indexOf(watch?.windowId)]||
+ const title=wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
+ const leap=annex.targets.get(view.subject)?.leap
+ if(leap)view.leapTime=(t+leap.offset)%leap.period
  if(view.subject==='remora')view.rideTime=(t+escorts.clock.offset)%hitchPeriod
  if(watch?.sub){
   view.framing=watch.sub.snapshot()
@@ -4094,6 +4097,8 @@ function revisit(view){
   studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
+  const leap=annex.targets.get(id)?.leap
+  if(leap)leap.offset=(Number.isFinite(view.leapTime)?view.leapTime%leap.period:leap.peak)-t
   if(annex.targets.get(id)?.meadow){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
@@ -4639,6 +4644,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
   if(annex.targets.has(id)){
    const target=annex.targets.get(id)
+   if(target.leap&&!fromPhoto)target.leap.offset=(paused?target.leap.peak:0)-t
    if(target.meadow){
     if(reduced)wing.d=annexStops.meadow[1]
     if(id==='graze'&&!reduced)wing.lift=-.646

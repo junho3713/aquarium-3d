@@ -221,7 +221,8 @@ export const programs=[
   id:'rivers',title:'숲속의 두 물길',
   description:'계곡의 물살을 따라 은어와 장수도롱뇽을 찾아봐요. 아마존 침수림에선 피라루쿠가 숨을 쉬러 수면으로 올라와요.',
   shots:[
-   shot('cascade','바위 틈에서 쏟아지는 물줄기',14),
+   shot('cascade','바위 틈에서 쏟아지는 물줄기',11),
+   shot('ayu-leap','폭포 앞에서 잇따라 뛰어오르는 은어',10),
    shot('stream','물 위의 숲과 물 아래의 돌밭',13),
    shot('ayu','물살 속에서 반짝이는 은어',19),
    shot('andrias','바위와 닮은 일본장수도롱뇽',14),

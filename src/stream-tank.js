@@ -4,7 +4,8 @@ import {andrias} from './andrias.js'
 import {streamBed,basking} from './stream-bed.js'
 import {streamFerns} from './ferns.js'
 import {streamMaple} from './maple.js'
-import {ayuSchool,ayuPose} from './ayu.js'
+import {ayuSchool,ayuPose,jumpingAyu} from './ayu.js'
+import {leapContacts,leapPeriod} from './ayu-leap.js'
 import {cascade,creekSurface,fireflies} from './stream-water.js'
 
 function grove({k,material}){
@@ -70,10 +71,23 @@ export function streamTank(targets){
   streamMaple(context)
   streamFerns(context)
   creekSurface(context)
-  cascade(context)
+  // Keep the jumping pair and its wakes on a single local clock. Seeking
+  // this shot should not reset the other fish, fireflies or the falls.
+  const moves=[],leap={offset:0,period:leapPeriod,peak:(leapContacts[0].time+leapContacts[1].time)*.5}
+  cascade(context,moves)
   fireflies(context)
   amphibians(context,targets)
   const info=ayuSchool(context)
+  const pair=jumpingAyu({...context,motion:moves})
+  context.motion.push(t=>{
+   for(const move of moves)move(t+leap.offset)
+  })
+  // A still, slightly elevated sightline shows the approach beneath the
+  // water, the whole arc, and the widening ring after each landing.
+  targets.set('ayu-leap',{
+   info:pair,leap,tracking:[6.04,1.37,2.25],still:[6.04,1.45,2.4],
+   aim(t,out){return out.set(-4.2,1.569,-4.65).add(context.group.position)}
+  })
   targets.set('ayu',{
    info,tracking:[3.52,.294,.519],still:[3.54,1.101,1.52],
    aim(t,out,fixed){
