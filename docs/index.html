@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=current83" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=current84" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -301,7 +301,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=21">
+<link rel="stylesheet" href="./guide.css?v=22">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="전시실 미니맵">
@@ -569,7 +569,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    <circle cx="23" cy="65" r="2.1" fill="#251e19"/>
    <path fill="#e2f8c7" d="M57 54Q66 48 78 53L83 50 82 57 77 55Q65 59 57 54"/>
   </svg></span>
-  <span><i>12</i> <b>계곡의 숲</b></span><em>일본장수도롱뇽 · 은어</em>
+  <span><i>12</i> <b>계곡의 숲</b></span><em>아마고 · 물총새 · 장수도롱뇽</em>
  </button>
 </div>
 <section id="themeList" hidden>
@@ -757,7 +757,20 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    </g>
   </svg>
  </button>
- <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
+  <button data-program="brook">
+   <svg viewBox="0 0 76 76" aria-hidden="true">
+    <path fill="#184a40" d="M0 0H76V76H0Z"/>
+    <path fill="#57833e" d="M0 0H46Q27 18 0 21Z M76 0V29Q67 21 55 0Z"/>
+    <path fill="#348c93" d="M0 56Q26 53 76 56V76H0Z"/>
+    <path stroke="#b0e9de" d="M33 62H67M11 69H44"/>
+    <path stroke="#855b36" stroke-width="5" d="M-2 57L43 43"/>
+    <path fill="#f59b43" d="M20 39Q36 17 46 23Q57 38 35 45Z"/>
+    <path fill="#2fb0c9" d="M9 52L20 31Q27 21 32 22Q42 6 52 23L39 27Q35 40 9 52"/>
+    <path fill="#edeee0" d="M44 24L51 24L46 32L39 31Z"/>
+    <path fill="#112633" d="M50 21L71 28L50 25Z"/><circle fill="#112633" cx="44" cy="20" r="2"/>
+   </svg>
+  </button>
+  <p>마음에 드는 장면에서 화면을 드래그하면 직접 둘러볼 수 있어요.</p>
 </section>
 <footer><span>현재 위치</span><span id="visitCount"></span></footer>
 </dialog>
@@ -792,6 +805,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="film-feeding">수족관의 식사 시간</option>
  <option value="film-sharks">상어와 나란히</option>
  <option value="film-rivers">숲속의 두 물길</option>
+ <option value="film-brook">계곡의 작은 사냥꾼들</option>
 </optgroup>
 <optgroup label="01 수중 카메라">
  <option value="clown">흰동가리와 말미잘</option>
@@ -885,6 +899,17 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="ayu">은어 따라보기</option>
  <option value="cascade">숲속 폭포</option>
  <option value="ayu-leap">은어의 도약</option>
+ <option value="amago">아마고 따라보기</option>
+ <option value="chub">피라미 무리</option>
+ <option value="sculpin">자갈밭의 둑중개류</option>
+ <option value="river-crab">민물게의 옆걸음</option>
+ <option value="river-shrimp">민물새우 무리</option>
+ <option value="river-snail">바위 위의 다슬기</option>
+ <option value="kingfisher">물총새의 사냥</option>
+ <option value="dipper">물까마귀의 잠수</option>
+ <option value="tree-frog">청개구리의 뜀뛰기</option>
+ <option value="dragonfly">잠자리의 비행</option>
+ <option value="strider">소금쟁이의 물결</option>
 </optgroup>
 <optgroup label="해적선 생태계">
  <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
@@ -985,4 +1010,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current83"></script></html>
+<script src="./scene.js?v=current84"></script></html>

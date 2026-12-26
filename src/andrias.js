@@ -92,8 +92,8 @@ function skin(q,a,row=section(profile,q/end)){
 
 const eyeQ=25.94,eyeArc=.891,nostrilQ=29.32,nostrilArc=.601
 
-export function andrias({k,material},geometry){
- const surfaceMaterial=variant=>material(pattern,motion,{}, {variant:{value:variant}},detail,'uniform float variant;')
+export function andrias({k,material},geometry,night={value:0}){
+ const surfaceMaterial=variant=>material(pattern,motion,{}, {variant:{value:variant},night},detail,'uniform float variant; uniform float night;')
  if(geometry){
   const small=new T.Mesh(geometry,surfaceMaterial(1))
   return small
@@ -254,7 +254,7 @@ export function andrias({k,material},geometry){
  for(let i=0;i<ids.length;i++)uv.setX(i,ids[i])
  const o=k.flush(null,false,surfaceMaterial(0))
  o.geometry.computeBoundingSphere()
- o.geometry.boundingSphere.radius+=.029
+ o.geometry.boundingSphere.radius+=.087
  return o
 }
 
@@ -276,6 +276,12 @@ const motion=`
  float u=clamp((-.352-p.x)/.558,0.,1.);
  float wave=1.32*age+.48*sin(age*.45)-3.68*u;
  float amplitude=.0156+.0069*sin(.648*t);
+ float stir=night*smoothstep(.24,.91,sin(.416*age));
+ amplitude+=.059*stir;
+ wave+=1.66*stir*sin(2.21*age);
+ float lift=smoothstep(.206,.448,p.x);
+ p.y+=.019*stir*lift;
+ p.z+=.011*stir*lift*cos(1.27*age);
  p.z+=amplitude*u*u*sin(wave);
  norm.x+=norm.z*amplitude*u*(2.*sin(wave)-3.68*u*cos(wave))/.558;
 `

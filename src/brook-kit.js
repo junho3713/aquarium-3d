@@ -1,0 +1,141 @@
+import * as T from 'three'
+import {anatomy} from './anatomy.js'
+export const tau=2*Math.PI
+export const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
+export const pulse=(a,b,c,d,t)=>ease(a,b,t)-ease(c,d,t)
+export const wrap=(t,period)=>t-period*Math.floor(t/period)
+
+export function portrait(context,targets,info,lens,point,{clock,track,still=lens}={}){
+ targets.set(info.model,{
+  info,tracking:lens,still,leap:clock,
+  aim(t,out,fixed){
+   if(track&&!fixed)track(t+(clock?.offset||0),out)
+   else out.set(...point)
+   return out.add(context.group.position)
+  }
+ })
+}
+
+// A single local frame for each animal. x points towards the nose, y up.
+// Parts are merged before instancing. Thin appendages use tapered sweeps.
+export function sculpt(k){
+ const {add,V,grid}=k
+ const {surface,sweep:loft}=anatomy(k)
+ function sweep(rows,...args){
+  // Interpolation needs a width on both sides of each circular end cap.
+  return loft(rows.map(([x,y,z,h,w=h])=>[x,y,z,h,w]),...args)
+ }
+ function oval(x,y,z,w,h,b,tint,part=0,angle=0,n=12,m=8){
+  const g=new T.SphereGeometry(1,n,m).scale(w,h,b)
+  if(angle)g.rotateZ(angle)
+  return add(g.translate(x,y,z),tint,part)
+ }
+ function line(pts,r,tint,part=0,sides=6,steps=1){
+  loft(pts.map(([x,y,z,w=1])=>[x,y,z,w*r]),tint,part,sides,steps)
+ }
+ return {surface,sweep,oval,line,V,grid,add}
+}
+
+const vertex=`
+ uniform float brookTime;
+ varying float individual;
+ varying float heightInRoom;
+`
+const fragment=`
+ uniform float brookTime;
+ varying float individual;
+ varying float heightInRoom;
+`
+export function colony(context,model,lengths,shape,move,skin='',deform='',clock=null,extra={}){
+ const {k,group,material,residents,motion}=context
+ const seconds={value:0}
+ const rootHeight={value:0}
+ const shader=material(`
+  float part=floor(U.x+.5);
+  float age=brookTime+individual*5.13;
+  float dust=n(205.*L.xy+L.z*vec2(173.,92.)+individual);
+  float mottling=fb(29.*L.xy+L.z*vec2(15.,37.)+individual*5.);
+  float wet=.55;
+  vec3 shineDir=reflect(rd,norm);
+  float edgeLight=pow(sat(1.+dot(rd,norm)),3.);
+  col=B;
+  ${skin}
+  float highlight=pow(sat(dot(shineDir,normalize(vec3(-.24,.89,.37)))),38.);
+  float waterline=1.-smoothstep(1.634,1.667,heightInRoom);
+  col*=.64+.34*top+.19*facing+.09*dust;
+  col+=wet*vec3(.82,.929,.955)*(.49*highlight+.162*edgeLight);
+  if(waterline>0.){
+   vec3 submerged=col*vec3(.787,1.,1.067)*(.91+.37*caustic(P,1.52));
+   col=mix(col,mix(submerged,vec3(.044,.279,.26),.28*smoothstep(2.,8.,d)),waterline);
+  }
+  col+=mood.y*vec3(.081,.16,.154)*(.42+top);
+ `,`
+  objectKey=pickKey+float(gl_InstanceID);
+  individual=float(gl_InstanceID);
+  float part=floor(U.x+.5);
+  float age=brookTime+individual*5.13;
+  ${deform}
+  p=(instanceMatrix*vec4(p,1.)).xyz;
+  heightInRoom=rootHeight+(mat3(modelMatrix)*p).y;
+  norm=mat3(instanceMatrix)*norm;
+ `,{},{brookTime:seconds,rootHeight,...extra},fragment,vertex+'uniform float rootHeight;'+
+   Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+';').join(''))
+ shape(sculpt(k))
+ const template=k.flush(null,false,shader)
+ template.removeFromParent()
+ const batch=new T.InstancedMesh(template.geometry,shader,lengths.length)
+ batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ batch.boundingSphere=new T.Sphere()
+ const items=lengths.map((length,i)=>{
+  const o=i?new T.Object3D():batch
+  group.add(o)
+  o.scale.setScalar(length)
+  const item={o,model,length,batch,featured:i===0}
+  residents.push(item)
+  return item
+ })
+ const inv=new T.Matrix4(),local=new T.Matrix4()
+ function frame(t){
+  const at=t+(clock?.offset||0)
+  seconds.value=at
+  let radius=0
+  for(let i=0;i<items.length;i++){
+   const {o,length}=items[i]
+   move(at,o,i,length)
+   o.updateMatrix()
+   if(!i)inv.copy(o.matrix).invert()
+   batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
+   radius=Math.max(radius,batch.position.distanceTo(o.position)+length)
+  }
+  rootHeight.value=batch.position.y
+  batch.boundingSphere.radius=radius/lengths[0]
+  batch.instanceMatrix.needsUpdate=true
+ }
+ frame(0)
+ motion.push(frame)
+ return items[0]
+}
+
+// Establish a seat for each benthic animal on the actual triangulated
+// gravel. This is sampled once while constructing the exhibit.
+export function seatOnRocks(ground,places){
+ const {attributes,index}=ground.geometry
+ const pos=attributes.position
+ const a=new T.Vector3(),b=a.clone(),c=a.clone(),point=a.clone()
+ const ray=new T.Ray(new T.Vector3(0,5.35,0),new T.Vector3(0,-1,0))
+ // Skip the bank and the far half of the bed before doing any ray tests.
+ const back=Math.min(...places.map(p=>p[2]))
+ for(let j=0;j<index.count;j+=3){
+  a.fromBufferAttribute(pos,index.getX(j))
+  b.fromBufferAttribute(pos,index.getX(j+1))
+  c.fromBufferAttribute(pos,index.getX(j+2))
+  const high=Math.max(a.z,b.z,c.z)
+  if(high<back)continue
+  const low=Math.min(a.z,b.z,c.z),left=Math.min(a.x,b.x,c.x),right=Math.max(a.x,b.x,c.x)
+  for(const p of places){
+   if(p[0]<left||p[0]>right||p[2]<low||p[2]>high)continue
+   ray.origin.set(p[0],5.35,p[2])
+   if(ray.intersectTriangle(a,b,c,false,point))p[1]=Math.max(p[1],point.y)
+  }
+ }
+}

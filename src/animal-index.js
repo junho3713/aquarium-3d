@@ -83,7 +83,18 @@ export const animals=[
  entry(1,'damsel','해포리고기','Indo-Pacific sergeant major',['물고기','산호초','무리'],'Abudefduf vaigiensis','Damselfish'),
  entry(1,'anthias','금강바리','Lyretail anthias',['물고기','산호초','무리'],'Pseudanthias squamipinnis'),
  entry(1,'mackerel','고등어','Pacific chub mackerel',['물고기','무리'],'Scomber japonicus','고등어 떼'),
- entry(7,'discus','그린 디스커스','Green discus',['물고기','무리'],'디스커스','Symphysodon tarzoo')
+ entry(7,'discus','그린 디스커스','Green discus',['물고기','무리'],'디스커스','Symphysodon tarzoo'),
+ entry(12,'amago','아마고','Amago trout',['물고기'],'계류','아마고송어'),
+ entry(12,'chub','피라미','Pale chub',['물고기','무리'],'계류','Zacco platypus'),
+ entry(12,'sculpin','둑중개류','Freshwater sculpin',['물고기','위장'],'계류','둑중개'),
+ entry(12,'river-crab','민물게','Freshwater crab',['무척추동물'],'계류'),
+ entry(12,'river-shrimp','민물새우','Freshwater shrimp',['무척추동물','무리'],'계류'),
+ entry(12,'river-snail','다슬기','Freshwater snail',['무척추동물'],'계류'),
+ entry(12,'kingfisher','물총새','Common kingfisher',['조류'],'Alcedo atthis'),
+ entry(12,'dipper','물까마귀','Brown dipper',['조류'],'Cinclus pallasii'),
+ entry(12,'tree-frog','청개구리','Tree frog',['양서류','위장'],'개구리'),
+ entry(12,'dragonfly','잠자리','Dragonfly',['무척추동물'],'곤충'),
+ entry(12,'strider','소금쟁이','Water strider',['무척추동물'],'곤충')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

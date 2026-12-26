@@ -233,6 +233,25 @@ export const programs=[
    shot('piranha','나무뿌리 사이의 붉은배피라냐 무리',14),
    shot('pirarucu','피라루쿠가 공기를 들이마시는 순간',42)
   ]
+ },
+ {
+  id:'brook',title:'계곡의 작은 사냥꾼들',
+  description:'폭포 앞 아마고부터 물속으로 뛰어드는 물총새까지, 수면 위아래를 오가며 계곡의 하루를 만나요.',
+  shots:[
+   shot('stream','숲이 비치는 개울',10),
+   shot('amago','붉은 점 사이로 번지는 물빛',13),
+   shot('chub','피라미의 청록빛 옆구리',11),
+   shot('river-shrimp','뒤로 튀어 오르는 민물새우',12),
+   shot('sculpin','자갈밭과 닮은 둑중개류',11),
+   shot('river-crab','두 집게를 앞세운 민물게',12),
+   shot('dipper','물속에서 날갯짓하는 물까마귀',16),
+   shot('river-snail','바위를 짚고 나아가는 다슬기',9),
+   shot('strider','수면에 그려지는 작은 원',10),
+   shot('dragonfly','나뭇가지와 물가를 오가는 잠자리',12),
+   shot('kingfisher','물고기를 낚아채는 물총새',12),
+   shot('tree-frog','젖은 돌 위 청개구리의 도약',14),
+   shot('ayu-leap','물살을 거스르는 은어 한 쌍',10)
+  ]
  }
 ]
 

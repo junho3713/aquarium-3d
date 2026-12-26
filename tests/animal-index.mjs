@@ -52,7 +52,8 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
   'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp',
-  'andrias ayu damsel anthias mackerel discus'
+  'andrias ayu damsel anthias mackerel discus',
+  'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider'
  ].join(' ').split(' '))
 })
 
@@ -62,7 +63,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12])
- assert.equal(animals.length,78)
+ assert.equal(animals.length,89)
  assert.deepEqual(ids('',7,'무리'),['piranha','discus'])
  assert.deepEqual(ids('디스커스'),['discus'])
  assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp'])
@@ -121,9 +122,9 @@ test('English and Korean names, aliases and companions find the close observatio
 })
 
 test('one query combines venues, names, companions, aliases, tags and initials',()=>{
- assert.deepEqual(ids('계곡의 숲'),['andrias','ayu'])
- assert.deepEqual(ids('양서류'),['andrias'])
- assert.deepEqual(ids('계류',12,'물고기'),['ayu'])
+ assert.deepEqual(ids('계곡의 숲'),['andrias','ayu','amago','chub','sculpin','river-crab','river-shrimp','river-snail','kingfisher','dipper','tree-frog','dragonfly','strider'])
+ assert.deepEqual(ids('양서류'),['andrias','tree-frog'])
+ assert.deepEqual(ids('계류',12,'물고기'),['ayu','amago','chub','sculpin'])
  assert.deepEqual(ids('해초 초원'),['dugong','rabbitfish'])
  assert.deepEqual(ids('해초초원'),ids('Seagrass Bay'))
  assert.deepEqual(ids('해초 초원 듀공'),['dugong'])

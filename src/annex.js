@@ -482,7 +482,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
- const brook=habitat(12,streamTank(targets),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
+ const brook=habitat(12,streamTank(targets,clocks.night),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  const bayDoors=[sp.right,bay.left,sp.left,stream.right].map(x=>new T.Box3(
   V(x-.3,-.08,-extension-bay.axis-bay.half-.12),
   V(x+.3,bay.head+.13,-extension-bay.axis+bay.half+.12)))

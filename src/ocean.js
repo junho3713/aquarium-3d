@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
-import {bay,bayNext,bayViews,streamViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
+import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
+import {shower} from './brook-weather.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -3120,6 +3121,17 @@ function draw(){
 const book=new Map([
  ['andrias',['일본장수도롱뇽','물고기처럼 헤엄치는 양서류예요. 납작한 머리 위로 작은 눈이 살짝 솟아 있어요. 돌처럼 보이는 몸 옆의 주름과 목이 움직이는 모습을 찾아보세요.']],
  ['ayu',['은어','아가미 뒤쪽의 노란 얼룩과 등지느러미 뒤에 달린 작은 기름지느러미를 찾아보세요. 물살을 마주 보며 꼬리를 가볍게 흔들어요.']],
+ ['amago',['아마고','등의 검은 점과 옆구리에 흩어진 붉은 점을 찾아보세요. 꼬리로 물살을 받으며 폭포 앞을 지켜요.']],
+ ['chub',['피라미','수면 가까이에서 푸른 띠와 주홍빛 지느러미가 번쩍여요. 물살에 맞춰 몸을 기울이는 순간을 기다려 보세요.']],
+ ['sculpin',['둑중개류','납작한 머리 양쪽으로 가슴지느러미를 부채처럼 펼쳐요. 돌처럼 가만히 있다가 짧게 앞으로 나아가요.']],
+ ['river-crab',['민물게','양쪽 다리를 번갈아 움직이며 바위 곁을 옆으로 오가요. 집게다리까지 합치면 다리가 몇 개일까요?']],
+ ['river-shrimp',['민물새우','긴 더듬이를 흔들며 돌 표면을 훑어요. 작은 물고기가 다가오면 뒤로 휙 튀는 모습을 볼 수 있어요.']],
+ ['river-snail',['다슬기','이끼 낀 바위에 발을 붙인 채 천천히 움직여요. 뾰족한 껍데기 아래로 뻗은 더듬이를 살펴보세요.']],
+ ['kingfisher',['물총새','푸른 등과 주황색 가슴을 지닌 새가 나뭇가지에서 물속을 살펴요. 잠시 뒤 뛰어들었다가 물고기를 물고 돌아와요.']],
+ ['dipper',['물까마귀','바위에서 몸을 까딱이다 물속으로 뛰어들어요. 날개를 저어 내려간 뒤 수서곤충을 물고 올라와요.']],
+ ['tree-frog',['청개구리','풀빛 등에 눈을 지나 옆구리로 이어지는 짙은 줄이 있어요. 뒷다리를 쭉 펴고 잎사귀 쪽으로 뛰어올라요.']],
+ ['dragonfly',['잠자리','두 쌍의 날개를 펴고 계곡 위를 맴돌다가 나뭇가지 끝에 내려앉아요.']],
+ ['strider',['소금쟁이','수면 위에 가느다란 다리를 펼치고 미끄러져요. 지나간 자리에 동그란 파문이 퍼져요.']],
  ['dugong',['듀공','아래로 굽은 넓은 주둥이로 모래에 뿌리내린 해초를 뜯어요. 주둥이 앞쪽을 따라가다 보면 가는 수염과 콧구멍이 보여요. 숨을 쉴 때는 코끝을 수면 위로 내밀어요.']],
  ['rabbitfish',['흰점독가시치','해초가 무성한 얕은 바다에 사는 물고기예요. 몸 옆에 흰 점이 흩어져 있고 아가미 뒤쪽에는 커다란 검은 점이 있어요.']],
  ...shelfNotes,
@@ -3441,7 +3453,12 @@ async function setSound(enabled){
   source.buffer=bed;source.loop=true;source.connect(filter).connect(water);source.start()
   const drift=ctx.createOscillator(),amount=ctx.createGain()
   drift.frequency.value=.077;amount.gain.value=135;drift.connect(amount).connect(filter.frequency);drift.start()
-  sound={ctx,master,water,environment,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
+  const rain=ctx.createGain(),spray=ctx.createBiquadFilter()
+  rain.gain.value=0
+  spray.type='highpass'
+  spray.frequency.value=1190
+  source.connect(spray).connect(rain).connect(environment)
+  sound={ctx,master,water,environment,rain,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
  }
  const {ctx,master}=sound
  sound.enabled=enabled
@@ -3470,6 +3487,11 @@ $('sound').onclick=()=>enableSound(!sound?.enabled)
 function ambience(){
  if(!sound?.enabled)return
  const {ctx,environment}=sound,now=ctx.currentTime
+ const showerLevel=wing&&section(wing)===12?shower(t)*.72:0
+ if(sound.rainLevel!==showerLevel){
+  sound.rainLevel=showerLevel
+  sound.rain.gain.setTargetAtTime(showerLevel,now,.24)
+ }
  function note(start,duration,low,high,end,volume,output=environment){
   let tone=ctx.createOscillator(),level=ctx.createGain()
   tone.frequency.setValueAtTime(low,start)
@@ -3534,6 +3556,7 @@ function zoomLimit(){
  if(watch?.windowId==='manta')return 8
  if(watch?.shelf)return 36
  if(watch?.family&&!watch.encounter)return 5.18
+ if(brookViews.includes(wing?.view))return 24
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
  if(dive)return 14
  if(wing)return 5
@@ -3554,7 +3577,20 @@ const diveWatch=$('diveWatch')
 const sealPoint=new Float64Array(11)
 const otterPoint=new Float64Array(5)
 const bloomPoint=v()
-const streamLabels={stream:'개울 전체 보기',andrias:'일본장수도롱뇽', 'salamander-face':'도롱뇽 얼굴 확대',ayu:'은어 따라보기',cascade:'숲속 폭포','ayu-leap':'은어의 도약'}
+const streamLabels={
+ stream:'개울 전체 보기',andrias:'일본장수도롱뇽', 'salamander-face':'도롱뇽 얼굴 확대',ayu:'은어 따라보기',cascade:'숲속 폭포','ayu-leap':'은어의 도약',
+ 'amago':'아마고 따라보기',
+ 'chub':'피라미 무리',
+ 'sculpin':'자갈밭의 둑중개류',
+ 'river-crab':'민물게의 옆걸음',
+ 'river-shrimp':'민물새우 무리',
+ 'river-snail':'바위 위의 다슬기',
+ 'kingfisher':'물총새의 사냥',
+ 'dipper':'물까마귀의 잠수',
+ 'tree-frog':'청개구리의 뜀뛰기',
+ 'dragonfly':'잠자리의 비행',
+ 'strider':'소금쟁이의 물결'
+}
 const bayLabels={meadow:'수조 전체 보기',dugong:'듀공 따라보기',graze:'해초 뜯는 모습','surface-breath':'숨 고르는 모습',rabbitfish:'흰점독가시치'}
 const windowFor=new Map([...bloomAnimals.map((id,i)=>[id,bloomWindows[i]]),
  ...streamViews.slice(1).map(id=>[id,'stream']),
@@ -4348,7 +4384,8 @@ function frame(now){
  lighting.value.lerp(targetLight,reduced?1:1-exp(-dt*5));dirty=true
  }
  ambience()
- let k=reduced?1:1-exp(-dt*(auto&&joining?1.45:15))
+ const striking=wing?.view==='kingfisher'||wing?.view==='dipper'||wing?.view==='tree-frog'
+ let k=reduced?1:1-exp(-dt*(auto&&joining?1.45:striking?39:15))
  if(advance||dirty||abs(tarYaw-yaw)+abs(tarPitch-pitch)>.00005){
  const turn=(tarYaw-yaw)*k
  yaw+=auto&&joining&&!reduced?clamp(-dt*.87,dt*.87,turn):turn

@@ -11,6 +11,9 @@ import {diveCue,diveAt} from '../src/penguin-path.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod,riverBreaths} from '../src/pirarucu.js'
 import {shoalCenter,discusCenter} from '../src/river-shoal.js'
+import {brookViews,stream} from '../src/meadow-route.js'
+import {birdPose} from '../src/brook-birds.js'
+import {shower,strikes} from '../src/brook-weather.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -640,6 +643,74 @@ test('the side windows use distinct bounds, keep the tail grips fixed, and follo
   }
  }
  eye.position=previous
+})
+
+test('brook portraits and instance picks stay together, including after culling',()=>{
+ const counts=[7,12,4,5,20,15,1,1,3,4,8]
+ const previous=eye.position
+ eye.position=point(stops.stream[0],1.58,stops.stream[1])
+ const relative=new T.Matrix4(),position=new T.Vector3()
+ const groups=brookViews.map((id,i)=>{
+  const members=residents.filter(r=>r.room===12&&r.model===id)
+  const {info}=targets.get(id)
+  assert.equal(members.length,counts[i],id)
+  assert.equal(info,members[0])
+  assert.ok(info.o.isInstancedMesh)
+  assert.equal(info.o.count,counts[i])
+  const first=residents.indexOf(info)
+  for(const [j,m] of members.entries()){
+   assert.equal(m.batch,info.o)
+   assert.equal(m,residents[first+j])
+  }
+  return members
+ })
+ const triangles=groups.reduce((n,g)=>n+g.length*g[0].o.geometry.index.count/3,0)
+ assert.ok(triangles<200000,triangles+' brook triangles')
+ const trial=groups[0][0].o
+ frame(0)
+ const before=trial.position.clone()
+ frame(1.327,false)
+ assert.ok(before.equals(trial.position))
+ for(const t of [1.327,3.34,4.25,7.5,10.36,28.91,91.36]){
+  frame(t)
+  assert.ok(!before.equals(trial.position))
+  for(const members of groups){
+   const {o:batch,model}=members[0]
+   const p=targets.get(model).aim(t,new T.Vector3(),false)
+   p.sub(batch.parent.position)
+   assert.ok(p.distanceTo(batch.position)<.24,model+' portrait')
+   for(const [i,{o}] of members.entries()){
+    batch.getMatrixAt(i,relative)
+    position.setFromMatrixPosition(relative).applyMatrix4(batch.matrix)
+    assert.ok(position.distanceTo(o.position)<1e-5,model+' instance')
+    assert.ok(Math.abs(position.x)<8&&position.z<0&&position.z> -8.55&&position.y>=.409,model)
+   }
+  }
+ }
+ eye.position=previous
+})
+
+test('stream spray coincides with both crossings per bird and the rain fades in and out',()=>{
+ const bird=new T.Object3D(),previous=new T.Vector3()
+ for(const [id,time,x,z] of strikes){
+  birdPose(time,bird,id===0)
+  assert.ok(bird.position.distanceTo(new T.Vector3(x,stream.water,z))<.014)
+ }
+ for(const id of ['kingfisher','dipper']){
+  const {leap}=targets.get(id)
+  let crossings=0
+  for(let i=0;i<=leap.period*60;i++){
+   const wings=birdPose(i/60,bird,id==='kingfisher')
+   assert.ok(wings>=0&&wings<=1)
+   if(i){
+    assert.ok(previous.distanceTo(bird.position)<.086)
+    if((previous.y<stream.water)!==(bird.position.y<stream.water))crossings++
+   }
+   previous.copy(bird.position)
+  }
+  assert.equal(crossings,2)
+ }
+ assert.deepEqual([0,22,24.5,32,39.5,42,86+32].map(shower),[0,0,.5,1,.5,0,1])
 })
 
 test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{

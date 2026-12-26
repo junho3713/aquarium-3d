@@ -7,6 +7,11 @@ import {streamMaple} from './maple.js'
 import {ayuSchool,ayuPose,jumpingAyu} from './ayu.js'
 import {leapContacts,leapPeriod} from './ayu-leap.js'
 import {cascade,creekSurface,fireflies} from './stream-water.js'
+import {brookBed} from './brook-bed.js'
+import {brookFish} from './brook-fish.js'
+import {brookBirds} from './brook-birds.js'
+import {brookShore} from './brook-shore.js'
+import {brookWeather,bedShadows} from './brook-weather.js'
 
 function grove({k,material}){
  // Continuous view behind both side returns. The ceiling is a canopy:
@@ -37,11 +42,11 @@ function grove({k,material}){
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
 }
 
-function amphibians(context,targets){
+function amphibians(context,targets,night){
  const {residents,group}=context
  let geometry
  for(const [i,[x,z,yaw,size]] of basking.entries()){
-  const o=andrias(context,geometry)
+  const o=andrias(context,geometry,night)
   if(i)group.add(o)
   geometry=o.geometry
   o.scale.setScalar(size)
@@ -63,11 +68,11 @@ function amphibians(context,targets){
  }
 }
 
-export function streamTank(targets){
+export function streamTank(targets,night){
  return context=>{
   context.group.position.set(stream.x,0,-stream.glass)
   grove(context)
-  streamBed(context)
+  const ground=streamBed(context)
   const ripple=new T.Vector4(0,0,0,0)
   streamMaple(context,ripple)
   streamFerns(context)
@@ -77,9 +82,15 @@ export function streamTank(targets){
   const moves=[],leap={offset:0,period:leapPeriod,peak:(leapContacts[0].time+leapContacts[1].time)*.5}
   cascade(context,moves)
   fireflies(context)
-  amphibians(context,targets)
+  amphibians(context,targets,night)
   const info=ayuSchool(context)
   const pair=jumpingAyu({...context,motion:moves})
+  brookFish(context,targets)
+  brookBed(context,targets,ground)
+  brookShore(context,targets)
+  const birdClocks=brookBirds(context,targets)
+  brookWeather(context,birdClocks)
+  bedShadows(context)
   context.motion.push(t=>{
    for(const move of moves)move(t+leap.offset)
   })
