@@ -116,26 +116,30 @@ function cheek(o,swim,pitch,preen,look){
  const bird=new T.Mesh(g,o.material)
  const kind=o.material.uniforms.bodyPose.value.w
  const pivot=V(.064,kind===3?.9:.889,0)
- const shift=V(-.064*swim+.018*preen,.022*swim-.063*preen,.021*preen+.028*look)
+ const shift=V(-.064*swim+.022*preen,.022*swim-.046*preen,.021*preen+.028*look)
  const nod=V(0,0,1),yaw=V(0,-1,0)
  const samples=[],tip=new T.Box3()
  const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
+ const ruff=kind===3?ease(0,.216,pitch):0
  for(let i=0;i<p.count;i++){
   const id=uv.getX(i),a=V().fromBufferAttribute(p,i),h=a.y
   if(id>3)continue
-  const skull=id===1?ease(.552,.834,h):1
+  const skull=id===1?ease(.516,.822,h):1
   if(id===1){
    const neck=ease(.521,.83,h)
-   a.x=T.MathUtils.lerp(a.x,.064*skull+(a.x-uv.getY(i))*(.774+.226*neck),swim)
+   const turn=pitch*skull*(1-swim)*(1-.94*ruff)
+   a.sub(pivot).applyAxisAngle(nod,turn).add(pivot)
+   a.x-=.444*Math.sin(turn)*(1-skull)*skull
+   if(kind===3&&pitch>0&&a.x<0&&h<.85)assert.ok(Math.abs(a.y-h)<.017,'down retains its volume as the chick looks up')
+   a.x=T.MathUtils.lerp(a.x,.064*skull+(a.x-uv.getY(i))*(.739+.261*neck),swim)
    a.z*=1-.099*swim*(1-neck)
   }else{
    a.sub(pivot).applyAxisAngle(nod,pitch).add(pivot)
    if(id===3){
     const side=Math.sign(a.z),r=tint.getZ(i)
     if(r<.6||r>1.34)samples.push([i,side,r])
-    const seat=.0049*ease(.49,1.12,-pitch)+.00184*ease(.01,.222,pitch)
-      +swim*(kind===1?.00211:kind===2?-.00262:-.00094)
-    a.z+=side*(kind>2.5?-.0028*ease(.18,.49,Math.abs(pitch)):seat)
+    a.z+=side*swim*(kind===1?.00211:kind===2?-.00262:-.00094)
+    a.z-=side*.0138*ruff*ease(.115,.875,pitch)
    }
   }
   a.sub(pivot).applyAxisAngle(yaw,look*skull).add(pivot).addScaledVector(shift,skull)
@@ -163,6 +167,7 @@ test('pupils stay exposed and orbital rims stay embedded during preening and swi
   cheek(o,0,0,0,0)
   cheek(o,0,name==='king-chick'?-.91:-1.18,1,1.34)
   if(name==='king-chick'){
+   for(const pitch of [.16,.28,.385,.47,.59,.72])cheek(o,0,pitch,0,.2)
    cheek(o,0,.878,0,.33)
    cheek(o,0,.878,0,-.33)
   }

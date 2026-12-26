@@ -82,7 +82,8 @@ export const animals=[
  entry(12,'ayu','은어','Ayu',['물고기','무리'],'Plecoglossus altivelis','sweetfish','계류','산골 개울'),
  entry(1,'damsel','해포리고기','Indo-Pacific sergeant major',['물고기','산호초','무리'],'Abudefduf vaigiensis','Damselfish'),
  entry(1,'anthias','금강바리','Lyretail anthias',['물고기','산호초','무리'],'Pseudanthias squamipinnis'),
- entry(1,'mackerel','고등어','Pacific chub mackerel',['물고기','무리'],'Scomber japonicus','고등어 떼')
+ entry(1,'mackerel','고등어','Pacific chub mackerel',['물고기','무리'],'Scomber japonicus','고등어 떼'),
+ entry(7,'discus','그린 디스커스','Green discus',['물고기','무리'],'디스커스','Symphysodon tarzoo')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

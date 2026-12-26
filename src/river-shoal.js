@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
+import {greenDiscus} from './river-discus.js'
+export {discusCenter} from './river-discus.js'
 
 const {PI,cos,sin,atan2,hypot,floor}=Math
 
@@ -43,8 +45,7 @@ function redbelly(k){
   [-.313,-.031,0,-.464,-.121,0]],19)
 }
 const motionShader=`
- variation=fract(length(modelMatrix[0].xyz)*158.58);
- float phase=t*(8.91+1.66*variation)+length(modelMatrix[0].xyz)*411.;
+ float phase=t*(8.91+1.66*variation)+fishLength*411.;
  float tail=smoothstep(-.28,.49,-p.x);
  p.z+=.102*tail*tail*sin(phase+p.x*5.8);
  norm.x-=.34*tail*cos(phase+p.x*5.8)*norm.z;
@@ -93,12 +94,13 @@ const school=[
  [.598,1.095,.374],[-.155,1.092,.376]
 ]
 function trajectory(i){
- const [station,depth,r]=school[i],phase=i*2.39996
+ const [station,depth,r]=school[i%school.length],phase=i*2.39996
  const span=3.777,half=2*span+PI*.43
+ const offset=i<school.length?0:6.44
  return (time,out)=>{
   const now=.524*time+.143*sin(.928*time)+.022*sin(.791*time+phase)
   const compression=1.+.047*sin(.467*time+station)
-  const at=now+station*compression+.048*sin(.423*time+3.7*depth)
+  const at=now+station*compression+.048*sin(.423*time+3.7*depth)+offset
   const lap=floor((at+span)/half)
   const s=at-half*lap,dir=lap%2===0?1:-1
   const theta=Math.max(0,s-span)/.43
@@ -108,7 +110,7 @@ function trajectory(i){
  }
 }
 const leader=trajectory(7),tmp=new T.Vector3()
-export function shoalCenter(time){return leader(time,tmp).toArray()}
+export function shoalCenter(time,out){return leader(time,tmp).toArray(out)}
 function swim(o,i){
  const path=trajectory(i),phase=i*2.39996
  const dir=new T.Vector3(),before=new T.Vector3()
@@ -121,21 +123,59 @@ function swim(o,i){
  }
 }
 
-export function buildShoal({k,group,material,motion,residents}){
+// Keep a transform for each animal so the visitor's nearby label and
+// individual ID picks refer to the exact same pose. IDs for the annex
+// follow resident insertion order, unlike the offshore dynamic batches.
+function shoalBatch({k,group,material,motion,residents},model,skin,deform,shape,lead=0){
  const key=k.V(-.53,.81,-.31),direction=key.clone()
- redbelly(k)
  const varying='varying float variation;'
- const skin=material(silver,motionShader,{},{riverKey:{value:direction}},'uniform vec3 riverKey;'+varying,varying)
- const sample=k.flush(null,false,skin)
+ const shader=material(skin,`
+   objectKey=pickKey+float(gl_InstanceID);
+   float fishLength=length(modelMatrix[0].xyz)*length(instanceMatrix[0].xyz);
+   variation=fract(fishLength*158.58);
+   ${deform}
+   p=(instanceMatrix*vec4(p,1.)).xyz;
+   norm=mat3(instanceMatrix)*norm;
+ `,{},{riverKey:{value:direction}},'uniform vec3 riverKey;'+varying,varying)
+ shape(k)
+ const sample=k.flush(null,false,shader)
+ sample.removeFromParent()
  motion.push(()=>direction.copy(key).transformDirection(group.matrixWorld))
- for(let i=0;i<school.length;i++){
-  const length=.251+.023*sin(5.23*i+.61)
-  const o=i?new T.Mesh(sample.geometry,skin):sample
-  if(i)group.add(o)
-  o.scale.setScalar(length)
-  residents.push({o,model:'piranha',length})
-  const update=swim(o,i)
+ return (lengths,move,first=0)=>{
+  const batch=new T.InstancedMesh(sample.geometry,shader,lengths.length)
+  batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const inv=new T.Matrix4(),local=new T.Matrix4()
+  const school=lengths.map((length,i)=>{
+   const o=i?new T.Object3D():batch
+   group.add(o)
+   o.scale.setScalar(length)
+   residents.push({o,model,length,batch,featured:first+i===lead})
+   return {o,swim:move(o,i+first)}
+  })
+  function update(time){
+   // The first animal is also the anchor of its group. A single bounded
+   // sphere lets Three cull the whole shoal even on a tight close-up.
+   let span=0
+   for(let i=0;i<school.length;i++){
+    const {o,swim}=school[i]
+    swim(time)
+    o.updateMatrix()
+    if(!i)inv.copy(o.matrix).invert()
+    batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
+    span=Math.max(span,o.position.distanceTo(batch.position)+.66*lengths[i])
+   }
+   batch.boundingSphere.radius=span/lengths[0]
+   batch.instanceMatrix.needsUpdate=true
+  }
+  batch.boundingSphere=new T.Sphere()
   update(0)
   motion.push(update)
  }
+}
+
+export function buildShoal(context){
+ const band=shoalBatch(context,'piranha',silver,motionShader,redbelly,7)
+ band(school.map((_,i)=>.251+.023*sin(5.23*i+.61)),swim)
+ band(school.map((_,i)=>.207+.018*sin(3.83*i+.72)),swim,school.length)
+ greenDiscus(context,shoalBatch)
 }

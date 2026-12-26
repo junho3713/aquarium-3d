@@ -9,7 +9,7 @@ import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod} from '../src/pirarucu.js'
-import {shoalCenter} from '../src/river-shoal.js'
+import {shoalCenter,discusCenter} from '../src/river-shoal.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -38,7 +38,8 @@ const eye={position:point(stops.kelp[0],1.58,stops.kelp[1])}
 const frame=(t,visible=true)=>prepare(eye,{intersectsBox:()=>visible},t)
 frame(0)
 root.updateMatrixWorld()
-const animals=new Set(residents.map(r=>r.o))
+// Amazon residents share an instanced mesh, with one pose per fish.
+const animals=new Set(residents.map(r=>r.batch??r.o))
 const structure=[]
 root.traverse(o=>{
  if(!o.isMesh||animals.has(o))return
@@ -228,12 +229,19 @@ test('river closeups and rings match real poses through the breath and the retur
  const hero=river.find(r=>r.model==='pirarucu').o
  const small=river.filter(r=>r.model==='piranha')
  const silver=river.filter(r=>r.model==='arowana')
- assert.equal(small.length,18)
+ const discs=river.filter(r=>r.model==='discus')
+ assert.equal(small.length,36)
+ assert.equal(discs.length,20)
  assert.equal(silver.length,2)
- assert.equal(new Set(small.map(r=>r.o.geometry)).size,1)
+ const shoals=[...small,...discs]
+ const batches=new Set(shoals.map(r=>r.batch))
+ assert.equal(batches.size,5)
+ for(const species of [small,discs])assert.equal(new Set(species.map(r=>r.batch.geometry)).size,1)
+ assert.ok([...batches].reduce((n,b)=>n+b.count*b.geometry.index.count/3,0)<120000)
+ const relative=new T.Matrix4(),actual=new T.Matrix4()
  const previous=eye.position
  eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
- const water=hero.parent.children.find(o=>o.material.uniforms.disturbance)
+ const water=hero.parent.children.find(o=>o.material?.uniforms.disturbance)
  assert.ok(water)
  let surface=0
  for(let i=0;i<riverPeriod*24;i++){
@@ -250,13 +258,81 @@ test('river closeups and rings match real poses through the breath and the retur
   assert.ok(hero.position.distanceTo(new T.Vector3(...riverCenter(time)))<1e-7)
   assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1)))<1e-7)
   assert.ok(small[7].o.position.distanceTo(new T.Vector3(...shoalCenter(time)))<1e-7)
+  assert.ok(discs[0].o.position.distanceTo(new T.Vector3(...discusCenter(time)))<1e-7)
   for(const {o} of small)assert.ok(o.position.z< -3.87&&o.position.z> -5.21&&o.position.y>.49&&o.position.y<1.2)
+  if(i%6===0)for(const batch of batches){
+   const first=river.findIndex(r=>r.o===batch)
+   // GPU IDs count from the first fish. Every transformed instance
+   // must agree with its own selectable resident, even during a turn.
+   for(let j=0;j<batch.count;j++){
+    const r=river[first+j]
+    assert.equal(r.batch,batch)
+    batch.getMatrixAt(j,relative)
+    actual.multiplyMatrices(batch.matrix,relative)
+    assert.ok(actual.elements.every((v,k)=>Math.abs(v-r.o.matrix.elements[k])<1e-6))
+    assert.ok(batch.position.distanceTo(r.o.position)+.55*r.length<batch.boundingSphere.radius*batch.scale.x)
+   }
+  }
  }
  assert.ok(surface>2&&surface<24)
  frame(0,false)
  assert.equal(hero.parent.visible,false)
  frame(gulpAt)
  assert.ok(hero.parent.visible&&water.material.uniforms.disturbance.value.z>.99)
+ eye.position=previous
+})
+
+test('Amazon schools separate at the bends and clear the front glass, roots and larger fish',()=>{
+ const previous=eye.position
+ eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
+ const small=residents.filter(r=>r.room===7&&r.batch)
+ const large=residents.filter(r=>r.room===7&&!r.batch)
+ const separation=new T.Vector3(),dir=new T.Vector3(),inverse=new T.Quaternion()
+ // Overlapping bounding spheres are common in the taller silver shoals.
+ // Project the actual outline plus the full tail beat onto the separating axis.
+ function extent(r,sign){
+  if(r.model==='discus')return .53*r.length
+  dir.copy(separation).multiplyScalar(sign).applyQuaternion(inverse.copy(r.o.quaternion).invert())
+  const p=r.batch.geometry.attributes.position
+  let edge=0
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),tail=.102*T.MathUtils.smoothstep(-x,-.28,.49)**2
+   edge=Math.max(edge,x*dir.x+p.getY(i)*dir.y+p.getZ(i)*dir.z+tail*Math.abs(dir.z))
+  }
+  return edge*r.length
+ }
+ const offset=new T.Vector3(),side=new T.Vector3()
+ for(let tick=0;tick<1800;tick++){
+  frame(tick*.137)
+  for(let i=0;i<small.length;i++){
+   const a=small[i],p=a.o.position,radius=.53*a.length
+   assert.ok(Math.abs(p.x)+radius<6.92&&p.z+radius<0&&p.z-radius> -5.44)
+   separation.set(0,1,0)
+   assert.ok((p.y-radius>.39||p.y-extent(a,-1)>.39)&&p.y+radius<2.48)
+   for(let j=0;j<i;j++){
+    const b=small[j],d=p.distanceTo(b.o.position)
+    if(d>.55*(a.length+b.length))continue
+    separation.subVectors(p,b.o.position).normalize()
+    assert.ok(d>extent(a,-1)+extent(b,1)+.002,`fish ${i}/${j} at tick ${tick}`)
+   }
+   for(const host of large){
+    const {o,length}=host
+    if(o.position.distanceTo(p)>length*.65+.4)continue
+    const {riverSpine,riverAxis}=o.material.uniforms
+    for(let j=0;j<riverSpine.value.length;j++){
+     offset.copy(riverSpine.value[j]).multiplyScalar(length).add(o.position).sub(p)
+     if(offset.lengthSq()>(.17*length+radius)**2)continue
+     // A long vertical tail is narrower than the pectoral stroke.
+     const axis=riverAxis.value[j]
+     side.set(-axis.z,0,axis.x).normalize()
+     const width=j<9?.157:j<20?.094:.033
+     assert.ok(Math.abs(side.dot(offset))>width*length+radius||
+      Math.abs(axis.dot(offset))>.043*length+radius||
+      Math.abs(side.cross(axis).dot(offset))>.141*length+radius)
+    }
+   }
+  }
+ }
  eye.position=previous
 })
 

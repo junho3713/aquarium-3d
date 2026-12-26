@@ -51,6 +51,24 @@ test('four distinct plumages share one indexed surface per species and keep thei
  assert.ok(reach['king-chick']<reach['king-penguin'])
 })
 
+test('body sections distinguish adults even without markings and keep the chick’s down full',()=>{
+ function section(kind,height){
+  const {position:p,uv}=birds.get(kind).geometry.attributes
+  const box=new T.Box3()
+  for(let i=0;i<p.count;i++){
+   if(uv.getX(i)===1&&Math.abs(p.getY(i)-height)<.029)box.expandByPoint(V().fromBufferAttribute(p,i))
+  }
+  assert.ok(!box.isEmpty(),kind)
+  return box.getSize(V())
+ }
+ const width=name=>section(name,.34).z
+ assert.ok(width('king-penguin')+.027<width('penguin'))
+ assert.ok(width('penguin')+.018<width('adelie'))
+ assert.ok(width('adelie')+.044<width('king-chick'))
+ assert.ok(section('king-penguin',.77).x+.045<section('penguin',.77).x)
+ assert.ok(section('king-chick',.71).z>section('king-chick',.9).z*1.45)
+})
+
 test('both corneas and recessed nares are visible at rest, with the lid skirt beneath the cheek',()=>{
  for(const {geometry} of birds.values()){
   // The production sphere is centered on the animated sternum. Restore

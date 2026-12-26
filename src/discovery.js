@@ -229,6 +229,7 @@ export const programs=[
    shot('salamander-face','납작한 머리 위로 살짝 솟은 눈',13),
    shot('amazon','아마존의 물에 잠긴 숲',13),
    shot('arowana','수면을 따라가는 실버아로와나',16),
+   shot('discus','그린 디스커스의 청록빛 물결무늬',14),
    shot('piranha','나무뿌리 사이의 붉은배피라냐 무리',14),
    shot('pirarucu','피라루쿠가 공기를 들이마시는 순간',42)
   ]
