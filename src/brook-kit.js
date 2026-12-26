@@ -78,7 +78,7 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   p=(instanceMatrix*vec4(p,1.)).xyz;
   heightInRoom=rootHeight+(mat3(modelMatrix)*p).y;
   norm=mat3(instanceMatrix)*norm;
- `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},fragment+'uniform float habitatLevel;',vertex+'uniform float rootHeight;'+
+ `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},fragment+'uniform float habitatLevel;'+(context.skinDecl??''),vertex+'uniform float rootHeight;'+(context.skinVertex??'')+
    Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+';').join(''))
  shape(sculpt(k))
  const template=k.flush(null,false,shader)

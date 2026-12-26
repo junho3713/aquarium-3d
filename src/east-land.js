@@ -231,10 +231,35 @@ export function landscape(context,i){
   float patina=fb(L.xz*1.721+L.y*1.179);
   float type=floor(U.x+.1);
   col=B*(.586+.322*top+.17*lit+.19*noiseA);
+  ${context.shadows.length?`
+   // Centimetre-scale fragments and pinholes on the actual bed. Fade
+   // them before they become pixels in the wide view through the glass.
+   vec2 bed=L.xz+vec2(.47,.86)*L.y;
+   float nearBed=1.-smoothstep(.0011,.007,length(fwidth(bed)));
+  `:''}
   if(type==0.){
    float ripples=sin(28.*L.z+7.*patina+L.x*4.);
    col*=.755+.28*grain+.187*speck+.07*ripples;
    ${context.shadows.length?`
+    if(nearBed>.001){
+     vec2 q=mat2(.764,.645,-.645,.764)*bed*61.;
+     vec2 coord=floor(q);
+     vec4 seed=ns(coord);
+     vec2 r=(fract(q)-.224-.552*seed.xy)*vec2(1.,1.+.979*seed.z);
+     float size=.043+.153*seed.w;
+     float edge=length(r)/size;
+     float stones=smoothstep(.538,.841,seed.x+.31*patina);
+     float pebble=stones*(1.-smoothstep(.59,1.25,edge));
+     float pores=n(q*3.91)*.71+n(q*8.27)*.29;
+     float clay=fb(q*.56);
+     float delta=pores*.412+clay*.569-.49;
+     float glint=.261*smoothstep(.71,.868,pores)*smoothstep(.49,.719,clay);
+     vec3 grit=mix(vec3(.249,.179,.112),vec3(.836,.784,.636),seed.y);
+     vec3 soil=col*(1.+delta)+glint;
+     soil*=1.-.43*stones*(1.-smoothstep(.83,1.63,length(r+vec2(.063,-.037))/size));
+     soil=mix(soil,grit*(.86+.34*r.x/size),.76*pebble);
+     col=mix(col,soil,nearBed);
+    }
     for(int j=0;j<${context.shadows.length};j++){
      vec4 footprint=bedShadows[j];
      vec2 offset=(L.xz-footprint.xy)/footprint.z;

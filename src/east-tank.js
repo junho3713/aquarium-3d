@@ -2,6 +2,7 @@ import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
 import {colony,instanceColony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
+import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
 const levels=[1.663,2.133,5.16,2.622,1.821]
@@ -124,7 +125,7 @@ function windowLife(context,targets,area,clock,pelagic){
   if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
   else{
    const {shape,motion,skin}=species(id)
-   info=colony(context,id,lengths[id],shape,move,skin,motion,acting)
+   info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting)
   }
   const pose=new Object3D()
   eastPose(id,0,pose)
@@ -269,6 +270,8 @@ export function eastTank(area,targets,pelagic){
   const clock={offset:0,period:i===0?16:23,peak:i===0?3.938:6.07}
   context.group.position.set(area.x,0,-54.02)
   context.level=level
+  context.skinDecl=skinDecl
+  context.skinVertex='varying vec3 restAxis;'
   context.shadowCount=0
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   landscape(context,i)

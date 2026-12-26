@@ -7,20 +7,21 @@ function shell(k){
  // aperture and the final whorl flares out into a rolled lip.
  const ring=(u,a)=>{
   const angle=6.48*PI*(u-1)-1.772,r=exp((u-1)*3.513)
-  const bevel=.016*exp(-(((u-.994)/.004)**2))
+  const mouth=exp(-(((1-u)/.038)**2))
+  const bevel=.018*exp(-(((u-.994)/.005)**2))
   const ridge=.007*cos(339*u+sin(2*a))+.003*sin(33*a)+.021*Math.max(0,cos(113*u))**6*exp(-((cos(a)-.85)**2)*19)
-  const d=r*(.191+(.172+ridge+bevel)*cos(a))
-  const x=d*cos(angle),y=d*sin(angle),z=(r-.55)*.468+(.22+bevel)*r*sin(a)
-  return k.V(-.045+.866*x+.125*y+.484*z,.339+.925*y-.231*z,.114+.5*x-.217*y-.839*z)
+  const d=r*(.191-.014*mouth+(.172-.049*mouth+ridge+bevel)*cos(a))
+  const x=d*cos(angle),y=d*sin(angle),z=(r-.55)*.468+(.22-.071*mouth+bevel)*r*sin(a)
+  return k.V(-.045+.059*mouth+.866*x+.125*y+.484*z,.323+.942*y-.231*z,.114+.5*x-.217*y-.839*z)
  }
  const g=k.surface(208,32,ring,[.741,.573,.37],9)
  channel(g,i=>i%209/208)
  // The shoulder fills the umbilicus, with a dark recessed aperture.
- k.sweep([[-.19,.226,-.03,.052],[-.078,.144,.006,.127],[.012,.129,.004,.109],[.12,.112,0,.054]],russet,0,18,5)
+ k.sweep([[-.167,.237,-.03,.043],[-.073,.166,.006,.088],[.012,.139,.004,.099],[.12,.112,0,.054]],russet,0,18,5)
  k.add(k.grid(6,42,(u,v)=>{
   const p=ring(1,v*PI*2)
-  return p.lerp(k.V(-.128,.211,-.023),u)
- }),[.201,.091,.055],10)
+  return p.lerp(k.V(-.078,.179,-.023),u)
+ }),(x,y,z,i)=>shade(ivory,.81-.71*Math.min(1,i%7*.52)),10)
 }
 function joint(k,points,r,c,tag){
  const rows=points.map(([x,y,z,w])=>[x,y,z,r*w])
@@ -81,10 +82,21 @@ function crab(k,fiddler){
    k.oval(...wrist,.018,.018,.018,ochreJoint,part,0,8,6)
   }
   claw(k,s,fiddler&&s===1,fiddler)
-  const w=s*(fiddler?.104:.074),h=fiddler?.332:.267
-  k.sweep([[.124,.148,w*.6,.021],[.158,.182,w*.72,.017],[.206,h-.021,w,.019]],ochreJoint,1,10,4)
-  k.oval(.21,h,w,.021,.031,.02,[.095,.073,.043],1,-.29,16,10)
-  k.oval(.214,h+.01,w+.004*s,.019,.022,.018,ink,1,-.29)
+  const w=s*(fiddler?.104:.074),h=fiddler?.317:.249
+  // Taper each stalk into a single mottled compound eye with a pale base.
+  k.sweep([[.124,.148,w*.6,.027],[.155,.179,w*.73,.019],[.183,h-.048,w*.94,.013],
+   [.201,h-.018,w,.014],[.211,h-.009,w,.015]],(x,y,z)=>shade(ochreJoint,.81+.107*cos(174*y+s)),1,12,4)
+  k.sweep([[.2,h-.019,w,.01],[.208,h-.009,w,.017],[.213,h+.004,w,.018],
+   [.216,h+.016,w,.013],[.218,h+.022,w,.0006]],(x,y,z)=>{
+    const band=y-h
+    return band<-.008?[.469,.336,.192]:band<-.003?[.238,.181,.093]:[.071,.081,.066]
+   },12,16,4)
+  k.line([[.144,.184,s*.014,.27],[.164,.182,s*.084],[.147,.171,s*width*.874,.07]],
+   .011,shade(c,1.303),1,8,4)
+  for(let i=0;i<7;i++){
+   const r=.0039+.0021*sin(i*4.81)
+   k.oval(.167,.161+.004*sin(i),s*(.054+i*(width-.069)/7),r,r,r,shade(ochreJoint,.81),1,0,6,4)
+  }
   for(let j=0;j<3;j++){
    k.line([[.164,.141,w*.57],[.206,.157-.02*j,w*.394],[.244,.14-.019*j,.018*s,.22]],.009,ochreJoint,1)
   }
@@ -112,6 +124,10 @@ export function crustacean(fiddler){
     p.y+=.039*max(.0,sin(phase))*leg;
     p.z+=.027*cos(phase)*leg;
    }
+   if(part==1.||part==12.){
+    float tilt=sin(1.695*age+sign(p.z)*.57);
+    p.z+=.009*tilt*smoothstep(.18,.254,p.y);
+   }
    if(part==11.)p.y+=.062*sin(3.52*age+7.*p.x)*smoothstep(.158,.533,p.x);
   `,
   skin:`
@@ -119,13 +135,22 @@ export function crustacean(fiddler){
     float band=sin(166.*U.y+2.1*mottling);
     float lacquer=smoothstep(.573,.735,fb(vec2(44.*U.y,61.*(L.x-L.y))));
     col*=.764+.34*mottling+.191*dust+.177*band-.398*lacquer;
-    col+=.22*smoothstep(.981,.999,U.y);
+    col+=.18*smoothstep(.981,.999,U.y);
    }else{
-    col*=.757+.328*mottling+.191*dust;
-    if(part==0.)col*=.59+.44*smoothstep(.1,.203,L.y);
-    if(part==1.)wet=.37;
-    else wet=.215;
-    if(part<9.)col*=.83+.232*dust+.169*smoothstep(.43,.74,mottling);
+    if(part<9.&&part!=1.){
+     float ivory=smoothstep(.392,.61,B.b);
+     col=mix(col,mix(dermis,dermis.gbr*.31+.67*B,ivory),.489);
+     col*=.713+.201*dust+.125*mottling+.263*tone;
+     if(part==0.)col*=.48+.52*smoothstep(.069,.225,L.y);
+     if(part==2.&&ivory<.1)col*=vec3(1.22,.878,.691);
+     wet=.423;
+    }else if(part==1.){
+     col*=.49+.46*tone+.32*dust;
+     wet=.245;
+    }else if(part==12.){
+     col*=.71+.55*dust;
+     wet=.139;
+    }
    }
   `
  }
@@ -172,15 +197,10 @@ export const ray={
  `,
  skin:`
   if(part==0.){
-   vec2 q=L.xz*13.5;
-   vec2 cell=floor(q);
-   vec2 offset=vec2(n(cell+6.31),n(cell-5.71))*.43+.285;
-   float r=length(fract(q)-offset);
-   float rad=.086+.131*n(cell+9.17);
-   float aa=max(.021,fwidth(r));
-   vec3 spots=mix(vec3(.035,.711,.969),vec3(.013,.176,.311),smoothstep(rad*.79-aa,rad*.79+aa,r));
-   col*=.78+.279*mottling+.184*dust;
-   col=mix(col,spots,(1.-smoothstep(rad-aa,rad+aa,r))*smoothstep(.17,.46,n(cell+4.6)));
+   float spots=smoothstep(.04,.38,dermis.b-dermis.r);
+   col=dermis*vec3(.883,.928,.851);
+   col+=vec3(.027,.111,.039)*spots;
+   col*=.827+.27*mottling+.104*dust;
    col=mix(vec3(.904,.86,.755),col,smoothstep(-.02,.239,U.y));
   }else if(part==2.){
    col=mix(col,vec3(.063,.551,.729),smoothstep(.43,.59,U.y)*(1.-smoothstep(.81,.95,U.y)));

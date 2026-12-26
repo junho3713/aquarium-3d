@@ -1,7 +1,7 @@
 import {Texture} from 'three'
 
-// The annex and the tunnel share the glass, fish and rock materials. Only
-// these seven images are exclusive to rooms behind the interior corridors.
+// The annex and the tunnel share the glass, fish and rock materials.
+// Each gallery requests the maps it can see, including adjacent rooms.
 // A sightline through a door may include more than one room.
 const polar=1<<4,arctic=1<<5
 const images=[
@@ -11,7 +11,8 @@ const images=[
  ['forestSky','floodplain',(1<<7)|(1<<13)],
  ['coveSky','cypress-cove',1<<8],
  ['meadowBay','seagrass-bay',1<<11],
- ['cedarShade','cedar-ravine',(1<<12)|(1<<19)]
+ ['cedarShade','cedar-ravine',(1<<12)|(1<<19)],
+ ['eastDetail','east-detail',(1<<13)|(1<<14)|(1<<16)|(1<<17)|(1<<19)]
 ]
 export const galleryMask=images.reduce((all,[,,mask])=>all|mask,0)
 

@@ -43,27 +43,39 @@ export function foil(k,s,rows,color,tag=1,steps=3){
  channel(mesh,i=>i%(rings+1)/rings)
 }
 
-// Cornea, iris, lid and socket share the same curved surface. Project
-// the perimeter onto the cheek to prevent a floating bead in profile.
+// A recessed cornea and asymmetric rim follow the head. The lid masks
+// more iris dorsally and narrows to a crease at either corner.
 export function eye(k,s,x,y,flank,r,skin,iris=[.249,.18,.088],aspect=.92){
  const depth=typeof flank==='function'?flank:()=>flank
- const ring=[0,.32,.55,.62,.78,.86,.96,1.08,1.24,1.58,1.91]
- const lift=[.56,.53,.47,.44,.35,.24,.1,.22,.23,.055,-.26]
- const palette=[ink,ink,ink,iris,iris,ink,shade(skin,.41),shade(skin,.79),skin,skin,skin]
- const n=ring.length-1
- const mesh=k.surface(n,20,(u,a)=>{
-  const j=Math.round(n*u),dx=r*ring[j]*cos(a),dy=r*ring[j]*aspect*sin(a)
-  return k.V(x+dx,y+dy,s*(depth(x+dx,y+dy)+r*lift[j]))
- },(x,y,z,i)=>palette[i%(n+1)],21)
- channel(mesh,i=>ring[i%(n+1)])
+ const radii=[.001,.34,.517,.572,.677,.797,.846,.911,1.015,1.154,1.348,1.69,1.92]
+ const height=[.412,.371,.311,.285,.238,.162,.128,.107,.189,.238,.096,-.065,-.33]
+ const pupil=[.016,.023,.024],limbus=shade(iris,.27)
+ const colors=[pupil,pupil,pupil,limbus,iris,shade(iris,.77),limbus,
+  shade(skin,.415),shade(skin,.692),shade(skin,.932),shade(skin,.946),skin,skin]
+ const n=radii.length-1,m=24
+ const mesh=k.surface(n,m,(u,a)=>{
+  const j=Math.round(n*u),t=radii[j],lid=max(0,t-.63)
+  const dx=r*(t+.294*lid)*cos(a)
+  const dy=r*(t*aspect*sin(a)*(1-.209*lid*abs(cos(a)))-.087*lid+.072*cos(a)*t)
+  const tuck=(.146*max(0,sin(a))-.062*abs(cos(a)))*max(0,1-abs(t-1.1)*3)
+  return k.V(x+dx,y+dy,s*(depth(x+dx,y+dy)+r*(height[j]+tuck)))
+ },(x,y,z,i)=>{
+  const j=i%(n+1),a=2*PI*Math.floor(i/(n+1))/m
+  const striae=j===4||j===5?.13*cos(43*a):0
+  return shade(colors[j],1+striae-.39*max(0,sin(a))*(j<9?1:.21))
+ },21)
+ channel(mesh,i=>radii[i%(n+1)])
 }
 
 export const eyeLight=`
  if(part==21.){
-  wet=.13;
-  float lens=1.-smoothstep(.78,1.,U.y);
-  col*=1.-lens*.43;
-  col+=lens*(.048*top+pow(sat(dot(shineDir,normalize(vec3(-.26,.9,.26)))),67.)*.68);
+  float glass=1.-smoothstep(.765,.906,U.y);
+  float lid=smoothstep(.89,1.18,U.y);
+  wet=.052+.101*lid;
+  float glint=pow(sat(dot(shineDir,normalize(vec3(-.27,.91,.26)))),138.);
+  float rim=smoothstep(.58,.882,shineDir.y);
+  col*=.82+lid*(.093+.21*dust);
+  col+=glass*(vec3(.05,.078,.089)*rim+.413*glint);
  }`
 
 export function crease(k,s,flank,rows,r,c=ink,tag=7){

@@ -10,7 +10,7 @@ test('tunnel needs no gallery JPEGs and direct links share the polar detail imag
  const requests=[],uniforms={}
  const paint=galleryPaint(uniforms,{async loadAsync(url){requests.push(url);return {image:{url}}}})
  const texture=uniforms.iceFields.value
- assert.equal(galleryMask,penguins|seals|river|cove|grass|brook|(1<<13)|(1<<19))
+ assert.equal(galleryMask,penguins|seals|river|cove|grass|brook|(1<<13)|(1<<14)|(1<<16)|(1<<17)|(1<<19))
  assert.equal(paint.needs(1<<2),false)
  assert.equal(paint.load((1<<3)|(1<<9)),null)
  assert.equal(requests.length,0)
@@ -33,9 +33,27 @@ test('tunnel needs no gallery JPEGs and direct links share the polar detail imag
  paint.warm()
  await paint.load(galleryMask)
  assert.equal(paint.needs(galleryMask),false)
- assert.equal(requests.length,7)
- assert.equal(new Set(requests).size,7)
+ assert.equal(requests.length,8)
+ assert.equal(new Set(requests).size,8)
  for(const url of requests)assert.ok(statSync(new URL('../docs/'+url,import.meta.url)).size)
+})
+
+test('all five east rooms share a single skin atlas without a tunnel request',async()=>{
+ const images=[],uniforms={}
+ const paint=galleryPaint(uniforms,{async loadAsync(url){images.push(url);return {image:{url}}}})
+ await paint.load(tunnel|(1<<12)|(1<<5))
+ const atlas=uniforms.eastDetail.value
+ assert.equal(atlas.image,null)
+ await Promise.all([17,14,16,13,19].map(room=>paint.load(1<<room)))
+ assert.equal(atlas.image.url,'./assets/east-detail.jpg')
+ assert.equal(images.filter(url=>url===atlas.image.url).length,1)
+ assert.equal(atlas.flipY,false)
+ for(const room of [13,14,16,17,19]){
+  const m={}
+  const cache=galleryPaint(m,{async loadAsync(url){return {image:{url}}}})
+  await cache.load(1<<room)
+  assert.equal(m.eastDetail.value.image.url,atlas.image.url)
+ }
 })
 
 test('direct polar and deep links skip ocean atlases and reuse maps when switching rooms',async()=>{

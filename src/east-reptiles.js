@@ -55,8 +55,9 @@ export const elasmo={
    if(part>0.)mantle=smoothstep(-.06,-.025,L.y);
    col=mix(vec3(.768,.716,.553),vec3(.123,.209,.226),mantle);
    float maze=smoothstep(.56,.66,f+.31*(mottling-.42));
-   col+=mantle*vec3(.263,.237,.13)*maze;
-   col*=.743+.371*mottling+.217*dust;
+   col+=mantle*vec3(.218,.213,.137)*maze;
+   col=mix(col,dermis*vec3(.64,.827,.884),.27*mantle);
+   col*=.646+.245*mottling+.125*dust+.412*tone;
   }
   ${eyeLight}
  `
@@ -84,8 +85,8 @@ function turtle(k,river){
  const c=river?ochre:leather
  const cheek=body(k,river?[
   [.117,.002,.051,.063,.056],[.216,.004,.04,.056,.045],[.295,.018,.036,.043,.04],
-  [.353,.033,.046,.052,.042],[.387,.04,.054,.058,.048],[.42,.039,.052,.055,.046],
-  [.446,.039,.035,.039,.036],[.462,.045,.024,.024,.029],[.474,.051,.015,.016,.017],
+  [.353,.033,.044,.061,.048],[.387,.038,.047,.066,.047],[.42,.037,.042,.059,.04],
+  [.446,.036,.031,.043,.034],[.462,.044,.022,.027,.027],[.474,.05,.015,.017,.017],
   [.506,.057,.013,.014,.012],[.514,.059,.012,.012,.011],[.516,.059,.001,.001,.001]
  ]:[
   [.09,-.013,.058,.091,.06],[.202,.002,.056,.076,.058],[.269,.013,.051,.064,.059],
@@ -95,12 +96,12 @@ function turtle(k,river){
  ],c,0,5,40)
  k.sweep([[-.298,0,0,.053,.084],[-.413,-.008,0,.028,.043],[-.49,-.024,.008,.002]],c,0,12,6)
  for(const s of [-1,1]){
-  eye(k,s,river?.418:.401,river?.064:.063,cheek,river?.012:.0132,c,[.484,.324,.123])
-  const line=river?[[.391,.022,.12],[.432,.021,1],[.454,.026,.93],[.467,.03,.1]]:
+  eye(k,s,river?.415:.401,river?.055:.063,cheek,river?.00871:.0119,c,[.392,.283,.103],river?.81:.925)
+  const line=river?[[.368,.012,.05],[.395,.017,.74],[.421,.022,.93],[.449,.024,.87],[.464,.024,.13]]:
    [[.339,.013,.1],[.387,.011,.94],[.425,.012,1],[.451,.023,1],[.48,.016,1],[.496,.002,1],[.509,-.006,.1]]
-  crease(k,s,cheek,line,river?.0026:.0038,ink)
-  crease(k,s,cheek,line.map(([x,y,w])=>[x,y-.006*w,w]),.004,shade(c,1.32))
-  k.oval(river?.514:.479,river?.061:.061,s*(river?.0062:.027),.0038,.003,.0044,ink,7)
+  crease(k,s,cheek,line,river?.00161:.00249,shade(c,.229))
+  crease(k,s,cheek,line.map(([x,y,w])=>[x,y-.006*w,w]),river?.0025:.0032,shade(c,1.02))
+  k.oval(river?.514:.479,.061,s*(river?.0062:.027),.0038,.003,.0044,ink,7)
   if(river){
    for(const hind of [false,true]){
     const x=hind?-.246:.159,d=hind?-1:1,tag=hind?2:1
@@ -147,21 +148,27 @@ export function shelled(river){
     vec2 st=L.xz*vec2(1.,1.24);
     float r=length(st+vec2(.075,0.));
     float line=smoothstep(.284,.367,r);
-    col*=.682+.319*mottling+.193*dust+.16*line;
+    col*=.636+.28*mottling+.121*dust+.15*line+.287*tone;
     ${river?`
      float spot=fb(49.*st+mottling*.71);
      col+=vec3(.16,.129,.072)*smoothstep(.59,.744,spot);
      col*=1.-.33*smoothstep(.703,.771,mottling);
+     col+=vec3(.053,.048,.039)*smoothstep(.5,.65,tone);
     `:`
      float rib=pow(.5+.5*cos(3.14159*7.*L.z/.294),9.);
      float groove=sin(102.*(L.x-.133*abs(L.z)+.007*mottling));
      col+=vec3(.118,.119,.085)*(rib+.26*groove+.97*line);
     `}
    }else if(part<3.){
-    float grain=fb(91.*L.xy+L.z*vec2(48.,64.));
-    float scute=smoothstep(.32,.437,grain);
-    col*=.59+.33*mottling+.35*scute+.176*dust;
-    col+=vec3(.148,.125,.073)*smoothstep(.62,.78,mottling);
+    col=mix(col,dermis,.593);
+    col*=.667+.214*mottling+.128*dust+.307*tone;
+    ${river?`
+     float stripe=L.y-.049-.284*(L.x-.414)+.003*mottling;
+     col*=1.-.293*exp(-pow(abs(stripe)*135.,2.))*smoothstep(.25,.353,L.x);
+     col+=vec3(.152,.114,.085)*exp(-pow(abs(stripe+.011)*154.,2.))*smoothstep(.22,.383,L.x);
+    `:''}
+    float throat=sin(265.*(L.x+.311*L.y+.007*mottling));
+    if(part==0.&&L.x>.17&&L.x<.33)col*=1.+.067*throat;
     if(part==0.)col=mix(col,vec3(.717,.648,.469),.66*smoothstep(-.03,.036,-L.y));
    }
    ${eyeLight}

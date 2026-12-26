@@ -39,12 +39,14 @@ const outlines={
 // Membrane between splayed fin rays. Use the interpolated ray number for
 // anti-aliased striations instead of duplicating thin cylinders per ray.
 function fan(k,base,edge,c,tag,rays,side=0,fold=0){
- const n=2*rays
+ const n=3*rays
  const mesh=k.grid(n,8,(u,v)=>{
   const [x,y,z=0]=section(base,u),[a,b,d=0]=section(edge,u)
   const wave=sin(PI*v)*sin(PI*u)
+  const fray=1-.016*v**3*(1-cos(2*PI*rays*u))
+  v*=fray
   return [x+(a-x)*v,.0028*v*v*cos(2*PI*rays*u)+y+(b-y)*v+fold*wave,
-   (side||1)*(z+(d-z)*v+.009*wave+.004*sin(5*PI*u)*v*v)]
+   (side||1)*(z+(d-z)*v+.014*wave+.003*sin(5*PI*u)*v*v+.0018*cos(PI*2*rays*u)*v)]
  })
  k.add(mesh,c,tag,(x,y,z,i)=>rays*(i%(n+1))/n)
 }
@@ -83,20 +85,20 @@ function swimmer(k,id){
   fan(k,[[-.076,-.078],[-.194,-.055]],[[-.195,-.16],[-.229,-.124],[-.254,-.072]],fin,1,9)
  }else{
   fan(k,[[.234,.162],[.127,.167],[.019,.15],[-.095,.068]],
-   [[.135,.298],[.046,.276],[-.03,.226],[-.156,.166],[-.198,.103]],fin,1,17)
+   [[.148,.288],[.129,.291],[.057,.268],[-.024,.212],[-.11,.17],[-.15,.128],[-.163,.086]],fin,1,17)
  }
  for(const s of [-1,1]){
   const x=archer?.362:koi?.377:.358,y=archer?.029:koi?.003:.02
-  eye(k,s,x,y,side,archer?.028:koi?.016:.024,c,archer?[.717,.603,.267]:[.636,.446,.193])
+  eye(k,s,x,y,side,archer?.025:koi?.0142:.0193,shade(c,1.01),archer?[.717,.603,.267]:[.636,.446,.193])
   const gill=archer?[[.309,.081,.16],[.244,.027,1],[.26,-.056,1],[.32,-.085,.06]]:
    koi?[[.308,.072,.04],[.268,.018,1],[.276,-.048,1],[.32,-.081,.04]]:
     [[.307,.108,.03],[.269,.037,1],[.279,-.056,1],[.346,-.077,.05]]
-  crease(k,s,side,gill,.003,shade(c,.37))
-  crease(k,s,side,gill.map(([x,y,w])=>[x+.007,y,w]),.005,shade(c,1.12))
+  crease(k,s,side,gill,.00186,shade(c,.581))
+  crease(k,s,side,gill.map(([x,y,w])=>[x+.007,y,w]),.0037,shade(c,.982))
   const jaw=archer?[[.35,-.021,.03],[.393,-.018,.76],[.463,.021,1],[.49,.042,.69]]:
    koi?[[.403,-.038,.05],[.436,-.046,.76],[.474,-.032,1],[.483,-.03,.56]]:
    [[.395,-.018,.03],[.432,-.017,.67],[.455,.006,1],[.468,.012,.8]]
-  crease(k,s,side,jaw,.0031,ink)
+  crease(k,s,side,jaw,.00218,shade(c,.279))
   if(!archer){
    crease(k,s,side,jaw.map(([x,y,w])=>[x,y+.006*w,w]),.0063,shade(c,.86))
    if(koi){
@@ -125,12 +127,26 @@ function goby(k,id){
   blue?[[.241,.186],[.204,.179],[.14,.119],[.04,.07],[.056,.02]]:
    [[.237,.108],[.198,.11],[.13,.086],[.091,.053],[.069,.009]],shade(c,1.39),3,9)
  for(const s of [-1,1]){
-  const cy=b+.065,w=blue?.042:.036
-  k.oval(.376,cy,s*w,.059,.049,w+.006,c,5,.26,24,14)
-  const orbit=(x,y)=>w+(w+.006)*sqrt(Math.max(0,1-((x-.376)/.059)**2-((y-cy)/.049)**2))
-  eye(k,s,.388,cy+.008,orbit,.022,c,[.56,.422,.174])
-  crease(k,s,side,[[.311,b-.028,.04],[.374,b-.034,.94],[.435,b-.017,1],[.472,b-.002,.62]],.0034,ink)
-  crease(k,s,side,[[.281,b+.025,.06],[.229,b-.021,1],[.251,b-.069,.15]],.0037,shade(c,.56))
+  // An elongated bony orbit slopes into the cheek and bridge.
+  // Sink the lower half into the head, leaving only the raised crown.
+  const w=blue?.04:.036,cy=b+.054
+  k.surface(25,28,(u,a)=>{
+   const x=.368+.092*cos(PI*u),q=sin(PI*u)
+   const y=cy-.012+.058*q*sin(a)+.009*cos(PI*u)
+   return k.V(x,y,s*(w+q*(.039-.009*sin(a))*cos(a)))
+  },c,5)
+  const orbit=(x,y)=>{
+   const v=(x-.368)/.092,q=sqrt(Math.max(0,1-v*v)),u=(y-cy+.012-.009*v)/.058
+   return w+sqrt(Math.max(0,q*q-u*u))*(.039-.009*u/Math.max(.01,q))
+  }
+  eye(k,s,.386,cy+.009,orbit,blue?.0182:.0176,shade(c,.933),[.415,.307,.147],.905)
+  const jaw=[[.318,b-.038,.04],[.358,b-.033,.41],[.406,b-.021,.82],
+   [.438,b-.014,.94],[.461,b-.011,.76],[.474,b-.01,.21]]
+  crease(k,s,side,jaw,.00216,shade(c,.427))
+  crease(k,s,side,jaw.map(([x,y,f])=>[x,y-.0047*f,f]),.00414,shade(c,1.078))
+  crease(k,s,side,[[.283,b+.023,.03],[.228,b-.018,1],[.246,b-.067,.18]],.0031,shade(c,.56))
+  crease(k,s,side,[[.291,b+.022,.09],[.237,b-.019,1],[.257,b-.069,.17]],.0063,shade(c,1.09))
+  k.oval(.448,b+.021,s*side(.448,b+.021),.0052,.0023,.003,shade(c,.316),7,-.32)
   k.sweep([[.236,-.008,s*.064,.042],[.199,-.023,s*.102,.036],[.167,-.064,s*.134,.029],
    [.179,-.083,s*.149,.021]],shade(c,1.16),4,14,4)
   fan(k,[[.16,-.069,.128],[.185,-.081,.151]],
@@ -143,20 +159,12 @@ const fishSkin=`
  vec2 texel=L.xy+L.z*vec2(.236,.267);
  if(part==0.){
   PAINT
-  // Offset alternate rows. Fade out before scale ridges become subpixel.
-  vec2 sc=vec2(L.x+.092*L.y,U.y*.176)*vec2(38.,29.);
-  float fade=1.-smoothstep(.31,.96,length(fwidth(sc)));
-  sc.x+=.5*mod(floor(sc.y),2.);
-  vec2 st=fract(sc)-.5;
-  float band=st.x+.84*st.y*st.y;
-  float lip=smoothstep(.213,.374,band)-smoothstep(.38,.541,band);
-  float gleam=smoothstep(.062,.221,band)-smoothstep(.221,.317,band);
-  col*=.916+.105*dust+.067*mottling;
-  col+=fade*(1.-smoothstep(.218,.309,L.x))*(.068*gleam-.079*lip);
+  DETAIL
  }else if(part==1.||part==2.||part==3.||part==4.){
   float fade=1.-smoothstep(.216,1.,fwidth(U.y));
   float ray=pow(.5+.5*cos(6.283*U.y),4.);
-  col*=.844+.142*dust+.139*mottling+fade*(ray-.5)*.36;
+  col*=.846+.126*dust+.139*mottling+fade*(ray-.46)*.217;
+  col+=vec3(.058,.066,.046)*fade*pow(ray,2.)*(.46+.54*mottling);
   FIN
   wet=.26;
  }
@@ -191,39 +199,68 @@ const patterns={
 function markings(blue){
  return `
   float bars=sin(48.*L.x+4.*L.y+2.16*mottling);
-  col*=.88+.329*mottling-.331*smoothstep(.14,.91,bars);
-  col=mix(col,vec3(.827,.739,.521),.82*smoothstep(.34,1.,-U.y));
-  vec2 q=texel*22.2;
-  vec2 tile=floor(q);
-  float r=length(fract(q)-.226-.55*vec2(n(tile),n(tile-32.1)));
-  float a=max(.019,fwidth(r));
-  float pearl=(1.-smoothstep(.122-a,.122+a,r))*smoothstep(.367,.62,n(tile+12.));
-  col=mix(col,${blue?'vec3(.192,.781,.817)':'vec3(.77,.694,.453)'},pearl);
+  vec3 skinTint=${blue?'dermis':'mix(dermis,vec3(tone),.837)*vec3(1.15,1.09,.83)'};
+  col=mix(col,skinTint,.813);
+  col*=.851+.258*mottling-.316*smoothstep(.14,.91,bars);
+  col=mix(col,vec3(.738,.667,.526),.779*smoothstep(.34,1.,-U.y));
+  wet=.716;
  `
 }
 export function fish(id){
  const land=id==='mudskipper'||id==='rockskipper'
  const long=id==='goldfish'
+ const detail=land?`
+   col*=.894+.183*dust;
+  }else if(part==5.){
+   col=mix(B,dermis,.74)*(.851+.238*mottling-.301*smoothstep(.14,.91,sin(48.*L.x+4.*L.y+2.16*mottling)));
+   col*=1.-.139*smoothstep(.073,.139,L.y);
+  `:`
+   float flank=1.-smoothstep(.197,.296,L.x+.023*mottling-.27*L.y);
+   float back=smoothstep(.29,1.,U.y);
+   col*=.918+.102*dust+.074*mottling-.194*back;
+   col+=vec3(.05,.078,.094)*smoothstep(.53,.818,mottling)*(1.-flank);
+   col*=1.+flank*(tone-${long?'.468':'.609'})*${long?'.89':'.824'};
+   ${long?'col=mix(col,dermis,.32*flank);col=mix(col,vec3(.931,.721,.506),.39*smoothstep(.47,.993,-U.y));':''}
+   col+=flank*vec3(.11,.14,.166)*smoothstep(.691,.87,tone);
+   float cover=abs(L.x-.271-.067*abs(U.y));
+   col*=1.-.166*exp(-49.*cover);
+   wet=.473+.27*flank;
+  `
  const fin=land?`
    if(part==3.)col=mix(col,vec3(.212,.268,.224),smoothstep(.107,.158,L.y));
+   if(part==4.)col=mix(col,dermis,.726*(1.-smoothstep(.041,.108,-L.y)));
   `:long?`col=mix(col,vec3(1.,.897,.711),.77*smoothstep(.28,.54,-L.x));`:
    id==='archer'?`col*=1.-.63*smoothstep(.084,.138,L.y);`:''
  return {
   shape:k=>land?goby(k,id):swimmer(k,id),
-  skin:fishSkin.replace('PAINT',patterns[id]??markings(id==='mudskipper')).replace('FIN',fin),
+  skin:fishSkin.replace('PAINT',patterns[id]??markings(id==='mudskipper')).replace('FIN',fin).replace('DETAIL',detail),
   motion:land?`
    float tail=smoothstep(.013,.51,-p.x);
    p.z+=.053*tail*sin(age*2.03+6.331*p.x);
    if(part==3.)p.z+=.024*smoothstep(.068,.18,p.y)*sin(age*2.14);
-   p.y+=.0035*smoothstep(-.073,.032,p.y)*sin(3.17*age);
+   float breath=sin(3.17*age);
+   p.y+=.0035*smoothstep(-.073,.032,p.y)*breath;
+   p.z*=1.+.041*breath*exp(-pow(abs(19.*(p.x-.246)),2.));
+   // Draw the eye into the moist socket during a brief, staggered blink.
+   if(part==5.||part==21.){
+    float phase=mod(age+1.14,8.21);
+    float sink=smoothstep(2.03,2.147,phase)*(1.-smoothstep(2.185,2.39,phase));
+    p.y-=.053*sink;
+    p.z*=1.-.357*sink;
+   }
   `:`
+   p.z*=1.+.026*sin(4.89*age)*exp(-pow(abs(28.*(p.x-.266)),2.));
    float t1=age*${long?'5.872':'4.39'}+9.13*p.x;
    float reach=max(.0,.174-p.x);
    float amp=${long?'.391':'.317'}*reach*reach;
    p.z+=amp*sin(t1);
    norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*sin(t1));
    if(part==4.)p.z+=sign(p.z)*.019*sin(5.71*age+4.*p.x)*smoothstep(.0,.17,.238-p.x);
-   if(part==2.)p.y+=.018*sin(5.33*age+9.24*p.x)*smoothstep(.219,.51,-p.x);
+   if(part==2.){
+    float tip=smoothstep(.179,.537,-p.x);
+    p.y+=.021*sin(4.17*age+8.4*p.x+6.24*p.y)*tip;
+    p.z+=.026*tip*sin(5.21*age+5.31*p.x+11.17*p.y+sign(L.z)*.216);
+   }
    p.y-=.006*(1.-smoothstep(-.046,.005,p.y))*smoothstep(.412,.473,p.x)*sin(6.1*age);
   `
  }
