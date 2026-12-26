@@ -75,6 +75,28 @@ test('unobstructed eyes, inset gill flaps and a rolled beak with an actual reces
  assert.ok(b.getY(mouth.face.a)<-.55)
 })
 
+test('both gill flaps stay shallow and their edges buried even at peak breath',()=>{
+ for(const side of [-1,1]){
+  let skirt=0,peak=0
+  for(const i of active(5,i=>Math.sign(p.getZ(i))===side)){
+   const q=point(i),a=b.getY(i),h=b.getZ(i)
+   const edge=Math.abs(a)===1||Math.abs(h)===1
+   if(!edge&&h!==0)continue
+   const flap=Math.exp(-17*(a-.225+1.03*h*h-.074*h)**2-6.7*h*h)
+   const skin=fromSide(q.x+.00114*flap,q.y,side).find(hit=>b.getX(hit.face.a)===0)
+   assert.ok(skin)
+   const height=Math.abs(q.z)+.0038*flap-(1-skin.distance)
+   if(edge){
+    skirt++
+    assert.ok(height<0,'exposed flap boundary')
+   }
+   peak=max(peak,height)
+  }
+  assert.ok(skirt>=80)
+  assert.ok(peak>.005&&peak<.013)
+ }
+})
+
 test('no open seam at the scalloped posterior or gap around the thick fin roots',()=>{
  const edge=active(0,i=>b.getY(i)===1)
  assert.equal(edge.length,85)

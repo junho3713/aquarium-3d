@@ -29,8 +29,8 @@ function cheek(x,y,top,bottom,w){
  const s=2*(y-top)/max(.001,bottom-top)-1
  const brow=bell((y-652+.14*(x-135))/8)*bell((x-134)/36)
  const hollow=bell((x-137)/17)*bell((y-668)/12)
- const snout=bell((y-688)/10)*bell((x-79)/23)
- return sqrt(max(0,1-s*s))*(w+5.3*brow-6.8*hollow-3.24*snout)
+ const snout=bell((y-688-.17*(x-76))/9)*bell((x-76)/13)
+ return sqrt(max(0,1-s*s))*(w+5.3*brow-6.8*hollow-1.77*snout)
 }
 function face(add,parts,profile,width){
  function lateral(x,y){
@@ -58,9 +58,11 @@ function face(add,parts,profile,width){
   // The nostril is a short folded slit with a raised anterior flap.
   add(16,20,(u,v)=>{
    const a=2*u-1,b=2*v-1
-   const x=78+7.8*a+3.6*b-2.4*b*b,y=688+12.1*b-1.35*a
+   const x=76+9.2*a+1.42*b,y=687+10.4*b+.76*a
    const r=a*a+b*b
-   const h=.54+2.5*bell((a+.34)/.29)+1.26*bell((a-.38)/.18)-6*r*r
+   const cleft=a+.225*sin(4.86*b+.53)
+   const hood=bell((cleft+.241)/.234)*bell((b+.124)/.435)
+   const h=.36+1.38*hood+.72*bell((cleft-.29)/.28)-1.83*r*r
    return [x,y,side*(lateral(x,y)+h),3.25,a,b]
   },false)
   parts.at(-1).userData.jaw=1
@@ -97,7 +99,9 @@ export function megaBody(add,parts,profile,width,sharkBody){
   const span=abs(z)/max(w,.01)
   if(x<268&&y<732){
    const skin=cheek(x,y,top,bottom,w)
-   const cover=(1-ramp(197,265,x))*(1-ramp(696,728,y))
+   // The jaw loft raised the snout underside above the original profile.
+   // Keep its true width at the keel, where the two half rings meet.
+   const cover=(1-ramp(197,265,x))*(1-ramp(696,728,y))*ramp(.03,.37,span)
    p[2]=mix(z,side*skin,cover)
   }
   // A groove follows each gill cover. The pressure ridge rises towards
@@ -203,6 +207,14 @@ export const megaTone=`
   // The painted eye is wider than the visible cornea. Carry mottled
   // skin across those original texels on both the lid and the cheek.
   base=mix(flank,base,smoothstep(.931,1.404,eyeDist));
+  // Replace the upright nostril on the lateral photograph with clean
+  // neighbouring skin on both the skull and its much shallower nasal flap.
+  vec2 noseUV=(vec2(mx,my)-vec2(79.,689.))/vec2(12.,16.);
+  float noseBlend=1.-smoothstep(.81,1.23,length(noseUV));
+  if(noseBlend>0.){
+   vec3 hide=textureLod(pattern,vec2(102.+.46*(mx-79.),my)/vec2(1774.,887.),.52).rgb;
+   base=mix(base,hide,noseBlend);
+  }
   // The atlas shows real enamel in the opening. Continue the cheek
   // above the mouth only, leaving the working dental arcade unpainted.
   float edge=smoothstep(700.,722.,my)*(1.-smoothstep(169.,236.,mx));
@@ -234,9 +246,9 @@ export const megaTone=`
    float pit=length(fract(dotGrid+.17*grain)-.5);
    float snout=smoothstep(41.,60.,mx)*(1.-smoothstep(94.,133.,mx));
    float ampullae=snout*(1.-smoothstep(6.,16.,abs(my-672.)));
-   base*=1.-.46*(1.-smoothstep(.058,.202,pit))*ampullae*focus;
+   base*=1.-.225*(1.-smoothstep(.042,.174,pit))*ampullae*focus;
   }
-  base*=.814+.186*smoothstep(.76,1.66,eyeDist);
+  base*=.892+.108*smoothstep(.72,1.32,eyeDist);
  }else if(B.x<2.5){
   // Keep the small secondary fins clear of the other animal in this atlas.
   float reach=abs(B.y);
@@ -264,10 +276,15 @@ export const megaFace=`
    ${lamnidEye}
    norm=dome;
   }else{
-   float slit=abs(B.y+.092*B.z);
-   float mask=(1.-smoothstep(.43,.84,abs(B.z)))*(1.-smoothstep(.62,.93,abs(B.y)));
-   float opening=1.-smoothstep(.098,.367,slit);
-   col=mix(col,vec3(.043,.039,.034),mask*(.16+.81*opening));
+   // Two short lobes divided by a soft flap. Keep the ends in the
+   // surrounding skin so a frontal sightline never shows a black slash.
+   float a=B.z,b=B.y+.225*sin(4.86*a+.53);
+   float front=length(vec2((a+.233)*2.97,(b+.022)*4.47));
+   float rear=length(vec2((a-.182)*2.93,(b-.035)*5.65));
+   float opening=1.-smoothstep(.39,1.04,min(front,rear));
+   float lip=exp(-44.*(b+.223)*(b+.223)-5.4*a*a);
+   col=mix(col,vec3(.061,.067,.07),.778*opening);
+   col+=vec3(.046,.043,.037)*lip;
   }
  }
 `

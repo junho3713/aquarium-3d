@@ -115,11 +115,14 @@ function facialDepth(row,y,spec){
 // deeper bony recess in the giant reconstruction needs a thicker pad.
 export function orbitalRelief(i,j,pad=0){
  const r=Math.hypot(i,j)
- const aperture=Math.hypot(i,1.15*(j+.056*i+.022*i*i))
- const lens=.558-.312*r*r
- const lip=.244+.147*bell((aperture-.84)/.207)-.039*bell((aperture-1.127)/.14)
- const hood=.098*bell((j+.813+.053*i)/.394)*bell(i/1.32)
- return mix(lens,lip+hood,ramp(.565,.764,aperture))+pad*bell(r/1.21)-.969*ramp(1.32,2.3,r)
+ const aperture=Math.hypot(i,j+.086*i+.035*i*i)
+ const lens=.558-.489*aperture*aperture
+ // End the glassy portion on the curved temple itself. A proud ring
+ // around the entire lens reads like a separate part from the side.
+ const lip=.061+.055*bell((aperture-.791)/.153)
+ const hood=.048*bell((j+.785+.072*i)/.22)*bell(i/1.07)
+ const skin=(lip+hood)*(1-ramp(.82,1.083,r))
+ return mix(lens,skin,ramp(.657,.819,aperture))+pad*bell(r/.813)-.53*ramp(.82,1.34,r)
 }
 
 // Keep the sensory slits and lens clear of the cut which moves the
@@ -313,30 +316,29 @@ function stroke(jawMotion){
 // the soft reflected strip moves with the viewing direction.
 export const lamnidEye=`
  vec2 axis=B.yz;
- float eyelid=length(vec2(axis.x,1.15*(axis.y+.056*axis.x+.022*axis.x*axis.x)));
- float aa=clamp(.46*fwidth(eyelid),.022,.174);
- float hood=smoothstep(-.62,.124,axis.y+.04*axis.x);
- float aperture=1.-smoothstep(.671-aa,.671+aa,eyelid);
- float distanceEye=length(axis+vec2(.041,-.023));
- float pupil=smoothstep(.424-aa,.473+aa,distanceEye);
- float iris=pupil*(1.-smoothstep(.553,.698,distanceEye));
- float fibre=n(36.*axis+1.76*grain);
- vec3 lens=vec3(.004,.008,.011)+iris*vec3(.036,.041,.043)*(.601+.59*fibre);
+ float lidY=.948*(axis.y+.04*axis.x);
+ float eyelid=length(vec2(axis.x,lidY));
+ float aa=clamp(.41*fwidth(eyelid),.018,.172);
+ float aperture=1.-smoothstep(.769-aa,.769+aa,eyelid);
+ // A continuous dark lens with a faint blue-black iris. Keep the
+ // internal contrast much lower than the edge of the cornea.
+ vec2 optic=vec2(axis.x+.054,lidY-.017);
+ float iris=smoothstep(.41,.66,length(optic));
+ vec3 lens=vec3(.006,.012,.017)+iris*vec3(.016,.022,.026)*(.73+.43*grain);
  vec3 surface=reflect(rd,dome);
- float sunlit=sat(dot(dome,sun));
- float specular=pow(sat(dot(surface,sun)),43.);
- float band=exp(-19.*(surface.y-.49)*(surface.y-.49));
  float grazing=pow(sat(1.+dot(rd,dome)),3.);
- float reflection=.169*specular+.067*pow(sat(surface.y),3.)+.046*band+.029*grazing;
- lens+=vec3(.39,.56,.658)*reflection*(.39+.61*hood);
- // The photographic skin continues over the orbital fold. Only its
- // narrow inner edge is dark, and the lower seam catches a little light.
- float lip=exp(-abs(eyelid-.831)*9.)*(1.-smoothstep(.38,.99,abs(axis.x)));
- float shadow=smoothstep(.69,1.12,eyelid+.045*(grain-.5));
- vec3 skin=col*(.52+.48*shadow)*(.891+.109*hood);
- skin+=vec3(.047,.052,.057)*lip*(.276+.68*hood+.54*sunlit);
- skin=mix(vec3(.023,.028,.031),skin,smoothstep(.645,.825,eyelid));
- col=mix(mix(skin,col,smoothstep(1.08,1.54,eyelid)),lens,aperture);
+ float arcY=lidY+.377-.626*optic.x*optic.x+.05*surface.y;
+ float skyArc=exp(-arcY*arcY*62.-5.8*optic.x*optic.x);
+ // The overhead strip breaks into a small, off-centre glint under
+ // the brow. The reflection slides across the eye as the shark turns.
+ vec2 glint=(optic-vec2(.115-.154*surface.x,-.318+.097*surface.y))*vec2(6.3,8.7);
+ float spot=exp(-dot(glint,glint))*(.321+.16*sat(surface.y));
+ float strip=.137*skyArc+.049*pow(sat(surface.y),4.)+.042*grazing;
+ lens+=vec3(.64,.792,.873)*(strip+spot);
+ float margin=exp(-abs(eyelid-.865)*14.)*(1.-smoothstep(.32,.78,abs(axis.x)));
+ vec3 skin=col*(.69+.31*smoothstep(.755,.978,eyelid));
+ skin+=vec3(.052,.062,.072)*margin*smoothstep(-.69,.495,lidY);
+ col=mix(skin,lens,aperture);
 `
 
 // Keep one shader for both animals on the twin plate. Reproject only the
@@ -418,8 +420,9 @@ function coat(tip){
    occlusion*=1.-.57*lip;
   }
   if(nose){
-   float slot=abs(B.y-.053*sin(5.*B.z));
+   float slot=abs(B.y-(blacktip?.053*sin(5.*B.z):.204*sin(4.86*B.z+.33)));
    float aperture=(1.-smoothstep(.08,.38,slot))*(1.-smoothstep(.53,.815,abs(B.z)));
+   if(!blacktip)aperture*=.43+.52*smoothstep(.043,.267,abs(B.z+.052));
    base=mix(base,vec3(.036,.042,.039),aperture);
    height-=.0028*aperture;
   }
@@ -429,6 +432,12 @@ function coat(tip){
   float pit=mask*(1.-smoothstep(.06,.204,dotR));
   height-=.00077*pit;
   base*=1.-.33*pit;
+  if(!hammer&&!blacktip&&B.x<.5&&x<179.){
+   // Remove the baked eye on the cheek as well as the corneal patch.
+   // Otherwise the old outline encircles the new, lower lens.
+   float orbit=length((pixel-vec2(147.,235.))/vec2(9.65,8.89));
+   base=mix(.89*relief,base,smoothstep(.997,1.49,orbit));
+  }
   if(lens){
    float eyelid=smoothstep(1.07,1.89,lensDist);
    // Erase the original iris below the smaller opening with adjacent

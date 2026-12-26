@@ -90,6 +90,18 @@ test('one draw within the previous triangle count and swimming envelope',()=>{
  assert.ok(max.z<.26&&max.z>.255&&min.z===-max.z)
 })
 
+test('the ventral snout stays closed from the nose to the first mouth station',()=>{
+ const [n,m]=shapes[0],first=n-shapes[1][0]
+ assert.ok(first>0)
+ for(const open of [0,.05,.36,.4,.44,1]){
+  pose(open)
+  for(let i=0;i<=first;i++){
+   const gap=at(i).distanceTo(at(i+m*(n+1)))
+   assert.ok(gap<2e-7,`snout ring ${i}, gape ${open}, gap ${gap}`)
+  }
+ }
+})
+
 test('the strike target and both split cheeks remain registered to the original jaw',()=>{
  assert.deepEqual([...jaw],[653/1725,-67/1725,.58,.052,773/1725,-58/1725,.021,.012])
  const [top,m]=shapes[0],[lower]=shapes[1]
@@ -147,6 +159,28 @@ test('both pupils face the viewer across the bite and remain clear of the sculpt
     const point=at(eye+delta)
     const hits=new T.Raycaster(v(point.x,point.y,side),v(0,0,-side)).intersectObject(model,false)
     assert.equal(tint.getX(hits[0].face.a),3)
+   }
+  }
+ }
+})
+
+test('the nasal flap is seated flush on both sides throughout the bite',()=>{
+ const noses=parts.flatMap((p,i)=>tag(p)===3.25?[i]:[])
+ assert.equal(noses.length,2)
+ for(const open of [0,.4,1]){
+  pose(open)
+  for(const index of noses){
+   const [n,m]=shapes[index],center=offsets[index]+m/2*(n+1)+n/2
+   const sign=Math.sign(position.getZ(center))
+   for(const [u,w,exposed] of [[0,0,true],[2,-3,true],[-2,3,true],[7,0,false],[-7,0,false],[0,9,false],[0,-9,false]]){
+    const p=at(center+w*(n+1)+u)
+    const ray=new T.Raycaster(v(p.x+.00003,p.y-.000012,sign),v(0,0,-sign))
+    const hits=ray.intersectObject(model,false)
+    const cheek=hits.find(h=>tint.getX(h.face.a)===0)
+    const flap=hits.find(h=>tint.getX(h.face.a)===3.25)
+    const depth=1725*(cheek.distance-flap.distance)
+    if(exposed)assert.ok(depth>.21&&depth<1.48)
+    else assert.ok(depth<0)
    }
   }
  }

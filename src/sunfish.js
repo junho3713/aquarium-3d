@@ -56,7 +56,7 @@ function flank(row,c,s){
  const ridge=bell((x-321)/121)*(5*bell(trough/19)-4*bell((trough+16)/9))
  const wrinkle=x+7.8*sin(y*.021)+.071*(y-451)
  const fold=3.47*bell((wrinkle-497)/7.8)-2.67*bell((wrinkle-506)/6)
- z+=5.6*brow-7.16*eye-7.4*slit+4.47*cheek+4.4*crest+ridge+fold
+ z+=5.6*brow-7.16*eye-3.48*slit+4.47*cheek+4.4*crest+ridge+fold
  z+=2.8*bell((x-284)/25)*bell((y-522)/35)
  return [x+s*s*corner+c*offset,y,s*z]
 }
@@ -103,18 +103,21 @@ function head(add){
    const a=2*u-1,b=2*v-1
    const i=1.93*a*sqrt(1-.5*b*b),j=1.93*b*sqrt(1-.5*a*a)
    const r=Math.hypot(i,j),x=133+20.6*i,y=461+19.2*j-.94*i
-   const cap=14.56-7.63*r*r
-   const lid=3.31+5.9*bell((r-1.083)/.126)+2.58*bell((r-1.436)/.093)
+   const cap=11.37-5.84*r*r
+   const lid=3.08+3.72*bell((r-1.047)/.159)+1.36*bell((r-1.436)/.135)
    const h=mix(cap,lid,ramp(.84,1.02,r))-1.08*j*ramp(.67,1.1,r)-10*ramp(1.38,1.89,r)
    return [x,y,side*(depthAt(x,y)+h),4,i,j]
   })
   add(20,24,(u,v)=>{
    const a=2*u-1,b=2*v-1
    const x=252+24*a+4.8*b-4*b*b,y=500+38*b
-   const r=Math.hypot(a,.86*b)
-   const rim=4.63*bell((r-.669)/.132)
-   const flap=6.37*bell((a-.202-.128*b)/.183)*bell(b/.72)
-   const h=1.98+rim+flap-9.34*ramp(.69,.97,r)
+   // Continuous cheek on the leading side. Only the short, trailing
+   // margin rises above the skin as water passes under the operculum.
+   const r=Math.hypot(a,.87*b)
+   const arc=a-.338+1.03*b*b-.074*b
+   const flap=2.68*bell((a+.094)/.49)*bell(b/.607)
+   const edge=bell(b/.458)*(1.67*bell((arc+.111)/.136)-1.16*bell((arc-.054)/.105))
+   const h=1.72+flap+edge-7.73*ramp(.54,.869,r)
    return [x,y,side*(depthAt(x,y)+h),5,a,b]
   })
  }
@@ -210,9 +213,12 @@ const motion=`
   p.xz=feather*(p.xz-root)+root;
   norm.xz=feather*norm.xz;
  }else if(B.x>4.5){
-  float flap=exp(-15.*(B.y-.231)*(B.y-.231)-2.*B.z*B.z);
-  p.z+=sign(p.z)*.0078*flap*breath;
-  p.x-=.0036*flap*breath;
+  float lift=smoothstep(.313,.982,breath);
+  float lip=B.y-.225+1.03*B.z*B.z-.074*B.z;
+  float flap=exp(-17.*lip*lip-6.7*B.z*B.z);
+  p.z+=sign(p.z)*.0038*flap*lift;
+  p.x+=.00114*flap*lift;
+  B.x+=.25*lift;
  }else if(B.x<.5&&B.y<0.){
   float flex=-B.y;
   p.y+=flex*(p.y-.0155)*.38*(breath-.61);
@@ -249,6 +255,11 @@ const dermis=`
  vec2 patchUV=vec2(443.+68.*sin(8.73*q.x),487.+134.*sin(7.91*q.y))/vec2(1536.,1024.);
  vec3 leather=texture(pattern,patchUV).rgb;
  vec3 base=mix(leather,plate.rgb,smoothstep(.73,.976,plate.a));
+ // Replace the dark photographed gill on both adjoining surfaces with
+ // a continuous swatch of skin before drawing the moving posterior lip.
+ vec2 operculum=(pixel-vec2(252.,500.))/vec2(24.,35.);
+ vec3 flank=texture(pattern,(pixel+vec2(151.,-32.))/vec2(1536.,1024.)).rgb;
+ base=mix(base,flank,1.-smoothstep(.94,1.49,length(operculum)));
  if(B.x<.5){
   vec2 shoulder=(pixel-vec2(321.,505.))/vec2(55.,56.);
   shoulder.x+=.249*shoulder.y;
@@ -266,11 +277,15 @@ const dermis=`
   float hinge=exp(-fold*.172)+.62*exp(-abs(fold-12.)*.359);
   float arch=y-585.+.216*(x-252.)+7.*sin(.043*x)+6.11*(hetero-.5);
   float furrow=exp(-abs(arch)*.152)*smoothstep(206.,335.,x)*(1.-smoothstep(422.,543.,x));
-  float creases=.56*collar+.47*hinge+.46*furrow;
+  float cheek=y-562.+.164*(x-155.)+.00193*(x-182.)*(x-182.)+8.*(hetero-.5)+5.7*sign(L.z);
+  float gather=exp(-abs(cheek)*.261)+.61*exp(-abs(cheek-14.-6.*misting)*.214);
+  gather*=smoothstep(72.,156.,x)*(1.-smoothstep(193.,289.,x));
+  float belly=y-655.+.0018*(x-303.)*(x-303.)+14.*misting+11.*sign(L.z);
+  float pleat=exp(-abs(belly)*.162)*(1.-smoothstep(41.,166.,abs(x-311.)));
+  float creases=.56*collar+.47*hinge+.46*furrow+.216*gather+.167*pleat;
   base*=1.-.541*creases;
   height-=.00674*creases;
-  float skinPore=length(fract(q*279.+.379*hetero)-.5);
-  float pores=1.-smoothstep(.046,.291,skinPore);
+  float pores=smoothstep(.61,.926,n(q*286.+.379*hetero));
   base*=1.-.101*pores*closeUp;
   height-=.000664*pores;
   vec2 nostril=(pixel-vec2(79.,452.))/vec2(3.73,4.61);
@@ -317,24 +332,30 @@ const dermis=`
   occlusion=.682+.318*smoothstep(.019,.32,u);
   glow=.048;
  }else if(B.x>5.5){
-  float rayAngle=49.*B.z+3.1*abs(B.y)+1.7*(hetero-.51);
+  float rayAngle=83.*B.z+2.36*abs(B.y)+1.3*(hetero-.51);
   float ray=.5+.5*cos(rayAngle);
   float fold=.5+.5*cos(rayAngle+1.6);
   float lengthwise=smoothstep(.03,.852,abs(B.y));
-  base=mix(base,vec3(.236,.215,.18),.398);
-  base*=.722+.211*ray+.138*fold+.132*hetero;
-  height+=.00246*(ray-.4)*lengthwise;
-  occlusion=.51+.49*lengthwise;
-  glow=.043;
+  vec3 ochre=mix(vec3(.516,.381,.213),vec3(.804,.626,.323),.34*hetero+.63*ray);
+  float view=sat(abs(dot(norm,rd)));
+  base=mix(leather,ochre,.36+.35*lengthwise+.18*ray);
+  base=mix(base,vec3(.556,.648,.621),.33*lengthwise*(1.-ray)*view);
+  base*=.856+.096*fold+.137*ray+.094*hetero;
+  height=.00131*(ray-.4)*lengthwise;
+  occlusion=.67+.33*lengthwise;
+  glow=.061;
  }else if(B.x>4.5){
-  float r=length(vec2(B.y,.86*B.z));
-  float slot=abs(B.y+.076-.178*B.z+.11*B.z*B.z);
-  float slit=(1.-smoothstep(.108,.256,slot))*(1.-smoothstep(.321,.748,abs(B.z)));
-  vec3 skin=vec3(.551,.466,.414)*(.69+.43*hetero);
-  vec3 gill=mix(skin,vec3(.067,.047,.043),slit);
-  base=mix(gill,base,smoothstep(.496,.802,r));
-  height-=.0021*slit;
-  glow=.044;
+  float lift=sat(4.*(B.x-5.));
+  float arc=B.y-.338+1.03*B.z*B.z-.074*B.z+.028*(hetero-.5);
+  float taper=1.-smoothstep(.243,.536,abs(B.z));
+  float width=.021+.047*lift*taper;
+  float line=(1.-smoothstep(width,width+.049,abs(arc)))*taper;
+  float edge=exp(-abs(arc+.124)*11.)*taper;
+  float oval=length(vec2((B.y+.117)*1.21,B.z));
+  base*=1.+.107*(1.-smoothstep(.135,.581,oval))+.116*edge;
+  base*=1.-(.485+.249*lift)*line;
+  height+=.00054*edge-.00097*line;
+  glow=.056;
  }else{
   float lid=exp(-abs(iris-1.29)*9.3);
   base=mix(vec3(.127,.108,.089),base,smoothstep(.89,1.49,iris));
@@ -363,10 +384,10 @@ const dermis=`
   float window=pow(sat(mirror.y),4.);
   float band=exp(-54.*(mirror.y-.48)*(mirror.y-.48));
   float fibre=.826+.13*sin(74.*B.y)*cos(77.*B.z+3.*hetero)+.221*hetero;
-  float disc=smoothstep(.489,.571,iris)*(1.-smoothstep(.816,.964,iris));
-  vec3 lens=vec3(.007,.012,.017)+vec3(.229,.168,.096)*fibre*disc;
-  lens+=vec3(.526,.728,.855)*(.915*gleam+.191*window+.071*band+.036*rim);
-  col=mix(lens,col,smoothstep(.897,.968,iris));
+  float disc=smoothstep(.595,.655,iris)*(1.-smoothstep(.702,.774,iris));
+  vec3 lens=vec3(.013,.021,.027)+vec3(.092,.219,.293)*fibre*disc*(.85+.22*B.z);
+  lens+=vec3(.526,.728,.855)*(.238*gleam+.117*window+.046*band+.036*rim);
+  col=mix(lens,col,smoothstep(.797,.935,iris));
   norm=dome;
  }
  vec3 att=exp(-vec3(.081,.056,.042)*max(.0,d-3.));
