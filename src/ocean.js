@@ -84,12 +84,13 @@ import {arrival,pending} from './arrival.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
 import {spiralLOD} from './spiral-lod.js'
-import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,stops as annexStops,nextStop,tour} from './annex-route.js'
+import {entrance,threshold,inMouth,extension,heading as branchYaw,deckY,areaName,section,fromRing,toRing,advance as stepInside,crabStops,stops as annexStops,nextStop,tour} from './annex-route.js'
 import {visitorMap} from './visitor-map.js'
 import {fieldGuide} from './field-guide.js'
 import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
 import {polarFrame} from './penguin-window.js'
+import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
 import {riverPass,riverCenter,gulpAt} from './pirarucu.js'
 import {shoalCenter} from './river-shoal.js'
@@ -2832,6 +2833,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
  if(bayViews.includes(wing?.view)){
   if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
@@ -2871,6 +2873,7 @@ function reefZoom(){
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
 }
 function habitatZoom(){
+ if(isCrabShot(wing.view))return max(baseZoom(),crabFrame(t,wing.view==='crab-feed',camera.aspect,camera.fov,reduced,crabLens).zoom)
  if(wing.view==='chambers')return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*3.07*min(1/3.69,camera.aspect/3.39))
  if(wing.showDive||wing.view==='penguin-swim'){
   if(reduced)return max(baseZoom(),min(1.26,camera.aspect*1.24))
@@ -2952,6 +2955,8 @@ function exposeScene(){
  const lens=watch?.sub?.lens
  if(lens instanceof NestLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture)
+ }else if(wing?.view==='crab-feed'){
+  macroOptics.render(renderer,world,camera,crabLens.focus,reduced?.005:.016)
  }else if(wing&&polarPortraits.has(wing.view)){
   macroOptics.render(renderer,world,camera,polarPortraits.get(wing.view),.012)
  }else if(!reduced&&wing&&(wing.showDive||wing.view==='penguin-swim')){
@@ -3090,7 +3095,7 @@ book.set('penguin',['젠투펭귄','두 눈 위를 잇는 흰 띠와 주황색 �
 book.set('king-penguin',['왕펭귄','귓가의 선명한 주황색 무늬와 긴 부리가 특징이에요. 왼쪽 바위 위에서 부모 곁을 맴도는 갈색 새끼도 찾아보세요.','키'])
 book.set('king-chick',['어린 왕펭귄','부모 옆에서 짧은 걸음을 옮기는 새끼예요. 아직 갈색 솜털에 덮여 있어요.','키'])
 book.set('adelie',['아델리펭귄','검은 머리와 가느다란 흰 눈테를 보세요. 뒤쪽 바위에서 작은 걸음으로 오가는 펭귄이에요.','키'])
-book.set('spider-crab',['일본거미게','거친 등딱지 아래로 긴 다리 여덟 개와 집게발 한 쌍이 뻗어 있어요. 자갈에 닿은 다리 끝이 번갈아 움직이는 모습을 살펴보세요.','다리 폭'])
+book.set('spider-crab',['일본거미게','여덟 다리로 몸을 받치고 앞쪽 집게로 먹이를 집어요. 모래 위에 놓인 조갯살이 입까지 어떻게 옮겨지는지 지켜보세요.','다리 폭'])
 book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])
 book.set('crab',['바위게','갑판 바깥쪽의 부러진 판자를 따라 옆걸음으로 이동해요. 양쪽 집게가 조금씩 다른 박자로 움직입니다.','너비'])
 book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기다란 더듬이로 주변을 살피고 있어요. 겹쳐진 배마디와 꼬리부채를 찾아보세요.'])
@@ -3188,7 +3193,7 @@ function showInfo(info){
  const bird=info.room===4,spider=info.model==='spider-crab',moon=info.model==='moon-jelly'
  const seal=info.model==='ringed-seal',micro=isMacro(info.model),river=info.room===7
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
- const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
+ const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider&&isCrabShot(wing?.view)?'crab-feed':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop&&!micro&&info.model!==ray&&info!==octo&&info!==skyDial&&info.room!==8&&!windowFor.has(info.model)&&info.model!=='clam'
  if(info.shelf){
   const close=watch?.shelf===info.id||info.id==='tree-worms'&&watch?.shelf==='worm-crown'
@@ -3259,7 +3264,7 @@ function showInfo(info){
   focus.onclick=()=>lookAtAnimal(stop,false,info)
  }else if(stop){
   const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
-  focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
+  focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='crab-feed'?'먹이 집는 모습':stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
   if(river){
    const following=wing?.view===stop
@@ -3500,6 +3505,17 @@ function watchOtter(){
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(p[1]+.076-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
+const crabLens={}
+function isCrabShot(id){return Object.hasOwn(crabStops,id)}
+function facingTrench(){
+ return wing&&section(wing)===3&&wing.d<extension+18.62&&cos(yaw-branchYaw)<-.64
+}
+function watchCrab(){
+ const pose=crabFrame(t,wing.view==='crab-feed',camera.aspect,camera.fov,reduced,crabLens)
+ tarYaw=branchYaw+pose.heading
+ tarPitch=pose.pitch
+ if(!wing.freeLens)zoomGoal=pose.zoom
+}
 const polarLens={}
 function watchPenguin(){
  const frame=polarFrame(t,!wing.showDive,camera.aspect,camera.fov,polarLens)
@@ -3521,7 +3537,7 @@ const macroTarget=new Float64Array(7)
 const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
 const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
 function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,id)}
-function isCloseView(id){return id==='eagle-ray'||id==='penguin-swim'||id==='penguin-dive'||polarPortraits.has(id)||isMacro(id)||annex.targets.has(id)}
+function isCloseView(id){return id==='eagle-ray'||id==='penguin-swim'||id==='penguin-dive'||polarPortraits.has(id)||isCrabShot(id)||isMacro(id)||annex.targets.has(id)}
 function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,id)}
 function nearCase(){
  if(!wing||section(wing)>=9)return null
@@ -3562,6 +3578,7 @@ diveWatch.onclick=()=>{
  if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0])
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))
+ if(facingTrench())return lookAtAnimal(wing.view==='crab-feed'?'trench':wing.view==='spider-crab'?'crab-feed':'spider-crab')
  if(wing&&section(wing)>=9){
   if(section(wing)===11)return lookAtAnimal(bayNext(wing.view))
   if(section(wing)===10&&facingMeadow())return lookAtAnimal('meadow')
@@ -3652,7 +3669,8 @@ function updateArea(){
  const atLagoon=nearLagoon()&&cos(yaw-branchYaw)>.44
  const atShelf=watch?.shelf||!dive&&!wing&&!watch&&!trip&&abs(distance(s,gardenStation))<1.95
  const pelagic=nextWindow(watch?.windowId)
- const atPool=pelagic||atShelf||dive||atLagoon||atBloom||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atTrench=facingTrench()
+ const atPool=pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-t%divePeriod+divePeriod)%divePeriod
@@ -3661,6 +3679,7 @@ function updateArea(){
   const text=dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
    pelagic?pelagic[1]+' ↗':
+   atTrench?(wing.view==='crab-feed'?'수조 전체 보기':wing.view==='spider-crab'?'먹이 집는 모습 ↗':'일본거미게 가까이 ↗'):
    room===11?bayLabels[bayNext(wing.view)]+' →':
    room===10&&facingMeadow()?'해초 초원으로 →':
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
@@ -3714,6 +3733,7 @@ function updateArea(){
  }
  if(wing?.view==='seal-close'&&!reduced)best=annex.residents.find(f=>f.featuredSeal)
  if(wing?.view==='adelie')best=annex.residents.find(f=>f.featuredAdelie)
+ if(isCrabShot(wing?.view))best=annex.residents.find(f=>f.featuredCrab)
  if(wing?.showDive&&!reduced)best=annex.residents.find(f=>f.featuredDiver)
  if(wing?.view==='penguin-swim'&&!reduced)best=annex.residents.find(f=>f.featuredSwimmer)
  if(wing?.view==='otter-close')best=annex.residents.find(f=>f.featuredOtter)
@@ -4157,6 +4177,7 @@ function frame(now){
    tarPitch=Math.atan2(p.y-eye-.025,Math.hypot(dx,dd))-.17
   }
   if(!reduced&&(wing?.showDive||wing?.view==='penguin-swim'))watchPenguin()
+  if(!reduced&&isCrabShot(wing?.view))watchCrab()
   if(auto&&wing){
    const heading=tour(wing,dt)+branchYaw
    tarYaw=yaw+Math.atan2(sin(heading-yaw),cos(heading-yaw))
@@ -4547,6 +4568,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
   if(!reduced&&(wing?.showDive||id==='penguin-swim')){
    watchPenguin()
+   yaw=tarYaw;pitch=tarPitch
+  }
+  if(isCrabShot(id)){
+   watchCrab()
    yaw=tarYaw;pitch=tarPitch
   }
   if(id==='otter-close'){

@@ -189,6 +189,20 @@ export const programs=[
    shot('seal-close','북극의 얼음 틈에서 숨 쉬는 물범',41),
    moonlit('seals','물범관에 내려온 오로라',21)
   ]
+ },
+ {
+  id:'feeding',title:'수족관의 식사 시간',
+  description:'집게로 조갯살을 집는 일본거미게부터 플랑크톤을 거르는 고래상어까지, 저마다 다른 식사법을 살펴봐요.',
+  shots:[
+   shot('spider-crab','여덟 다리로 모래를 딛고',11),
+   shot('crab-feed','집게 끝에서 입으로 옮기는 조갯살',28),
+   shot('otter-close','두 앞발로 조개를 쥐고',15),
+   shot('graze','듀공이 해초를 뜯는 자리',13),
+   shot('manta','두 갈래로 갈라진 머리지느러미',11),
+   shot('manta-feed','플랑크톤을 모으는 만타가오리',32),
+   shot('whaleshark','수면 아래 다가오는 고래상어',12),
+   shot('whale-feed','큰 입으로 물과 먹이를 한꺼번에',32)
+  ]
  }
 ]
 

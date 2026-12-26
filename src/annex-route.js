@@ -5,6 +5,12 @@ import {bloom,bloomNames,bloomSite,bloomStops,inBloom,crossHall} from './bloom-r
 import {spiral,spiralName,spiralStops} from './spiral-route.js'
 import {bay,bayStops,bayWalk,inBay} from './meadow-route.js'
 
+// Local x, depth and eye height, looking back towards the glass at d=13.35.
+export const crabStops={
+ 'spider-crab':[16.94,15.31,1.227],
+ 'crab-feed':[16.635,14.276,.873]
+}
+
 // d increases away from the ring centre. The branch leaves a single
 // outer bay four spans past the wreck, between regular ring ribs.
 export const entrance=first+13.5*step,threshold=1.87,extension=10
@@ -56,7 +62,7 @@ export const stops={
  'kelp-entry':[4.73,extension+18.95,-Math.PI/2],
  kelp:[16.22,extension+19.22,0,.016],
  trench:[16.22,extension+17.41,Math.PI,-.207],
- 'spider-crab':[16.22,extension+14.16,Math.PI,-.352,1.422],
+ ...Object.fromEntries(Object.entries(crabStops).map(([id,[x,d,y]])=>[id,[x,extension+d,Math.PI,-.26,1,y-1.58]])),
  'cuttle-reef':[18.055,extension+shoreD.cuttlefish,-Math.PI/2,-.126],
  cuttlefish:[19.935,extension+shoreD.cuttlefish,-Math.PI/2,-.41],
  'eel-garden':[18.055,extension+shoreD['garden-eel'],-Math.PI/2,-.126],

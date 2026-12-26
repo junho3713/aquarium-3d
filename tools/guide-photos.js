@@ -14,7 +14,7 @@ const shots={
  copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
  'clam-close':[0,1.18], 'canyon-moray':[1,1.05], lobster:[0,1.12],
  mega:[.8,1.02], liv:[.3,1.05], 'moon-jelly':[0,1.48,.598,.36],
- seahorse:[0,1.07], 'garden-eel':[2,1.02], adelie:[3.1,1.3,.47,.53],
+ seahorse:[0,1.07], 'garden-eel':[2,1.02], 'spider-crab':[5.5,1.048], adelie:[3.1,1.3,.47,.53],
  'gentoo-pair':[10.7,1.34], 'king-family':[0,1.18],
  'seal-close':[0,2.18,.505,.51], angler:[0,1.37], isopod:[2,1.015],
  medusa:[3,1.062], pirarucu:[0,1.5], arowana:[0,1.52], piranha:[2,1.57],

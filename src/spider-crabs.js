@@ -1,81 +1,12 @@
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {shapes} from './marine-forms.js'
+import {feeding,bed,colony,upper,lower,grip,hingeX,hingeY,shoulder,strideAt} from './crab-rig.js'
+import {foraging} from './crab-foraging.js'
 
 const {sin,cos,PI,abs,max,min,atan2}=Math
 const amber=[.741,.306,.143],rust=[.565,.232,.143],cream=[.812,.673,.536]
 const pink=[.814,.402,.244],joint=[.241,.122,.094],horn=[.198,.125,.098]
-const bed=.245
-const colony=[
- // centre x, depth, scale, yaw, walking amplitude
- [16.18,11.42,1.02,-.39,.194],
- [18.74,9.34,.759,1.27,.089],
- [13.47,10.21,.684,.41,.109]
-]
-
-// Reach, close on the sand and fold the arm back to the maxillipeds.
-// The target is the tip of the fixed finger, followed by the pitch of
-// the palm, its forward tilt and the opening angle of the hinged finger.
-const cycle=[
- [.152,.936,-.921,1.078,.173,.468],
- [.287,1.008,-1.019,.928,.125,.327],
- [.492,.891,-1.138,1.103,.174,.394],
- [.562,.611,-1.207,1.661,.139,.49],
- [.697,.342,-1.224,2.324,.18,.417],
- [.808,.084,-1.174,2.893,.11,.396],
- [.832,.012,-1.116,3.012,.087,.018],
- [.751,.213,-1.067,2.52,.151,.012],
- [.472,.432,-.997,1.984,.115,.016],
- [.259,.608,-.751,1.496,.197,.023],
- [.112,.728,-.417,1.452,.239,.032],
- [.214,.923,-.762,.958,.238,.346]
-]
-const poses=[cycle.at(-1),...cycle,cycle[0],cycle[1]]
-const upper=.737,lower=.587,grip=.57,hingeX=.023,hingeY=.274
-const shoulder=side=>new T.Vector3(side*.271,.712,-.338)
-function feeding(){
- const roots=[shoulder(-1),shoulder(1)]
- const matrix=Array.from({length:8},()=>new T.Matrix4())
- const rotation=new T.Matrix4(),recenter=new T.Matrix4()
- const axis=new T.Vector3(),across=new T.Vector3(),back=new T.Vector3()
- const elbow=new T.Vector3(),wrist=new T.Vector3(),bend=new T.Vector3()
- function align(m,a,b){
-  axis.subVectors(b,a).normalize()
-  across.set(axis.y,-axis.x,0).normalize()
-  back.crossVectors(across,axis)
-  m.makeBasis(across,axis,back).setPosition(a)
- }
- function pose(t,i){
-  for(const side of [-1,1]){
-   const j=side<0?0:4,root=roots[j/4]
-   const clock=t/(16.43+.871*i)+.319*i+(side<0?.377:0)
-   const u=clock-Math.floor(clock)
-   const [x,y,z,pitch,tilt,angle]=section(poses,(1+cycle.length*u)/(poses.length-1))
-   axis.set(-side*sin(pitch)*cos(tilt),cos(pitch)*cos(tilt),-sin(tilt))
-   const near=side<0?max(0,1-y):0
-   wrist.set((x-.084*near)*side,y,z+.177*near).addScaledVector(axis,-grip)
-   across.set(cos(pitch),side*sin(pitch),0)
-   back.crossVectors(across,axis)
-   matrix[j+2].makeBasis(across,axis,back).setPosition(wrist)
-   rotation.makeRotationZ(-side*max(0,angle))
-   // Rotation about the actual socket keeps the opposing teeth aligned.
-   recenter.makeTranslation(-side*hingeX,-hingeY,0)
-   matrix[j+3].makeTranslation(side*hingeX,hingeY,0).multiply(rotation).multiply(recenter)
-    .premultiply(matrix[j+2])
-
-   // Solve the two rigid links in the plane of the outward-facing elbow.
-   axis.subVectors(wrist,root)
-   const length=axis.length(),along=(upper**2-lower**2+length**2)/(2*length)
-   axis.normalize()
-   bend.set(.779*side,1.14,-.615)
-   bend.addScaledVector(axis,-bend.dot(axis)).normalize()
-   elbow.copy(root).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(max(0,upper**2-along**2)))
-   align(matrix[j],root,elbow)
-   align(matrix[j+1],elbow,wrist)
-  }
- }
- return {matrix,pose}
-}
 
 // Local +Y runs along each link. This keeps the propodus and its fixed
 // finger one continuous piece and the dactyl seated in a rounded socket.
@@ -138,9 +69,17 @@ function spider(k){
    -.017*Math.exp(-((z+.116+.066*s*s)**2)/.0004)+.034*cos(s*9)*sin(PI*u)
    -.016*Math.exp(-((abs(s)-.393-.44*z)**2)/.00183)
   const y=lo+(hi-lo)*(.36+(c<0?.36*c:.64*Math.pow(c,.71)))+bump*max(0,c)
-  return V(r*s,y,z)
+  // Close both polar openings of the shield behind the epistome and
+  // abdomen. The rest of the loft, including all leg seats, stays put.
+  const end=min(1,.00005+54*min(u,1-u))
+  return V(r*s*end,(hi+lo)*.5*(1-end)+y*end,z)
  }
- surface(54,48,shield,(x,y,z)=>y<.751?cream:(abs(x)>.29||z<-.232?rust:amber),1)
+ const ochre=[.783,.436,.251],limestone=[.869,.734,.589]
+ surface(54,48,shield,(x,y,z)=>{
+  if(y<.751)return cream
+  const dome=abs(x)>.112&&z>-.14&&z<.215
+  return dome?ochre:abs(x)>.29||z<-.232?rust:amber
+ },1)
  function spur(p,v,r,color,id){
   const end=p.clone().add(v),mid=p.clone().lerp(end,.41)
   mid.y+=r*.108
@@ -150,10 +89,21 @@ function spider(k){
  for(let i=0;i<111;i++){
   const a=roll(-1.42,1.42),u=roll(.114,.877),p=shield(u,a)
   const r=roll(.006,.019)
-  p.y-=.005
   const pale=i%7?pink:cream
-  if(i%3)oval(...p,r,r*1.09,r*.932,pale,1,-a,6)
-  else spur(p,V(r*sin(a)*1.24,r*roll(1.46,2.64),r*(u-.47)*1.98),r,pale,1)
+  const axis=V(sin(a),cos(a),(u-.49)*1.21).normalize()
+  p.addScaledVector(axis,-.32*r)
+  if(i%3){
+   // Broad, slightly leaning calcareous bosses rather than beads.
+   const edge=V(cos(a),-sin(a),0),tangent=V().crossVectors(edge,axis)
+   surface(3,6,(v,b)=>{
+    const width=r*(1.27-.36*v-.909*v**3)
+    return p.clone().addScaledVector(axis,r*v*(1.29+.21*sin(i)))
+     .addScaledVector(edge,width*cos(b)).addScaledVector(tangent,width*.871*sin(b)+.16*r*v)
+   },(x,y,z,j)=>j%4===3?limestone:j%4===0?rust:pale,1)
+  }else{
+   const h=roll(1.46,2.64)
+   spur(p,axis.multiplyScalar(r*h),r,pale,1)
+  }
  }
  // An articulated hinge has a dark ligament in the centre, partly
  // covered by the flared ends of the adjoining chitinous segments.
@@ -169,7 +119,14 @@ function spider(k){
     [.848,.78],[.915,.942],[.961,.827],[1,.528]]
   const palette=tip?[joint,rust,pink,rust,horn,horn]:
    [joint,rust,pink,amber,rust,amber,pink,rust,tint(rust,.742),joint]
-  sweep(widths.map(pair=>at(...pair)),(_x,_y,_z,i)=>palette[i%widths.length],id,11,1)
+  const tube=sweep(widths.map(pair=>at(...pair)),(_x,_y,_z,i)=>palette[i%widths.length],id,11,1)
+  // Coordinates for the long pale ridges on the cuticle. Keep the exact
+  // vertex positions and tags used by the gait, contact shadows and claws.
+  const {uv,tint:color}=tube.attributes
+  for(let i=0;i<uv.count;i++){
+   uv.setY(i,-1-(i%widths.length)/(widths.length-1))
+   color.setZ(i,Math.floor(i/widths.length)/11)
+  }
   if(!tip)oval(...b,r*.749,r*.714,r*.76,tint(rust,.813),id,0,10)
   for(let i=0;i<spines;i++){
    const p=a.clone().lerp(b,.127+.711*i/spines)
@@ -180,6 +137,12 @@ function spider(k){
     r*.236,i%3?pink:cream,id)
   }
  }
+ // The maxillipeds fold over a recessed buccal cavity. A transverse lip
+ // beneath the forked rostrum supports the two pairs of sensory appendages.
+ const recess=[.174,.086,.061],edge=[.921,.784,.633]
+ oval(0,.764,-.293,.111,.068,.036,recess,1,0,16)
+ oval(0,.815,-.3,.108,.031,.036,ochre,1,0,14)
+ spur(V(0,.832,-.323),V(0,-.032,-.046),.012,limestone,1)
  for(const side of [-1,1]){
   const P=(x,y,z)=>V(side*x,y,z)
   const rim=[]
@@ -189,20 +152,68 @@ function spider(k){
    if(j%2===0)spur(p,P(.034,.017,.016*(j/10-1)),.013,pink,1)
   }
   sweep(rim,rust,1,7,2)
-  // The small compound eyes protrude just beyond the paired horns.
-  spur(P(.037,.882,-.249),P(.019,.056,-.168),.029,pink,1)
-  sweep([[...P(.084,.843,-.235),.027],[...P(.119,.865,-.287),.017],
-   [...P(.143,.866,-.318),.012],[...P(.154,.872,-.335),.016],
-   [...P(.158,.874,-.343),.012]],(_x,_y,z)=>z<-.322?cream:rust,1,10,2)
-  oval(...P(.16,.875,-.347),.0146,.0121,.0144,[.056,.034,.018],10,.12*side,14)
-  spur(P(.097,.872,-.264),P(.034,.043,-.062),.021,pink,1)
-  for(let i=0;i<5;i++){
-   const x=.021+.021*i
-   sweep([[...P(x,.82,-.272),.019],[...P(x*1.16,.754,-.319),.016],
-    [...P(.55*x,.674,-.289),.007]],i%2?rust:cream,9,6)
+  // Two tapered rostral spines, and the projecting orbital eave on
+  // either side of the eyestalk (Macrocheira, Crabs of Japan, Naturalis).
+  sweep([[...P(.037,.882,-.249),.031,.026],[...P(.039,.892,-.309),.026,.018],
+   [...P(.046,.904,-.359),.013,.011],[...P(.052,.923,-.398),.006,.005],
+   [...P(.056,.938,-.417),.0004,.0004]],(x,y,z)=>z<-.38?edge:z<-.319?ochre:pink,1,10)
+  for(let j=0;j<3;j++)spur(P(.044+.003*j,.901+.005*j,-.316-.02*j),
+   P(.009,.016,-.007),.0048-j*.0008,cream,1)
+  oval(...P(.108,.859,-.265),.047,.042,.033,recess,1,.233*side,12)
+  sweep([[...P(.072,.843,-.276),.024],[...P(.081,.884,-.291),.02],
+   [...P(.116,.901,-.279),.017],[...P(.146,.885,-.256),.022],
+   [...P(.168,.848,-.222),.026]],(x,y)=>y>.901?ochre:pink,1,9)
+  spur(P(.092,.891,-.294),P(.022,.036,-.056),.016,ochre,1)
+  spur(P(.135,.883,-.256),P(.043,.026,-.047),.02,amber,1)
+  spur(P(.159,.849,-.23),P(.053,.018,-.043),.016,pink,1)
+  // Stalk, constricted hinge, rounded calcified eyecup, corneal dome.
+  sweep([[...P(.096,.85,-.255),.019],[...P(.115,.859,-.284),.019],
+   [...P(.132,.864,-.306),.011],[...P(.14,.867,-.312),.013],
+   [...P(.152,.871,-.332),.0195],[...P(.155,.873,-.337),.018],
+   [...P(.159,.875,-.344),.014]],(x,y,z)=>{
+   if(z<-.34)return horn
+   if(z<-.313)return y>.877?cream:ochre
+   return z<-.3?joint:pink
+  },2,12)
+  oval(...P(.16,.875,-.347),.0165,.0144,.0163,[.073,.049,.028],10,.133*side,18)
+  // The long flagellum sweeps in a different plane from the short
+  // bifurcated antennule. Each has a solid pedestal below the eye.
+  const annuli=(x,y,z)=>z>-.346?ochre:z>-.388?amber:edge
+  sweep([[...P(.084,.811,-.269),.016],[...P(.091,.809,-.304),.014],
+   [...P(.113,.818,-.343),.009],[...P(.129,.831,-.362),.007],
+   [...P(.138,.836,-.381),.0037],[...P(.151,.837,-.424),.0029],
+   [...P(.173,.827,-.482),.0021],[...P(.199,.809,-.541),.00058]],annuli,7,8)
+  sweep([[...P(.031,.824,-.292),.015],[...P(.034,.836,-.338),.012],
+   [...P(.056,.822,-.363),.008],[...P(.066,.842,-.389),.005],
+   [...P(.066,.849,-.396),.004]],annuli,8,8)
+  for(const sign of [-1,1]){
+   const branch=[[...P(.066,.847,-.394),.0039],[...P(.069+.006*sign,.855,-.422),.0023],
+    [...P(.076+.016*sign,.861+.013*sign,-.453),.00054]]
+   sweep(branch,edge,8,5)
+   if(sign>0)for(let j=0;j<7;j++){
+    const [x,y,z]=section(branch,.237+.102*j),p=V(x,y,z)
+    sweep([[...p,.00084],[...p.add(P(.009,.004,-.004)),.00022]],cream,8,3,1)
+   }
   }
-  for(const d of [-1,1])sweep([[...P(.084,.811,-.285),.007],
-   [...P(.108,.8,-.412),.004],[...P(.146+d*.053,.828+d*.023,-.542),.0006]],cream,9,5)
+  // Layered mouthparts. The broad outer maxillipeds cover a smaller
+  // pair of palps and a fringe of setae brushing food toward the midline.
+  sweep([[...P(.089,.758,-.258),.028],[...P(.092,.733,-.284),.026],
+   [...P(.073,.703,-.302),.022],[...P(.048,.695,-.293),.016],
+   [...P(.024,.691,-.263),.008]],(x,y,z)=>z<-.308?ochre:rust,1,10)
+  sweep([[...P(.077,.717,-.281),.021,.018],[...P(.067,.712,-.307),.019,.024],
+   [...P(.057,.728,-.327),.015,.026],[...P(.056,.754,-.329),.014,.022],
+   [...P(.062,.778,-.32),.012,.019],[...P(.055,.786,-.312),.008,.008]],
+   (x,y,z)=>y<.716?rust:abs(x)<.055?limestone:pink,9,11)
+  sweep([[...P(.066,.773,-.318),.013],[...P(.052,.784,-.331),.011],
+   [...P(.031,.776,-.346),.009],[...P(.026,.762,-.348),.008],
+   [...P(.024,.741,-.342),.004]],(x,y)=>y>.751?ochre:edge,9,8)
+  sweep([[...P(.018,.718,-.303),.013],[...P(.021,.737,-.331),.012],
+   [...P(.014,.754,-.342),.009],[...P(.008,.77,-.339),.004]],cream,9,8)
+  for(let j=0;j<13;j++){
+   const f=j/12,p=P(.028-.006*f,.766-.024*f,-.346+.004*f)
+   const dir=P(-.015-.004*cos(j),.002*sin(3*j),-.008-.003*sin(j))
+   sweep([[...p,.0013],[...p.add(dir),.00025]],j%3?limestone:pink,9,4,1)
+  }
   for(let i=0;i<4;i++){
    const id=3+i,z=-.157+.109*i
    const reach=[1.47,1.658,1.569,1.154][i]+side*.037*sin(2.3*i+.4)
@@ -231,6 +242,7 @@ const joints=`
  uniform vec2 feet[8];
  uniform mat4 chelae[8];
  uniform float phase;
+ mat2 crabJoint(float angle){return mat2(cos(angle),sin(angle),-sin(angle),cos(angle));}
 `
 const gait=`
  float part=U.x;
@@ -245,43 +257,124 @@ const gait=`
   mat4 joint=chelae[int(part)-11];
   p=(joint*vec4(p,1.)).xyz;
   norm=mat3(joint)*norm;
+ }else if(part==2.||part==10.){
+  float hand=sign(p.x),look=a+.462*hand;
+  float weight=part==10.?1.:smoothstep(.273,.313,-p.z);
+  mat2 swivel=crabJoint(weight*hand*.093*sin(1.684*look+.72*sin(3.83*look)));
+  mat2 lift=crabJoint(weight*.061*sin(2.228*look+.412*hand));
+  vec3 orbit=vec3(hand*.112,.858,-.278);
+  p-=orbit;
+  p.xz=swivel*p.xz;norm.xz=swivel*norm.xz;
+  p.yz=lift*p.yz;norm.yz=lift*norm.yz;
+  p+=orbit;
+ }else if(part==7.||part==8.){
+  float hand=sign(p.x),clockA=a+hand*.917;
+  bool outer=part==7.;
+  float f=outer?smoothstep(.309,.536,-p.z):smoothstep(.334,.453,-p.z);
+  float flick=smoothstep(.121,.776,sin(2.1*clockA));
+  float rise=outer?.143*sin(2.48*clockA-.981*f):.159*sin(12.4*clockA-1.66*f)*flick;
+  float spread=outer?.125*sin(1.94*clockA-1.13*f):.088*cos(8.06*clockA-f);
+  mat2 lift=crabJoint(f*rise),swing=crabJoint(f*spread*hand);
+  vec3 baseA=outer?vec3(.092*hand,.812,-.31):vec3(.033*hand,.832,-.333);
+  p-=baseA;
+  p.yz=lift*p.yz;norm.yz=lift*norm.yz;
+  p.xz=swing*p.xz;norm.xz=swing*norm.xz;
+  p+=baseA;
  }else if(part==9.){
-  p.y+=.026*sin(2.7*a+p.x*7.)*smoothstep(.29,.54,-p.z);
-  p.x+=.009*sin(5.8*a+p.x*21.)*smoothstep(.28,.36,-p.z);
+  float hand=sign(p.x),brush=smoothstep(.292,.354,-p.z);
+  float drawIn=a*10.73+.841*hand+.66*sin(a*2.78);
+  float beat=.61+.39*sin(a*2.01+.18*hand);
+  p.y+=brush*(.0056*sin(drawIn)*beat+.0021*cos(drawIn*1.817));
+  p.x+=hand*brush*(.004+.0049*cos(drawIn)*beat);
+  p.z+=.0036*brush*sin(drawIn-.64);
  }
  p.y+=.009*sin(a*1.21)*smoothstep(.39,.71,p.y);
 `
 const shell=`
- // Mineral staining, pale patches and pinprick pits in rest space.
- // Keep the pigment pattern on the cuticle when the animal steps.
+ // All weathering lives in the cuticle's rest frame. The broad orange
+ // and tan patches continue around the joints under finer white flecks.
  float id=floor(U.x+.5);
  float offset=phase+step(10.5,id)*.531*id;
  vec2 q=L.xy+L.z*vec2(.681,-.516)+offset;
  vec2 v=L.zy+L.x*vec2(-.58,.433)-offset;
- float bloom=fb(q*8.1+.46*fb(v*9.83));
+ float px=length(fwidth(L));
+ float nearShell=1.-smoothstep(.002,.009,px);
+ float grain=mix(.5,n(q*411.),nearShell);
+ float clouds=fb(v*7.41);
+ float bloom=fb(q*10.4+vec2(.54*clouds,.33*clouds));
  vec3 scan=habitatTex(vec2(1.,1.),v*1.29+bloom*.053);
- float flakes=fb(v*32.+vec2(bloom,scan.g)*1.51);
- float edge=smoothstep(.564,.624,.627*bloom+.373*flakes);
- float freckles=smoothstep(.651,.749,n(q*113.+flakes));
- float grain=n(q*377.);
- float pits=smoothstep(.658,.817,n(v*167.+flakes));
- float worn=smoothstep(.12,.6,B.r);
- vec3 base=B*mix(vec3(.596,.522,.442),vec3(1.08,.92,.862),smoothstep(.19,.641,bloom));
- base=mix(base,vec3(.891,.803,.693),worn*sat(.682*edge+.409*freckles));
- base*=.661+.359*scan+.178*grain+.155*flakes-.218*pits;
- vec3 detail=microNormal(P,norm,.0024*flakes+.00089*grain+.0037*scan.g-.0014*pits);
- float light=sat(dot(detail,normalize(vec3(.31,.93,-.29))));
- float gloss=pow(sat(dot(reflect(rd,detail),normalize(vec3(.13,.933,-.37)))),18.);
+ float flakes=fb(v*36.+vec2(bloom,scan.g)*1.51);
+ float web=.437*bloom+.246*clouds+.317*flakes;
+ float chalk=smoothstep(.549,.611,web);
+ float freckles=smoothstep(.652,.759,n(q*107.+flakes))*(.29+.71*nearShell);
+ float pits=smoothstep(.678,.826,n(v*217.+flakes))*nearShell;
+ float link=U.y<-.5?1.:0.;
+ float axial=clamp(-U.y-1.,0.,1.);
+ float rim=smoothstep(.302,.699,B.r);
+ float hue=smoothstep(.317,.681,.552*bloom+.448*clouds);
+ vec3 cuticle=mix(vec3(.682,.246,.108),vec3(.896,.597,.338),hue);
+ vec3 raw=B;
+ float relief=0.;
+ if(link>.5){
+  // A long shallow keel, a narrower lateral edge and an amber joint
+  // collar interrupt the cylinder without changing the planted outline.
+  float band=sin(B.z*6.283185+.052*flakes+.21*sin(axial*3.142));
+  float ridge=1.-smoothstep(.014,.18,abs(band+.136));
+  float groove=smoothstep(.16,.37,abs(band+.136));
+  float inset=min(axial,1.-axial);
+  float span=smoothstep(.03,.165,inset);
+  float collar=1.-smoothstep(.009,.039,abs(inset-.091));
+  raw=vec3(B.r,B.g,.124+.36*B.g);
+  cuticle=mix(vec3(.847,.309,.117),vec3(.944,.519,.27),hue);
+  cuticle*=.895+.085*groove+(.126*ridge+.101*band)*span;
+  relief=(ridge*.00108+groove*.00061)*span+.00085*collar;
+  chalk=smoothstep(.519,.573,web+.051*ridge+.041*collar);
+  rim*=.42+.58*span;
+ }
+ float pale=smoothstep(.514,.742,raw.g);
+ float enamel=sat(rim*(chalk*.864+freckles*.492));
+ vec3 base=mix(raw,cuticle,rim*(1.-pale)*.79);
+ base=mix(base,vec3(.943,.854,.713),enamel);
+ base*=.607+.412*scan+.172*grain+.228*flakes-.247*pits;
+ base+=vec3(.106,.053,.016)*rim*nearShell*freckles;
+ if(id==7.||id==8.){
+  // Alternating annuli and a translucent-looking edge on the feelers.
+  float ring=.5+.5*cos(1168.*L.z+314.*abs(L.x));
+  float distal=smoothstep(.316,.424,-L.z);
+  base=mix(base,vec3(.914,.729,.499)*(.71+.289*ring),distal);
+  relief+=ring*.000167;
+ }
+ float shale=.00162*flakes+.00063*grain+.00247*scan.g-.00124*pits;
+ vec3 detail=microNormal(P,norm,relief+(shale+.00086*freckles)*mix(.63,1.,nearShell));
+ vec3 key=normalize(vec3(.31,.93,-.29));
+ float light=sat(dot(detail,key));
+ float sheen=pow(sat(dot(reflect(rd,detail),key)),21.);
+ float fresnel=pow(sat(1.+dot(rd,detail)),2.82);
  float ca=caustic(P,1.89);
  float cavity=(1.-smoothstep(.15,.49,length(L.xz)))*(1.-smoothstep(.671,.86,L.y))*(1.-step(10.5,id));
- col=base*(vec3(.471,.512,.653)+.432*light+.152*top+.192*ca);
- col*=1.-.48*cavity;
- col+=vec3(.238,.411,.624)*(.096*gloss+.112*pow(sat(1.+dot(rd,norm)),2.81));
- if(id==10.)col=B*(.543+.57*light+.213*grain)+vec3(.19,.28,.347)*gloss*gloss;
+ col=base*(vec3(.54,.559,.61)+.428*light+.091*top+.127*ca);
+ col*=1.-.46*cavity;
+ col+=vec3(.312,.463,.633)*(.171*sheen+.139*fresnel);
+ if(id==10.){
+  // Warm ommatidia behind a continuous wet cornea. Filter out the
+  // tiny facets at wider angles so the eye remains dark and legible.
+  vec2 facet=(L.xy+vec2(-.57,.24)*L.z)*853.;
+  facet.x+=.5*mod(floor(facet.y),2.);
+  float dark=1.-smoothstep(.263,.51,length(fract(facet)-.5));
+  float honey=mix(.6,dark,1.-smoothstep(.0003,.0013,px));
+  vec3 reflected=reflect(rd,norm);
+  float spec=pow(sat(dot(reflected,key)),41.);
+  float sky=smoothstep(.113,.94,reflected.y);
+  float rimEye=pow(sat(1.+dot(rd,norm)),1.83);
+  col=vec3(.122,.063,.024)*(.31+.569*light+.45*honey);
+  col+=vec3(.261,.472,.653)*(.214*sky+.331*rimEye)+vec3(.794,.911,.968)*spec;
+ }
  vec3 attenuation=exp(-vec3(.059,.034,.012)*max(.0,d-2.8));
  col=mix(vec3(.008,.163,.395),col,attenuation);
- col=mix(col,vec3(.019,.194,.416),.055+.185*smoothstep(4.4,9.1,d));
+ col=mix(col,vec3(.019,.194,.416),.041+.185*smoothstep(4.4,9.1,d));
 `
+
+import {trenchRelief} from './trench-bed.js'
 
 const basin=`
  float id=floor(U.x+.5);
@@ -304,95 +397,91 @@ const basin=`
   col=vec3(.045,.314,.598)*(.416+.59*folds+.29*ca);
  }else if(id==1.){
   vec2 sand=L.xz;
-  vec3 fines=habitatTex(vec2(1.,1.),sand*.62);
-  float patchiness=fb(sand*1.81+.17*pores);
-  float grit=n(sand*184.);
-  float glint=smoothstep(.805,.956,grit);
-  float shellBits=smoothstep(.56,.78,n(sand*46.9+.6*grit));
-  float gritShade=.521+.286*patchiness+.227*grit+.169*ca+.085*glint;
-  col=B*(.74+fines*.52)*gritShade;
-  col+=vec3(.142,.124,.116)*shellBits*patchiness;
-  // Windrows of small shell chips between the relief stones. Offset
-  // the soft shadow from their worn lip, then filter at a distance.
-  vec2 cell=sand*mat2(13.8,-5.7,5.7,13.8);
+  vec2 uv=(vec2(L.x,-L.z)-vec2(11.76,6.55))/vec2(8.92,6.76);
+  float shadow=texture(bedContact,uv).r;
+  float bank=fb(sand*1.793+.17*pores);
+  vec3 base=habitatTex(vec2(1.),sand*.714+.067*bank);
+  float pixel=length(fwidth(sand));
+  vec3 fines=mix(vec3(.5),ns(sand*167.+base.g).rgb,1.-smoothstep(.0021,.011,pixel));
+  float grit=n(sand*54.+fines.g);
+  float chips=smoothstep(.56,.874,.67*grit+.33*fines.b);
+  // Irregular dark chert grains and pale shell grit. The continuous
+  // warped grid follows the coarse patches between the modelled stones.
+  vec2 cell=sand*mat2(19.3,-6.7,6.7,19.3)+1.124*bank;
   vec4 seed=ns(floor(cell));
-  vec2 o=fract(cell)-.5+.352*(seed.xy-.5);
+  vec2 o=fract(cell)-.5+.278*(seed.xy-.5);
   vec2 axis=normalize(seed.zw-.5+vec2(.0001));
-  vec2 chip=vec2(dot(o,axis),dot(o,vec2(-axis.y,axis.x))*(1.1+seed.x));
-  float radius=(.052+.184*seed.y)*smoothstep(.478,.721,.54*patchiness+.46*seed.w);
-  float dist=length(chip)+.039*(grit-.5);
-  float aa=max(.021,fwidth(dist));
-  float amount=smoothstep(.014,.069,radius)*(1.-smoothstep(.112,.426,aa));
-  float lip=1.-smoothstep(radius-aa,radius+aa,dist);
-  float contact=1.-smoothstep(radius*.81,radius+.123,length(chip+vec2(.033,-.029)));
-  col*=1.-.414*contact*amount;
-  vec3 chalk=mix(vec3(.096,.169,.211),vec3(.756,.865,.913),seed.x);
-  col=mix(col,chalk*(.771+.271*grit-.76*chip.y),lip*amount);
-  float openSand=smoothstep(7.03,10.8,-L.z)*(1.-smoothstep(2.74,4.16,abs(L.x-16.22)));
-  col*=.51+.49*openSand;
-  col=mix(col,vec3(.024,.211,.446),.274*(1.-openSand));
- }else if(id==4.){
+  vec2 chip=vec2(dot(o,axis),dot(o,vec2(-axis.y,axis.x))*(1.+.761*seed.x));
+  float radius=(.097+.212*seed.y)*(.685+.471*bank);
+  float dist=length(chip)+.087*(grit-.5);
+  float aa=clamp(pixel*9.,.021,.189);
+  float amount=(1.-smoothstep(.008,.041,pixel))*smoothstep(.118,.506,seed.z+.15*bank);
+  vec2 border=abs(fract(cell)-.5);
+  amount*=1.-smoothstep(.394,.497,max(border.x,border.y));
+  float grainTop=1.-smoothstep(radius-aa,radius+aa,dist);
+  float halo=1.-smoothstep(radius*.741,radius+.099,length(chip+vec2(.043,-.033)));
+  vec3 chalk=mix(vec3(.126,.174,.223),vec3(.742,.828,.864),seed.x);
+  vec3 silt=B*(.56+base*.655)*(.61+.41*bank+.241*grit+.173*fines.r);
+  silt+=vec3(.136,.119,.116)*chips;
+  silt*=1.-.54*halo*amount;
+  silt=mix(silt,chalk*(.816+.29*grit-.612*chip.y),grainTop*amount);
+  float relief=.00232*grit+.0014*fines.r+.007*base.g+.0056*grainTop*amount;
+  vec3 stone=microNormal(P,norm,relief);
+  float key=sat(dot(stone,normalize(vec3(.432,.783,-.412))));
+  float openSand=smoothstep(7.,10.64,-L.z)*(1.-smoothstep(2.74,4.16,abs(L.x-16.22)));
+  col=silt*(.416+.593*key+.184*ca)*(.221+.779*shadow)*(.426+.574*openSand);
+  col=mix(col,vec3(.021,.159,.294),.174*(1.-openSand));
+ }else if(id==4.||id==5.){
   vec2 stone=L.xz+L.y*vec2(.39,-.632);
   float vein=fb(stone*29.7+pores);
   float glaze=smoothstep(.631,.742,vein+.116*grain);
   vec3 mineral=mix(B,vec3(.708,.721,.681),.52*glaze);
-  float base=smoothstep(.244,.271,L.y);
-  col=mineral*U.y*(.622+.26*vein+.188*grain)*(.444+.419*top+.153*ca)*(.556+.444*base);
+  float ao=U.y;
+  if(id==5.){
+   float edge=smoothstep(.845,1.,U.y);
+   float line=.5+.5*sin(41.*U.y+1.77*vein);
+   mineral=mix(B*vec3(.844,.786,.758),vec3(.891,.867,.819),.371*line+.473*edge);
+   ao=.882+.118*top;
+  }
+  float light=.448+.543*top+.136*ca;
+  col=mineral*ao*(.611+.26*vein+.183*grain)*light*(.578+.422*smoothstep(.244,.26,L.y));
+ }else if(id==6.){
+  float lip=exp(-26.*abs(U.y-.5));
+  float brightness=.309+.691*smoothstep(.014,.42,U.y)-.911*smoothstep(.56,.893,U.y);
+  col=mix(B,vec3(.953,.813,.643),.671*lip)*brightness*(.623+.381*top+.236*grain);
+  col=mix(col,vec3(.014,.121,.217),.35);
  }else{
-  vec3 scan=habitatTex(vec2(1.,1.),q*.57);
-  float stratum=fb(q*vec2(3.27,16.8)+pores*1.45);
-  float light=.51+.43*top+.21*ca;
-  col=B*(.54+scan*.93)*(.59+.42*stratum+.298*grain)*light*U.y;
-  col+=vec3(.024,.102,.204)*smoothstep(.46,.78,pores)*top;
-  col=mix(col,vec3(.009,.117,.282),.37*smoothstep(4.2,9.6,d));
+  // Project the mineral texture along the local face normal so that
+  // the vertical walls and exposed ledges both retain their grain.
+  vec3 w=abs(normalize(cross(dFdx(L),dFdy(L))));
+  w*=w;
+  vec3 scan=w.x*habitatTex(vec2(1.),L.zy*.967)+w.y*habitatTex(vec2(1.),L.xz*1.247)
+           +w.z*habitatTex(vec2(1.),L.xy*.872);
+  float seam=L.y+.139*L.x-.087*L.z+.146*(pores-.5)+.048*(scan.r-.5);
+  float vein=fb(vec2(L.x*.852+L.z*1.27,seam*7.31));
+  float fracture=1.-smoothstep(.019,.117,abs(vein-.317));
+  float rust=smoothstep(.65,.81,pores+.172*(scan.r-.5));
+  vec3 basalt=mix(B,vec3(.288,.178,.126),.64*rust);
+  float grit=dot(scan,vec3(.28,.61,.11));
+  vec3 face=microNormal(P,norm,.024*grit+.012*vein+.00081*grain-.005*fracture);
+  float key=sat(dot(face,normalize(vec3(.371,.884,-.288))));
+  float light=.343+.76*key+.18*top+.214*ca;
+  float streak=.221*smoothstep(.634,.775,vein+.13*grain);
+  col=basalt*(.443+.98*grit+.183*grain-.362*fracture+streak)*light*U.y;
+  col+=vec3(.127,.178,.211)*streak*key;
+  col=mix(col,vec3(.009,.113,.246),.33*smoothstep(4.,10.,d));
  }
 `
 
 function trench(k,material){
- const {box,blob,roll,pick,tint,flush}=k
- const sand=[.548,.731,.863],basalt=[.072,.109,.163]
+ const {box,flush}=k
+ const sand=[.425,.557,.691]
  box(16.22,bed-.104,-9.93,8.92,.208,6.76,sand,1)
  box(16.22,4.547,-9.93,8.92,.037,6.76,sand,2)
  for(const x of [11.781,20.659])box(x,2.26,-9.93,.04,4.52,6.76,sand,3)
  box(16.22,2.26,-6.581,8.92,4.52,.05,sand,3)
- function rock(x,y,d,w,h,b,color,detail=2,tag=0){
-  const p=blob(x,y,-d,w,h,b,color,tag,detail).attributes.position
-  for(let i=0;i<p.count;i++)p.setXYZ(i,max(11.81,min(20.63,p.getX(i))),
-   max(.04,p.getY(i)),max(-13.29,min(-6.62,p.getZ(i))))
- }
- // Uneven basalt shelves around the edge, with a clear sandy basin.
- for(let i=0;i<22;i++){
-  const x=11.95+.413*i,h=.84+.55*cos(x*1.57)+roll(.087,.614)+.73*abs(i/10.5-1)
-  rock(x,.15,6.89,.89,h,.691,tint(basalt,roll(.64,1.46)),3)
-  rock(x,.23,7.42,.61,.56*h,.45,tint(basalt,roll(.71,1.29)))
- }
- for(let i=0;i<11;i++){
-  const d=7.68+.516*i
-  for(const side of [-1,1]){
-   const left=side>0
-   const x=16.22+side*4.326
-   const h=left?1.485+.59*cos(d*1.64):.716+.43*sin(d*2.28)
-   rock(x,.21,d,left?.479:.39,h,.68,tint(basalt,roll(.64,1.46)),3)
-   rock(x-.166*side,.16,d+.17,.352,.49*h,.426,tint(basalt,roll(.69,1.48)))
-  }
- }
- rock(19.964,.19,12.35,.69,1.16,.88,basalt,3)
- rock(19.267,.24,12.83,.647,.618,.575,tint(basalt,1.37),3)
- rock(12.23,.23,12.59,.516,.38,.638,tint(basalt,1.19))
- const gravel=[[.609,.681,.741],[.854,.878,.865],[.296,.408,.563],[.144,.196,.235],[.634,.589,.524]]
- for(let j=0;j<34;j++){
-  const edge=j<13
-  const x=edge?16.22+(j%2?3.87:-3.87):roll(12.37,20.09)
-  const d=roll(7.63,13.12)
-  for(let i=0;i<14;i++){
-   const r=roll(.013,edge?.134:.062),u=x+roll(-.55,.55),v=d+roll(-.39,.39)
-   if(u<11.9||u>20.55||v>13.19)continue
-   const aspect=.941+.249*cos(145*u+7*v)
-   rock(u,.247,v,1.218*aspect*r,(.618+.113*sin(v*29.1))*r,.671*r/aspect,
-    tint(pick(gravel),1+.174*cos(19.3*u)),r>.065?1:0,4)
-  }
- }
- flush(null,false,material(basin))
+ const bedContact={value:trenchRelief(k,bed,colony)}
+ flush(null,false,material(basin,'',{},{bedContact},'uniform sampler2D bedContact;'))
 }
 
 function shadows(k,feet){
@@ -454,7 +543,7 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
  trench(k,material)
  const feet=spider(k)
  let body,shade
- for(const [i,[x,d,scale,yaw,amplitude]] of colony.entries()){
+ for(const [i,[x,d,scale,yaw]] of colony.entries()){
   const phase=i*2.2
   const offsets=feet.map(()=>new T.Vector2())
   const arm=feeding()
@@ -484,16 +573,19 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
   if(i)group.add(o,patch)
   o.scale.setScalar(scale);patch.scale.copy(o.scale)
   o.rotation.y=patch.rotation.y=yaw
-  residents.push({o,model:'spider-crab',length:scale*3.32})
+  const crab={o,model:'spider-crab',length:scale*3.32,featuredCrab:i===0}
+  residents.push(crab)
   // Alternating support groups keep each tip planted in the aquarium
   // coordinate frame between successive lifts, independent of frame rate.
   const stride=1.72+.16*i
-  const shift=t=>amplitude*sin(.42*t+phase)
+  const shift=t=>strideAt(t,i)
+  const feed=foraging(k,material,crab,arm,i,shift)
   motion.push(t=>{
    arm.pose(t,i)
    const dx=shift(t)
    o.position.set(x+cos(yaw)*dx,bed,-d-sin(yaw)*dx)
    patch.position.copy(o.position)
+   feed(t)
    for(let j=0;j<offsets.length;j++){
     const clock=t/stride+.5*((j+Math.floor(j/4))%2)+.03*(j%4)
     const u=clock-Math.floor(clock),start=t-u*stride
