@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {buildPenguins,familyPeriod} from '../src/penguins.js'
+import {extension,stops} from '../src/annex-route.js'
+import {polarFrame} from '../src/penguin-window.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const group=new T.Group(),motion=[],residents=[]
@@ -23,6 +25,30 @@ buildPenguins({k,material,group,motion,residents})
 const update=t=>motion.forEach(f=>f(t))
 update(0)
 const birds=new Map(residents.map(({model,o})=>[model,o]))
+
+test('the upper ledge stays clear behind the diver and the family at every walking phase',()=>{
+ const [x,d]=stops['king-family']
+ const portrait={x,z:extension-d},takeoff=polarFrame(2,false,16/9,60)
+ const diver=residents.find(r=>r.featuredDiver).o
+ const parents=residents.filter(r=>r.model==='king-penguin'&&r.o.position.y>2&&r.o.position.x<34)
+ const walkers=residents.filter(r=>r.model==='adelie'&&r.o.position.y>2)
+ const angle=(cam,o)=>Math.atan2(o.position.z-cam.z,o.position.x-cam.x)
+ assert.equal(parents.length,2)
+ assert.ok(walkers.length>1)
+ const shots=[]
+ for(let i=0;i<=44;i++){
+  update(2+i/20)
+  shots.push(angle(takeoff,diver))
+ }
+ for(let i=0;i<200;i++){
+  update(i/20)
+  for(const {o} of walkers){
+   for(const yaw of shots)assert.ok(Math.abs(angle(takeoff,o)-yaw)>.075)
+   for(const parent of parents)assert.ok(Math.abs(angle(portrait,o)-angle(portrait,parent.o))>.08)
+  }
+ }
+ update(0)
+})
 
 // Measure the actual bill endpoints in the same articulated frame as
 // the shader. Keep a gap even at the top of the chick's answering nod.
@@ -127,6 +153,7 @@ function cheek(o,swim,pitch,preen,look){
   const skull=id===1?ease(.516,.822,h):1
   if(id===1){
    const neck=ease(.521,.83,h)
+   if(kind===0&&h>.908)a.y-=(h-.908)*.294*(1-swim)*ease(.908,.954,h)
    const turn=pitch*skull*(1-swim)*(1-.94*ruff)
    a.sub(pivot).applyAxisAngle(nod,turn).add(pivot)
    a.x-=.444*Math.sin(turn)*(1-skull)*skull

@@ -48,6 +48,7 @@ test('four distinct plumages share one indexed surface per species and keep thei
   reach[kind]=bill.max.x-crown.max.x
  }
  assert.ok(reach['king-penguin']>reach.penguin&&reach.penguin>reach.adelie)
+ assert.ok(reach.penguin>.108,'gentoo bill should stay clear of the brow')
  assert.ok(reach['king-chick']<reach['king-penguin'])
 })
 

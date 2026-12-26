@@ -44,7 +44,7 @@ function penguinBody({grid,add,V},kind){
   [.184,-.04,.189,.177],[.344,-.026,.205,.183],[.496,-.009,.204,.174],
   [.614,.003,.19,.157],[.713,.016,.168,.138],[.761,.026,.142,.12],
   [.792,.031,.119,.107],[.835,.044,.115,.102],[.882,.064,.116,.106],
-  [.93,.057,.112,.099],[.965,.049,.09,.078],[.99,.042,.052,.048],[1,.04,.0005,.0005]
+  [.93,.052,.108,.099],[.96,.037,.087,.078],[.986,.029,.054,.048],[1,.02,.0005,.0005]
  ]
  function row(v,j){
   const a=v*(body.length-1),i=Math.min(body.length-2,Math.floor(a)),u=a-i
@@ -106,7 +106,7 @@ function penguinBody({grid,add,V},kind){
 
  // Shared edge at the closed gape. Rings run more closely beneath the
  // tip of the upper bill and around the two recessed nasal openings.
- const base=young?.159:king?.129:adelie?.156:.148,reach=king?.175:adelie?.103:young?.113:.145
+ const base=young?.159:king?.129:adelie?.156:.148,reach=king?.175:adelie?.103:young?.113:.162
  const width=king?.031:young?.041:adelie?.042:.04,billY=young?.895:.885
  const vent=king?.369:adelie?.537:young?.493:.439
  const cuts=[0,.14,vent-.136,vent-.079,vent-.046,vent,vent+.057,vent+.114,.693,.78,.863,.925,.968,.992,1]
@@ -118,8 +118,9 @@ function penguinBody({grid,add,V},kind){
  const bill=lathe(24,cuts.length-1,(u,t)=>{
   const a=angle(Math.round(24*u)),q=abs(sin(a))<1e-7?0:sin(a),v=cuts[Math.round(t*(cuts.length-1))]
   const gape=billY-(king?.013:adelie?.002:.004)*v-.0024*sin(v*PI)-(king?.017:.009)*v**7
+    +(kind===0?.008*sin(v*PI*.93):0)
   const hook=ease(.817,1,v)
-  const taper=(1-.9996*v)**(adelie?.24:king?.39:.32)*(1-(king?.206:.136)*v+.088*hook)
+  const taper=(1-.9996*v)**(adelie?.24:king?.39:young?.32:.269)*(1-(king?.206:.136)*v+.088*hook)
   const hole=Math.exp(-(((v-vent)/.059)**2+((q-.59)/.125)**2))
   const edge=1-.119*Math.exp(-q*q*311)-.142*hole
   const upper=(king?.029:adelie?.035:.036)*(1-.24*v+.41*hook+.68*(1-v)**4)
@@ -281,6 +282,13 @@ const deform=`
   vec3 shift=vec3(-.064*swim+.022*preen,.022*swim-.046*preen,.021*preen+.028*look);
   if(kind==0.||kind==2.)shift.xy+=(1.-swim)*vec2(.014+.026*bow,-tuck*(.85+.15*sin(.74*clockBird))+.029*bow);
   if(part==1.){
+   // Settle the short crown feathers over the brow. In swimming pose
+   // this part of the profile becomes the leading edge of the face.
+   if(kind==0.&&h>.908){
+    float depth=1.-.294*(1.-swim)*smoothstep(.908,.954,h);
+    p.y=.908+(h-.908)*depth;
+    norm.y/=depth;
+   }
    // Rotate the crown and cheek with the bill and eyes. Distribute the
    // motion down the nape. Underwater the stretched neck becomes the
    // axis of the head, so only its markings roll through the dive.
@@ -290,9 +298,11 @@ const deform=`
    // bulging outward and the throat from collapsing into the breast.
    p.x-=.444*neckTurn[0].y*(1.-skull)*skull;
    norm.xy=neckTurn*norm.xy;
-   L.xy=mix(L.xy,hinge(-pitch)*(p.xy-pivot.xy)+pivot.xy,max(swim,ruff)*skull);
    float neck=smoothstep(.521,.83,h);
    p.x=mix(p.x,.064*skull+(p.x-U.y)*(.739+.261*neck),swim);
+   // The eyes pivot on the straightened spine in swimming pose. Sample
+   // the cheek markings in that same frame so the cap clears the lids.
+   L.xy=mix(L.xy,hinge(-pitch)*(p.xy-pivot.xy)+pivot.xy,max(swim,ruff)*skull);
    p.z*=1.-.099*swim*(1.-neck);
    p.x+=.005*(1.-swim)*max(0.,B.x)*sin(clockBird*2.6)*smoothstep(.18,.389,h)*(1.-neck);
   }else{
@@ -394,12 +404,20 @@ const feathers=`
    gold*=1.08+.116*tip;
    albedo=mix(mix(coat,bib,chest),gold,ear);
   }else{
-   float arch=.111-.059*smoothstep(.896,.998,L.y);
-   float tipX=L.x-arch;
-   float scatter=barb*(1.04+3.13*smoothstep(.0,.053,-tipX));
-   float cap=smoothstep(.892,.909,L.y+barb+.39*tipX)*
-    (1.-smoothstep(.017,.025,abs(tipX)+scatter-.023*smoothstep(.898,.965,L.y)));
-   albedo=mix(coat,white,max(chest,species<.5?cap:0.));
+   float cap=0.;
+   if(species==0.){
+    float arch=.11-.074*smoothstep(.888,.977,L.y);
+    float tipX=L.x-arch;
+    float scatter=barb*(1.19+3.51*smoothstep(.0,.053,-tipX));
+    float rim=.903+.29*max(.113-L.x,0.)+.39*max(L.x-.126,0.);
+    float mark=abs(tipX)+scatter-.014*smoothstep(.896,.958,L.y);
+    cap=smoothstep(rim-.006,rim+.004,L.y+barb)*(1.-smoothstep(.015,.024,mark));
+    float dust=smoothstep(.59,.815,tip)*smoothstep(.37,.557,grain);
+    cap+=.74*(1.-cap)*dust*smoothstep(.876,.951,L.y)*(1.-smoothstep(.018,.057,mark));
+    float chin=smoothstep(.741,.813,h)*(1.-smoothstep(.81,.863,h));
+    coat+=vec3(.154,.15,.145)*chin*smoothstep(.267,.923,B.x)*(.65+.49*tip);
+   }
+   albedo=mix(coat,white,max(chest,cap));
   }
   float lightSide=smoothstep(.36,.865,valueOf(albedo));
   float groove=mix(valueOf(backPlume),valueOf(breastPlume),lightSide);
@@ -439,8 +457,8 @@ const feathers=`
   float seam=smoothstep(.019,.088,abs(ridge));
   vec3 black=vec3(.043,.042,.051);
   if(species==0.){
-   vec3 red=mix(vec3(.88,.122,.022),vec3(1.,.489,.088),.13+.71*v);
-   albedo=mix(red,black,smoothstep(.37,.47,ridge+.24*(1.-v)+.031*grain));
+   vec3 red=mix(vec3(.967,.267,.026),vec3(1.,.632,.071),.19+.74*v);
+   albedo=mix(red,black,smoothstep(.41,.49,ridge+.18*(1.-v)+.031*grain));
    albedo=mix(albedo,black,.73*smoothstep(.923,.996,v));
   }else if(species==1.){
    float plate=smoothstep(.151,.248,v)*(1.-smoothstep(.737,.869,v));
@@ -476,6 +494,14 @@ const feathers=`
   float band=r+.059*B.y-.107*abs(B.x)+.062*(grain-.5);
   float ring=smoothstep(.799-aa,.827+aa,band)*(1.-smoothstep(1.024-aa,1.099+aa,band));
   if(species==2.)margin=mix(margin,white*(.813+.156*grain),ring);
+  if(species==0.){
+   // Pale, irregular rim at the lower lid, merging into the white
+   // eyebrow on top. Keep the iris dark even under the tank lights.
+   float edge=smoothstep(.714-aa,.793+aa,band)*(1.-smoothstep(.851-aa,1.005+aa,band));
+   float brow=smoothstep(.13,.851,B.y-.24*B.x);
+   float corners=1.-.82*smoothstep(.489,.919,abs(B.x));
+   margin=mix(margin,white,(.221+.44*brow+.16*grain)*max(edge*corners,brow*smoothstep(.71,1.24,r)));
+  }
   albedo=mix(margin,eye,lens);
   gleam=.154+.24*lens;
  }else if(part==5.){
@@ -742,8 +768,9 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
   [33.73,-21.46,2.14,.99,-2.04,0,1],
   [33.75,-20.61,2.14,.944,2.12,0,1],
   [33.55,-21.027,2.14,.534,PI,0,3],
-  // Keep the rear walker out of the parents' profiles from the glass.
-  [34.87,-20.43,2.64,.682,-2.75,.296,2],
+  // The outer shelf leaves open water and rock behind both the
+  // king family and the takeoff, even as the diving camera descends.
+  [35.71,-26.78,2.26,.682,-2.17,0,2],
   [34.82,-17.96,2.64,.721,2.1,.556,2],
   [33.72,-17.11,2.14,.82,-1.81,0,0],
   [33.66,-16.23,2.14,.771,1.93,0,0],
