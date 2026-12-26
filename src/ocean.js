@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
-import {bay,bayNext,bayViews,streamViews,streamNext,reflect} from './meadow-route.js'
+import {bay,bayNext,bayViews,streamViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -2888,7 +2888,7 @@ function baseZoom(){
  if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
  if(wing?.view==='stream')return clamp(.31,1,camera.aspect*.84)
- if(wing?.view==='cascade')return clamp(.46,2.71,camera.aspect*1.83)
+ if(wing?.view==='cascade')return cascadeZoom(camera.aspect)
  if(streamViews.includes(wing?.view))return .38
  if(bayViews.includes(wing?.view)){
   if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
@@ -3004,6 +3004,10 @@ function resize(){
  if(wing?.view&&!wing.freeLens)zoomGoal=habitatZoom()
  if(lastAspect!==camera.aspect&&wing?.view&&!wing.freeLens)zoom=zoomGoal
  camera.zoom=zoom;camera.updateProjectionMatrix()
+ resizeBuffer()
+}
+// A change in render scale has no effect on the visitor's field of view.
+function resizeBuffer(){
  const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
  bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
@@ -3012,18 +3016,18 @@ addEventListener('resize',resize)
 let lightTime=-Infinity
 const macroOptics=macroFocus()
 const polarPortraits=new Map([['king-family',4.61],['gentoo-pair',4.67],['adelie',5.51]])
-function exposeScene(){
+function exposeScene(fullQuality=level===1){
  const lens=watch?.sub?.lens
  if(lens instanceof NestLens){
-  macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture)
+  macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture,fullQuality)
  }else if(wing?.view==='salamander-face'||wing?.view==='ayu'&&!reduced){
-  macroOptics.render(renderer,world,camera,wing.focusRange,wing.view==='ayu'?.023:.012)
+  macroOptics.render(renderer,world,camera,wing.focusRange,wing.view==='ayu'?.023:.012,fullQuality)
  }else if(wing?.view==='crab-feed'){
-  macroOptics.render(renderer,world,camera,crabLens.focus,reduced?.005:.016)
+  macroOptics.render(renderer,world,camera,crabLens.focus,reduced?.005:.016,fullQuality)
  }else if(wing&&polarPortraits.has(wing.view)){
-  macroOptics.render(renderer,world,camera,polarPortraits.get(wing.view),.012)
+  macroOptics.render(renderer,world,camera,polarPortraits.get(wing.view),.012,fullQuality)
  }else if(!reduced&&wing&&(wing.showDive||wing.view==='penguin-swim')){
-  macroOptics.render(renderer,world,camera,polarLens.focus,.013)
+  macroOptics.render(renderer,world,camera,polarLens.focus,.013,fullQuality)
  }else{
   macroOptics.release()
   renderer.render(dive?observatory.scene:world,camera)
@@ -4110,7 +4114,7 @@ function captureView(){
    renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
    bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
   }
-  exposeScene()
+  exposeScene(true)
   return photograph(canvas,{created:Date.now(),title,zone,view})
  }finally{
   if(normal<ratio){
@@ -4266,7 +4270,7 @@ function sampleLoad(elapsed){
  }else if(average<.0178&&level<1){
   if(++spare>=10){next=min(1,level*1.065);spare=0}
  }else spare=0
- if(next!==level){level=next;waterPass.geometry=waterGrids[waterQuality(level)];resize();warmup=3}
+ if(next!==level){level=next;waterPass.geometry=waterGrids[waterQuality(level)];resizeBuffer();warmup=3}
  measure=frames=0
 }
 document.addEventListener('visibilitychange',()=>{

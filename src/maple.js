@@ -1,5 +1,6 @@
 import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {anatomy} from './anatomy.js'
+import {mapleDrift} from './maple-drift.js'
 
 const {cos,sin,abs,PI}=Math
 // Follow two different lines from the wall towards the open water.
@@ -30,8 +31,9 @@ const rightForks=[
  [7,5.07,4.097,-2.87,.109],[8,4.57,4.39,-2.57,.062]
 ]
 
-export function streamMaple({k,material}){
+export function streamMaple({k,material,motion},ripple){
  const {V}=k,{sweep}=anatomy(k)
+ const drift=ripple?mapleDrift(ripple):null
  let seed=81831
  const roll=(a,b)=>a+(b-a)*((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const positions=[],triangles=[],tints=[],margins=[]
@@ -45,6 +47,7 @@ export function streamMaple({k,material}){
   g.setIndex(indices)
  }
  function blade(origin,yaw,pitch,length){
+  const first=tints.length
   const rollAngle=roll(-.59,.59),blush=roll(0,1)
   const axis=V(cos(yaw)*cos(pitch),sin(pitch),sin(yaw)*cos(pitch))
   const across=V(-sin(yaw),0,cos(yaw)).applyAxisAngle(axis,rollAngle)
@@ -73,6 +76,7 @@ export function streamMaple({k,material}){
    vertex(angle,r*.455,fold*r,.455,0,0)
    for(let j=0;j<6;j++)triangles.push(idx+6,idx+j,idx+(j+1)%6)
   }
+  drift?.candidate(origin,axis,normal,across,length,first,tints.length)
  }
 
  function shoot(base,yaw,length,drop){
@@ -119,15 +123,20 @@ export function streamMaple({k,material}){
  }
  bough(left,leftForks,1)
  bough(right,rightForks,-1)
+ if(drift){
+  drift.tag(tints)
+  motion.push(drift.update)
+ }
  const leaves=new BufferGeometry()
  leaves.setAttribute('position',new Float32BufferAttribute(positions,3))
  leaves.setIndex(triangles)
  leaves.computeVertexNormals()
  k.add(leaves,(x,y,z,i)=>tints[i],3,(x,y,z,i)=>margins[i])
  const light='varying vec3 mapleKey;'
- const tree=k.flush(null,false,material(foliage,breeze,{},{},light,light))
+ const tree=k.flush(null,false,material(foliage,breeze,drift?{defines:{DRIFT:1}}:{},
+  drift?{leafFlight:{value:drift.matrices}}:{},light,light+(drift?'uniform mat4 leafFlight[3];':'')))
  tree.geometry.computeBoundingSphere()
- tree.geometry.boundingSphere.radius+=.032
+ tree.geometry.boundingSphere.radius+=drift ? .92 : .032
  return tree
 }
 
@@ -135,6 +144,15 @@ const breeze=`
  mapleKey=mat3(modelMatrix)*vec3(-.48,.86,.21);
  // The same continuous wind field acts on the leaf bases and stems.
  float give=smoothstep(.12,4.25,8.248-abs(L.x));
+ #ifdef DRIFT
+ if(B.z>1.5){
+  mat4 flight=leafFlight[int(B.z-1.5)];
+  p=(flight*vec4(p,1.)).xyz;
+  give*=1.-smoothstep(.018,.33,length(p-L));
+  norm=normalize(mat3(flight)*norm);
+  L=p;
+ }
+ #endif
  float gust=t*.937+L.x*1.31+L.z*.936;
  p.y+=give*(.015*sin(gust)+.0052*sin(L.z*5.3+L.x*4.2-t*1.84));
  p.z+=give*.016*cos(.76*gust+L.y*1.601);
@@ -159,6 +177,7 @@ const foliage=`
   float edge=smoothstep(.839,.984,U.y);
   float pigment=sat(.75*B.z+.24*detail+.12*edge);
   col=mix(vec3(.113,.332,.109),vec3(.481,.664,.117),pigment);
+  if(B.z>1.5)col=mix(vec3(.76,.206,.031),vec3(1.,.794,.161),.21*(B.z-2.)+.39*detail+.21*vein);
   col+=vec3(.197,.158,.071)*focus*(central+.254*branch+.393*edge);
   float through=max(-direct,0.);
   vec3 soft=vec3(.375,.507,.494)+.13*top;

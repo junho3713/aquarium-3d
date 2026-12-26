@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {streamMaple} from '../src/maple.js'
+import {driftPeriod} from '../src/maple-drift.js'
+import {stream} from '../src/meadow-route.js'
 
 const V=(...p)=>new T.Vector3(...p)
 const group=new T.Group(),stems=[]
@@ -45,6 +47,51 @@ test('the two boughs and their foliage share a single opaque draw',()=>{
  for(let i=0;i<g.index.count;i+=3){
   const triangle=new T.Triangle(...[0,1,2].map(j=>V().fromBufferAttribute(p,g.index.getX(i+j))))
   assert.ok(triangle.getArea()>1e-11)
+ }
+})
+
+test('three actual leaves clear the canopy, touch their rings and float with the ripples',()=>{
+ const motion=[],ripple=new T.Vector4(),k=kit({grid,material,mesh},null,6)
+ const tree=streamMaple({k,motion,material:(fs,vs,opts,uniforms)=>Object.assign(material(fs,vs,opts),{uniforms})},ripple)
+ assert.equal(k.objects.length,1)
+ assert.equal(tree.geometry.index.count,g.index.count)
+ assert.equal(motion.length,1)
+ const flight=tree.material.uniforms.leafFlight.value
+ const a=tree.geometry.attributes
+ const stems=flight.map(()=>new Set())
+ for(let i=0;i<a.position.count;i++){
+  const tag=a.tint.getZ(i)-2
+  if(tag<0)continue
+  assert.equal(a.uv.getX(i),3)
+  if(a.tint.getX(i)===0)stems[tag].add(V().fromBufferAttribute(a.position,i).toArray().join())
+ }
+ const sources=stems.map(s=>{
+  assert.equal(s.size,1,'select a single connected blade per matrix')
+  return V(...[...s][0].split(',').map(Number))
+ })
+ const [sample]=motion,p=V()
+ for(const [i,hit] of [7.9,18.5,31.4].entries()){
+  const start=sources[i]
+  sample(hit+.001)
+  const origin=ripple.clone()
+  assert.ok(origin.w>.99&&origin.z<.002)
+  p.copy(start).applyMatrix4(flight[i])
+  assert.ok(Math.hypot(p.x-origin.x,p.z-origin.y)<.002)
+  const end=[34.7,12.8,35.94][i]
+  let previous=p.x
+  for(let j=1;j<end*20;j++){
+   sample(hit+j/20)
+   p.copy(start).applyMatrix4(flight[i])
+   assert.ok(Math.abs(p.y-stream.water)<.05)
+   assert.ok(p.z> -4.35&&p.z< -1.31)
+   assert.ok(p.x>previous&&p.x-previous<.027)
+   previous=p.x
+  }
+  assert.ok(previous>8.37,'fully behind the side return before recycling')
+  for(const loop of [2,87,-3]){
+   sample(hit+loop*driftPeriod+.001)
+   assert.ok(ripple.clone().sub(origin).lengthSq()<1e-8)
+  }
  }
 })
 

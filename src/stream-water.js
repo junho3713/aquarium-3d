@@ -11,7 +11,7 @@ const distances=`
  float r=min(west,east);
 `
 
-export function creekSurface({k,material}){
+export function creekSurface({k,material},ripple){
  const {add,grid,flush}=k
  // A shallow current broken by concentric waves at each impact. Opaque
  // geometry behind the transparent surface remains available to picking.
@@ -25,6 +25,15 @@ export function creekSurface({k,material}){
   vec2 dir=q-(west<east?vec2(-4.35,-5.13):vec2(3.36,-5.));
   float rings=exp(-1.58*r)*sin(27.*r-5.42*t);
   riffle+=dir/max(.057,r)*.44*rings;
+  #ifdef DRIFT
+  if(leafRing.w>0.){
+   vec2 fromLeaf=q-leafRing.xy;
+   float radius=length(fromLeaf);
+   float front=radius-.415*leafRing.z;
+   float lightRing=sin(front*115.)*(1.-smoothstep(.013,.119,abs(front)));
+   riffle+=.297*leafRing.w*lightRing*fromLeaf/max(radius,.018);
+  }
+  #endif
   vec3 up=normalize(vec3(riffle.x,1.,riffle.y));
   float grazing=pow(1.-abs(dot(rd,up)),4.);
   float sparkle=textureLod(lightMap,.219*q+riffle*.087,1.39).r;
@@ -46,7 +55,8 @@ export function creekSurface({k,material}){
   ${distances}
   p.y+=.008*sin(p.x*4.6-p.z*3.61-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t)
     +(.012+.027*smoothstep(.04,.38,r))*exp(-1.54*r)*sin(27.*r-5.42*t);
- `,{transparent:true,depthWrite:false,forceSinglePass:true},{},'uniform sampler2D cedarShade;'))
+ `,{transparent:true,depthWrite:false,forceSinglePass:true,defines:ripple?{DRIFT:1}:{}},
+  ripple?{leafRing:{value:ripple}}:{},'uniform sampler2D cedarShade; uniform vec4 leafRing;'))
  surface.renderOrder=2
 }
 
@@ -54,43 +64,59 @@ export function creekSurface({k,material}){
 // negative rows lie on the wet stone behind the lip, making the transition
 // continuous as the flow rolls over it. X is distance across a single sheet.
 function curtain(k,x,y,start,end,width){
- const n=22,m=36,lead=6
+ const n=20,m=36,lead=6
  const travel=j=>(j-lead)/(m-lead)
  const flight=Math.sqrt(2*(y-level)/9.81)
  const sheet=k.grid(n,m,(u,v)=>{
   const a=2*u-1,s=travel(Math.round(v*m)),fall=Math.max(0,s)
   const fold=sin(x+8*a)+.42*cos(18*a-x)
   const lip=.004+Math.min(0,s)*.038+.003*sin(10*width*a)
-  const dx=width*.5*a*(1-.18*fall+.17*fall*fall*fall)
+  const dx=width*.5*a*(1-.29*fall+.43*fall*fall*fall)
   const sweep=.013*fold+.034*sin(x+4*a)+.012*sin(11*a+2*s)
   return [x+dx+.018*fall*sin(4*s+x)+.0045*fall*fold,
    y+lip-(y+.014-level)*fall*fall,
    -start+(start-end)*s+fall*sweep]
  })
  k.add(sheet,(_,y,z,j)=>[j%(n+1)/n,travel(Math.floor(j/(n+1))),flight],1)
+
+ // The slower water at the banks separates from the sheet, landing
+ // just upstream of the main impact. Reuse its natural flight time
+ // and keep all of the spray in the same indexed translucent mesh.
+ for(const [j,a] of [-.95,-.79,-.47,.23,.68,.96].entries()){
+  const reach=[.81,.929,1.032,1.056,.901,.854][j]
+  const phase=x+4.51*j
+  const fillet=k.grid(2,12,(u,s)=>{
+   const edge=Math.abs(a),spread=(.029+.051*edge)*s*s
+   const r=width*(.026+.038*(1-edge)+.028*s)+.018*s*s
+   return [x+.48*width*a+(2*u-1)*r+a*spread+.017*s*sin(phase),
+    y+.003-(y+.012-level)*s*s,
+    -start+(start-end)*s*reach+.019*s*(1-2*Math.abs(u-.5))]
+  })
+  k.add(fillet,(_x,_y,_z,i)=>[i%3/2,Math.floor(i/3)/12,flight],8,phase)
+ }
 }
 
 // Behind the aerated surface, two overlapping clouds of entrained air
 // drift downstream. Individual rising bubbles are drawn in front.
 function churn(k,x,end,width,seed){
  for(const side of [-1,1]){
-  k.add(k.grid(12,8,(u,v)=>{
+  k.add(k.grid(10,7,(u,v)=>{
    const a=2*u-1
    return [x+width*(side*.19+a*(.43+.34*v))+.044*sin(6*v+side)*v,
     level+.005-(.337+.14*width+.064*side)*v,
     -end+.091*side+.207*v+.081*(1-a*a)]
-  }),(_,y,z,j)=>[j%13/12,Math.floor(j/13)/8,seed+side],0)
+  }),(_,y,z,j)=>[j%11/10,Math.floor(j/11)/7,seed+side],0)
  }
 }
 
 // A low, uneven white crown is visible edge-on from the walkway.
 function froth(k,x,end,width,seed){
- k.add(k.grid(32,5,(u,v)=>{
+ k.add(k.grid(28,5,(u,v)=>{
   const a=u*PI*2,c=cos(a),s=sin(a)
   const reach=.69+.36*v+.091*sin(7*a+seed)+.055*cos(12*a)
-  const rise=.11+.024*sin(8*a)+.018*cos(13*a+seed)
+  const rise=.135+.028*sin(8*a)+.019*cos(13*a+seed)
   return [x+width*.68*reach*c,level-.039+v*rise,-end+.207*reach*s]
- }),(_,y,z,j)=>[j%33/32,Math.floor(j/33)/5,seed],2)
+ }),(_,y,z,j)=>[j%29/28,Math.floor(j/29)/5,seed],2)
 }
 
 function spray(k,x,end,width){
@@ -136,23 +162,24 @@ export function cascade({k,material},leaps){
    float across=u*(L.x<0.?8.17:5.63)+B.z*101.;
    vec4 swirl=ns(vec2(across,run*2.71));
    vec2 warp=swirl.rg-.5;
-   vec4 strand=ns(vec2(across*3.31+warp.x*1.53,run*3.62+warp.y*.71));
-   vec4 bead=ns(vec2(across*7.83+strand.g,run*9.13+swirl.b));
+   float scatter=down*(.48+swirl.a);
+   vec4 strand=ns(vec2(across*3.31+warp.x*(1.53+2.11*scatter),run*5.07+warp.y));
+   vec4 bead=ns(vec2(across*7.83+strand.g,run*18.13+swirl.b+strand.g));
    float fold=.38*swirl.g+.42*strand.r+.2*bead.b;
    float lit=smoothstep(.53,.81,fold);
    vec2 shift=vec2(.5+.043*L.x,.716-.23*v)+.124*warp+.054*(strand.ba-.5);
    vec3 trees=textureLod(cedarShade,shift,2.8).rgb;
    float glint=pow(1.-abs(dot(rd,norm)),3.)*.29+.55*lit;
    float pearl=smoothstep(.49,.83,.46*swirl.a+.36*strand.a+.18*bead.a);
-   float air=smoothstep(.67,.996,v+.19*warp.x);
+   float air=smoothstep(.53,1.076,v+.26*warp.x+.2*(bead.b-.5));
    vec3 glass=vec3(.104,.236,.265)+.61*trees;
    vec3 haze=vec3(.688,.854,.849)+.147*strand.b;
-   col=mix(glass,haze,.19+.22*down+.23*air+.25*pearl);
-   col+=vec3(.587,.626,.682)*glint+.154*bead.r*air;
-   float ragged=(.011+.12*down)*(.56*swirl.b+.44*strand.g);
+   col=mix(glass,haze,.26+.16*down+.22*air+.18*pearl);
+   col+=vec3(.587,.626,.682)*glint+.17*bead.r*air;
+   float ragged=(.009+.18*down)*(.49*swirl.b+.37*strand.g+.14*bead.g);
    float edge=smoothstep(0.,.048,min(u,1.-u)-ragged);
-   float opacity=.208+.221*down+.241*pearl+.319*lit+.316*air;
-   opacity*=.49+.51*smoothstep(.064,.39,fold+.09*(1.-down));
+   float opacity=.282+.127*down+.241*pearl+.319*lit+.279*air;
+   opacity*=.33+.67*smoothstep(.17,.47,fold+.09*(1.-down));
    alpha=edge*sat(opacity)*smoothstep(-.2,-.104,v)*smoothstep(-.009,.022,L.y-${level});
   }else if(U.x<2.5){
    vec2 q=L.xz*14.+B.z;
@@ -162,6 +189,15 @@ export function cascade({k,material},leaps){
    float foam=(1.-smoothstep(height-.33,height+.02,B.y))*smoothstep(.0,.39,B.y);
    col=mix(vec3(.413,.714,.724),vec3(.976,1.,.985),.63*boil.b+.37*grain);
    alpha=foam*(.498+.43*boil.a);
+  }else if(U.x>7.5){
+   float a=B.y,run=a-t/B.z;
+   vec4 pulse=ns(vec2(U.y,6.23*run));
+   float split=n(vec2(U.y+2.16*B.x+pulse.g,run*31.));
+   float width=.27+.57*pulse.a+.25*split;
+   float filament=1.-smoothstep(.03,width,abs(2.*B.x-1.));
+   float broken=smoothstep(.08,.57,mix(pulse.b,split,a*.77));
+   col=mix(vec3(.229,.444,.443),vec3(.943,.998,.96),.65*split+.33*pulse.r);
+   alpha=filament*broken*(.22+.45*pulse.g)*smoothstep(0.,.31,a)*(1.-smoothstep(.924,1.,a));
   ${wake?'}else if(U.x>4.5){'+wakeFragment:''}
   }else{
    vec2 q=2.*B.xy;
@@ -185,6 +221,10 @@ export function cascade({k,material},leaps){
   }else if(uv.x<2.5){
    float a=6.2831853*B.x;
    p.y+=B.y*(.023*sin(7.*a+8.37*t)+.012*cos(11.*a-11.48*t));
+  }else if(uv.x>7.5){
+   float phase=11.7*(B.y-t/B.z)+uv.y;
+   p.x+=B.y*(.021*sin(phase)+.013*sin(2.33*phase));
+   p.z+=B.y*.018*cos(phase*.87);
   ${wake?'}else if(uv.x>4.5){'+wakeVertex:''}
   }else{
    bool bubble=uv.x<3.5;

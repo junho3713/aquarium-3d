@@ -17,8 +17,8 @@ const mesh=(g,m)=>{const o=new T.Mesh(g,m);group.add(o);return o}
 const k=kit({grid,material,mesh},null,32426)
 const hero=ayuSchool({k,material,residents,motion})
 const all=residents.flatMap(({o,featured,length})=>
- o.material.uniforms.station.value.slice(0,featured?1:5).map(relative=>({
-  o,relative,length,transform:new T.Matrix4(),position:V(),forward:V()
+ o.material.uniforms.station.value.slice(0,featured?1:5).map((relative,j)=>({
+  o,relative,length,gait:o.material.uniforms.current.value[j],transform:new T.Matrix4(),position:V(),forward:V()
  })))
 function frame(t){
  for(const update of motion)update(t)
@@ -120,4 +120,66 @@ test('dart timing changes tail frequency without a teleport or an instantaneous 
   return (current.value[0].x-before)/.04
  }
  assert.ok(frequency(3.62)>2*frequency(2.2))
+})
+
+test('the close lens accelerates smoothly at both ends of each dart and coast',()=>{
+ // A speed cap alone misses a step in acceleration. Sample the change
+ // in acceleration too, including the handover to each new surge.
+ const hz=120,p=V(),last=V(),v=V(),lastV=V(),a=V(),lastA=V()
+ let peak=0,jerk=0
+ for(let tick=-3;tick<=192*hz;tick++){
+  ayuPose(tick/hz,p)
+  v.subVectors(p,last).multiplyScalar(hz)
+  a.subVectors(v,lastV).multiplyScalar(hz)
+  if(tick>=0){
+   peak=Math.max(peak,a.length())
+   jerk=Math.max(jerk,a.distanceTo(lastA)*hz)
+  }
+  last.copy(p)
+  lastV.copy(v)
+  lastA.copy(a)
+ }
+ assert.ok(peak<2,'maximum acceleration '+peak)
+ assert.ok(jerk<20,'maximum jerk '+jerk)
+})
+
+test('each fish responds at different times on successive surges without reversing its stroke',()=>{
+ const beats=all.map(({gait})=>({gait,first:Infinity,last:0}))
+ const hz=60
+ frame(0)
+ for(const b of beats)b.prev=b.gait.x
+ for(let lap=0;lap<12;lap++){
+  for(const b of beats)b.peak=0
+  for(let tick=1;tick<=16*hz;tick++){
+   const s=tick/hz
+   frame(16*lap+s)
+   for(const b of beats){
+    const delta=b.gait.x-b.prev
+    const hzTail=Math.atan2(Math.sin(delta),Math.cos(delta))*hz/(2*Math.PI)
+    assert.ok(hzTail>.55&&hzTail<5.5)
+    if(s<7&&hzTail>b.peak){b.peak=hzTail;b.at=s}
+    b.prev=b.gait.x
+   }
+  }
+  for(const b of beats){
+   b.first=Math.min(b.first,b.at)
+   b.last=Math.max(b.last,b.at)
+  }
+ }
+ for(const b of beats)assert.ok(b.last-b.first>.55,'repeated power stroke at '+b.first)
+})
+
+test('seeking a surge restores all poses and headings stay relative to the current',()=>{
+ function sample(t){
+  frame(t)
+  return all.flatMap(({transform,gait})=>[...transform.elements,...gait])
+ }
+ const current=V(.493,0,0)
+ for(const t of [-3.55,0,3.02,3.64,9.44,10.81,16,117.98,906.9,1319.65]){
+  const expected=sample(t)
+  sample(t+129)
+  assert.deepEqual(sample(t),expected)
+  const velocity=ayuPose(t+.001).sub(ayuPose(t-.001)).multiplyScalar(500)
+  assert.ok(velocity.sub(current).angleTo(all[0].forward)<.05)
+ }
 })

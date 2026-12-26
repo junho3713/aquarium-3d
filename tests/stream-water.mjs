@@ -82,6 +82,28 @@ test('each unbroken sheet begins in the actual rock, clears the lip and stops at
  }
 })
 
+test('side flows peel off independently and share the main drop’s flight time',()=>{
+ for(const [x,y,start,end,width] of falls){
+  let first=0,last=0,fore=0,aft=0
+  for(let i=0;i<uv.count;i++){
+   if(uv.getX(i)!==8)continue
+   const v=point(i),age=tint.getY(i)
+   if(Math.abs(v.x-x)>1)continue
+   assert.ok(Math.abs(v.y-(y-4.905*(age*tint.getZ(i))**2))<.014)
+   if(age===0){
+    first++
+    assert.ok(Math.abs(v.z+start)<.001&&Math.abs(v.x-x)<width*.54)
+   }
+   if(age===1){
+    last++
+    if(v.z> -end+.03)fore++
+    if(v.z< -end-.1)aft++
+   }
+  }
+  assert.ok(first>0&&first===last&&fore>0&&aft>0)
+ }
+})
+
 test('the narrowest curtain cannot double back and stack bright overlapping strips',()=>{
  // For an arbitrary phase, two adjacent lateral displacements differ
  // by at most 2A |sin(delta/2)| per harmonic.

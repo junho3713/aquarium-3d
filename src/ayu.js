@@ -283,42 +283,69 @@ function ease(a,b,t){
  return q*q*(3-2*q)
 }
 
-function track(a,out,at,seed){
- const s=a-16*floor(a/16)
- const dash=ease(3.22,4.26,s)*(1-ease(4.32,8.91,s))+
-  .68*ease(10.64,11.47,s)*(1-ease(11.56,15.81,s))
- const surge=at===featured?.402:.226
- return out.set(
-  at[0]+.182*sin(.391*a-.68)+.104*cos(.689*a+seed)-surge*dash,
-  at[1]+.039*sin(.673*a+seed)+.021*sin(1.02*a+1.2)+.035*dash,
-  at[2]+.061*sin(.462*a)+.038*sin(.98*a+.66+seed)-.069*dash
+// A fast advance and a longer coast, both at rest through the joins.
+// The extra term broadens the recovery so its peak stays at 1.5 rather
+// than pushing a fish downstream too quickly in the middle of a glide.
+const unit=x=>max(0,Math.min(1,x))
+const advance=u=>u*u*u*(10+u*(6*u-15))
+function coast(v){
+ const q=v*(1-v)
+ return advance(v)+12*q*q*q*(1-2*v)
+}
+function track(a,out,at,seed,velocity){
+ const lap=floor(a/16),s=a-16*lap
+ // The current reaches neighbouring fish together. Vary the timing and
+ // strength of the response per surge and individual, even after seeking.
+ // Both envelopes, including the early tail stroke, vanish at 9.44 and 16 s.
+ const small=s>9.44,event=2*lap+(small?1:0)
+ const swell=sin(2.416*event+.129*at[0])
+ const reaction=sin(1.783*event+.214*seed)
+ const start=(small?10.29:2.98)+.387*swell+.122*reaction
+ const power=cos(2.819*event+.314*at[0])
+ const drive=small ? .49+.168*power+.122*reaction : .879+.078*power+.043*reaction
+ const rise=(small?1.106:1.283)-.039*swell,release=small?3.98:4.474
+ const u=unit((s-start)/rise),v=unit((s-start-rise-.06)/release)
+ const glide=coast(v),dash=drive*(advance(u)-glide)
+ const surge=at===featured?.402:.219
+ const x=.391*a-.68,x2=.689*a+seed,y=.673*a+seed,y2=1.02*a+1.2
+ const z=.462*a,z2=.98*a+.66+seed
+ out.set(
+  at[0]+.182*sin(x)+.104*cos(x2)-surge*dash,
+  at[1]+.039*sin(y)+.021*sin(y2)+.035*dash,
+  at[2]+.061*sin(z)+.038*sin(z2)-.069*dash
  )
+ if(!velocity)return 0
+ // Analytic derivatives of the same path used by the tracking lens.
+ const p=u*(1-u),q=v*(1-v)
+ const speed=drive*(30*p*p/rise-q*q*(66-168*q)/release)
+ velocity.set(
+  .182*.391*cos(x)-.104*.689*sin(x2)-surge*speed,
+  .039*.673*cos(y)+.021*1.02*cos(y2)+.035*speed,
+  .061*.462*cos(z)+.038*.98*cos(z2)-.069*speed
+ )
+ // A power stroke leads the dart. Its added phase gently unwinds in
+ // the longer glide, preserving continuous tail motion across surges.
+ return drive*(small?1.59:2.08)*(advance(unit((s-start+.091)/rise))-glide)
 }
 
 export function ayuPose(t,out=new Vector3()){
- return track(t,out,featured,0)
+ track(t,out,featured,0)
+ return out
 }
 
-function steer(t,o,at,seed,gait,before,after){
+function steer(t,o,at,seed,gait,velocity){
  const a=t-(at===featured?0:at[0]*.252+.091*sin(seed*2.17))
- track(a,o.position,at,seed)
- // Velocity is relative to the downstream current. Even when drifting
- // backwards a fish keeps facing upstream rather than spinning around.
- track(a-.092,before,at,seed)
- track(a+.092,after,at,seed).sub(before).multiplyScalar(1/.184)
- const upstream=.493-after.x
- const yaw=PI+atan2(after.z,upstream)
- const pitch=.836*atan2(after.y,hypot(upstream,after.z))
- const effort=ease(-.075,.432,-after.x)
- const roll=.084*sin(1.481*t+seed)-.789*after.z
- // Add two whole tail beats for the stronger dart and one for the
- // smaller correction. Phase and phase velocity match across the loop.
- const s=a-16*floor(a/16)
- const kicks=2*ease(3.11,4.12,s)+ease(10.51,11.47,s)
+ const kicks=track(a,o.position,at,seed,velocity)
+ // Stay oriented relative to the downstream current, even in a glide.
+ const upstream=.493-velocity.x
+ const yaw=PI+atan2(velocity.z,upstream)
+ const pitch=.836*atan2(velocity.y,hypot(upstream,velocity.z))
+ const effort=ease(-.075,.432,-velocity.x)
+ const roll=.084*sin(1.481*t+seed)-.789*velocity.z
  const cycle=t*(10.86+.713*cos(seed))+seed+.547*sin(2.073*t+seed)+tau*kicks
  o.rotation.set(roll,yaw,pitch,'YZX')
  o.updateMatrix()
- gait.set(cycle,effort,.416*after.z,seed===0?.97:.37+.32*sin(seed))
+ gait.set(cycle,effort,.416*velocity.z,seed===0?.97:.37+.32*sin(seed))
 }
 
 function ayuMaterial(material,station,current){
@@ -334,7 +361,7 @@ export function jumpingAyu(context){
 export function ayuSchool({k,material,motion,residents}){
  let hero,small
  const other=new Object3D(),inverse=new Matrix4()
- const before=new Vector3(),after=new Vector3()
+ const velocity=new Vector3()
  for(const [i,[length,...places]] of bands.entries()){
   const station=Array.from({length:5},()=>new Matrix4())
   const current=Array.from({length:5},()=>new Vector4())
@@ -354,12 +381,12 @@ export function ayuSchool({k,material,motion,residents}){
   residents.push(info)
   o.scale.setScalar(length)
   function pose(t){
-   steer(t,o,places[0],i*11.23,current[0],before,after)
+   steer(t,o,places[0],i*11.23,current[0],velocity)
    if(i){
     inverse.copy(o.matrix).invert()
     other.scale.setScalar(length)
     for(let j=1;j<places.length;j++){
-     steer(t,other,places[j],i*11.23+2.39996*j,current[j],before,after)
+     steer(t,other,places[j],i*11.23+2.39996*j,current[j],velocity)
      station[j].multiplyMatrices(inverse,other.matrix)
     }
    }

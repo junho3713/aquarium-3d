@@ -251,6 +251,20 @@ function rocks(k,rand,shadow){
   if(protectedArea(x,d,w*1.22,b*1.22))continue
   stone(x,d,w,(.261+.402*rand())*w,b,bed,0)
  }
+ // Broken ledges frame the falls. Keep these out of the random
+ // sequence shared by the gravel, the scree and the two resting beds.
+ let fractureSeed=4092
+ rand=()=>((fractureSeed=(Math.imul(fractureSeed,1664525)+1013904223)>>>0)/4294967296)
+ for(const [cx,y,d,r] of falls){
+  for(const side of [-1,1]){
+   const sideX=cx+side*(r+.456)
+   stone(sideX,d-.69,.318,.233,.26,1.745,2)
+   stone(sideX+side*.327,d-.96,.422,.227,.33,1.58,2)
+   stone(sideX-side*.126,d-.91,.131,.169,.205,1.624,1)
+   stone(sideX+.115,d-.363,.287,.249,.228,2.062,2)
+   stone(cx+side*(r+.241),d+.026,.197,side>0?.131:.179,.297,y+.026,2)
+  }
+ }
  // Neighbouring angular shoulders darken the seams between boulders.
  for(const rock of outcrops){
   for(let i=0;i<dye.length;i++){
@@ -306,6 +320,8 @@ const streamSkin=`
   float slate=valueOf(mineral);
   float seam=sin(13.31*(.31*L.x+L.y-.413*L.z)+3.79*stain+1.27*pores);
   float quartz=smoothstep(.947,.991,seam)*smoothstep(.471,.696,slate+.537*stain);
+  float split=sin(dot(L,vec3(2.16,9.1,-3.49))+1.92*stain+.61*pores);
+  float fracture=(1.-smoothstep(.017,.074,abs(split)))*smoothstep(.339,.69,cloud+.32*pores);
   vec3 stoneTone=B*(.341+.685*silica+.56*slate+.154*grain);
   stoneTone+=vec3(.146,.144,.127)*quartz;
   stoneTone*=1.-.211*wet;
@@ -317,7 +333,9 @@ const streamSkin=`
   vec3 mat=vec3(.037,.102,.018)+growth*vec3(.638,1.145,.587);
   mat*=.743+.452*cloud+.211*grain;
   col=mix(col,mix(stoneTone,mat,moss),bank);
+  col*=1.-.391*fracture*(1.-moss);
   relief=mix(relief,.016*silica+.0071*slate+.0026*quartz+.008*pores+.017*moss*growth.g,bank);
+  relief-=.0051*fracture*bank;
  }
  vec3 face=microNormal(P,norm,relief);
  vec3 key=normalize(streamKey);

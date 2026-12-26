@@ -173,9 +173,10 @@ function body(kind,balls,length){
   for(const p of balls)p.owner=b
   return b
 }
+const maxBurst=2.18
 export function smallBody(length,girth=.235){
   const b=body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
-  b.burst=min(2.18,1.06+2.25*length)
+  b.burst=min(maxBurst,1.06+2.25*length)
   b.crowd=new Vector3()
   b.travel=new Vector3()
   b.wake=new Vector3()
@@ -545,7 +546,7 @@ export class SwimSpace {
     if(p.x!==startX||p.z!==startZ)this.altitude(b,p)
   }
   contact(b,p,except,margin=0){
-    let depth=0,pressure=0,sweep=0
+    let depth=0,pressure=0,sweep=0,lift=0
     const soft=margin>0&&b.kind==='fish'
     if(soft){this.escape.set(0,0,0);b.wake.set(0,0,0)}
     for(const a of b.balls){
@@ -581,6 +582,10 @@ export class SwimSpace {
               const weight=penetration*penetration
               this.escape.x+=dx*weight/d;this.escape.y+=dy*weight/d;this.escape.z+=dz*weight/d
               pressure+=weight
+              // Near the top of a column a sideways push can trap a shoal
+              // against the glass. Start climbing while there is still room.
+              if(other.hi!==other.y&&b.free&&b.school&&y>other.hi-.08)
+                lift=max(lift,penetration*smooth(-.08,.02,y-other.hi))
             }
             if(penetration<=depth)continue
             depth=penetration
@@ -590,6 +595,7 @@ export class SwimSpace {
         }
       }
     }
+    if(lift>0)b.wake.y+=19*lift*this.roomBlend
     // A closing gap pushes from both sides. Follow the shared tangent
     // before getting wedged. The hard pass still checks every probe.
     if(soft&&pressure>0&&depth<margin){
@@ -628,6 +634,7 @@ export class SwimSpace {
   // Look for an exit near the last safe track instead of oscillating between them.
   detour(b,p,except,depth){
     this.best.copy(p)
+    let bottom=this.bottom
     // A successful projection may eject a fish all the way through a
     // crowded pocket. Compare the nearby exits before committing to it.
     const step=max(.026,depth*.7,b.balls[0].r*.32)
@@ -642,11 +649,12 @@ export class SwimSpace {
       const d=this.separate(b,p,except)
       if(d<.0001){
         const d2=p.distanceToSquared(this.start)
-        if(d2<distance){distance=d2;this.best.copy(p)}
+        if(d2<distance){distance=d2;this.best.copy(p);bottom=this.bottom}
         if(d2<step*step*1.2)break
-      }else if(distance===Infinity&&d<depth){this.best.copy(p);depth=d}
+      }else if(distance===Infinity&&d<depth){this.best.copy(p);depth=d;bottom=this.bottom}
     }
     p.copy(this.best)
+    this.bottom=bottom
   }
   // Steer the nose along the actual track. Look a little way into the
   // intended step, but let the last safe velocity carry the fish through
@@ -719,6 +727,46 @@ export class SwimSpace {
     o.rotation.set(b.roll,b.yaw,b.pitch,'YZX')
     b.axis.set(1,0,0).applyQuaternion(o.quaternion)
   }
+  // An incoming school member can be placed before an existing swimmer.
+  // Leave the latter its next step using the previous frame's grid. Fish
+  // already placed this frame are handled by the normal contact pass.
+  // While paused the timestamps coincide, so keep all prior poses.
+  joinSchool(b,p){
+    const dt=min(.08,this.dt),gap=.032
+    const reach=b.reach+this.reach+gap+maxBurst*dt
+    const x1=cellX(p.x+reach),y1=cellY(p.y+reach),z1=cellZ(p.z+reach)
+    const x0=cellX(p.x-reach),z0=cellZ(p.z-reach)
+    for(let y=cellY(p.y-reach);y<=y1;y++)for(let z=z0;z<=z1;z++){
+      const base=y*row+z*grid
+      for(let i=base+x0;i<=base+x1;i++)for(let a=this.traffic[i];a;a=a.next){
+        if(!a.free||a===b||dt>0&&a.time===this.time)continue
+        const offset=this.step.subVectors(p,a.position).addScaledVector(a.travel,-dt)
+        if(offset.lengthSq()>=(a.reach+b.reach+gap)**2)continue
+        for(const u of b.balls)for(const v of a.balls){
+          const shift=this.goal.copy(offset).add(u.offset).sub(v.offset)
+          const limit=u.r+v.r+gap,d2=shift.lengthSq()
+          if(d2>=limit*limit)continue
+          if(d2<1e-10)shift.set(0,limit,0)
+          else shift.multiplyScalar(limit/sqrt(d2)-1)
+          offset.add(shift)
+          p.add(shift)
+        }
+      }
+    }
+  }
+  // The tallest obstacle may reach a flipper or a long snout well before
+  // the centre. Follow the route velocity so individual fin beats don't
+  // make the body bounce. Leave the hard envelope in bounds() intact.
+  followReef(b,p,dt){
+    const look=.18,x=p.x+look*b.cruise.x,z=p.z+look*b.cruise.z
+    let next=b.position.y-b.clearance
+    for(const a of b.balls){
+      const h=this.terrain.at(x+a.offset.x,z+a.offset.z)
+      next=max(next,h+.21+1.48*a.r-a.offset.y)
+    }
+    const rise=(next+.115-b.position.y)*dt/look-(p.y-b.position.y)
+    p.y+=max(0,min(2.4*dt,rise))
+  }
   place(b,o,except=null,pursuit=false){
     const p=o.position,dt=this.time-b.time
     this.home.copy(p)
@@ -769,6 +817,9 @@ export class SwimSpace {
     if(free)this.swim(b,o,dt,continuous&&b.free)
     b.free=free
     poseVolumes(b,o,this.time)
+    if(free&&b.school&&!continuous&&this.reach>0)this.joinSchool(b,p)
+    if(!free&&steer&&moving&&b.started&&b.clearance<.65&&(b.kind==='mola'||b.kind==='turtle'||b.kind==='marlin'))
+      this.followReef(b,p,dt)
     this.start.copy(p)
     const margin=continuous&&dt>0&&!except?b.margin:0
     const blend=dt===this.dt?this.blend:margin?1-Math.exp(-110*dt*dt):0

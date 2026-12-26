@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
-import {stream,streamStops} from '../src/meadow-route.js'
+import {stream,streamStops,cascadeZoom} from '../src/meadow-route.js'
 import {streamBed} from '../src/stream-bed.js'
+import {falls} from '../src/stream-water.js'
 import {jumpingAyu} from '../src/ayu.js'
 import {leapContacts,leapPeriod} from '../src/ayu-leap.js'
 
@@ -51,14 +52,21 @@ test('two leaping ayu use one pickable low-detail school and the standard five-s
 
 test('the two spray pairs bracket true ballistic arcs across the waterfall view',()=>{
  assert.equal(leapContacts.length,4)
- const [x,d,yaw,pitch]=streamStops(0).cascade
- for(const a of [.42,16/9]){
+ const [x,d,yaw,pitch,,lift]=streamStops(0).cascade
+ const [cx,crest,source,pool,width]=falls[0]
+ for(const a of [.42,390/844,.62,1,16/9]){
   const camera=new T.PerspectiveCamera(60+24*Math.max(0,1.18-a),a,.035,85)
-  camera.position.set(x-stream.x,1.58,stream.glass-d)
+  camera.position.set(x-stream.x,1.58+lift,stream.glass-d)
   camera.rotation.set(.17+pitch,yaw,0,'YXZ')
-  camera.zoom=Math.min(2.71,1.83*a)
+  camera.zoom=cascadeZoom(a)
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
+  for(const side of [-1,1]){
+   for(const [y,z] of [[crest,source],[stream.water,pool]]){
+    const point=V(cx+side*width*.5,y,-z).project(camera)
+    assert.ok(Math.abs(point.x)<.85&&Math.abs(point.y)<.85&&Math.abs(point.z)<1)
+   }
+  }
   for(const [i,{p,world}] of fish.entries()){
    const launch=leapContacts[2*i],land=leapContacts[2*i+1]
    assert.equal(launch.entry,false)
@@ -130,4 +138,28 @@ test('scrubbing and wrapping preserve every pose and the visible tail stroke',()
   const b=sample(time-leapPeriod)
   assert.ok(a.every((v,i)=>Math.abs(v-b[i])<1e-9))
  }
+})
+
+test('the head turns smoothly through the surface and follows the ballistic arc',()=>{
+ const hz=240,heading=V(),rate=V(),tangent=V()
+ const previous=fish.map(()=>({forward:V(),velocity:V()}))
+ let peak=0
+ for(let tick=0;tick<=leapPeriod*hz;tick++){
+  const t=tick/hz
+  frame(t)
+  for(const [i,{world}] of fish.entries()){
+   const old=previous[i],a=leapContacts[2*i],b=leapContacts[2*i+1]
+   heading.set(1,0,0).transformDirection(world)
+   rate.subVectors(heading,old.forward).multiplyScalar(hz)
+   if(tick>=2)peak=Math.max(peak,rate.distanceTo(old.velocity)*hz)
+   if(t>=a.time&&t<=b.time){
+    const dt=b.time-a.time
+    tangent.set((b.x-a.x)/dt,9.81*(dt*.5-(t-a.time)),(b.z-a.z)/dt)
+    assert.ok(heading.angleTo(tangent)<.052,'nose drift at '+t)
+   }
+   old.forward.copy(heading)
+   old.velocity.copy(rate)
+  }
+ }
+ assert.ok(peak<85,'rapid heading change at the waterline '+peak)
 })

@@ -48,6 +48,11 @@ function ease(a,b,x){
  return u*u*(3-2*u)
 }
 
+function blend(a,b,x){
+ const u=max(0,min(1,(x-a)/(b-a)))
+ return u*u*u*(10+u*(6*u-15))
+}
+
 export function leapSchool({k,motion,residents},buildAyu,ayuMaterial){
  const station=Array.from({length:5},()=>new Matrix4())
  const current=Array.from({length:5},()=>new Vector4())
@@ -64,12 +69,15 @@ export function leapSchool({k,motion,residents},buildAyu,ayuMaterial){
   const dt=t-leapContacts[2*j].time
   const s=dt-leapPeriod*floor(dt/leapPeriod+.5)
   at(path,s,fish.position)
-  at(path,s-.024,before)
-  at(path,s+.024,velocity).sub(before).multiplyScalar(1/.048)
+  // Sample roughly a body length across the surface at take-off and
+  // landing. Blending the posture leaves the ballistic centre unchanged.
+  const half=.049
+  at(path,s-half,before)
+  at(path,s+half,velocity).sub(before).multiplyScalar(.5/half)
   const {x,y,z}=velocity
   // While holding station the snout faces into the flow. In flight
   // the current falls away and the fish follows its inertial heading.
-  const flight=ease(-.093,.012,s)*(1-ease(duration-.012,duration+.107,s))
+  const flight=blend(-.166,.011,s)*(1-blend(duration-.011,duration+.16,s))
   const upstream=.562*(1-flight)-x
   const yaw=PI+atan2(z,upstream)
   const pitch=atan2(y,hypot(upstream,z))

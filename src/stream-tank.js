@@ -68,9 +68,10 @@ export function streamTank(targets){
   context.group.position.set(stream.x,0,-stream.glass)
   grove(context)
   streamBed(context)
-  streamMaple(context)
+  const ripple=new T.Vector4(0,0,0,0)
+  streamMaple(context,ripple)
   streamFerns(context)
-  creekSurface(context)
+  creekSurface(context,ripple)
   // Keep the jumping pair and its wakes on a single local clock. Seeking
   // this shot should not reset the other fish, fireflies or the falls.
   const moves=[],leap={offset:0,period:leapPeriod,peak:(leapContacts[0].time+leapContacts[1].time)*.5}

@@ -58,7 +58,7 @@ export function macroFocus(){
   target.dispose()
   target=uniforms.film.value=uniforms.depthMap.value=null
  }
- function render(renderer,scene,camera,distance,aperture){
+ function render(renderer,scene,camera,distance,aperture,fullQuality=true){
   const canvas=renderer.domElement
   if(!canvas||!aperture){
    release()
@@ -66,7 +66,9 @@ export function macroFocus(){
    return
   }
   const {width:w,height:h}=canvas
-  const samples=w*h<=1600000?2:0
+  // Crossing the pixel threshold during automatic downscaling must
+  // never allocate additional multisampled colour and depth buffers.
+  const samples=fullQuality&&w*h<=1600000?2:0
   if(target&&target.samples!==samples)release()
   if(!target){
    target=new WebGLRenderTarget(w,h,{depthTexture:new DepthTexture(w,h),generateMipmaps:true,
