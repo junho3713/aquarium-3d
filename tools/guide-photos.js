@@ -8,9 +8,9 @@ const width=288,height=192,cols=6
 // The default is [0, 1, .5, .5], the whole frame.
 const shots={
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
- manta:[3,1.73], ray:[3,1.137], whale:[2,1.13], blue:[9,1.04],
+ manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[2,1.13], blue:[9,1.04],
  white:[1,1.08], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
- squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[2,2.63,.412,.29],
+ squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[14,4.5,.438,.42],
  copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
  'clam-close':[0,1.18], 'canyon-moray':[1,1.05], lobster:[0,1.12],
  mega:[.8,1.02], liv:[.3,1.05], 'moon-jelly':[0,1.48,.598,.36],

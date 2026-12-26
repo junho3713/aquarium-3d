@@ -32,10 +32,11 @@ for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['
      o.rotation.set(0,Math.atan2(-d.z,d.x),Math.asin(d.y),'YZX')
     }
     pan.update(info,eye,t,fov,aspect)
-    assert.ok(pan.zoom>=1&&pan.zoom<=3.1&&Number.isFinite(pan.yaw+pan.pitch))
+    assert.ok(pan.zoom>=1&&pan.zoom<=(disc?7.68:3.1)&&Number.isFinite(pan.yaw+pan.pitch))
     if(i){
      assert.ok(Math.abs(pan.yaw-yaw)<.18/30&&Math.abs(pan.pitch-pitch)<.12/30)
-     assert.ok(Math.abs(pan.zoom-zoom)<.205/30)
+     const zoomRate=disc?Math.max(.205,.082*zoom):.205
+     assert.ok(Math.abs(pan.zoom-zoom)<zoomRate/30)
     }
     if(i<=150){
      const d=o.position.clone().sub(eye)
@@ -50,6 +51,17 @@ for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['
   }
  })
 }
+test('an offshore manta still fills a broad pane at the far end of its circuit',()=>{
+ const o=new Object3D(),route=routes.manta,time=33,length=4.2244
+ const {station,offset}=passWindow(route,time,length,16/9)
+ const eye=new Vector3(R-(R-offset)*Math.cos(station/R),floorY(station)+1.58,-(R-offset)*Math.sin(station/R))
+ o.position.copy(route(time));o.scale.setScalar(1.18)
+ const d=route(time+.1).sub(route(time-.1)).normalize()
+ o.rotation.set(.05,Math.atan2(-d.z,d.x),Math.asin(d.y),'YZX')
+ const lens=new PassCamera(time,true).update({o,length},eye,time,60,16/9)
+ const spread=length*lens.zoom/(2*Math.tan(Math.PI/6)*o.position.distanceTo(eye)*16/9)
+ assert.ok(lens.zoom>4.5&&spread>.47&&spread<.85)
+})
 test('a pan across the azimuth seam never spins the camera',()=>{
  const pan=new PassCamera(0),o=new Object3D(),eye=new Vector3()
  const info={o,length:4}

@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=riders65" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=filter66" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Match TextureLoader's CORS mode, including on same-origin hosts. -->
 <link rel="preload" as="image" href="./assets/reef.webp" type="image/webp" crossorigin="anonymous">
@@ -269,7 +269,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=11">
+<link rel="stylesheet" href="./guide.css?v=12">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
 <aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 오른쪽으로 가면 해초 초원이 나와요.">
@@ -652,6 +652,11 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="film-reef">산호 정원</option>
  <option value="film-pairs">함께 사는 바다</option>
 </optgroup>
+<optgroup label="01 수중 카메라 · 먹이 시간">
+ <option value="whale-feed">고래상어 먹이 시간</option>
+ <option value="remora">빨판상어 수중 카메라</option>
+ <option value="manta-feed">만타가오리 먹이 시간</option>
+</optgroup>
 <optgroup label="01 해저 터널 · 메인 코스">
  <option value="clam-close">푸른 대왕조개 가까이 보기</option><option value="clam-green">청록빛 대왕조개 가까이 보기</option>
  <option value="entry">터널 입구</option><option value="wreck">침몰한 해적선</option>
@@ -736,7 +741,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="flame">플레임 엔젤피시</option><option value="butterfly">노란 나비고기류</option>
 </optgroup>
 <optgroup label="해저 터널 생물">
- <option value="canyon-moray">협곡 곰치</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="clam">대왕조개와 산호</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래 무리</option><option value="orca-close">범고래 가까이 보기</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="remora">빨판상어 수중 카메라</option><option value="manta">만타가오리</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">바다쐐기해파리</option>
+ <option value="canyon-moray">협곡 곰치</option><option value="octopus">대왕문어</option><option value="reefFish">산호초 물고기</option><option value="clown">흰동가리와 말미잘</option><option value="clam">대왕조개와 산호</option><option value="marlin">청새치</option><option value="tuna">참치 (참다랑어)</option><option value="bait">전갱이 떼</option><option value="turtle">바다거북</option><option value="white">백상아리</option><option value="hammer">귀상어</option><option value="tip">블랙팁 상어</option><option value="ray">가오리</option><option value="mola">개복치</option><option value="puff">복어</option><option value="orca">범고래 무리</option><option value="orca-close">범고래 가까이 보기</option><option value="whale">혹등고래</option><option value="blue">흰긴수염고래</option><option value="oar">산갈치</option><option value="moray">곰치와 청소새우</option><option value="whaleshark">고래상어</option><option value="manta">만타가오리</option><option value="dolphin">큰돌고래</option><option value="squid">대왕오징어</option><option value="jelly">바다쐐기해파리</option>
 </optgroup>
 <optgroup label="특별 관찰"><option value="penguin-dive">펭귄 다이빙</option><option value="play">돌고래와 복어 놀이</option></optgroup>
 <optgroup label="사냥 관찰"><option value="hunt-orca">범고래 협동 사냥</option><option value="hunt-white">백상아리 사냥</option><option value="hunt-hammer">귀상어 사냥</option><option value="hunt-tip">블랙팁 상어 사냥</option><option value="hunt-mega">메갈로돈 사냥</option></optgroup></select>
@@ -774,6 +779,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
 <p>생물 찾기에서 하트를 누르면 좋아하는 생물을 모을 수 있어요. ‘찜한 생물’을 선택하고 ‘이어 보기’를 누르면 찜한 순서로 장면이 바뀌어요.</p>
+<p>관람 위치에서 수중 카메라를 고르면 고래상어나 만타가오리와 나란히 헤엄쳐요. 드래그로 각도를 바꾸고 0을 누르면 원래 구도로 돌아와요. Esc로 터널에 돌아갈 수 있어요.</p>
 <p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>줌 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="photoTools" role="group" aria-label="관람 사진">
@@ -815,4 +821,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=riders65"></script></html>
+<script src="./scene.js?v=filter66"></script></html>

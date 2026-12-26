@@ -58,16 +58,20 @@ function projected(id){
  return 'vec2(dot(P.xz-vec2(50.,0.),vec2('+s+',-('+c+'))),dot(P.xz-vec2(50.,0.),vec2('+c+','+s+'))+50.)'
 }
 export const bottomShade=`
+ // The sand shader has already blended distant pixels into open water.
+ // Keep the canyon and wreck shadows on the visible floor only, otherwise
+ // the projected edges draw a black wedge across the underwater horizon.
+ float visibleBed=1.-smoothstep(19.,36.,d);
  vec2 boat=${projected('wreck')}-vec2(-.11,-14.02);
  vec2 q=mat2(.965,-.264,.264,.965)*boat;
  float dark=1.-smoothstep(.54,1.15,length(q/vec2(10.4,4.25)));
- col*=1.-.73*dark;
+ col*=1.-.73*dark*visibleBed;
  vec2 cleft=${projected('canyon')};
- float canyon=1.-smoothstep(13.,20.,abs(cleft.x));
+ float canyon=(1.-smoothstep(13.,20.,abs(cleft.x)))*(1.-smoothstep(34.,44.,-cleft.y));
  float abyss=smoothstep(4.1,12.,-P.y);
  float edge=1.-smoothstep(1.,4.,abs(abs(cleft.x)-7.));
- col*=1.-.65*canyon*edge*smoothstep(1.,6.,-cleft.y);
- col=mix(col,vec3(.001,.016,.054)+vec3(.003,.063,.117)*smoothstep(5.,39.,d),abyss);
+ col*=1.-.65*canyon*edge*smoothstep(1.,6.,-cleft.y)*visibleBed;
+ col=mix(col,vec3(.001,.016,.054)+vec3(.003,.063,.117)*smoothstep(5.,39.,d),abyss*visibleBed);
 `
 
 // Small independent geometry batches. Scalars in uv carry material type

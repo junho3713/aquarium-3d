@@ -1,0 +1,50 @@
+import {Vector3} from 'three'
+const {min,max,atan2,hypot,cos,sin,exp}=Math
+const clamp=(v,limit)=>max(-limit,min(limit,v))
+
+// Apply the visitor's orbit to the tracked camera in world space so that
+// looking around a moving animal never drops the visitor back in the tunnel.
+export class SubCamera{
+ constructor(id,lens){
+  this.id=id
+  this.lens=lens
+  this.offset=new Vector3()
+  this.reset()
+ }
+ reset(){
+  this.yaw=0
+  this.pitch=0
+  this.scale=1
+ }
+ orbit(dx,dy){
+  // A camera following a sucker sits just below the host's gills.
+  // Keep it on the water side of the belly even as the host banks.
+  const tight=this.id==='remora'
+  this.yaw=clamp(this.yaw+dx,tight?.34:.62)
+  this.pitch=clamp(this.pitch+dy,tight?.157:.316)
+ }
+ magnify(ratio){
+  this.scale=min(3.9,max(.68,this.scale*ratio))
+ }
+ snapshot(){
+  return [this.yaw,this.pitch,this.scale]
+ }
+ restore(values){
+  this.reset()
+  if(Array.isArray(values)&&values.length===3&&values.every(Number.isFinite)){
+   this.orbit(values[0],values[1])
+   this.magnify(values[2])
+  }
+ }
+ compose(){
+  const {eye,target}=this.lens
+  if(this.yaw!==0||this.pitch!==0){
+   const v=this.offset.subVectors(eye,target)
+   const radius=v.length(),a=atan2(v.x,v.z)+this.yaw
+   const b=clamp(atan2(v.y,hypot(v.x,v.z))+this.pitch,1.32)
+   eye.set(sin(a)*cos(b),sin(b),cos(a)*cos(b)).multiplyScalar(radius).add(target)
+   if(eye.y>8.23)eye.y=8.23+.19*(1-exp(-(eye.y-8.23)/.19))
+  }
+  return min(14,max(.32,this.scale*this.lens.zoom))
+ }
+}

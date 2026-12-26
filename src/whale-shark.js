@@ -39,7 +39,7 @@ function contour(row,c,s){
 }
 
 // The bony keels run in the skin itself and converge on the peduncle.
-function trunk(row,c,s){
+function trunk(row,c,s,flaps){
  const [x,y,z]=contour(row,c,s)
  const crest=ease(-.359,-.168,x)*(1-ease(.211,.306,x))
  const keel=ease(-.395,-.356,x)*(1-ease(-.291,-.174,x))
@@ -47,7 +47,7 @@ function trunk(row,c,s){
  const a=bell((level-.726)/.057),b=bell((level-.434)/.054),d=bell((level-.083)/.059)
  const fold=.069*a+.079*b+.087*d
  let depth=abs(z)*(crest*fold+.362*keel*bell((c-.034)/.19))
- let gill=0
+ let gill=0,lift=0,spread=0
  if(x>.275&&x<.402){
   for(let j=0;j<5;j++){
    const t=c+.066
@@ -55,6 +55,10 @@ function trunk(row,c,s){
    const gate=1-ease(.54,.826-j*.021,abs(t))
    const cut=gate*bell(offset/.00242)
    depth+=.00304*gate*bell((offset-.00368)/.0042)-.00375*cut
+   // The lip of the slit lifts and the two banks move apart on release.
+   lift+=.00268*gate*bell((offset-.00382)/.00476)-.00057*cut
+   const h=offset/.0048
+   spread+=.00283*gate*h*bell(h)
    gill+=cut
   }
  }
@@ -69,7 +73,59 @@ function trunk(row,c,s){
   const root=bell((x-.230)/.061)*bell((y+.037-.15*(x-.230))/.014)
   depth+=.00365*root
  }
+ flaps.push(sign(z)*lift,spread)
  return [x,y,z+sign(z)*depth,c,gill]
+}
+
+// One bind shape and one open shape, with no runtime geometry updates.
+// The two lip edges share a contour. The upper lip rises slightly as the
+// lower jaw swings down and back, keeping the eyes and saddle stationary.
+function feedingShape(geometry,flaps,m){
+ const {position,tint,uv}=geometry.attributes
+ const delta=new Int16Array(position.count*4),opened=position.array.slice()
+ for(let i=0;i<position.count;i++){
+  const part=tint.getX(i),inside=part===6
+  if(!inside&&part!==0)break
+  if(position.getX(i)<=.28)continue
+  const c=inside?tint.getZ(i):tint.getY(i),u=uv.getX(i)
+  let dx=.0053*c-.0065,dy=.031*c-.015,dz=0,spread=0
+  if(inside){
+   // The roof and floor spread into a broad cavity. The five paired
+   // pads on each side curl towards the midline at the back.
+   const lip=(i-flaps.length/2)%m
+   const radius=1-u**3.3,roll=sin(9*PI*u)*exp(-12*u)
+   const pad=(u-.244)*7.43+.24*c*c
+   const ridge=.0027*(.5+.5*cos(tau*pad))*ease(.216,.397,u)*(1-ease(.816,.944,u))
+   const h=(position.getY(lip)+dy+.01956)*(1-.13*roll+.058*sin(PI*u))
+   dy=.001*u+radius*(-.01956+.008*u+h-ridge*c)-position.getY(i)
+   dx*=1-u
+   dz=-ridge*position.getZ(i)*15
+  }else{
+   const row=u*(body.length-1)
+   const corner=c<0?ease(.10,.72,-c):ease(.48,.98,c)
+   const amount=(1-ease(1.98,11.82,row))*(1-(1-corner)*ease(.12,3.63,row))
+   dx*=amount
+   dy*=amount
+   dz=flaps[i*2];spread=flaps[i*2+1]
+  }
+  // 16-bit signed normalised displacements. Pack independent gill
+  // spread in w, leaving xy for the jaw and z for relief.
+  const j=4*i
+  delta[j]=Math.round(dx*32767/.06)
+  delta[j+1]=Math.round(dy*32767/.06)
+  delta[j+2]=Math.round(dz*32767/.06)
+  delta[j+3]=Math.round(spread*32767/.06)
+  opened[i*3]+=dx+spread
+  opened[i*3+1]+=dy
+  opened[i*3+2]+=dz
+ }
+ const pose=new BufferGeometry().setIndex(geometry.index)
+ pose.setAttribute('position',new BufferAttribute(opened,3))
+ gridNormals(pose)
+ const src=pose.attributes.normal.array,normals=new Int8Array(src.length)
+ for(let i=0;i<src.length;i++)normals[i]=Math.round(src[i]*127)
+ geometry.setAttribute('intake',new BufferAttribute(delta,4,true))
+ geometry.setAttribute('intakeNormal',new BufferAttribute(normals,3,true))
 }
 
 // Profile perpendicular to each fin span. Rounded leading edge, muscle at
@@ -134,9 +190,9 @@ export function buildWhaleShark({line,common,lateral,material}){
    last=row
   }
  }
- const n=(body.length-1)*7,m=104
+ const n=(body.length-1)*7,m=104,flaps=[]
  const stations=Array.from({length:n+1},(_,i)=>line(body,i/n))
- loft(0,n,m,(_u,c,s,i)=>trunk(stations[i],c,s))
+ loft(0,n,m,(_u,c,s,i)=>trunk(stations[i],c,s,flaps))
  // Signed length of each meridian. This keeps the markings the same
  // physical size around the shoulders and across the flattened crown.
  // The only coordinate cut is down the unmarked centre of the belly.
@@ -155,8 +211,8 @@ export function buildWhaleShark({line,common,lateral,material}){
  }
  // The mouth uses exactly the first contour of the surface. Two rolled
  // folds lead into the pleated interior and then the dark pharynx.
- loft(6,16,m,(u,c,s)=>{
-  const [x,y,z]=contour(body[0],c,s)
+ loft(6,25,m,(u,c,s,_i,j)=>{
+  const x=xyz[j*3],y=xyz[j*3+1],z=xyz[j*3+2]
   const r=1-u**3.3
   const lip=sin(9*PI*u)*exp(-12*u)
   const pleat=.00121*ease(.11,.36,u)*(1-ease(.65,.91,u))*cos(53*s)
@@ -232,17 +288,44 @@ export function buildWhaleShark({line,common,lateral,material}){
  geometry.setAttribute('tint',new BufferAttribute(new Float32Array(tint),3))
  geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))
  gridNormals(geometry)
+ feedingShape(geometry,flaps,m)
  geometry.userData.species='whaleshark'
  const companions={value:Array.from({length:3},()=>new Vector4())}
- return [geometry,material(common+spotted,lateral,{},{companions},hide)]
+ const feast={value:new Vector4(0,0,0,0)}
+ return [geometry,material(common+spotted,feed+lateral,{},{companions,feast},hide,rig)]
 }
 
+const rig=`
+ uniform vec4 feast;
+ attribute vec4 intake;
+ attribute vec3 intakeNormal;
+`
+
+const feed=`
+ if(L.x>.28&&(B.x<.5||B.x==6.)&&feast.x+feast.y+feast.z>0.){
+  vec4 move=.06*intake;
+  float bend=feast.x;
+  if(B.x==6.){
+   p+=move.xyz*feast.x;
+   p.y+=feast.y*B.y*(1.-B.y)*(.0042*B.z-.002);
+  }else{
+   float vent=feast.z*(.951+.049*sin(feast.w*5.1+51.*L.x));
+   p.xy+=move.xy*feast.x;
+   p.xz+=move.wz*vent;
+   float throat=smoothstep(.349,.398,L.x)*(1.-smoothstep(.418,.481,L.x));
+   p.y-=.0034*feast.y*throat*smoothstep(.27,.94,-B.y);
+   bend=mix(feast.x,vent,1.-smoothstep(.383,.412,L.x));
+  }
+  norm=normalize(mix(norm,intakeNormal,bend));
+ }
+`
 
 // Work in the animal's rest frame. A cell's random offset, size, aspect
 // and pigmentation are fixed to the animal, including during turns.
 // Fade to the average coverage when a whole cell is subpixel.
 const hide=`
  uniform vec4 companions[3];
+ uniform vec4 feast;
  float rhBell(float q){return exp(-q*q);}
  float freckles(vec2 p,float grain,float scale){
   vec4 pick=ns(floor(p)+vec2(31.,73.));
@@ -319,8 +402,14 @@ const spotted=`
   float welt=rhBell((U.x-.087)/.029);
   col+=band*welt*vec3(.128,.099,.081);
   shade*=1.-.45*exp(-37.*U.x)-.162*rhBell((U.x-.142)/.017);
+  // Pale labial folds roll out from under the raised lip.
+  float exposed=feast.x*rhBell((U.x-.024)*37.);
+  col+=vec3(.164,.136,.104)*exposed;
+  gloss+=.036*exposed;
   float aperture=B.z;
+  aperture+=feast.z*.84*aperture*(1.-aperture);
   col=mix(col,vec3(.075,.061,.057),.819*aperture);
+  shade*=1.-feast.z*.32*aperture;
   height-=.0031*aperture+.0022*throat*fold;
   vec2 socket=(L.xy-vec2(.449,.003))*vec2(57.,96.);
   float eye=exp(-dot(socket,socket))*smoothstep(.077,.094,z);
@@ -375,6 +464,45 @@ const spotted=`
   gum*=.744+.201*grain+.175*pleat+.092*sin(119.*depth);
   col=mix(gum,mix(pearl*.621,vec3(.093,.117,.13),smoothstep(-.27,.19,B.z)),exp(-31.*depth));
   gloss=.009+.22*exp(-21.*depth);
+  if(feast.x>0.){
+   // The filtering surface is a set of spongy pads on each side of the
+   // pharynx. Dark seams separate five above and five below the raphe.
+   float c=B.z,level=abs(c),opened=smoothstep(.01,.71,feast.x);
+   float arch=(depth-.215)*7.35+.34*c*c+.077*blotch;
+   arch+=.116*sin(4.6*c+1.17*arch)+.068*sin(7.3*c+2.*arch)+.057*sin(141.*L.z+29.*c);
+   float pad=smoothstep(-.16,.31,arch)*(1.-smoothstep(4.65,5.,arch));
+   float banks=smoothstep(.027,.21,level)*(1.-smoothstep(.65,.942,level));
+   float join=abs(fract(arch+.5)-.5);
+   float seam=rhBell(join*8.2);
+   float ridge=.5+.5*cos(6.2831853*arch);
+   // Mottled fine mesh fades to its average rather than sparkling when
+   // viewed across the tunnel. Coordinates stay on the flexing surface.
+   vec2 sieve=vec2(.124*depth+.008*c*c,c*(.044+.31*z));
+   float screen=max(length(dFdx(sieve)),length(dFdy(sieve)));
+   float fine=1.-smoothstep(.000136,.00048,screen);
+   float spore=n(sieve*3180.+.45*skin.xy);
+   float rough=fb(sieve*646.);
+   float pore=(smoothstep(.37,.84,spore)-.36)*fine;
+   float screenTone=.776+.30*rough+.12*pore+.056*fleck;
+   vec3 tissue=mix(vec3(.594,.472,.392),vec3(.436,.339,.275),smoothstep(.22,.84,c));
+   float folds=sin(251.*z+2.3*sin(c*6.1+depth*17.)+.81*blotch);
+   tissue*=.919+.083*folds+.081*grain+.081*pleat*exp(-depth*7.);
+   vec3 filterPad=vec3(.328,.231,.18)*screenTone*(.886+.17*ridge-.496*seam);
+   filterPad+=vec3(.093,.078,.067)*rhBell((join-.135)*9.6);
+   float raphe=rhBell(c*16.)*pad;
+   vec3 throat=mix(tissue,filterPad,pad*(.108+.892*banks));
+   throat+=vec3(.021,.014,.011)*raphe;
+   // Light falls quickly into the throat, leaving a pale inner lip.
+   float entrance=exp(-depth*7.9);
+   float daylight=(.821+.172*entrance-.226*c)*(1.-.65*smoothstep(.11,.842,depth));
+   throat*=daylight*(.91+.144*rough);
+   throat=mix(throat,vec3(.036,.028,.025),smoothstep(.53,.978,depth+.033*blotch));
+   throat+=vec3(.054,.049,.039)*entrance*pleat;
+   col=mix(col,throat,opened*smoothstep(.002,.042,depth));
+   height=mix(height,.00012*pore-.00066*seam*banks,opened*pad);
+   height*=1.-.62*opened;
+   gloss+=.026*opened*exp(-depth*4.2);
+  }
  }else if(B.x<7.5){
   float radius=length(B.yz);
   float rim=rhBell((radius-1.18)*5.);
@@ -399,6 +527,12 @@ const spotted=`
  float pool=caustic(P,1.58);
  vec3 fill=vec3(.483,.563,.614)+vec3(.624,.647,.644)*(.74*facing+.34*top);
  fill+=(.112+.712*facing+.114*top)*pool;
+ if(B.x>5.5&&B.x<6.5){
+  // Light scattered off the pale floor of the mouth reaches both banks.
+  // Deep inside, the projected sun pattern gives way to diffuse light.
+  float indirect=smoothstep(.01,.68,feast.x)*smoothstep(.042,.38,B.y);
+  fill=mix(fill,vec3(.818,.798,.786)+.143*facing,indirect);
+ }
  col*=fill*shade*(.926+.139*grain+.039*grit*nearField);
  col+=vec3(.021,.045,.052)*pale*sat(-norm.y);
  col+=vec3(.526,.797,.856)*gloss*(.63*edge+.747*glint+.39*top*top);

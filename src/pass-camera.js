@@ -60,10 +60,13 @@ export class PassCamera{
   const halfH=max(halfAngle*1.73,(right-left)/2)
   const lens=tan(fov*PI/360)
   const fit=lens*min(.79*aspect/tan(halfH),.704/tan(halfV))
+  // The ray can be five body widths beyond the nearest tunnel pane.
+  // Follow the apparent span so its feeding lobes remain legible there.
+  const desired=clamp(1,this.disc?7.68:3.1,fit)
   const bias=.066+(this.disc?.19:.46)*clamp(0,1,(1.12-aspect)*1.41)
   // On a phone a tightly curling whale can project both head and
   // tail onto one edge. Preserve the shoulder as a visual anchor.
-  const room=Math.atan(lens*aspect/(this.zoom??clamp(1,3.1,fit)))*.71
+  const room=Math.atan(lens*aspect/(this.zoom??desired))*.71
   const yaw=centreAz+clamp(-room,room,.5*(left+right)*(1-bias)+headAngle*bias)
   const pitch=.5*(top+bottom)
   const dt=clamp(0,.062,time-this.last)
@@ -71,13 +74,14 @@ export class PassCamera{
   if(this.last===null){
    this.yaw=yaw
    this.pitch=pitch
-   this.zoom=clamp(1,3.1,fit)
+   this.zoom=desired
   }else{
    const gain=blend(clamp(0,1,(14-age)/3.5))
    const eased=1-exp(-dt*6.65)
    this.yaw+=gain*clamp(-.179*dt,.179*dt,arc(yaw-this.yaw)*eased)
    this.pitch+=gain*clamp(-.117*dt,.117*dt,(pitch-this.pitch)*eased)
-   this.zoom+=gain*clamp(-.204*dt,.204*dt,(clamp(1,3.1,fit)-this.zoom)*dt*.92)
+   const speed=this.disc?max(.204,.081*this.zoom):.204
+   this.zoom+=gain*clamp(-speed*dt,speed*dt,(desired-this.zoom)*dt*.92)
   }
   this.last=time
   this.done=age>=14
