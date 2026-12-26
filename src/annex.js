@@ -490,7 +490,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
  const brook=habitat(12,streamTank(targets,clocks.night),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
- const pelagic={'mosa-pass':mosa,'island-turtle':turtle,'reef-pup':blacktip}
+ const pelagic={marineHide:mosa[1].uniforms.dermis,'island-turtle':turtle,'reef-pup':blacktip}
  const displayFor=a=>habitat(a.room,eastTank(a,targets,pelagic),1737+a.room,
   [V(-7.1,0,-8.5),V(7.1,5.41,.03)])
  yield '맹그로브와 산호섬의 물가를 만들고 있어요'

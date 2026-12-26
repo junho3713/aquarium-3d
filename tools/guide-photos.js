@@ -26,7 +26,9 @@ const shots={
  wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
  dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
  remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18],
- andrias:[2.2], ayu:[.9]
+ andrias:[2.2], ayu:[.9],
+ 'mosa-pass':[16.5,1.155], elasmo:[17.35,1.16], archelon:[.82,1.26,.48,.52],
+ beluga:[1.5,1.17], narwhal:[15.71,1.19], walrus:[2.25,1.235]
 }
 
 function preview(sheet){

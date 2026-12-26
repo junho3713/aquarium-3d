@@ -57,7 +57,7 @@ function cast(x,y,d,axis,far){
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
 
-test('shared pelagic meshes use the east exhibit clock and independent selection',()=>{
+test('pelagic exhibits use the east exhibit clock and independent selection',()=>{
  const {info:turtle}=targets.get('island-turtle')
  for(const id of ['island-turtle','mosa-pass','reef-pup']){
   const {info:{batch}}=targets.get(id)
@@ -66,6 +66,41 @@ test('shared pelagic meshes use the east exhibit clock and independent selection
   assert.equal(uniforms.exhibitTime,uniforms.brookTime)
   if(id!=='island-turtle')assert.notEqual(uniforms.pickKey,turtle.batch.material.uniforms.pickKey)
  }
+})
+
+test('the Cretaceous and Arctic closeups keep their anatomy in six indexed batches',()=>{
+ const models=new Set()
+ for(const {room,animals} of east.filter(a=>a.room===16||a.room===17)){
+  for(const {id} of animals){
+   const {info:{batch}}=targets.get(id)
+   const {geometry}=batch
+   const {position,uv}=geometry.attributes
+   models.add(geometry)
+   assert.ok(geometry.index&&position.count<65536,id)
+   assert.equal(batch.count,id==='beluga'?2:1)
+   const parts=new Map()
+   for(let i=0;i<position.count;i++){
+    const part=uv.getX(i)
+    if(!parts.has(part))parts.set(part,new T.Box3())
+    parts.get(part).expandByPoint(new T.Vector3().fromBufferAttribute(position,i))
+   }
+   const eyes=parts.get(21)
+   assert.ok(eyes.min.z<0&&eyes.max.z>0,id)
+   if(id==='mosa-pass'){
+    assert.equal(geometry.userData.species,'cretaceous-mosasaur')
+    assert.ok(parts.get(4).max.x>parts.get(5).max.x)
+    assert.ok(parts.get(10).min.y<parts.get(11).max.y)
+    assert.ok(parts.get(0).min.y<-.12)
+   }
+   if(id==='elasmo')assert.ok(eyes.min.x>.58&&parts.get(1).max.z>.36)
+   if(id==='archelon')assert.ok(parts.get(5).min.y<-.02&&parts.get(3).max.y>.14)
+   if(id==='narwhal')assert.ok(parts.get(5).max.z<0)
+   if(id==='beluga')assert.ok(parts.get(2).max.z>.16&&parts.get(2).min.x<-.5)
+   if(id==='walrus')assert.ok(parts.get(4).min.y<-.135&&parts.get(3).max.z>.13)
+   assert.equal(targets.get(id).info.room,room)
+  }
+ }
+ assert.equal(models.size,6)
 })
 
 test('close views keep anatomical features in the same instanced geometry',()=>{

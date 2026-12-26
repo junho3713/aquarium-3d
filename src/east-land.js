@@ -143,7 +143,10 @@ export function landscape(context,i){
  const rock=slate[i]
  add(grid(92,62,(u,v)=>{
   const x=(u-.5)*14.15,z=-8.41*v
-  const bank=T.MathUtils.smoothstep(v,.596+.026*sin(1.93*x),.832+.036*sin(2.68*x))
+  // Recess the foot of the Arctic shelf along the narwhal's rear
+  // turn. Keep the above-water ice and the walrus ledge in place.
+  const channel=ice?.104*(1-T.MathUtils.smoothstep(Math.abs(x),2.75,4.66)):0
+  const bank=T.MathUtils.smoothstep(v,.596+channel+.026*sin(1.93*x),.832+.036*sin(2.68*x))
   const shoal=deep?.32:beach?depth+.711+.197*sin(x+.51):depth+.064
   return [x,bedHeight(x,z)+bank*(shoal-.25+.066*sin(x*3)),z]
  }),bed[i],0)
@@ -190,7 +193,8 @@ export function landscape(context,i){
    return .37+.63*T.MathUtils.smoothstep(d,.33,1.12)
   })
   for(let j=0;j<15;j++){
-   const x=(j%2?-1:1)*roll(j%2?4.534:5.923,6.674)
+   // The adult beluga's fluke sweeps outboard on the left-hand bend.
+   const x=(j%2?-1:1)*roll(j%2?5.376:5.923,6.674)
    add(new T.IcosahedronGeometry(1,0).scale(1.159,1.063,.946).translate(x,2.623,roll(-6.146,-2.471)),rock,6)
   }
  }

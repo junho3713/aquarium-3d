@@ -2,6 +2,7 @@ import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
 import {colony,instanceColony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
+import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
@@ -19,11 +20,13 @@ const lengths={
 // The axis is a shallow ellipse, with the animal already turning as
 // the end comes into view. Forward velocity remains nonzero on the arc.
 const routes={
- 'mosa-pass':[-.31,2.26,-3.483,2.695,1.077,.166,3.08],
- elasmo:[.13,3.692,-3.712,2.136,1.127,.171,3.063],
- archelon:[-.42,1.187,-2.861,2.374,1.241,.29,-.957],
- beluga:[-.636,1.697,-2.593,2.573,.816,.273,.064],
- narwhal:[-.211,.942,-3.061,2.115,1.172,.201,3.216],
+ // Last column limits vertical travel to leave room for extended
+ // flippers and the narwhal's tusk on turns at the viewing window.
+ 'mosa-pass':[-.24,2.422,-3.658,2.612,1.056,.166,3.08,.456],
+ elasmo:[.13,3.986,-3.623,2.136,1.127,.171,3.063,.456],
+ archelon:[-.42,1.162,-3.327,2.374,1.06,.29,-.957,.354],
+ beluga:[-.511,1.796,-2.593,2.447,.816,.273,.064,.642],
+ narwhal:[-.211,.899,-3.061,2.115,1.172,.201,3.216,.47],
  'island-turtle':[-.486,1.217,-2.658,2.624,.923,.229,-.288],
  'lagoon-ray':[0,.642,-2.368,2.766,.936,.279,.091],
  'reef-pup':[.464,1.764,-3.092,2.728,1.124,.367,.238]
@@ -35,13 +38,13 @@ export function eastPose(id,t,o,j=0){
  const a=t+j*5.13,p=o.position
  let yaw=0,pitch=0,roll=0
  if(routes[id]){
-  const [cx,y,z,w,d,f,start]=routes[id],s=f*t+start+j*tau/lengths[id].length
+  const [cx,y,z,w,d,f,start,lift=1]=routes[id],s=f*t+start+j*tau/lengths[id].length
   const child=id==='beluga'&&j===1
-  p.set(cx+w*sin(s),y+.109*sin(2*s+.7)+.078*cos(a*.6)+(child?.162:0),z+d*cos(s))
+  p.set(cx+w*sin(s),y+lift*(.109*sin(2*s+.7)+.078*cos(a*.6))+(child?.162:0),z+d*cos(s))
   yaw=atan2(d*sin(s),w*cos(s))
-  roll=.096*sin(2.24*s)
-  pitch=.074*cos(.626*a)
-  if(id==='beluga')p.y+=.31*pulse(.82,1.46,1.79,2.26,wrap(s,tau))
+  roll=(id==='archelon'?.037:.096)*sin(2.24*s)
+  pitch=.074*Math.sqrt(lift)*cos(.626*a)
+  if(id==='beluga')p.y+=.201*pulse(.82,1.46,1.79,2.26,wrap(s,tau))
  }else if(id==='walrus'){
   p.set(4.03,3.171,-4.78)
   yaw=PI+.913+.043*cos(.93*a)
@@ -93,8 +96,7 @@ export function eastPose(id,t,o,j=0){
  o.rotation.set(roll,yaw,pitch,'YZX')
 }
 function tankSchool(context,id,[geometry,source],move){
- // Only the geometry, maps and global lighting are shared. The main tank
- // drives animals through a full skeletal course with predator controls.
+ // Keep the gallery clock and picking independent of the main course.
  const seconds={value:0}
  const uniforms={...source.uniforms,pickKey:{value:0},brookTime:seconds,exhibitTime:seconds,
   stroke:{value:new Vector3(0,.82,0)},attack:{value:new Vector3()}}
@@ -122,7 +124,8 @@ function windowLife(context,targets,area,clock,pelagic){
    }
   }
   let info
-  if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
+  if(id==='mosa-pass')info=tankSchool(context,id,galleryMosasaur(context,pelagic.marineHide),move)
+  else if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
   else{
    const {shape,motion,skin}=species(id)
    info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting)
@@ -131,7 +134,7 @@ function windowLife(context,targets,area,clock,pelagic){
   eastPose(id,0,pose)
   const start=pose.position.clone()
   const near=routes[id],body=size*({
-   hermit:1.213,archelon:1.54,walrus:1.239,goldfish:1.239,elasmo:1.34,
+   hermit:1.213,archelon:1.685,walrus:1.239,goldfish:1.239,elasmo:1.34,
    narwhal:1.47,'lagoon-ray':1.821
   }[id]??1)
   const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
@@ -147,6 +150,8 @@ function windowLife(context,targets,area,clock,pelagic){
    if(event)return out.set(...center)
    eastPose(id,t,pose)
    out.copy(pose.position)
+   if(id==='archelon')out.y-=.148
+   if(id==='elasmo')out.y+=.038
    if(id==='hermit')out.y+=.045
    if(id==='walrus')out.y+=.172
    if(id==='fiddler')out.y+=.038

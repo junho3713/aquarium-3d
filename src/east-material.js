@@ -36,7 +36,7 @@ const reptile='pebbles(L*5.61+.19)'
 const maps={
  walrus:['hideSample(vec2(0.),vec2(.513-L.x*1.542+.819*L.z,.81-L.y*2.09+.967*L.z+.188*L.x))',.00143,'part<1.5||part==4.'],
  beluga:['hideSample(vec2(1.,0.),vec2(.5-L.x*1.13,.58-L.y*2.3+L.z*.92))',.00049,'part<3.'],
- narwhal:['hideSample(vec2(2.,0.),vec2(.322+2.06*L.x-.92*L.y,.5-2.43*L.y+.78*L.z)+.071*mottling)',.00014,'part<3.'],
+ narwhal:['hideSample(vec2(2.,0.),vec2(.322+3.64*L.x-1.19*L.y,.5-4.47*L.y+1.68*L.z)+.076*mottling)',.00014,'part<3.'],
  mudskipper:['hideSample(vec2(0.,1.),vec2(.083+2.47*L.x+.34*L.z,.53-L.y*3.51+.76*L.z))',.00089,'part==0.||part==5.'],
  'lagoon-ray':['hideSample(vec2(2.),vec2(.219+L.x*2.44+.369*L.z,.684+2.28*L.z-.602*L.x)+vec2(.045*mottling,.117*individual))',.00068,'part==0.&&U.y>.0'],
  fiddler:['hideSample(vec2(0.,2.),vec2(L.x+.371*L.z,L.y-.813*L.z)*2.7+individual*.13)',.00171,'part<9.&&part!=1.'],
