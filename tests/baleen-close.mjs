@@ -34,6 +34,39 @@ for(const kind of ['whale','blue']){
  g.computeBoundingBox()
  preparePectorals(g,'cetacean')
 
+ test(kind+' has a shallow closed lip, a clear muzzle tip and low corneas',()=>{
+  let end=0
+  while(part(idx[end])===0)end+=3
+  g.setDrawRange(0,end)
+  try{
+   const ray=new T.Raycaster(),checked=new Set()
+   const stride=109 // consecutive vertices around a transverse section
+   let recess=0
+   for(let i=0;i<position.count;i++){
+    if(part(i)===0){
+     const x=uv.getX(i)*2172
+     if(x<=10)assert.ok(tint.getY(i)<.14,'crease covers the nose')
+     if(x<50||x>400||tint.getY(i)<.75)continue
+     const z=position.getZ(i)
+     const rim=.5*(position.getZ(i-stride)+position.getZ(i+stride))
+     recess=Math.max(recess,Math.abs(rim)-Math.abs(z))
+    }else if(part(i)===4&&tint.getY(i)===0){
+     const v=V().fromBufferAttribute(position,i),side=Math.sign(v.z)
+     if(checked.has(side))continue
+     checked.add(side)
+     ray.set(v.clone().setZ(side),V(0,0,-side))
+     const cheek=ray.intersectObject(mesh,false)[0].point
+     const height=side*(v.z-cheek.z)
+     assert.ok(height>.001&&height<.0024,'eye must rise slightly above the cheek')
+     const target=blue?V(.28085,.0069,.07*side):V(.27407,.02222,.08004*side)
+     assert.ok(v.distanceTo(target)<.001,'moving lens no longer follows the eye')
+    }
+   }
+   assert.equal(checked.size,2)
+   assert.ok(recess>.00025&&recess<.0014,'closed lip should follow the jaw profile')
+  }finally{g.setDrawRange(0,Infinity)}
+ })
+
  test(kind+' has no collapsed tips or reversed shading on oblique views',()=>{
   assert(g.index.array instanceof Uint16Array)
   assert(g.index.count/3<31000)

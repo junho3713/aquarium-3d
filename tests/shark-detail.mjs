@@ -136,4 +136,23 @@ for(const [name,length,limit,reference,axis,gills] of limits){
    }
   }
  })
+ if(name==='whiteShark')test('white shark corneas sit low in the orbit at both detail levels',()=>{
+  const distant=new T.Mesh(shadowLOD(g),m)
+  for(const open of [0,.48,1]){
+   pose(open)
+   for(const i of eyes)for(const mesh of [model,distant]){
+    const q=point(i),side=Math.sign(q.z)
+    // Test a small neighbourhood rather than a ray through a shared
+    // vertex. The reduced mesh need not keep every iris station.
+    for(const [x,y] of [[.21,-.13],[-4,0],[4,0],[0,-3.5],[0,3.5]]){
+     const ray=new T.Raycaster(v(q.x+x/length,q.y+y/length,side),v(0,0,-side))
+     const hits=ray.intersectObject(mesh,false)
+     assert.equal(b.getX(hits[0].face.a),3)
+     const cheek=hits.find(h=>b.getX(h.face.a)===0)
+     const depth=cheek.distance-hits[0].distance
+     assert.ok(depth>.0012&&depth<.0032)
+    }
+   }
+  }
+ })
 }

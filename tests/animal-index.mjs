@@ -51,7 +51,8 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'isopod medusa pirarucu arowana piranha otter-close',
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
-  'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp andrias ayu'
+  'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp',
+  'andrias ayu damsel anthias mackerel'
  ].join(' ').split(' '))
 })
 
@@ -61,7 +62,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12])
- assert.equal(animals.length,74)
+ assert.equal(animals.length,77)
  assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
  assert.deepEqual(ids('어미와 새끼'),['whale'])
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
@@ -145,9 +146,22 @@ test('one query combines venues, names, companions, aliases, tags and initials',
  assert.deepEqual(ids('초원 무척추동물'),[])
 })
 
+test('reef schools and Pacific chub mackerel are distinct tunnel stops',()=>{
+ for(const [name,latin,id] of [
+  ['해포리고기','Abudefduf vaigiensis','damsel'],
+  ['금강바리','Pseudanthias squamipinnis','anthias'],
+  ['고등어','Scomber japonicus','mackerel']
+ ]){
+  assert.deepEqual(ids(name,1,'무리'),[id])
+  assert.deepEqual(ids(latin,1,'물고기'),[id])
+  assert.deepEqual(ids(name,1,'산호초'),id==='mackerel'?[]:[id])
+ }
+})
+
 test('Korean initials work with spacing, keyboard jamo and ambiguous matches',()=>{
  assert.deepEqual(ids('ㅂ ㄱ ㄹ'),['orca-close'])
- assert.deepEqual(ids('ㄱㄷㅇ'),['garden-eel'])
+ assert.deepEqual(ids('ㄱㄷㅇ'),['garden-eel','mackerel'])
+ assert.deepEqual(ids('터널 ㄱㄷㅇ'),['mackerel'])
  assert.deepEqual(ids('ㅊㅅㅊ'),['marlin'])
  assert.deepEqual(ids('ㄹㄱㅎㅍㄹ'),['spotted-jelly'])
  assert.deepEqual(ids('ㄲㅁㅈㅎㅍㄹ'),['flower-hat'])

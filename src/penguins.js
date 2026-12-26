@@ -20,8 +20,8 @@ function penguinBody({grid,add,V},kind){
   [.047,-.052,.001,.001],[.063,-.044,.082,.103],[.106,-.039,.133,.139],
   [.191,-.033,.177,.164],[.314,-.013,.199,.171],[.438,.002,.198,.162],
   [.556,.011,.175,.139],[.656,.021,.14,.118],[.724,.035,.111,.1],
-  [.783,.048,.099,.093],[.828,.058,.102,.098],[.882,.064,.116,.106],
-  [.93,.064,.107,.098],[.97,.063,.078,.073],[.992,.063,.042,.04],[1,.063,.0005,.0005]
+  [.783,.048,.099,.093],[.828,.058,.103,.098],[.882,.064,.116,.106],
+  [.93,.06,.111,.099],[.97,.054,.084,.076],[.992,.05,.046,.042],[1,.046,.0005,.0005]
  ]
  for(const p of body){
   const y=p[0]
@@ -50,7 +50,12 @@ function penguinBody({grid,add,V},kind){
  function coat(u,v){
   const a=turn*u,y=row(v,0)
   const fuzz=young?.0048*sin(a*13+v*97)*sin(a*8-v*173)*Math.min(1,v*12,(1-v)*18):0
-  return V(row(v,1)+cos(a)*(row(v,2)+fuzz),y,sin(a)*(row(v,3)+fuzz))
+  // Full cheek below the orbit, a slight brow over the cornea and a
+  // taper from the forehead into the feathered base of the culmen.
+  const brow=Math.exp(-((cos(a)-.537)**2)/.078)
+  const orbit=brow*(.0031*Math.exp(-((y-.921)**2)/.00032)-.0026*Math.exp(-((y-.893)**2)/.00021))
+  const bridge=(young?.004:.009)*Math.exp(-((y-.893)**2)/.00118)*Math.max(0,cos(a))**11
+  return V(row(v,1)+cos(a)*(row(v,2)+fuzz)+bridge,y,sin(a)*(row(v,3)+fuzz+orbit))
  }
  const n=young?56:40,m=young?54:44
  add(lathe(n,m,coat),(x,y,z,i)=>[cos(turn*(i%(n+1))/n),sin(turn*(i%(n+1))/n),y],1,
@@ -79,32 +84,56 @@ function penguinBody({grid,add,V},kind){
   add(tufts,(x,y,z,i)=>tint[i],1,(x,y,z,i)=>centres[i])
  }
 
- // One continuous keratin surface with an inset line between the two
- // mandibles. Its taper and the contrasting side panels differ by species.
+ // Shared edge at the closed gape. Rings run more closely beneath the
+ // tip of the upper bill and around the two recessed nasal openings.
  const base=young?.16:king?.132:.147,reach=king?.172:adelie?.102:young?.112:.14
- const width=king?.027:young?.036:.034,billY=young?.895:.885
- add(lathe(20,15,(u,v)=>{
-  const a=turn*u,q=sin(a),r=Math.sqrt(1-v*.9996)*(1-.35*v-.18*v**7)
-  const seam=billY-(king?.018:.005)*v-(king?.011:.005)*v**4
-  const height=(q>0?.033:.021)*(king?.84:1)
-  return V(base+reach*v,seam+height*q*r,width*r*cos(a)*(1-.066*Math.exp(-q*q*63)))
- }),(x,y,z,i)=>[Math.floor(i/21)/15,cos(turn*(i%21)/20),sin(turn*(i%21)/20)],2)
+ const width=king?.025:young?.035:.033,billY=young?.895:.885
+ const vent=king?.369:adelie?.537:young?.493:.439
+ const cuts=[0,.14,vent-.136,vent-.079,vent-.046,vent,vent+.057,vent+.114,.693,.78,.863,.925,.968,.992,1]
+ const angle=i=>{
+  const q=Math.floor(i/6),f=i%6
+  const a=[0,.097,.32,.492,.633,.97,PI/2][q%2?6-f:f]
+  return q%2?(q+1)*PI/2-a:q*PI/2+a
+ }
+ const bill=lathe(24,cuts.length-1,(u,t)=>{
+  const a=angle(Math.round(24*u)),q=abs(sin(a))<1e-7?0:sin(a),v=cuts[Math.round(t*(cuts.length-1))]
+  const gape=billY-(king?.017:.004)*v-.003*sin(v*PI)-(king?.013:.009)*v**7
+  const hook=ease(.817,1,v)
+  const taper=Math.sqrt(1-.9996*v)*(1-.297*v+.142*hook)
+  const hole=Math.exp(-(((v-vent)/.059)**2+((q-.59)/.125)**2))
+  const edge=1-.119*Math.exp(-q*q*311)-.142*hole
+  const upper=.031*(king?.835:1)*(1-.28*v+.37*hook)
+  const lower=.019*(king?.82:1)*(1-.593*hook)
+  const jaw=q<0?.902:1
+  const x=base+reach*v+.0049*hook*q*(1-v**17)
+  return V(x,gape+(q>0?upper:lower)*q*taper,width*taper*cos(a)*edge*jaw)
+ })
+ add(bill,(_x,_y,_z,i)=>[cuts[Math.floor(i/25)],cos(angle(i%25)),sin(angle(i%25))],2,
+  (_x,_y,_z,i)=>(cuts[Math.floor(i/25)]-vent)/.064)
 
  for(const side of [-1,1]){
   // Lens and sloping orbital margin in the tangent plane of the cheek.
-  const az=1.018,eyeV=young?.739:.75,eye=coat(az/turn,eyeV)
+  const az=1.036,eyeV=young?.739:.75,eye=coat(az/turn,eyeV)
   eye.z*=side
   const outward=V(.494,.13,side*.86).normalize()
   const across=V(.86,0,-side*.494).normalize()
   const up=V().crossVectors(outward,across).multiplyScalar(side)
-  const radius=young?.017:king?.0126:.0144
-  add(lathe(20,7,(u,v)=>{
-   const r=radius*(.001+1.37*v),bulge=.0059-.0036*v**1.36-.017*v**14
-   return eye.clone().addScaledVector(outward,bulge)
-    .addScaledVector(across,r*cos(turn*u)).addScaledVector(up,.932*r*sin(turn*u))
+  const radius=young?.016:king?.0122:.0141
+  // Convex lens, recessed limbus, rounded lid and a skirt tucked
+  // beneath the cheek. The corners meet in a narrow almond profile.
+  const rim=[.001,.32,.564,.708,.802,.92,1.093,1.283,1.571]
+  const lift=[.332,.303,.236,.158,.117,.163,.131,.047,-.834]
+  add(lathe(18,8,(u,v)=>{
+   const j=Math.round(v*8),r=radius*rim[j],dx=cos(turn*u),dy=sin(turn*u)
+   const lid=dy*(.904-.123*dx*dx)-.054*dx
+   // The chick has thicker down. Keep its cornea clear of the tufts
+   // through the full nod without lifting the buried orbital edge.
+   const clearance=young?.0021*(1-ease(.708,1.571,rim[j])):0
+   return eye.clone().addScaledVector(outward,radius*lift[j]+clearance)
+    .addScaledVector(across,r*dx).addScaledVector(up,r*lid)
   }),(x,y,z,i)=>{
-   const v=.001+1.37*Math.floor(i/21)/7
-   return [v*cos(turn*(i%21)/20),v*sin(turn*(i%21)/20),v]
+   const v=rim[Math.floor(i/19)]
+   return [v*cos(turn*(i%19)/18),v*sin(turn*(i%19)/18),v]
   },3)
   // A slightly cambered blade with a thick shoulder, thinning along its
   // trailing edge. Both edges are curved, the leading one less strongly.
@@ -216,7 +245,8 @@ const deform=`
    norm.xy=nod*norm.xy;
    if(part==3.){
     // Follow the oval cheek as the bill drops toward the shoulder.
-    float seat=.006*smoothstep(.62,1.17,-pitch)-(kind==1.?0.:.003)*swim;
+    float seat=.0049*smoothstep(.49,1.12,-pitch)+.00184*smoothstep(.01,.222,pitch);
+    seat+=swim*(kind==1.?.00211:kind==2.?-.00262:-.00094);
     p.z+=side*(kind>2.5?-.0028*smoothstep(.18,.49,abs(pitch)):seat);
     U.y=smoothstep(.994,.9999,cos(clockBird*1.58+.48*sin(clockBird*.47)));
    }
@@ -244,17 +274,19 @@ const feathers=`
  float grain=mix(.5,n(L.xy*vec2(337.,157.)+L.z*vec2(151.,302.)),fine);
  vec3 white=vec3(.922,.942,.96),coat=vec3(.026,.033,.048);
  vec3 albedo=B;
- float gleam=1.,down=0.;
+ float gleam=1.,down=0.,lens=0.;
  if(part==1.||part==4.){
   float arc=part==1.?atan(B.y,B.x)*.159155:L.x;
   float h=part==1.?B.z:L.y;
   vec2 tract=vec2(arc*4.,3.18*(1.-h)+.26*arc);
+  // Contour feathers sweep back around the eye and down over the cheek.
+  tract.y+=.105*smoothstep(.709,.853,h)*cos(9.8*arc);
   tract+=.016*vec2(sin(h*24.),sin(arc*32.));
   vec3 backPlume=detailAt(vec2(0.),tract);
   vec3 breastPlume=detailAt(vec2(1.,0.),tract*1.18);
-  float fibers=n(tract*vec2(137.,43.)+1.84*grain);
+  float fibers=n(tract*vec2(137.,43.)+.61*grain);
   float tip=mix(.5,fibers,fine);
-  float barb=.005*(grain-.5)+.009*(tip-.5);
+  float barb=.004*(grain-.5)+.011*(tip-.5)+.004*(n(tract*34.)-.5);
   float edge=.081+.067*sin(11.*h)+1.12*smoothstep(.632,.758,h+barb);
   float chest=smoothstep(-.016,.016,B.x-edge+6.1*barb);
   if(part==4.){
@@ -263,22 +295,26 @@ const feathers=`
    albedo=mix(coat,.92*white,chest);
   }else if(species==1.){
    // The auricular patch narrows down the neck to meet the upper bib.
-   float throat=smoothstep(.438,.711,h);
-   vec3 bib=mix(white,vec3(1.,.556,.077),throat*throat);
+   float throat=smoothstep(.446,.698,h+.041*B.x+barb);
+   vec3 bib=mix(white,vec3(.99,.718,.202),throat*throat);
+   bib=mix(bib,vec3(.987,.503,.089),.71*smoothstep(.632,.734,h+barb));
    float a=mix(h,L.y,.42)+barb;
    float lateral=mix(L.x,U.y+.105*B.x,.50);
    float earX=.025-.04*smoothstep(.78,.9,a)+.048*(1.-smoothstep(.62,.754,a));
-   float earW=.016+.032*smoothstep(.754,.832,a);
+   float earW=.011+.031*smoothstep(.751,.832,a);
    float band=abs(lateral-earX)+barb;
    float ear=(1.-smoothstep(earW-.003,earW+.002,band))*
     (1.-smoothstep(.045,.049,length(vec2(lateral+.014,max(0.,a-.853))))*smoothstep(.808,.857,a))*
     smoothstep(.634,.669,a);
    coat+=vec3(.119,.143,.175)*(1.-smoothstep(.466,.727,h));
-   vec3 gold=mix(vec3(1.,.708,.123),vec3(1.,.48,.041),smoothstep(.722,.882,a));
+   vec3 gold=mix(vec3(1.,.747,.165),vec3(.986,.447,.061),smoothstep(.722,.874,a+barb));
+   gold*=.938+.116*tip;
    albedo=mix(mix(coat,bib,chest),gold,ear);
   }else{
-   float cap=smoothstep(.88,.912,L.y+barb)*
-    (1.-smoothstep(.032,.051,abs(L.x-.039-.25*(L.y-.945))+.106*abs(L.z)+1.74*barb));
+   float arch=.061+.032*smoothstep(.884,.932,L.y)-.047*smoothstep(.926,.993,L.y);
+   float tipX=L.x-arch;
+   float cap=smoothstep(.885,.905,L.y+barb+.117*tipX)*
+    (1.-smoothstep(.033,.043,abs(tipX)+.051*abs(L.z)+1.33*barb));
    albedo=mix(coat,white,max(chest,species<.5?cap:0.));
   }
   float lightSide=smoothstep(.36,.865,valueOf(albedo));
@@ -294,39 +330,57 @@ const feathers=`
    albedo*=.3+.84*groove;
    gleam=.18;
   }else{
-   albedo+=mix((backPlume-vec3(.096,.099,.115))*.312,(breastPlume-.853)*.61,lightSide);
-   albedo=max(albedo,vec3(.011,.019,.028))*(.956+.088*tip);
+   albedo+=mix((backPlume-vec3(.096,.099,.115))*.354,(breastPlume-.853)*.582,lightSide);
+   albedo=max(albedo,vec3(.011,.019,.028))*(.923+.154*tip);
+   if(part==1.){
+    float hollow=length((L.xy-vec2(.121,.893))*vec2(36.,46.));
+    albedo*=.58+.42*smoothstep(.43,1.13,hollow);
+   }
+   gleam=(.69+.512*tip)*(1.-.49*lightSide);
   }
-  norm=microNormal(P,norm,.00148*groove+.00033*tip);
+  norm=microNormal(P,norm,.00148*groove+.00043*tip+.00019*grain);
  }else if(part==2.){
   float v=B.x,ridge=B.z;
-  float seam=smoothstep(.007,.073,abs(ridge));
-  vec3 black=vec3(.048,.048,.057);
+  float seam=smoothstep(.019,.088,abs(ridge));
+  vec3 black=vec3(.043,.042,.051);
   if(species==0.){
-   vec3 red=mix(vec3(.86,.211,.043),vec3(1.,.514,.096),.26+.56*v);
-   albedo=mix(red,black,smoothstep(.52,.59,ridge+.094*v));
+   vec3 red=mix(vec3(.829,.206,.039),vec3(.995,.523,.102),.15+.59*v);
+   albedo=mix(red,black,smoothstep(.519,.619,ridge+.16*(1.-v)+.031*grain));
+   albedo=mix(albedo,black,.73*smoothstep(.923,.996,v));
   }else if(species==1.){
-   float plate=smoothstep(.016,.102,v)*(1.-smoothstep(.782,.914,v));
-   plate*=smoothstep(-.91,-.75,ridge)*(1.-smoothstep(-.21,-.112,ridge));
+   float plate=smoothstep(.115,.203,v)*(1.-smoothstep(.796,.924,v));
+   plate*=smoothstep(-.98,-.815,ridge-.157*v)*(1.-smoothstep(-.24,-.11,ridge));
    albedo=mix(black,mix(vec3(.986,.314,.092),vec3(.936,.481,.416),v),plate);
   }else{
-   albedo=mix(vec3(.374,.151,.089),black,smoothstep(.025,.228,v));
+   float bare=species==2.?.66*(1.-smoothstep(.287,.482,v+.094*ridge)):0.;
+   albedo=mix(black,vec3(.474,.174,.099),bare);
   }
-  float vent=length(vec2((v-.347)/.087,(ridge-.584-.22*(v-.347))/.085));
-  albedo*=mix(.48,1.,seam)*(.92+.154*grain)*(.244+.756*smoothstep(.35,1.4,vent));
+  float vent=length(vec2(U.y,(ridge-.59+.048*U.y)/.093));
+  float rim=smoothstep(.74,1.07,vent)*(1.-smoothstep(1.06,1.68,vent));
+  float ridgelet=n(vec2(22.*v,53.*ridge+.89*grain));
+  albedo*=mix(.192,1.,seam)*(.842+.153*grain+.153*ridgelet);
+  albedo*=.132+.868*smoothstep(.41,1.,vent);
+  albedo+=vec3(.077,.058,.041)*rim;
+  norm=microNormal(P,norm,.00023*ridgelet+.0005*rim);
+  gleam=.16+.89*seam*smoothstep(.607,1.06,vent);
  }else if(part==3.){
-  float r=length(B.xy);
-  vec3 iris=species==3.?vec3(.156,.102,.061):vec3(.223,.119,.062);
-  vec3 eye=mix(vec3(.005,.009,.014),iris,smoothstep(.39,.53,r));
-  eye*=1.-.48*smoothstep(.62,.921,r);
-  float openLid=.855-.211*B.x*B.x-U.y*1.05;
-  eye=mix(eye,vec3(.081,.076,.074),smoothstep(openLid-.056,openLid,abs(B.y)));
-  float spot=length((B.xy-vec2(.207,.27))*vec2(.83,1.2));
-  eye+=vec3(.526,.713,.819)*(1.-smoothstep(.063,.168,spot))*(1.-U.y);
-  eye=mix(eye,coat,smoothstep(.743,.831,r));
-  float ring=smoothstep(.877,.966,r)*(1.-smoothstep(1.16,1.24,r));
-  albedo=mix(eye,species==2.?white:vec3(.108,.107,.109),ring);
-  gleam=1.92*(1.-U.y);
+  float r=length(B.xy),aa=clamp(fwidth(r)*.59,.018,.152);
+  vec2 pupil=B.xy-vec2(.038,.013);
+  float radial=n(vec2(atan(pupil.y,pupil.x)*11.,4.*r));
+  vec3 umber=species==3.?vec3(.122,.069,.046):vec3(.199,.112,.058);
+  vec3 iris=umber*(.69+.45*radial+.18*grain)*(1.-.37*B.y);
+  vec3 eye=mix(vec3(.004,.007,.011),iris,smoothstep(.467-aa,.467+aa,length(pupil)));
+  eye*=1.-.586*smoothstep(.562,.766,r);
+  float lid=.768-.416*B.x*B.x-U.y*.866;
+  float slit=abs(B.y+.098*B.x+.052)-lid;
+  lens=(1.-smoothstep(-aa,aa,slit))*(1.-smoothstep(.734-aa,.734+aa,r));
+  vec3 margin=mix(vec3(.068,.071,.072),coat,smoothstep(.82,1.271,r));
+  margin*=.64+.51*grain+.162*(1.-smoothstep(-.061,.092,B.y));
+  float band=r+.059*B.y+.062*(grain-.5);
+  float ring=smoothstep(.882-aa,.914+aa,band)*(1.-smoothstep(1.148-aa,1.184+aa,band));
+  if(species==2.)margin=mix(margin,white*(.813+.156*grain),ring);
+  albedo=mix(margin,eye,lens);
+  gleam=.154+.24*lens;
  }else if(part==5.){
   albedo*=(.93+.143*grain)*(.78+.22*smoothstep(.006,.054,L.y));
  }
@@ -338,9 +392,15 @@ const feathers=`
  // Blue skylight on the dark mantle, warm bounce off the ice on
  // sunlit feathers. The thin bright line is strongest on wet edges.
  float skyFeather=sat(.24+.73*top+.19*norm.z);
- col+=vec3(.042,.065,.095)*skyFeather*(.8+.32*grain);
+ col+=vec3(.042,.065,.095)*skyFeather*(.8+.32*grain)*(1.-.823*lens);
  col+=vec3(.174,.116,.086)*(shine+.092)*albedo;
  col+=mix(vec3(.066,.082,.102),vec3(.257,.188,.106),down)*gloss*(.62+.78*top)*(.62+.76*grain);
+ if(part==3.){
+  vec3 reflected=reflect(rd,norm);
+  float catchlight=pow(sat(dot(reflected,key)),61.);
+  float windowGlow=smoothstep(.241,.819,reflected.y)*(1.-smoothstep(.86,.98,reflected.y));
+  col+=lens*vec3(.724,.871,.961)*(.659*catchlight+.114*windowGlow+.069*gloss);
+ }
  col*=.686+.314*smoothstep(.018,.268,L.y);
  if(aboveWater<0.){
   float raysBird=caustic(P,2.);

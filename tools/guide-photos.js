@@ -11,7 +11,7 @@ const shots={
  manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],
  white:[1,1.08], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
  squid:[2,1.04], jelly:[0,1.45,.509,.395], clown:[3.6,1.45],
- copperband:[2.5], trevally:[9], bait:[36,1.33,.493,.483],
+ copperband:[2.5], trevally:[9], damsel:[12,1.38], anthias:[8,1.43], mackerel:[4,1.29], bait:[36,1.33,.493,.483],
  'clam-close':[0,1.18], 'canyon-moray':[1,1.05], lobster:[0,1.12],
  mega:[.8,1.02], liv:[.3,1.05], 'moon-jelly':[0,1.48,.598,.36],
  seahorse:[0,1.07], 'garden-eel':[2,1.02], 'spider-crab':[5.5,1.048], adelie:[3.1,1.3,.47,.53],
@@ -88,7 +88,7 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false
    if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
     throw Error('사진 범위를 확인하세요 — '+id)
    await new Promise(requestAnimationFrame)
-   const cameraStop={whale:'whale-family',blue:'blue-close'}
+   const cameraStop={whale:'whale-family',blue:'blue-close',damsel:'damsel-close',anthias:'anthias-close',mackerel:'mackerel-close'}
    shoot(cameraStop[id]||id,time)
    // Copy immediately, while the default WebGL framebuffer is still valid.
    if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')

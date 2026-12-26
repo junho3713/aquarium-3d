@@ -79,7 +79,10 @@ export const animals=[
  entry(1,'remora','빨판상어','Sharksucker',['물고기'],'Echeneis naucrates','Remora','빨판'),
  entry(1,'anemone-shrimp','토르꼬마새우','Squat anemone shrimp',['무척추동물','산호초'],'Thor amboinensis','스쿼트새우','말미잘새우','춤추는 새우','섹시새우'),
  entry(12,'andrias','일본장수도롱뇽','Japanese giant salamander',['양서류','위장'],'Andrias japonicus','왕도롱뇽','일본왕도롱뇽','계류','산골 개울'),
- entry(12,'ayu','은어','Ayu',['물고기','무리'],'Plecoglossus altivelis','sweetfish','계류','산골 개울')
+ entry(12,'ayu','은어','Ayu',['물고기','무리'],'Plecoglossus altivelis','sweetfish','계류','산골 개울'),
+ entry(1,'damsel','해포리고기','Indo-Pacific sergeant major',['물고기','산호초','무리'],'Abudefduf vaigiensis','Damselfish'),
+ entry(1,'anthias','금강바리','Lyretail anthias',['물고기','산호초','무리'],'Pseudanthias squamipinnis'),
+ entry(1,'mackerel','고등어','Pacific chub mackerel',['물고기','무리'],'Scomber japonicus','고등어 떼')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

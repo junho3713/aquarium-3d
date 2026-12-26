@@ -162,6 +162,58 @@ test('the tunnel remains visible looking back through the entrance, also from ob
  }
 })
 
+test('the tunnel jambs reveal the island first, then each real side window on an oblique approach',()=>{
+ const ring=fromRing(entrance,-1.3)
+ view(0,1.58,stops.gallery[1],0,extension+13.4,2)
+ const school=tropical.children.filter(o=>o.position.x>8)
+ const bells=residents.filter(r=>r.model==='moon-jelly').map(r=>r.o)
+ assert.ok(school.length&&bells.length)
+ const reef=tropical.children.find(o=>{
+  o.geometry.computeBoundingBox()
+  const {min,max}=o.geometry.boundingBox
+  return min.x< -1&&max.x>8
+ }).geometry
+ const sample=[...school,...bells]
+ const poses=sample.map(o=>o.position.clone())
+ const faceGate=()=>view(ring.x,1.58,ring.d,0,extension+5)
+ faceGate()
+ assert.ok(sample.every((o,i)=>!o.visible&&o.position.equals(poses[i])))
+ const count=reef.drawRange.count
+ assert.ok(count>0&&count<reef.index.count)
+ for(let i=0;i<reef.index.count;i++){
+  const x=reef.attributes.position.getX(reef.index.getX(i))
+  assert.ok(i<count?Math.abs(x)<3:x>7.55)
+ }
+ for(const side of [-1,1])for(const delta of [9,13])for(let i=0;i<3;i++){
+  const p=fromRing(entrance-side*delta,-1.3)
+  view(p.x,1.58,p.d,side*7.86,extension+16.38,i,[.94,0,-.94][i],true)
+  assert.ok((side>0?school:bells).every(o=>o.visible))
+  if(side>0)assert.ok(reef.drawRange.count>=reef.index.count)
+ }
+ assert.ok(sample.every((o,i)=>!o.position.equals(poses[i])))
+ faceGate()
+ assert.ok(sample.every(o=>!o.visible))
+})
+
+test('the rear links hide the tanks behind their jambs but retain the far glass at grazing angles',()=>{
+ for(const west of [true,false]){
+  const mirror=x=>west?reflect(x):x
+  const habitat=room(west?'andrias':'dugong')
+  const [x,d]=stops[west?'stream-entry':'meadow-entry']
+  for(let i=0;i<3;i++){
+   view(x,1.58,d,mirror(meadow.x),d,i)
+   for(const o of [habitat,otters,seals,...bays])assert.equal(o.visible,false)
+   const edge=[-.93,0,.93][i]
+   // Across the link, just inside the rear jamb.
+   view(mirror(11.13),1.58,extension+47.76,mirror(31.45),extension+meadow.glass,i,edge,true)
+   assert.ok(habitat.visible)
+   // Through both ends of a spiral doorway to the curved acrylic.
+   view(mirror(-2),1.58,extension+45.95,mirror(3.2),extension+37.1,i,edge,true)
+   assert.ok(bays[1].visible)
+  }
+ }
+})
+
 test('the entire cross-hall sightline survives both approaches to every jamb',()=>{
  const {riverGlass,glass,near,far}=walkways
  for(let j=0;j<=320;j++){

@@ -113,6 +113,7 @@ test('the strike target and both split cheeks remain registered to the original 
 
 test('both pupils face the viewer across the bite and remain clear of the sculpted cheek',()=>{
  const eyes=parts.map((part,i)=>tag(part)===3?i:-1).filter(i=>i>=0)
+ const distant=new T.Mesh(shadowLOD(geometry),model.material)
  assert.equal(eyes.length,2)
  for(const open of [0,.05,.36,.40,.44,1]){
   pose(open)
@@ -121,6 +122,17 @@ test('both pupils face the viewer across the bite and remain clear of the sculpt
    const eye=offsets[index]+(m/2)*(n+1)+n/2
    const side=Math.sign(position.getZ(eye))
    assert.equal(parts[index].userData.jaw,1)
+   // Both the close-up and the reduced silhouette leave the lens
+   // inside the brow. Sample just off the centre vertex of each eye.
+   const centre=at(eye)
+   for(const mesh of [model,distant]){
+    const ray=new T.Raycaster(v(centre.x+.00013,centre.y-.00007,side),v(0,0,-side))
+    const hits=ray.intersectObject(mesh,false)
+    assert.equal(tint.getX(hits[0].face.a),3)
+    const cheek=hits.find(h=>tint.getX(h.face.a)===0)
+    const depth=cheek.distance-hits[0].distance
+    assert.ok(depth>.0021&&depth<.0047)
+   }
    for(const [dx,dy] of [[0,0],[.46,-.43],[.61,.35]]){
     const dir=v(dx,dy,side).normalize()
     const point=at(eye)

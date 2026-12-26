@@ -42,12 +42,7 @@ vec3 rays(vec3 rd,float d){
 // the crests stay put as the eye rotates or moves from window to window.
 // Only the sky sphere needs this shader. The rest of the tank uses water().
 export const ceiling=`
- vec3 rippledSky(vec3 ray){
-  float up=max(.086,ray.y);
-  vec2 q=cameraPosition.xz+ray.xz*((8.8-cameraPosition.y)/up);
-  vec2 px=fwidth(q);
-  if(ray.y<=.088)return water(ray);
-  float width=length(px);
+ vec3 surfaceReflections(vec3 ray,vec2 q,float width){
   vec2 dir=vec2(.8192,.5735);
   mat2 basis=mat2(dir.x,dir.y,-dir.y,dir.x);
   vec2 p=basis*q;
@@ -105,7 +100,19 @@ export const ceiling=`
   body+=vec3(.21,.238,.222)*pow(hot,13.)+vec3(.701,.779,.81)*pow(hot,114.);
   body+=vec3(.78,.87,.89)*pow(hot,678.)*smoothstep(.31,.78,c);
   body/=1.+.42*max(0.,body.b-.88);
-  return mix(water(ray),body*mix(vec3(1.),vec3(.58,.84,.93),depthMix),
-    smoothstep(.088,.489,ray.y)*(.98-.49*depthMix));
+  return body*mix(vec3(1.),vec3(.58,.84,.93),depthMix);
+ }
+ vec3 rippledSky(vec3 ray){
+  float up=max(.086,ray.y);
+  vec2 q=cameraPosition.xz+ray.xz*((8.8-cameraPosition.y)/up);
+  // Keep derivatives outside the horizon branch and return a single
+  // initialized colour for ANGLE's HLSL compiler.
+  float width=length(fwidth(q));
+  vec3 result=water(ray);
+  if(ray.y>.088){
+   result=mix(result,surfaceReflections(ray,q,width),
+     smoothstep(.088,.489,ray.y)*(.98-.49*depthMix));
+  }
+  return result;
  }
 `

@@ -20,7 +20,7 @@ const point=i=>v().fromBufferAttribute(p,i)
 const hits=(from,dir,o=model)=>new T.Raycaster(from,dir).intersectObject(o,false)
 const side=(x,y,s=1,o)=>hits(v(x,y,2*s),v(0,0,-s),o)
 const yAt=(x,z,s=1,o)=>hits(v(x,s,z),v(0,-s,0),o)[0]?.point.y
-const eye=(x,y)=>[.732+.033*x,.147+.025*y+.113*.033*x]
+const eye=(x,y)=>[.732+.033*x,.096+.025*y+.113*.033*x]
 
 const fake=[new T.PlaneGeometry(1,1,8,8)],info={o:model,length:3.58,model:[g,m]}
 fishLOD([info],{ray:info.model,school:[],clown:fake,marlin:fake,tuna:fake,anemone:fake})
@@ -58,6 +58,13 @@ test('one sealed disc with stable source, lagoon, collision and shadow dimension
    assert.ok(dx*(k<72?-1:1)>=-1e-7,'folded wing or cheek')
   }
  }
+})
+
+test('the brow flows into the back, with the bill still tilted upward',()=>{
+ const brow=yAt(.71,0)
+ assert.ok(brow<.246&&brow>yAt(.55,0))
+ assert.ok(brow-yAt(.55,0)<.015)
+ assert.ok(yAt(1.03,0)>yAt(.97,0)+.014)
 })
 
 test('exposed pupils and buried skirts from either side, including the low-detail disc',()=>{

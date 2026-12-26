@@ -5,6 +5,9 @@ const arc=a=>atan2(sin(a),cos(a))
 const clamp=(lo,hi,x)=>max(lo,min(hi,x))
 const blend=t=>t*t*(3-2*t)
 const discX=[1.06,.23,-.44,-2.36,-.44,.23,.04],discZ=[0,1.36,1.78,0,-1.78,-1.36,0]
+// Widen the horizontal field on phones, bounding the vertical stretch
+// on very tall screens. Landscape stays at the walking zoom.
+export const whaleZoomFloor=aspect=>clamp(.43,1,1.12*aspect-.12)
 
 // Pick a single pane a few seconds ahead, near the relevant side of
 // the tunnel. Looking from the middle of the path lets the steel ribs
@@ -25,9 +28,10 @@ export function passWindow(route,time,length,aspect){
 // the whole background along the tunnel. At the end the gaze eases to
 // rest and the animal carries on. Touch, zoom or walk to take over.
 export class PassCamera{
- constructor(start,disc=false){
+ constructor(start,disc=false,whale=false){
   this.start=start
   this.disc=disc
+  this.whale=whale
   this.point=new Vector3()
   this.relative=new Vector3()
   this.freeLens=false
@@ -39,10 +43,15 @@ export class PassCamera{
   const course=o.userData.course
   relative.subVectors(o.position,eye)
   const centreAz=atan2(-relative.x,-relative.z)
+  const narrow=this.whale?blend(clamp(0,1,(1-aspect)*6)):0
+  const span=.48+.02*narrow
   let left=0,right=0,bottom=2,top=-2,headAngle=0
-  for(let j=0;j<7;j++){
+  for(let j=0;j<(narrow?9:7);j++){
    if(!this.disc){
-    q.set(.48-j*.16,0,0)
+    // The outside fluke can project well past the tip of the spine
+    // when the animal banks around the far side of the pane.
+    if(j>6)q.set(-span,0,(j===7?.166:-.166)*narrow)
+    else q.set(span-j*(span/3),0,0)
     if(course)course.deform(q)
    }else{
     // The disc is much wider than the head, and only the whip tail
@@ -62,12 +71,20 @@ export class PassCamera{
   const fit=lens*min(.79*aspect/tan(halfH),.704/tan(halfV))
   // The ray can be five body widths beyond the nearest tunnel pane.
   // Follow the apparent span so its feeding lobes remain legible there.
-  const desired=clamp(1,this.disc?7.68:3.1,fit)
+  const desired=clamp(this.whale?whaleZoomFloor(aspect):1,this.disc?7.68:3.1,fit)
   const bias=.066+(this.disc?.19:.46)*clamp(0,1,(1.12-aspect)*1.41)
   // On a phone a tightly curling whale can project both head and
   // tail onto one edge. Preserve the shoulder as a visual anchor.
-  const room=Math.atan(lens*aspect/(this.zoom??desired))*.71
-  const yaw=centreAz+clamp(-room,room,.5*(left+right)*(1-bias)+headAngle*bias)
+  const field=Math.atan(lens*aspect/(this.zoom??desired)),room=field*.71
+  const centre=.5*(left+right),lead=headAngle-centre
+  // A broadside pass gets the whole pane. Once the body outgrows
+  // the lens, let the flukes slip out before losing the face.
+  let aim=centre*(1-bias)+headAngle*bias
+  if(narrow){
+   const follow=headAngle-clamp(-field*.83,field*.83,lead*.955)
+   aim+=(follow-aim)*narrow
+  }
+  const yaw=centreAz+clamp(-room,room,aim)
   const pitch=.5*(top+bottom)
   const dt=clamp(0,.062,time-this.last)
   const age=time-this.start

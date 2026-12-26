@@ -187,6 +187,23 @@ const acrylic=`
  alpha=.082+.274*rim+.101*band+.062*streak;
 `
 
+// The island and the east window share one opaque draw. Partition the
+// original index once so the island can be drawn alone at the gate.
+function islandPrefix({index,attributes}){
+ const source=index.array.slice()
+ let count=0,write=0
+ for(const east of [false,true]){
+  for(let i=0;i<source.length;i+=3){
+   if((attributes.position.getX(source[i])>4)!==east)continue
+   index.array[write++]=source[i]
+   index.array[write++]=source[i+1]
+   index.array[write++]=source[i+2]
+  }
+  if(!east)count=write
+ }
+ return count
+}
+
 // The synchronous builder is also used by the geometry and walk tests.
 // Browsers give the UI a turn between the same batches of exhibits.
 export function buildAnnex(context){
@@ -340,7 +357,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
 
  const tropical=new T.Group()
  scene.add(tropical)
- tropical.add(tropicalCorals({k,material,centre}))
+ const corals=tropicalCorals({k,material,centre})
+ tropical.add(corals)
+ const reef=corals.geometry,islandCount=islandPrefix(reef)
  const residents=[],motion=[]
  function animal(model,size,x,y,d){
   const [g,m]=model,o=mesh(g,m)
@@ -369,10 +388,12 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    o.rotation.set(.048*sin(t+phase),a+(rate>0?PI/2:-PI/2),.067*cos(phase+t),'YZX')
   })
  }
+ const eastFish=[],eastMoves=[],moonMoves=[]
  for(let i=0;i<21;i++){
   const level=i%3,phase=(i-level)/7*2.0944+level*.72
   const o=animal(reefFish[(i+2)%5],roll(.29,.555),0,0,0)
-  motion.push(t=>{
+  eastFish.push(o)
+  eastMoves.push(t=>{
    const a=.217*t+phase
    o.position.set(8.754+.375*cos(a),1.11+.779*level+.238*sin(1.54*a+i),-12.09+4.455*sin(a))
    o.rotation.set(.09*sin(a),Math.atan2(-4.455*cos(a),-.375*sin(a)),.089*cos(t*.54+i),'YZX')
@@ -386,7 +407,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    discs[i].set(o.position.x,o.position.z,yaw,1/o.scale.x)
   })
  }
- moonJellies({k,material,mesh,residents,motion})
+ const moonStart=residents.length
+ moonJellies({k,material,mesh,residents,motion:moonMoves})
+ const moons=residents.slice(moonStart).map(info=>info.o)
  for(const {o} of residents)tropical.add(o)
  for(const side of [-1,1]){
   add(new T.PlaneGeometry(10.17,3.17).rotateY(-side*PI/2).translate(side*7.86,2.12,-12.12),side<0?violet:aqua,7)
@@ -473,8 +496,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const coastDoor=new T.Box3(V(otterDoor-otterHalf-.13,-.08,-extension-31.68),V(otterDoor+otterHalf+.13,3.64,-extension-26.74))
  const northDoor=x=>new T.Box3(V(x-.24,-.08,-extension-bloom.axis-bloom.half-.1),
   V(x+.24,3.48,-extension-bloom.axis+bloom.half+.1))
- const passages=sp.doors.map(x=>new T.Box3(V(x-sp.half-.12,-.08,-extension-sp.front-.12),
-  V(x+sp.half+.12,sp.head+.14,-extension-bloom.back+.12)))
+ const passageEnd=(x,d)=>new T.Box3(V(x-sp.half-.12,-.08,-extension-d-.12),
+  V(x+sp.half+.12,sp.head+.14,-extension-d+.12))
+ const passages=sp.doors.map(x=>[passageEnd(x,sp.front),passageEnd(x,bloom.back)])
  const toCove=northDoor(bloom.doorWest),toFjord=northDoor(bloom.doorEast)
  // Keep extra clearance around the jambs and a short overlap for a
  // camera passing through a doorway, even at the edge of its frustum.
@@ -482,6 +506,25 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const door=x=>new T.Box3(V(x-pad,-.08,-axis-half),V(x+pad,4,-axis+half))
  const corridors=[[-11.7,-7.73],[7.73,11.7],[20.76,23.28]].map(([a,b])=>({a,b,left:door(a),right:door(b)}))
  const [riverPass,kelpPass,polarPass]=corridors
+ // A line from the corridor to the far corner of the glass is the last
+ // one to clear the back jamb. Use the same test for the mirrored room.
+ function bayPane(x,d){
+  return x>=bay.left-.2||(bay.left-x)*(bay.glass-.04-d)<=(bay.right-x)*(bay.axis+bay.half+.14-d)
+ }
+ function sidePane(side,animals,moves){
+  const box=new T.Box3(V(side>0?7.55:-11.31,0,-extension-17.78),
+   V(side>0?11.31:-7.55,4.52,-extension-5.63))
+  return (p,view,time)=>{
+   // Looking in from the ring, even the ray grazing the jamb must
+   // reach this side of the room before hitting the end of the tank.
+   const jamb=radius+.18,d=extension+5.48+p.z
+   const visible=(d<.2||(jamb-side*p.x)*(17.78-5.48)>=(7.55-jamb)*d)&&view.intersectsBox(box)
+   for(const o of animals)o.visible=visible
+   if(visible)for(const move of moves)move(time)
+   return visible
+  }
+ }
+ const seeMoon=sidePane(-1,moons,moonMoves),seeReef=sidePane(1,eastFish,eastMoves)
  function prepare(eye,frustum,time){
   const p=localEye.copy(eye.position).applyMatrix4(inverse)
   const view=frustum.planes?localView.copy(frustum):frustum
@@ -521,20 +564,25 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    // corner of the otter entrance. It must clear the end of this wall.
    const pastCorner=p.x<=riverPass.a||
     (p.x-riverPass.a)*(p.z-coastDoor.max.z)<=(p.x-coastDoor.min.x)*(p.z+axis+half)
-   const westDoor=view.intersectsBox(toCove),eastDoor=view.intersectsBox(toFjord)
+   const depth=-p.z-extension
+   const beyond=depth>sp.front+.12
+   // The diagonals through the two ends of a spiral passage cannot
+   // reach either side exit of the jelly hall from behind its far end.
+   const westDoor=!beyond&&view.intersectsBox(toCove),eastDoor=!beyond&&view.intersectsBox(toFjord)
    const westPass=p.x<=sp.right||view.intersectsBox(bayDoors[0])
    const eastPass=p.x>=bay.left||view.intersectsBox(bayDoors[1])
    const brookPass=p.x>=sp.left||view.intersectsBox(bayDoors[2])
    const fromSides=(!atBay||westPass)&&(!atBrook||brookPass)
-   const northView=atBloom&&fromSides||atCoast&&westDoor||atFjord&&eastDoor
-   const spiralView=atBloom&&fromSides&&(-p.z>extension+bloom.back-.2||passages.some(opening=>view.intersectsBox(opening)))
+   const through=atBloom&&fromSides&&passages.some(([a,b])=>view.intersectsBox(a)&&view.intersectsBox(b))
+   const northView=atBloom&&fromSides&&(!beyond||through)||atCoast&&westDoor||atFjord&&eastDoor
+   const spiralView=atBloom&&fromSides&&(depth>bloom.back-.2||through)
    const seesBrook=atBrook||spiralView&&view.intersectsBox(bayDoors[2])
    for(const object of streamRoom)object.visible=seesBrook
-   brook(frustum,time,seesBrook&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
+   brook(frustum,time,seesBrook&&bayPane(reflect(p.x),depth)&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
    const atLink=atBay||spiralView&&view.intersectsBox(bayDoors[0])
    for(const object of meadowRoom)object.visible=atLink
    meadowClock.detail=atBay&&(eye.zoom>1.26||-p.z-extension>bay.glass-4.1)
-   meadow(frustum,time,atLink&&eastPass)
+   meadow(frustum,time,atLink&&eastPass&&bayPane(p.x,depth))
    for(const object of spiralRoom)object.visible=spiralView
    for(const window of spiralCases)window(frustum,time,spiralView)
    for(const window of jellyWindows)window(frustum,time,northView)
@@ -547,7 +595,11 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    const upstream=atBloom&&!atBrook&&p.x<bloom.west&&westDoor&&coastOpen
    river(frustum,time+riverClock.offset,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
-   if(tropical.visible)for(const move of motion)move(time)
+   if(tropical.visible){
+    for(const move of motion)move(time)
+    seeMoon(p,view,time)
+    reef.setDrawRange(0,seeReef(p,view,time)?Infinity:islandCount)
+   }
    const mid=indoors&&!atFjord&&!atBloom&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)
    trench(frustum,time,mid)

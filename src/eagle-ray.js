@@ -64,7 +64,7 @@ const skin=`
      float ring=smoothstep(.53,.76,s.a)*smoothstep(.13,.21,size);
      float core=size*(.28+.36*s.g);
      disk*=1.-ring*(1.-smoothstep(core-blur,core+blur,r));
-     float mask=smoothstep(.17,.65,B.y+rough)*(1.-smoothstep(.50,.775,x+.96*rough));
+     float mask=smoothstep(.17,.65,B.y+rough)*(1.-smoothstep(.54,.815,x+.96*rough));
      float shoulder=length(vec2((x-.60)*5.9,(z-.21)*9.3));
      mask*=smoothstep(.63,1.17,shoulder);
      col=mix(col,shell*vec3(.92,1.,1.065),disk*mask*(.75+.25*s.g));
@@ -101,7 +101,7 @@ const skin=`
    float pupil=length(xy*vec2(1.19,2.48));
    float striae=n(normalize(xy+vec2(.00001))*18.+vec2(1.,6.));
    float iris=smoothstep(.81,1.05,pupil)*(1.-smoothstep(.84,.993,eye));
-   col=mix(vec3(.004,.009,.015),vec3(.34,.251,.135)*(.65+.45*striae),iris);
+   col=mix(vec3(.004,.009,.015),vec3(.209,.172,.107)*(.65+.45*striae),iris);
    col=mix(col,slate*(.87+.16*xy.y),smoothstep(.982,1.15,eye));
    cavity=1.-.56*exp(-133.*(eye-1.05)*(eye-1.05));
    col+=vec3(.073,.076,.065)*exp(-44.*(eye-1.33)*(eye-1.33));
@@ -139,6 +139,10 @@ export function eagleRay({T,grid,paint,material,animal}){
   const mirror=Math.sign(i-nx/2)
   return {z,front,back,mirror}
  })
+ // Carry the back into the forehead without a second peak over the
+ // eyes. Curve the last few centimetres of the bill upward. The orbit
+ // and its buried edge must follow the same curve as the cheek.
+ const brow=x=>-.078*bell((x-.72)/.14)-.013*bell((x-.562)/.122)+.012*smooth(.969,1.04,x)
  const tint=[]
  function disc(u,b){
   const {z,mirror,front,back}=sections[Math.round(nx*u)]
@@ -206,6 +210,10 @@ export function eagleRay({T,grid,paint,material,animal}){
    y+=.028*pit-.012*roll+.013*naris-.008*fold
    shade+=-.87*pit-.69*naris+.094*roll-.17*fold
   }
+  // Ease out at the pale underside so the slit recesses retain their
+  // depth. At the narrow tip move both surfaces by the same amount.
+  y+=brow(x)*smooth(.16,.52,x)*(1-smooth(.27,.46,z))*
+    (1-.86*smooth(0,.49,-wrap)*(1-smooth(.79,.946,x)))
   tint.push([0,wrap,shade])
   return V(x,y,z*mirror)
  }
@@ -247,8 +255,8 @@ export function eagleRay({T,grid,paint,material,animal}){
    const a=tau*v,r=2.24*u
    const x=.033*r*cos(a),y=.025*r*sin(a)+.113*x
    const bulge=.012*sqrt(max(0,1-(r/1.078)**2))+.006*bell((r-1.29)/.22)
-   const z=.249-.41*x-.34*y-2.7*y*y-1.42*x*x+bulge-.054*smooth(1.32,2.24,r)
-   return V(.732+x,.147+y,sign*z)
+   const z=.249-.41*x-.34*y-2.7*y*y-1.42*x*x+bulge-.075*smooth(1.18,2.24,r)
+   return V(.732+x,.147+y+.64*brow(.732+x),sign*z)
   })
   seam(eye,n,m)
   const axis=V(.41,.34,sign).normalize().multiplyScalar(sign)

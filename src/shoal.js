@@ -118,7 +118,7 @@ function schoolBody(){
 
 // Keep the instance layout shared with ordinary schools, the pod hunt and
 // the ID pass. The population, jaw targets and stroke clock are unchanged.
-const beat=`
+export const beat=`
  float u=.5-p.x;
  float phase=B.x+t*B.y-u*5.62+.26*sin(t*1.7+B.x)+stroke.x;
  float side=max(.0,u-.13),trail=min(0.,p.x);

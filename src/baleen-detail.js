@@ -7,6 +7,7 @@ const bell=x=>exp(-x*x)
 const lerp=(a,b,t)=>a+(b-a)*t
 const ramp=(a,b,t)=>{const q=min(1,max(0,(t-a)/(b-a)));return q*q*(3-2*q)}
 const V=(x,y,z)=>new Vector3(x,y,z)
+const lidEdge=blue=>blue?.336:.389
 
 // The lateral photographs supply longitudinal measurements in pixels.
 // Each row records x, crown, underside, half breadth, and closed mouth.
@@ -57,33 +58,35 @@ function skinSurface(blue,rows,add){
  function point(row,angle){
   const [x,high,low,w,lip]=row
   const s=sin(angle),c=cos(angle)
-  const mouth=(1-ramp(468,blue?515:622,x))*ramp(1,23,w)
+  // Ease the join around the tip. A pixel there spans most of the
+  // rostrum, so a constant-width groove darkens the entire nose.
+  const mouth=(1-ramp(468,blue?515:602,x))*ramp(7,18,x)*ramp(9,43,w)*ramp(.045,.31,abs(s))
   const rostrum=(1-ramp(322,634,x))*ramp(8,108,x)
   const chin=1-ramp(321,506,x)
   let y=lerp(high,low,.5-.5*c)
   const delta=y-lip
-  const sulcus=mouth*bell(delta/5.12)
-  const fold=mouth*(4*bell((delta-12)/10)+2.2*bell((delta+9)/8)-7.2*sulcus)
+  const sulcus=mouth*bell(delta/4.36)
+  const fold=mouth*(2.64*bell((delta-10)/9)+1.75*bell((delta+9)/8)-(blue?4.35:5.67)*bell(delta/5.21))
   const temple=bell((x-eyeX)/30)
-  const socket=temple*(-6.4*bell((y-eyeY)/15)+3.9*bell((y-eyeY+19)/9))
+  const socket=temple*(-4.83*bell((y-eyeY)/16)+2.38*bell((y-eyeY+17)/10))
   const shoulder=bell((x-(blue?694:663))/85)*bell((y-(blue?365:205))/58)
   const keel=ramp(1335,1888,x)*bell(s/.47)
   const breadth=w*(1+.21*c*c*chin-.085*chin*c-.46*keel)
   let z=s*(breadth+fold+socket+7.4*shoulder)
   // A very low median ridge runs along the broad, nearly flat rostrum.
   y-=(blue?7.7:3.6)*rostrum*bell(s/.195)*max(c,0)
-  y+=mouth*2.1*bell(delta/5)*max(c,0)
+  y+=mouth*.79*bell(delta/6)*max(c,0)
   return [x,y,z,sulcus]
  }
  function ring(u,a){
   const row=section(rows,u),[x,high,low,,lip]=row
   const weight=1-ramp(448,663,x)
   const cut=Math.acos(min(.945,max(-.95,1-2*(lip-high)/(low-high))))
-  const q=abs(2*a-1),b=q<.62?q/.62:(1-q)/.38
+  const join=.621,q=abs(2*a-1),b=q<join?q/join:(1-q)/(1-join)
   const k=1.43-.43*b
   const side=a<.5?1:-1
-  const theta=lerp((1-q)*PI,q<.62?PI-(PI-cut)*b*k:cut*b*k,weight)
-  if(u===0)return [x,lip,0,0,.6,side*(PI-theta),x/2172,lip/724]
+  const theta=lerp((1-q)*PI,q<join?PI-(PI-cut)*b*k:cut*b*k,weight)
+  if(u===0)return [x,lip,0,0,0,side*(PI-theta),x/2172,lip/724]
   const [px,y,z,sulcus]=point(row,theta)
   return [px,y,side*z,0,sulcus,side*(PI-theta),px/2172,y/724]
  }
@@ -93,14 +96,18 @@ function skinSurface(blue,rows,add){
   // Fit a corneal dome, lids and folds to the existing cheek wall.
   add(15,28,(u,v)=>{
    const a=2*PI*v
-   const x=eyeX+28*u*cos(a),y=eyeY+17.8*u*sin(a)*(1-.36*cos(a)**2)+.106*(x-eyeX)
+   const x=eyeX+28*u*cos(a),y=eyeY+17.8*u*sin(a)*(1-.4*cos(a)**2)+.106*(x-eyeX)
    const row=at(rows,x)
    const angle=Math.acos(1-2*(y-row[1])/(row[2]-row[1]))
    const [,py,z]=point(row,angle)
-   const lens=6.2*max(0,1-(u/.514)**2)**.72
-   const lid=4.17*bell((u-.595+.022*sin(2*a))/.123)*(1-.36*sin(a))
-   const fold=1.8*bell((u-.802-.042*cos(3*a))/.09)
-   return [x,py,side*(z+lens+lid+fold+1.09-4.4*u**7),4,u,sin(a),x/2172,y/724]
+   // The narrow exposed cornea sits partly under the upper lid. Keep
+   // the outer skirt tucked into the cheek on either side of the jaw.
+   const opening=u*(1+.246*sin(a)**2-.067*sin(a))
+   const edge=lidEdge(blue)
+   const lens=3.46*max(0,1-(opening/(edge+.056))**2)**.84
+   const lid=2.21*bell((opening-edge-.101+.016*sin(2*a))/.143)*(1-.31*sin(a))
+   const fold=.69*bell((u-.75-.054*cos(3*a))/.121)
+   return [x,py,side*(z+lens+lid+fold+.91-4.4*u**7),4,u,sin(a),x/2172,y/724]
   })
   // Paired blowholes with raised soft-tissue margins.
   add(9,18,(r,v)=>{
@@ -321,15 +328,17 @@ function coat(blue){
  vec4 photograph=texture(pattern,U);
  float pigment=valueOf(swatch);
  float scars=smoothstep(.38,.69,pigment+.24*fleck-.063);
- vec3 ink=${blue?'vec3(.116,.177,.236)':'vec3(.049,.062,.076)'};
- vec3 pearl=${blue?'vec3(.647,.711,.734)':'vec3(.384,.409,.431)'};
+ vec3 ink=${blue?'vec3(.169,.249,.324)':'vec3(.086,.107,.129)'};
+ vec3 pearl=${blue?'vec3(.636,.708,.746)':'vec3(.441,.462,.482)'};
  float islands=smoothstep(.47,.787,.491*marbling.x+.338*bloom+.154*fleck+.057*grain);
- vec3 grey=mix(ink,pearl,.25*scars+.232*bloom+.114*fleck+${blue?'.462':'.177'}*islands);
- vec3 coatColor=mix(grey,swatch,.294)+.042*stipple;
+ vec3 grey=mix(ink,pearl,.32*scars+.24*bloom+.141*fleck+${blue?'.343':'.137'}*islands);
+ vec3 coatColor=mix(grey,swatch,.338)+.036*stipple;
  coatColor=mix(coatColor,vec3(.237,.258,.283)+.103*(bloom-.5),.39*calf);
  vec3 ivory=vec3(.742,.751,.715)+.137*(fleck-.5)+.192*(bloom-.5);
  float relief=.00253*pigment+.00153*grain+.0013*fleck+.00053*stipple;
  float gloss=1.;
+ float opening=part==4.?B.y*(1.+.246*B.z*B.z-.067*B.z):0.;
+ float lidEdge=${lidEdge(blue)};
  col=coatColor;
  if(part==0.){
   // Restore the lateral atlas detail away from the hidden image of the
@@ -337,8 +346,17 @@ function coat(blue){
   float shoulder=smoothstep(.249,.318,station)*(1.-smoothstep(.44,.501,station));
   float sideView=(1.-crown)*smoothstep(1.37,1.73,h)*outer;
   sideView*=1.-shoulder*(1.-smoothstep(1.61,1.96,h));
-  float atlas=sideView*smoothstep(.7,.99,photograph.a)*(.614-.447*calf);
-  col=mix(col,max(photograph.rgb*1.14-.061,ink*.52),atlas);
+  float atlas=sideView*smoothstep(.7,.99,photograph.a)*(.696-.478*calf);
+  // The atlas already includes the dark seam. Reduce its contribution
+  // precisely where the actual lip curves into shadow.
+  atlas*=1.-.61*smoothstep(.12,.77,B.y);
+  // The humpback photograph already has two dark folds below the eye.
+  // Blend their shadows back into the surrounding skin on the jaw hinge.
+  ${blue?'':`
+   float hinge=smoothstep(.157,.225,station)*(1.-smoothstep(.276,.353,station));
+   atlas*=1.-.55*hinge*(1.-smoothstep(.022,.047,abs(L.y-.006)));
+  `}
+  col=mix(col,max(photograph.rgb*1.061-.024,ink*.62),atlas);
   col*=.939+.137*marbling.b;
   ${blue?`
    float mottled=(islands-.252)*(.52+.48*marbling.y);
@@ -388,18 +406,18 @@ function coat(blue){
   tracks*=outer*(1.-calf)*(.43+.57*fleck)*(1.-smoothstep(.0012,.0038,footprint));
   col=mix(col,ivory,.359*tracks);
   relief-=.0014*tracks;
-  // The skin folds behind each corner of the eye ease into the cheek.
+  // Creases taper back along the cheek from the outer corner.
   vec2 orbit=L.xy-${blue?'vec2(.280847,.006906)':'vec2(.274074,.022222)'};
   float orbitY=orbit.y-.107*orbit.x+.00022*(grain-.5);
-  float radius=length(vec2(orbit.x*67.,orbitY*105.));
-  float wrinkle=sin(18.*radius+.81*sin(527.*orbitY)+.331*fleck);
-  float edgeFold=outer*exp(-abs(radius-1.051)*1.67)*(.571+.429*nearSkin);
-  col*=1.-edgeFold*(.36+.183*wrinkle);
-  relief+=.00179*wrinkle*edgeFold;
-  // Closed, recessed lip. Preserve the bevel in the mesh.
-  col*=1.-.84*B.y;
-  relief-=.006*B.y;
-  gloss-=.71*B.y;
+  float fade=outer*smoothstep(.005,.013,-orbit.x)*(1.-smoothstep(.015,.042,-orbit.x));
+  float creaseY=orbitY-.052*orbit.x-.0012*sin(127.*orbit.x);
+  float wrinkle=fade*exp(-abs(creaseY)*338.)*(.44+.56*nearSkin);
+  col*=1.-.157*wrinkle;
+  relief-=.00093*wrinkle;
+  float seam=B.y*(.18+.82*B.y)${blue?'':'*(1.-.27*hinge)'};
+  col*=1.-(.421+.063*fleck)*seam;
+  relief-=.00164*seam;
+  gloss-=.442*seam;
  }else if(part==1.){
   col*=1.-.227*B.y;
  }else if(part==2.){
@@ -431,12 +449,12 @@ function coat(blue){
    col*=1.-.305*smoothstep(.719,1.,abs(U.x));
   `}
  }else if(part==4.){
-  float lid=exp(-abs(B.y-.577-.018*B.z)*11.);
-  float fold=sin(46.*B.y+1.4*B.z+.35*grain);
-  col=mix(col,photograph.rgb,.297*smoothstep(.6,.85,B.y));
-  col*=.54+.46*smoothstep(.55,.94,B.y)+.11*fold;
-  col+=vec3(.078,.055,.038)*lid;
-  relief=.00107*fold*smoothstep(.55,.742,B.y);
+  float lid=exp(-abs(opening-lidEdge-.073)*16.);
+  float tuck=exp(-abs(opening-lidEdge-.193+.06*B.z)*11.);
+  col=mix(col,photograph.rgb,.428*smoothstep(.54,.91,B.y));
+  col*=.801+.199*smoothstep(.3,.88,B.y)-.119*tuck;
+  col+=vec3(.049,.04,.032)*lid*(.76+.24*B.z);
+  relief=.00047*lid-.00031*tuck;
  }else if(part==5.){
   col*=.11+.89*smoothstep(.32,.62,B.y);
  }else if(part==6.){
@@ -464,19 +482,20 @@ function coat(blue){
  float rim=pow(sat(1.+dot(rd,Nw)),3.1);
  float shine=sat(dot(reflect(rd,Nw),sun));
  float k=caustic(P,1.68);
- vec3 fill=vec3(.517,.637,.696)+vec3(.212,.263,.283)*pool;
+ vec3 fill=vec3(.536,.648,.712)+vec3(.239,.292,.311)*pool;
  col*=fill+vec3(.736,.757,.814)*(.709*sky+.235*up)+k*(.161+.513*sky);
  float wet=.114*pow(shine,19.)+.159*pow(shine,74.)+.127*rim;
  col+=vec3(.511,.731,.818)*wet*(.58+.71*grain)*gloss;
  if(part==4.){
-  // A small dark limbus under the upper lid with a moving reflection.
-  float ring=smoothstep(.234,.331,B.y)*(1.-smoothstep(.371,.48,B.y));
-  vec3 eye=vec3(.008,.011,.013)+vec3(.183,.121,.073)*ring*(.66+.51*fleck+.208*B.z);
+  // Most of the iris is covered by the lids. Let a faint warm crescent
+  // show below the pupil, with only a diffuse reflection of the surface.
+  float iris=smoothstep(.133,.259,B.y)*(1.-smoothstep(lidEdge-.103,lidEdge,opening));
+  vec3 eye=vec3(.021,.024,.029)+vec3(.087,.061,.037)*iris*(.615+.273*fleck+.271*B.z);
   vec3 window=reflect(rd,norm);
-  float reflected=sat(dot(window,normalize(vec3(.22,1.,-.34))));
-  float gleam=.099*smoothstep(.063,.72,window.y)+.142*exp(-abs(window.y-.46)*24.);
-  eye+=vec3(.489,.731,.86)*(.118*rim+gleam+.098*pow(reflected,8.)+.62*pow(reflected,68.));
-  col=mix(eye,col,smoothstep(.437,.519,B.y));
+  float reflected=sat(dot(window,sun));
+  float gleam=.033*smoothstep(.086,.76,window.y)+.051*exp(-abs(window.y-.46)*15.);
+  eye+=vec3(.489,.731,.86)*(.051*rim+gleam+.116*pow(reflected,37.));
+  col=mix(eye,col,smoothstep(lidEdge-.058,lidEdge+.058,opening));
  }
  float waterPath=d*mix(.756,${blue?'.538':'.591'},smoothstep(4.5,23.,d));
  col=mist(bounceLight(col,Nw,rd),rd,waterPath)+rays(rd,d)*.467;

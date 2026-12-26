@@ -2,11 +2,37 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {windowLight} from '../src/window-light.js'
+import {windowLight,waterMesh,waterQuality} from '../src/window-light.js'
 import {shadowLOD} from '../src/mesh-lod.js'
 import {kit} from '../src/landscapes.js'
 import {coralGarden} from '../src/coral-garden.js'
 import {floorY,R,first,step} from '../src/course.js'
+
+test('caustic detail steps down only below each resolution threshold',()=>{
+ for(const [level,key] of [[1,'full'],[.96,'full'],[.959,'medium'],[.73,'medium'],[.729,'low'],[.55,'low']])
+  assert.equal(waterQuality(level),key)
+})
+
+test('water grids cover the same square and allocate each fallback only when requested',()=>{
+ const created=[]
+ class PlaneGeometry extends T.PlaneGeometry {
+  constructor(...args){super(...args);created.push(args)}
+ }
+ const grids=waterMesh({PlaneGeometry})
+ assert.deepEqual(created,[[2,2,300,300]])
+ const low=grids.low
+ assert.deepEqual(created,[[2,2,300,300],[2,2,152,152]])
+ const medium=grids.medium
+ for(const [level,g,n] of [[.82,medium,216],[1,grids.full,300],[.6,low,152],[.73,medium,216]]){
+  assert.equal(grids[waterQuality(level)],g)
+  assert.equal(g.index.count,6*n*n)
+  assert.equal(g.attributes.position.count,(n+1)**2)
+  g.computeBoundingBox()
+  assert.deepEqual(g.boundingBox.min.toArray(),[-1,-1,0])
+  assert.deepEqual(g.boundingBox.max.toArray(),[1,1,0])
+ }
+ assert.deepEqual(created,[[2,2,300,300],[2,2,152,152],[2,2,216,216]])
+})
 
 test('direct annex visits still have a finite caustic projection and no stale shadow',()=>{
  const light=windowLight(),sun=light.uniforms.sun.value,patch=light.uniforms.lightPatch.value

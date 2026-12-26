@@ -30,70 +30,175 @@ export function creekSurface({k,material}){
   vec3 tree=texture(cedarShade,clamp(vec2(.5+L.x*.052,.29-.056*L.z)
            +riffle*.13,.003,.997)).rgb;
   vec3 mirror=tree*vec3(.68,.844,.883)+vec3(.161,.296,.269);
-  float fizz=fb(12.*q+.613*wave(flow)+.62*t);
-  float foam=(1.-smoothstep(.029,.486,r))*(.54+.79*fizz);
+  float foam=0.;
+  if(r<.84){
+   vec4 fizz=ns(15.*dir+riffle+vec2(-.28*t,-1.41*t));
+   float fine=n(46.*dir+fizz.gb-vec2(.18*t,2.36*t));
+   float runout=length((dir-vec2(.0,.076))*vec2(west<east?.69:.94,.94));
+   float aeration=.68*fizz.r+.32*fine;
+   foam=(1.-smoothstep(.068,.48,runout+.14*(fizz.g-.5)))*(.26+.88*aeration);
+  }
   float glitter=pow(sat(sparkle+.48*riffle.y),5.);
   col=mix(mirror,vec3(.916,1.,.98),sat(foam+glitter+.036*rings));
   alpha=sat(.239+.575*grazing+.64*foam+.25*glitter);
  `,`
   ${distances}
   p.y+=.008*sin(p.x*4.6-p.z*3.61-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t)
-    +.039*exp(-1.54*r)*sin(27.*r-5.42*t);
+    +(.012+.027*smoothstep(.04,.38,r))*exp(-1.54*r)*sin(27.*r-5.42*t);
  `,{transparent:true,depthWrite:false,forceSinglePass:true},{},'uniform sampler2D cedarShade;'))
  surface.renderOrder=2
 }
 
-export function cascade({k,material}){
- const {add,grid,flush,roll}=k
- // Separate ribbons leave gaps for the exposed ledge. u is cross-stream,
- // v is time since leaving the lip, so the stream narrows as it speeds up.
- for(const [x,y,start,end,width] of falls){
-  for(let i=0;i<5;i++){
-   const bias=(i-2)*.192,seed=roll(1,39),w=roll(.207,.257),bend=roll(-.074,.074)
-   add(grid(6,27,(u,v)=>{
-    const a=(u-.5)*w
-    const z=-start+(start-end+.042*sin(seed))*v
-    return [x+width*(bias*(1-.21*v)+a*(1-.52*v)+bend*v*v),
-     y-.006+(level-.046-y)*v*v+.023*sin(u*3.1+seed)*v,z+.022*cos(u*3.14+seed)]
-   }),(_,y,z,j)=>[j%7/6,Math.floor(j/7)/27,seed],1)
-  }
-  // Water breaking onto the pool and the short trail of bubbles below it.
-  for(let i=0;i<104;i++){
-   const underwater=i>35,a=roll(0,2*PI)
-   const radius=roll(.003,.012),s=roll(0,1)
-   const px=x+roll(-.45,.45)*width,pz=-end+roll(-.105,.125)
-   add(grid(1,1,(u,v)=>[px+(u-.5)*2*radius,level+(v-.5)*2*radius,pz]),
-    (_,y,z,j)=>[j%2-.5,Math.floor(j/2)-.5,s],underwater?3:2,a)
-  }
+// Travel is measured in fractions of the ballistic flight time. A few
+// negative rows lie on the wet stone behind the lip, making the transition
+// continuous as the flow rolls over it. X is distance across a single sheet.
+function curtain(k,x,y,start,end,width){
+ const n=22,m=36,lead=6
+ const travel=j=>(j-lead)/(m-lead)
+ const flight=Math.sqrt(2*(y-level)/9.81)
+ const sheet=k.grid(n,m,(u,v)=>{
+  const a=2*u-1,s=travel(Math.round(v*m)),fall=Math.max(0,s)
+  const fold=sin(x+8*a)+.42*cos(18*a-x)
+  const lip=.004+Math.min(0,s)*.038+.003*sin(10*width*a)
+  const dx=width*.5*a*(1-.18*fall+.17*fall*fall*fall)
+  const sweep=.013*fold+.034*sin(x+4*a)+.012*sin(11*a+2*s)
+  return [x+dx+.018*fall*sin(4*s+x)+.0045*fall*fold,
+   y+lip-(y+.014-level)*fall*fall,
+   -start+(start-end)*s+fall*sweep]
+ })
+ k.add(sheet,(_,y,z,j)=>[j%(n+1)/n,travel(Math.floor(j/(n+1))),flight],1)
+}
+
+// Behind the aerated surface, two overlapping clouds of entrained air
+// drift downstream. Individual rising bubbles are drawn in front.
+function churn(k,x,end,width,seed){
+ for(const side of [-1,1]){
+  k.add(k.grid(12,8,(u,v)=>{
+   const a=2*u-1
+   return [x+width*(side*.19+a*(.43+.34*v))+.044*sin(6*v+side)*v,
+    level+.005-(.337+.14*width+.064*side)*v,
+    -end+.091*side+.207*v+.081*(1-a*a)]
+  }),(_,y,z,j)=>[j%13/12,Math.floor(j/13)/8,seed+side],0)
  }
- const veil=flush(null,false,material(`
-  if(U.x<1.5){
-   vec2 water=vec2(B.x*7.+B.z,B.y*5.34-9.47*t);
-   float jet=fb(water*vec2(1.,.41));
-   float thread=n(water*vec2(3.83,.161));
-   float edge=smoothstep(0.,.159,min(B.x,1.-B.x));
-   float bubbles=.82*smoothstep(.69,1.,B.y)+.248*jet;
-   col=mix(vec3(.215,.397,.391),vec3(.917,.997,1.),sat(.68*jet+.85*thread+bubbles));
-   alpha=sat(.291+.43*jet+.49*thread+.41*bubbles)*edge;
+}
+
+// A low, uneven white crown is visible edge-on from the walkway.
+function froth(k,x,end,width,seed){
+ k.add(k.grid(32,5,(u,v)=>{
+  const a=u*PI*2,c=cos(a),s=sin(a)
+  const reach=.69+.36*v+.091*sin(7*a+seed)+.055*cos(12*a)
+  const rise=.11+.024*sin(8*a)+.018*cos(13*a+seed)
+  return [x+width*.68*reach*c,level-.039+v*rise,-end+.207*reach*s]
+ }),(_,y,z,j)=>[j%33/32,Math.floor(j/33)/5,seed],2)
+}
+
+function spray(k,x,end,width){
+ // Three samples per particle keep the seed for the fireflies unchanged.
+ for(let j=0;j<178;j++){
+  const bubble=j<109,a=k.roll(0,2*PI),life=k.rnd(),spread=k.rnd()-.5
+  const px=x+width*spread*.94,pz=-end+.059*sin(35*life)
+  const size=.0037+(.5+.5*cos(523*life))**2*(bubble?.0092:.006)
+  k.add(k.grid(1,1,(u,v)=>[px+(2*u-1)*size,level+(2*v-1)*size,pz]),
+   (_,y,z,i)=>[i%2-.5,Math.floor(i/2)-.5,life],bubble?3:4,a)
+ }
+}
+
+export function cascade({k,material}){
+ for(const [x,y,start,end,width] of falls){
+  const seed=k.roll(1,37)
+  churn(k,x,end,width,seed)
+  curtain(k,x,y,start,end,width)
+  froth(k,x,end,width,seed)
+  spray(k,x,end,width)
+ }
+ const veil=k.flush(null,false,material(`
+  if(U.x<.5){
+   // Both clouds break up with depth. Round lobes disperse into the
+   // pool, their trailing wisps turning upward towards the surface.
+   float a=2.*B.x-1.,v=B.y;
+   vec2 q=vec2(3.5*a+B.z,5.*v-2.08*t);
+   vec4 eddy=ns(q);
+   vec4 air=ns(q*2.91+1.21*eddy.gb+vec2(0.,7.93*t));
+   float fine=n(q*7.29+.8*air.ba);
+   float life=1.-smoothstep(.41,1.,length(vec2(a,v))+.36*(eddy.r-.52));
+   float froth=.34*eddy.r+.45*air.r+.21*fine;
+   col=mix(vec3(.214,.52,.498),vec3(.868,.976,.952),froth*(1.-.39*v));
+   alpha=.593*life*smoothstep(.16,.76,froth)*(1.-.62*v);
+  }else if(U.x<1.5){
+   // Noise is advected in travel time, so the same highlights stretch
+   // out and accelerate away from the crest. The canopy is sampled
+   // through each moving fold, with the rock visible behind the film.
+   float u=B.x,v=B.y;
+   float down=smoothstep(.0,.95,v);
+   float run=v-t/B.z;
+   float across=u*(L.x<0.?8.17:5.63)+B.z*101.;
+   vec4 swirl=ns(vec2(across,run*2.71));
+   vec2 warp=swirl.rg-.5;
+   vec4 strand=ns(vec2(across*3.31+warp.x*1.53,run*3.62+warp.y*.71));
+   vec4 bead=ns(vec2(across*7.83+strand.g,run*9.13+swirl.b));
+   float fold=.38*swirl.g+.42*strand.r+.2*bead.b;
+   float lit=smoothstep(.53,.81,fold);
+   vec2 shift=vec2(.5+.043*L.x,.716-.23*v)+.124*warp+.054*(strand.ba-.5);
+   vec3 trees=textureLod(cedarShade,shift,2.8).rgb;
+   float glint=pow(1.-abs(dot(rd,norm)),3.)*.29+.55*lit;
+   float pearl=smoothstep(.49,.83,.46*swirl.a+.36*strand.a+.18*bead.a);
+   float air=smoothstep(.67,.996,v+.19*warp.x);
+   vec3 glass=vec3(.104,.236,.265)+.61*trees;
+   vec3 haze=vec3(.688,.854,.849)+.147*strand.b;
+   col=mix(glass,haze,.19+.22*down+.23*air+.25*pearl);
+   col+=vec3(.587,.626,.682)*glint+.154*bead.r*air;
+   float ragged=(.011+.12*down)*(.56*swirl.b+.44*strand.g);
+   float edge=smoothstep(0.,.048,min(u,1.-u)-ragged);
+   float opacity=.208+.221*down+.241*pearl+.319*lit+.316*air;
+   opacity*=.49+.51*smoothstep(.064,.39,fold+.09*(1.-down));
+   alpha=edge*sat(opacity)*smoothstep(-.2,-.104,v)*smoothstep(-.009,.022,L.y-${level});
+  }else if(U.x<2.5){
+   vec2 q=L.xz*14.+B.z;
+   vec4 boil=ns(q+vec2(1.37*t,2.79*B.y-3.61*t));
+   float grain=n(q*3.19+boil.gb+vec2(.0,3.48*B.y-4.13*t));
+   float height=.32+.45*boil.r+.21*grain;
+   float foam=(1.-smoothstep(height-.33,height+.02,B.y))*smoothstep(.0,.39,B.y);
+   col=mix(vec3(.413,.714,.724),vec3(.976,1.,.985),.63*boil.b+.37*grain);
+   alpha=foam*(.498+.43*boil.a);
   }else{
-   float v=dot(B.xy,B.xy);
-   if(v>.245)discard;
-   float life=fract(t*(1.39+B.z)+B.z*24.51);
-   col=vec3(.762,.944,.975)+vec3(.184)*smoothstep(.098,.176,v);
-   alpha=(1.-smoothstep(.124,.246,v))*sin(3.14159*life)*.805;
+   vec2 q=2.*B.xy;
+   float rr=dot(q,q);
+   if(rr>=1.)discard;
+   float rim=smoothstep(.37,.78,rr);
+   float spark=1.-smoothstep(.047,.4,length(q-vec2(-.32,.45)));
+   col=mix(vec3(.483,.783,.808),vec3(.907,.979,1.),rim)+.39*spark;
+   float skin=U.x<3.5?.247+.39*rim+.51*spark:.84;
+   alpha=skin*(1.-smoothstep(.63,1.,rr))*sin(3.14159*U.y);
   }
  `,`
-  if(uv.x<1.5){
-   p.x+=.008*sin(14.*B.y-12.*t+B.z)*B.y;
-   p.z+=.014*sin(23.*B.y-17.*t+B.z)*B.y;
+  if(uv.x<.5){
+   p.x+=.026*B.y*sin(9.*B.y-3.4*t+B.z);
+  }else if(uv.x<1.5){
+   float down=smoothstep(0.,.93,B.y);
+   float slide=B.y-t/B.z;
+   float fold=7.*B.x+.35*sin(12.*B.x);
+   p.x+=down*(.009*sin(11.*slide+fold)+.003*cos(24.*slide+2.*fold));
+   p.z+=down*(.025*cos(7.*slide+fold)+.009*sin(28.*slide+1.45*fold));
+  }else if(uv.x<2.5){
+   float a=6.2831853*B.x;
+   p.y+=B.y*(.023*sin(7.*a+8.37*t)+.012*cos(11.*a-11.48*t));
   }else{
-   float life=fract(t*(1.39+B.z)+B.z*24.51);
-   float speed=.218+.147*cos(24.*B.z);
-   p.xz+=vec2(sin(uv.y),cos(uv.y))*speed*life;
-   p.y+=uv.x>2.5?-(.042+.362*B.z)*sin(3.14159*life)
-     :4.*life*(1.-life)*(.039+.128*B.z);
+   bool bubble=uv.x<3.5;
+   float speed=bubble?.61+.89*B.z:2.21+1.47*B.z;
+   float life=fract(t*speed+B.z*65.71);
+   float arc=4.*life*(1.-life);
+   vec2 dir=vec2(sin(uv.y),cos(uv.y));
+   float kick=.091+.279*abs(sin(72.*B.z));
+   if(bubble){
+    p.y-=(.059+.397*B.z)*arc*(1.41-.81*life);
+    p.xz+=life*(dir*kick+vec2(.038*sin(13.*life+uv.y),.23));
+   }else{
+    p.y+=arc*1.226/(speed*speed);
+    p.xz+=life*dir*(kick+.084);
+   }
+   U.y=life;
   }
- `,{transparent:true,depthWrite:false,forceSinglePass:true}))
+ `,{transparent:true,depthWrite:false,forceSinglePass:true},{},'uniform sampler2D cedarShade;'))
  veil.renderOrder=3
 }
 

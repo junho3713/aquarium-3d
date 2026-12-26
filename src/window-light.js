@@ -1,6 +1,21 @@
 import {Camera,MathUtils,Mesh,Scene,ShaderMaterial,DoubleSide,Vector3,WebGLRenderTarget,LinearMipmapLinearFilter} from 'three'
 import {shadowLOD} from './mesh-lod.js'
 
+// The caustic pass deforms this grid in the vertex shader. Retain each
+// resolution once requested so load changes can reuse its GPU buffers.
+export function waterMesh(T){
+ const plane=n=>new T.PlaneGeometry(2,2,n,n)
+ let medium,low
+ return {
+  full:plane(300),
+  get medium(){return medium??=plane(216)},
+  get low(){return low??=plane(152)}
+ }
+}
+export function waterQuality(level){
+ return level>=.96?'full':level>=.73?'medium':'low'
+}
+
 // A small patch of the tank in light space, following the walking camera.
 // R stores coverage, G stores height times coverage. Filtering both keeps
 // the height test valid even along a thin, partially covered flipper.

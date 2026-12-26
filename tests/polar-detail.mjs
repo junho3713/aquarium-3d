@@ -58,7 +58,7 @@ test('one indexed skin per species and life stage, shared across the colony',()=
 })
 
 // Reproduce just the cheek and lens articulation. Raycast the skin behind
-// each pupil, then through the sunk edge at eight angles around each orbit.
+// each pupil and iris, then through the sunk edge around each orbit.
 function cheek(o,swim,pitch,preen,look){
  const g=o.geometry.clone(),{position:p,uv,tint}=g.attributes
  const bird=new T.Mesh(g,o.material)
@@ -80,8 +80,10 @@ function cheek(o,swim,pitch,preen,look){
    a.sub(pivot).applyAxisAngle(nod,pitch).add(pivot)
    if(id===3){
     const side=Math.sign(a.z),r=tint.getZ(i)
-    if(r<.003||r>1.34||r>.35&&r<.43)samples.push([i,side,r])
-    a.z+=side*(kind>2.5?-.0028*ease(.18,.49,Math.abs(pitch)):.006*ease(.62,1.17,-pitch)-(kind===1?0:.003)*swim)
+    if(r<.6||r>1.34)samples.push([i,side,r])
+    const seat=.0049*ease(.49,1.12,-pitch)+.00184*ease(.01,.222,pitch)
+      +swim*(kind===1?.00211:kind===2?-.00262:-.00094)
+    a.z+=side*(kind>2.5?-.0028*ease(.18,.49,Math.abs(pitch)):seat)
    }
   }
   a.sub(pivot).applyAxisAngle(yaw,look*skull).add(pivot).addScaledVector(shift,skull)
@@ -90,8 +92,7 @@ function cheek(o,swim,pitch,preen,look){
  }
  g.computeBoundingSphere()
  assert.ok(samples.length>=120)
- for(let j=0;j<samples.length;j+=3){
-  const [i,side,r]=samples[j]
+ for(const [i,side,r] of samples){
   const out=V(.494,.13,.86*side).normalize().applyAxisAngle(nod,pitch).applyAxisAngle(yaw,look)
   const origin=V().fromBufferAttribute(p,i).addScaledVector(out,.21)
   const ray=new T.Raycaster(origin,out.negate())

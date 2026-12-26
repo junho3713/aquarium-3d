@@ -1,4 +1,5 @@
 import {section} from './anatomy.js'
+import {lamnidEye,orbitalRelief} from './shark-detail.js'
 
 const {PI,sin,cos,sqrt,abs,exp,min,max}=Math,tau=2*PI
 const bell=x=>exp(-x*x)
@@ -48,12 +49,9 @@ function face(add,parts,profile,width){
   add(44,44,(u,v)=>{
    const a=2*u-1,b=2*v-1
    const i=2.52*a*sqrt(1-.5*b*b),j=2.52*b*sqrt(1-.5*a*a)
-   const r=Math.hypot(i,j),x=137+10.23*i
+   const x=137+10.23*i
    const y=668+8.94*j*(1-.064*i*i)-.78*i
-   const lens=11.34-5.24*r*r
-   const lip=3.94+2.8*bell((r-1.11)/.154)-1.1*bell((r-1.49)/.114)
-   const orbital=mix(lens,lip,ramp(.88,1.04,r))
-   const h=orbital-.73*j*ramp(.68,1.07,r)-10.4*ramp(1.49,2.52,r)
+   const h=8.94*orbitalRelief(i,j,.262)
    return [x,y,side*(lateral(x,y)+h),3,i,j]
   },false)
   parts.at(-1).userData.jaw=1
@@ -202,6 +200,9 @@ export const megaTone=`
   float pale=smoothstep(710.,776.,y+33.*(bloom-.5));
   vec3 flank=texture(pattern,vec2(.503+.062*sin(11.*L.x),.71+.078*L.z)).rgb;
   base=mix(base,flank,shoulder*pale);
+  // The painted eye is wider than the visible cornea. Carry mottled
+  // skin across those original texels on both the lid and the cheek.
+  base=mix(flank,base,smoothstep(.931,1.404,eyeDist));
   // The atlas shows real enamel in the opening. Continue the cheek
   // above the mouth only, leaving the working dental arcade unpainted.
   float edge=smoothstep(700.,722.,my)*(1.-smoothstep(169.,236.,mx));
@@ -235,7 +236,7 @@ export const megaTone=`
    float ampullae=snout*(1.-smoothstep(6.,16.,abs(my-672.)));
    base*=1.-.46*(1.-smoothstep(.058,.202,pit))*ampullae*focus;
   }
-  base*=.66+.34*smoothstep(.73,2.12,eyeDist);
+  base*=.814+.186*smoothstep(.76,1.66,eyeDist);
  }else if(B.x<2.5){
   // Keep the small secondary fins clear of the other animal in this atlas.
   float reach=abs(B.y);
@@ -260,27 +261,7 @@ export const megaFace=`
   vec3 dome=normalize(N);
   if(dot(dome,rd)>0.)dome=-dome;
   if(B.x<3.13){
-   float r=length(B.yz);
-   float shade=clamp(dot(dome,sun),0.,1.);
-   float spoke=sin(54.*B.y+3.*grain)*sin(49.*B.z-2.*grain);
-   float aperture=smoothstep(.5,.615,r)*(1.-smoothstep(.799,.971,r));
-   vec3 iris=vec3(.109,.081,.046)*(.86+.21*spoke+.14*grain);
-   vec3 lens=vec3(.006,.011,.014)+iris*aperture*(.68+.62*shade);
-   vec3 sky=reflect(rd,dome);
-   vec3 halfway=(sun-rd)/max(.001,length(sun-rd));
-   float glint=pow(sat(dot(dome,halfway)),107.);
-   float skylight=pow(sat(sky.y),4.7);
-   float edge=pow(sat(1.+dot(rd,dome)),3.);
-   float arc=exp(-31.*(sky.y-.45)*(sky.y-.45));
-   lens+=vec3(.58,.766,.916)*(.86*glint+.172*skylight+.104*edge+.061*arc);
-   // Narrow wet line inside a dark lid. Keep skin noise off the pupil,
-   // and blend the outer edge back into the same weathered cheek.
-   float canthus=smoothstep(.85,1.24,r)*(1.-smoothstep(1.32,1.67,r));
-   vec3 lid=mix(vec3(.033,.042,.045),vec3(.153,.143,.131),canthus);
-   lid*=.56+.57*shade+.18*grain;
-   lid+=vec3(.06,.085,.098)*canthus*(.26+.74*sat(sky.y));
-   col=mix(lid,col,smoothstep(1.35,1.86,r));
-   col=mix(lens,col,smoothstep(.886,.963,r));
+   ${lamnidEye}
    norm=dome;
   }else{
    float slit=abs(B.y+.092*B.z);

@@ -3,6 +3,38 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,Mesh,Object3D,Vector3} from 'three'
 import {Seabed,SwimSpace,smallBody} from '../src/swim-space.js'
 
+test('collision cells forget stale neighbours after a crowd thins, pauses or moves',()=>{
+ const sea=new SwimSpace({columns:[]},50,.96,2.735,8.75)
+ const p=new Vector3(51,3,1)
+ function probe(){
+  const fish=smallBody(.4)
+  fish.balls.length=1
+  fish.balls[0].r=.125
+  return fish
+ }
+ const b=probe()
+ const reserve=dx=>sea.reserve(probe(),p.clone().add(new Vector3(dx,0,0)))
+ sea.begin(1)
+ for(let i=0;i<48;i++)reserve(0)
+ assert.equal(sea.contact(b,p,null),.25)
+ // A second draw while paused must not see the first draw's occupants.
+ sea.begin(1)
+ reserve(-.1875)
+ reserve(.1875)
+ assert.equal(sea.contact(b,p,null),.0625)
+ assert.equal(sea.push.x,1)
+ sea.begin(1+1/60)
+ const previous=p.clone()
+ p.x+=10
+ reserve(.1875)
+ assert.equal(sea.contact(b,previous,null),0)
+ assert.equal(sea.contact(b,p,null),.0625)
+ assert.equal(sea.push.x,-1)
+ sea.begin(0)
+ assert.equal(sea.contact(b,p,null),0)
+ assert.equal(sea.contact(b,previous,null),0)
+})
+
 // Two free swimmers in open water, far enough from the tunnel and floor
 // that all deviations come from the encounter. Lengths and speeds in SI.
 function encounter(hz,angle,speed,offset){

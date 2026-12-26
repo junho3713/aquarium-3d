@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Object3D,Vector3} from 'three'
-import {PassCamera,passWindow} from '../src/pass-camera.js'
+import {Object3D,PerspectiveCamera,Vector3} from 'three'
+import {PassCamera,passWindow,whaleZoomFloor} from '../src/pass-camera.js'
 import {CoursePose,largeRoutes} from '../src/large-swim.js'
 import {R,first,step,floorY,walkHalfWidth,insideGate} from '../src/course.js'
 
@@ -9,13 +9,14 @@ const routes=largeRoutes()
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['liv',20],['whale',16.6],['blue',28.4],['mosa',14.2]]){
  test(species+' stays framed from a fixed pane and the lens coasts to a stop',()=>{
-  const disc=species==='manta',route=routes[species],o=new Object3D()
+  const disc=species==='manta',whale=species==='blue'||species==='whale',route=routes[species],o=new Object3D()
   const info={o,length}
   o.scale.setScalar(disc?1.18:length)
   const course=disc?null:new CoursePose(length,species)
   o.userData.course=course
   for(const [aspect,start] of [[1.75,0],[.462,15],[1.33,34],[.462,53],[2.2,73],[1,96]]){
-   const pan=new PassCamera(start,disc)
+   const pan=new PassCamera(start,disc,whale)
+   const minimum=whale&&aspect<1?whaleZoomFloor(aspect):1
    const {station,offset}=passWindow(route,start,length,aspect)
    const rib=(station-first)/step
    assert.ok(Math.abs(offset)<walkHalfWidth(station)&&!insideGate(station))
@@ -32,7 +33,7 @@ for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['
      o.rotation.set(0,Math.atan2(-d.z,d.x),Math.asin(d.y),'YZX')
     }
     pan.update(info,eye,t,fov,aspect)
-    assert.ok(pan.zoom>=1&&pan.zoom<=(disc?7.68:3.1)&&Number.isFinite(pan.yaw+pan.pitch))
+    assert.ok(pan.zoom>=minimum&&pan.zoom<=(disc?7.68:3.1)&&Number.isFinite(pan.yaw+pan.pitch))
     if(i){
      assert.ok(Math.abs(pan.yaw-yaw)<.18/30&&Math.abs(pan.pitch-pitch)<.12/30)
      const zoomRate=disc?Math.max(.205,.082*zoom):.205
@@ -49,6 +50,48 @@ for(const [species,length] of [['whaleshark',10.6],['manta',4.22],['mega',16],['
     ;({yaw,pitch,zoom}=pan)
    }
   }
+ })
+}
+for(const [species,length,tilt] of [['blue',28.4,.055],['whale',16.6,-.098]]){
+ test(species+' on a phone holds both eyes and jaw, including on turns, with room for distant flukes',()=>{
+  const aspect=390/844,fov=60+24*(1.18-aspect),blue=species==='blue'
+  const camera=new PerspectiveCamera(fov,aspect,.035,85),p=new Vector3()
+  const route=routes[species],o=new Object3D(),info={o,length}
+  o.scale.setScalar(length)
+  const course=o.userData.course=new CoursePose(length,'cetacean')
+  function bound(x,y,z){
+   course.deform(p.set(x,y,z)).multiply(o.scale).applyQuaternion(o.quaternion).add(o.position).project(camera)
+   return Math.max(Math.abs(p.x),Math.abs(p.y))
+  }
+  let far=0,whole=0
+  for(let start=0;start<131;start+=5){
+   const {station,offset}=passWindow(route,start,length,aspect)
+   const r=R-offset
+   camera.position.set(R-r*Math.cos(station/R),floorY(station)+1.58,-r*Math.sin(station/R))
+   const pan=new PassCamera(start,false,true)
+   for(let i=0;i<=360;i++){
+    const t=start+i/30
+    o.position.copy(route(t))
+    course.update(o,route,t,tilt)
+    pan.update(info,camera.position,t,fov,aspect)
+    camera.zoom+=i?(pan.zoom-camera.zoom)*(1-Math.exp(-13/30)):pan.zoom-camera.zoom
+    if(i%15)continue
+    camera.rotation.set(pan.pitch,pan.yaw,0,'YXZ')
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    assert.ok(bound(.5,0,0)<.93)
+    for(const side of [-1,1]){
+     assert.ok(bound(.49,0,side*.031)<.93)
+     assert.ok(bound(blue?.281:.274,blue?.007:.022,side*(blue?.07:.08))<.93)
+    }
+    if(camera.position.distanceTo(o.position)>=length){
+     far++
+     const tip=blue?.144:.191
+     if(Math.max(bound(-.5,.01,tip),bound(-.5,.01,-tip))<1)whole++
+    }
+   }
+  }
+  assert.ok(whole>.9*far,`distant flukes in frame ${whole}/${far}`)
  })
 }
 test('an offshore manta still fills a broad pane at the far end of its circuit',()=>{

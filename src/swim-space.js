@@ -294,7 +294,8 @@ export class SwimSpace {
   constructor(terrain,radius,base,wall,surface,profile=false){
     this.profile=profile
     this.terrain=terrain;this.radius=radius;this.base=base;this.wall=wall;this.surface=surface
-    this.bins=new Array(row*12).fill(null);this.used=[]
+    this.bins=new Array(row*12).fill(null)
+    this.pool=[];this.used=0
     this.push=new Vector3();this.home=new Vector3()
     this.escape=new Vector3()
     this.coast=new Vector3();this.start=new Vector3();this.best=new Vector3()
@@ -306,8 +307,10 @@ export class SwimSpace {
     this.goal=new Vector3();this.lane=new Vector3()
   }
   begin(time){
-    for(const list of this.used)list.length=0
-    this.used.length=0
+    // Detach only last frame's occupied cells. Reuse their storage even
+    // after a camera jump, without keeping a list for every cell visited.
+    for(let i=0;i<this.used;i++)this.bins[this.pool[i].cell]=null
+    this.used=0
     for(const i of this.occupied)this.traffic[i]=null
     this.occupied.length=0
     this.large.length=0
@@ -460,9 +463,15 @@ export class SwimSpace {
     for(let j=cellY(y-r);j<=y1;j++)for(let k=cellZ(z-r);k<=z1;k++){
       const base=j*row+k*grid
       for(let i=cellX(x-r);i<=x1;i++){
-        const bin=this.bins[base+i]??=[]
-        if(!bin.length)this.used.push(bin)
-        bin.push(a)
+        const cell=base+i
+        let bin=this.bins[cell]
+        if(!bin){
+          bin=this.pool[this.used++]??={cell:0,count:0,items:[]}
+          bin.cell=cell;bin.count=0
+          this.bins[cell]=bin
+        }
+        // Overwrite in reservation order. Entries after count are stale.
+        bin.items[bin.count++]=a
       }
     }
   }
@@ -533,8 +542,8 @@ export class SwimSpace {
         for(let i=cellX(x-r);i<=x1;i++){
           const bin=this.bins[base+i]
           if(!bin)continue
-          for(let n=0;n<bin.length;n++){
-            const other=bin[n]
+          for(let n=0;n<bin.count;n++){
+            const other=bin.items[n]
             // Only columns span a vertical interval. Defer the owner
             // check until a probe is close enough for a wake or contact.
             const dx=x-other.x,dy=y-(other.hi===other.y?other.y:min(other.hi,max(other.y,y))),dz=z-other.z
