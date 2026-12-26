@@ -3,7 +3,7 @@ import {shoreD} from './shore-cases.js'
 import {bloom,bloomNames,bloomSite,bloomStops,inBloom,crossHall} from './bloom-route.js'
 
 import {spiral,spiralName,spiralStops} from './spiral-route.js'
-import {bay,bayStops,bayWalk,inBay} from './meadow-route.js'
+import {bay,bayStops,bayWalk,inBay,reflect,stream,streamStops} from './meadow-route.js'
 
 // Local x, depth and eye height, looking back towards the glass at d=13.35.
 export const crabStops={
@@ -42,6 +42,7 @@ export const stops={
  ...bloomStops(extension),
  ...spiralStops(extension),
  ...bayStops(extension),
+ ...streamStops(extension),
  gallery:[0,extension+5.98,0],
  'jelly-hall':[-4.48,extension+11.88,1.571,-.082],
  'moon-jelly':[-6.94,extension+11.88,1.571,-.056,1.94],
@@ -90,6 +91,7 @@ export const walkways={
  arcticLeft:22.33,arcticRight:35.19
 }
 export function section({x,d}){
+ if(inBay(reflect(x),d-extension,spiral.right))return 12
  if(inBay(x,d-extension,spiral.right))return 11
  if(inBloom(x,d-extension))return d>extension+bloom.back?10:9
  if(x< -12.3&&d>=extension+26.95)return 8
@@ -98,6 +100,7 @@ export function section({x,d}){
  return x>20.68?4:x>7.7?3:2
 }
 export function areaName({x,d}){
+ if(inBay(reflect(x),d-extension,spiral.right))return x>stream.right?'계곡길':'산골 개울'
  if(inBay(x,d-extension,spiral.right))return x<bay.left?'해초길':'듀공 수조'
  if(d>extension+bloom.back)return spiralName(x,d-extension)
  const jellyCase=bloomSite(x,d-extension)
@@ -185,6 +188,7 @@ export const circuit=[[0,7.46],[-2.89,8.11],[-4.78,9.91],[-5.25,12.42],
  // Enter the west opening, return through the east by the comb jellies.
  [2.23,34.33,.69],[.073,35.23,.316],[0,38.54,0],[0,40.86,0],
  [0,43.07,0],[0,45.15,-.074],[.37,47.24,-.04],[.74,49.12,.108],
+ ...bayWalk.map(([x,d,yaw])=>[reflect(x),d,-yaw]),
  [2.39,48.04,.49],[4.56,46.14,0],[6.73,48.04,-.49],
  [8.45,49.11,-.09],...bayWalk,[9.12,47.34,2.54],[9.12,45.12,2.84],
  [9.12,42.89,3.017],[9.12,40.72,3.18],[9.15,38.23,3.91],

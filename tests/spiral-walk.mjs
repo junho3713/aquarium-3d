@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {advance,areaName,circuit,extension,nextStop,section,stops,tour} from '../src/annex-route.js'
-import {bay} from '../src/meadow-route.js'
+import {bay,stream} from '../src/meadow-route.js'
 import {bloom} from '../src/bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from '../src/spiral-route.js'
 
@@ -73,7 +73,9 @@ function stride(p,step){
  close(hypot(p.x-x,p.d-d),dt*1.22)
  if(p.d>exit&&p.d<inner)assert.ok(spiral.doors.some(axis=>abs(p.x-axis)<half+1e-7))
  if(p.d>=inner){
-  if(p.x<=right)assert.ok(p.x>=left&&p.d<=back)
+  if(p.x<=stream.right-.61)assert.ok(p.d>=extension+stream.front+.61&&p.d<=extension+stream.glass-.62&&p.x>=stream.left+.61)
+  else if(p.x<left)assert.ok(abs(p.d-extension-stream.axis)<=stream.half-.6+1e-7)
+  else if(p.x<=right)assert.ok(p.d<=back)
   else if(p.x<bay.left+.61)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6+1e-7)
   else assert.ok(p.d>=extension+bay.front+.61&&p.d<=extension+bay.glass-.62&&p.x<=bay.right-.61)
  }
@@ -95,6 +97,7 @@ function join(x,d){
 }
 
 test('automatic walking can rejoin from corners, either side of all eight jambs and the middle of each passage',()=>{
+ for(const x of [stream.left+.61,stream.x,stream.right-.61])for(const d of [stream.front+.61,stream.glass-.62])join(x,d+extension)
  for(const x of [left,...spiral.windows,spiral.centre,right])for(const d of [inner,back])join(x,d)
  for(const axis of spiral.doors)for(const side of [-1,1]){
   for(const [limit,sign] of [[exit,1],[inner,-1]]){
@@ -108,12 +111,12 @@ test('the guided visit enters from the west, reaches both windows, and returns e
  const [west,east]=spiral.doors,p={x:west,d:exit-.13}
  p.next=nextStop(p)
  const rooms=[section(p)],labels=new Set(),seen=new Set()
- for(let i=0;i<3500;i++){
+ for(let i=0;i<5100;i++){
   stride(p,i)
   const id=section(p)
   if(id!==rooms.at(-1)){
    rooms.push(id)
-   if(id===11||rooms.at(-2)===11)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6)
+   if(id>=11||rooms.at(-2)>=11)assert.ok(abs(p.d-extension-bay.axis)<=bay.half-.6)
    else assert.ok(abs(p.x-(id===10?west:east))<half)
   }
   if(id===10){
@@ -123,9 +126,9 @@ test('the guided visit enters from the west, reaches both windows, and returns e
     if(hypot(x-p.x,d-p.d)<1.6)seen.add(name)
    }
   }
-  if(rooms.length===5&&p.d<exit-.3)break
+  if(rooms.length===7&&p.d<exit-.3)break
  }
- assert.deepEqual(rooms,[9,10,11,10,9])
+ assert.deepEqual(rooms,[9,10,12,10,11,10,9])
  assert.ok(p.d<exit-.3)
  assert.deepEqual([...seen],spiralAnimals)
  assert.deepEqual(labels,new Set(['나선의 바다 통로','껍데기 단면',...names]))

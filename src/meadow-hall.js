@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {spiral} from './spiral-route.js'
-import {bay as b,bayOpening} from './meadow-route.js'
+import {bay as b,bayOpening,reflect} from './meadow-route.js'
 
 const {PI,sin,cos}=Math
 const width=b.right-b.left,depth=b.glass-b.front,mid=(b.glass+b.front)/2
 const corridor=b.left-spiral.right,link=(b.left+spiral.right)/2
-export function bayShell(outer,trim){
+export function bayShell(build,trim,west=false){
+ const outer=west?(x,...args)=>build(reflect(x),...args):build
  const length=b.end-b.front,center=b.front+length*.5
  outer(b.x,-2.79,center,width+.34,5.51,length+.34)
  outer(b.x,5.694,center,width+.44,.313,length+.47)
@@ -61,11 +62,14 @@ const finish=`
  if(id!=2.&&side<8.52)col*=.62+.38*smoothstep(.0,.41,toWall+.38*L.y);
 `
 
-export function bayHall({k,material,scene,sign}){
+export function bayHall({k,material,scene,sign},west=false){
+ const project=west?reflect:x=>x
+ const shader=body=>west?body.replace('L.x-24.9','L.x+15.78')
+   .replace('vec3(.032,.256,.263)','vec3(.142,.234,.152)'):body
  const {box,flush,grid,add}=k
  const stone=[.213,.263,.258],slate=[.172,.223,.213],dark=[.071,.113,.12]
- const copper=[.693,.463,.211],bamboo=[.433,.268,.149],foam=[.524,.951,.773],amber=[1,.786,.487]
- const panel=(x,y,d,w,h,l,c=stone,id=0)=>box(x,y,-d,w,h,l,c,id)
+ const copper=[.693,.463,.211],bamboo=west?[.292,.192,.104]:[.433,.268,.149],foam=west?[.829,.96,.54]:[.524,.951,.773],amber=[1,.786,.487]
+ const panel=(x,y,d,w,h,l,c=stone,id=0)=>box(project(x),y,-d,w,h,l,c,id)
  const edge=(x,y,d,w,h,l,c=foam)=>panel(x,y,d,w,h,l,c,2)
  const start=scene.children.length
  panel(b.x,-.107,mid,width,.214,depth,slate,1)
@@ -109,6 +113,19 @@ export function bayHall({k,material,scene,sign}){
   panel(x,2.574,b.front+.127,.109,5.147,.165,bamboo,3)
  }
  // Overhead arcs overlap like the tips of swaying blades.
+ if(west){
+  // Recessed cedar battens and alternating inset lights above the brook.
+  for(let i=0;i<12;i++){
+   const x=b.left+.85+1.4*i
+   panel(x,5.119,mid,.21,.311,depth-.16,bamboo,3)
+   for(const side of [-1,1])edge(x,4.956,mid+side*1.93,.081,.009,1.31,amber)
+  }
+  sign(scene,spiral.left+.319,3.698,b.axis,2.72,.572,'12   계곡의 숲   ↑','M O U N T A I N    S T R E A M','#c0f098',PI/2)
+  sign(scene,project(b.left+.286),3.745,b.axis,2.82,.564,'10   나선의 바다','S P I R A L S','#ffce9d',-PI/2)
+  sign(scene,project(b.x),4.952,b.glass-.329,3.479,.533,'계곡의 숲','1 2    /    H E A D W A T E R S','#c1f097')
+  sign(scene,project(b.x),2.26,b.front+.251,3.96,.815,'←   나선의 바다로','S P I R A L S    /    1 0','#f9c098',PI)
+  sign(scene,project(b.right-.268),2.15,b.axis,2.619,.589,'산골 개울   →','S T R E A M','#c1f097',PI/2)
+ }else{
  for(let i=0;i<9;i++){
   const q=i/8
   add(grid(90,6,(u,v)=>{
@@ -122,15 +139,16 @@ export function bayHall({k,material,scene,sign}){
  sign(scene,b.x,4.952,b.glass-.329,3.479,.533,'듀공의 해초 초원','1 1    /    D U G O N G','#b1f8c6')
  sign(scene,b.x,2.26,b.front+.251,3.96,.815,'나선의 바다로   →','S P I R A L S    /    1 0','#f9c098',PI)
  sign(scene,b.right-.268,2.15,b.axis,2.619,.589,'←   듀공 수조','D U G O N G','#b1f8c6',-PI/2)
- flush(null,false,material(finish))
- add(new T.PlaneGeometry(16.5,4.56).translate(b.x,2.389,-b.glass+.006),foam)
- const window=flush(null,false,material(`
+ }
+ flush(null,false,material(shader(finish)))
+ add(new T.PlaneGeometry(16.5,4.56).translate(project(b.x),2.389,-b.glass+.006),foam)
+ const window=flush(null,false,material(shader(`
   float rim=pow(1.-sat(-dot(rd,norm)),3.);
   float wall=exp(-19.*abs(8.244-abs(L.x-24.9)));
   float base=exp(-16.*abs(L.y-.135));
   col=vec3(.398,.794,.845)+vec3(.251,.17,.028)*wall;
   alpha=.019+.231*rim+.37*wall+.208*base;
- `,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
+ `),'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=5
  return scene.children.slice(start)
 }

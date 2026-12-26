@@ -1,5 +1,5 @@
 // Each id is a real observation stop. The first tag is the animal group.
-export const animalTags=['물고기','포유류','조류','파충류','무척추동물','산호초','무리','위장','고대 생물','해적선']
+export const animalTags=['물고기','포유류','조류','파충류','양서류','무척추동물','산호초','무리','위장','고대 생물','해적선']
 
 function entry(room,id,name,english,tags,...aliases){
  return {room,id,name,english,tags,aliases}
@@ -77,7 +77,9 @@ export const animals=[
  entry(11,'dugong','듀공','Dugong',['포유류'],'Dugong dugon','바다소','해우목','해초'),
  entry(11,'rabbitfish','흰점독가시치','White-spotted rabbitfish',['물고기','무리'],'Siganus canaliculatus','독가시치','흰점','해초'),
  entry(1,'remora','빨판상어','Sharksucker',['물고기'],'Echeneis naucrates','Remora','빨판'),
- entry(1,'anemone-shrimp','토르꼬마새우','Squat anemone shrimp',['무척추동물','산호초'],'Thor amboinensis','스쿼트새우','말미잘새우','춤추는 새우','섹시새우')
+ entry(1,'anemone-shrimp','토르꼬마새우','Squat anemone shrimp',['무척추동물','산호초'],'Thor amboinensis','스쿼트새우','말미잘새우','춤추는 새우','섹시새우'),
+ entry(12,'andrias','일본장수도롱뇽','Japanese giant salamander',['양서류','위장'],'Andrias japonicus','왕도롱뇽','일본왕도롱뇽','계류','산골 개울'),
+ entry(12,'ayu','은어','Ayu',['물고기','무리'],'Plecoglossus altivelis','sweetfish','계류','산골 개울')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
@@ -98,7 +100,8 @@ const venues=[
  ['해달 만','Sea otter cove'],
  ['빛의 해파리관','Jelly gallery'],
  ['나선의 바다','Spirals'],
- ['해초 초원','Seagrass bay']
+ ['해초 초원','Seagrass bay'],
+ ['계곡의 숲','Mountain stream']
 ]
 const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\s·_’'–-]/g,'')
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard

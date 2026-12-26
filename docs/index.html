@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=trench70" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=cedar71" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Match TextureLoader's CORS mode, including on same-origin hosts. -->
 <link rel="preload" as="image" href="./assets/reef.webp" type="image/webp" crossorigin="anonymous">
@@ -167,7 +167,9 @@ body.quiet #course:not(:focus-within) .hit{pointer-events:none}
 #wingMap .bloom{left:48%;top:18%;color:#efceff}
 #wingMap .meadow{left:82%;top:13.2%;height:11%;color:#a4eec2;min-width:26%}
 #wingMap .arctic{top:24.2%;height:10%}
-#wingMap .spirals{left:17%;color:#ffbe9c}
+#wingMap .spirals{left:48%;top:3%;height:13%;color:#ffd2bc}
+#wingMap .stream{left:16.6%;top:12.3%;height:11%;min-width:26%;color:#cae89a}
+#wingMap .otters{top:24.2%;height:10%}
 #wingMap .arctic{left:87%;color:#a6f7ee}
 body.quiet #wingMap:not(:focus-within){opacity:0;pointer-events:none}
 body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
@@ -216,7 +218,8 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 .itinerary i,.itinerary small{font:600 12px/1 ui-monospace,monospace;color:var(--room)}
 .itinerary em{color:#bfdae4;font-size:12px;font-style:normal;line-height:1.18;white-space:nowrap}
 .itinerary [data-view=spirals]{--column:2;--row:1}
-.itinerary [data-view=otters]{--column:1;--row:2}
+.itinerary [data-view=stream]{--column:1;--row:1}
+.itinerary [data-view=otters]{--column:1;--row:3}
 .itinerary [data-view=jelly-gallery]{--column:2;--row:3}
 .itinerary [data-view=meadow]{--column:3;--row:1}
 .itinerary [data-view=seals]{--column:3;--row:3}
@@ -269,10 +272,10 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=2">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=16">
+<link rel="stylesheet" href="./guide.css?v=17">
 <canvas id="ocean" aria-label="상어와 가오리가 헤엄치는 수중 유리 터널. 방향키로 이동하고 드래그로 둘러보세요."></canvas><div id="pad" aria-hidden="true"><div id="knob"></div></div>
 <aside id="course" aria-label="수족관 미니맵"></aside>
-<aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 오른쪽으로 가면 해초 초원이 나와요.">
+<aside id="wingMap" hidden aria-label="열대 바다관에서 해달 만과 북극 물범관을 잇는 순환 경로. 빛의 해파리관 뒤에는 나선의 바다가 있고 왼쪽 길은 계곡의 숲으로, 오른쪽 길은 해초 초원으로 이어져요.">
 <svg viewBox="-54 -62 276 200" aria-hidden="true">
  <path d="M-3 11H166" fill="none" stroke="#c6acec" stroke-width="4"/>
  <rect x="7" y="-16.5" width="149" height="37.5" rx="6" stroke="#bfa2e8" fill="#302154"/>
@@ -280,7 +283,9 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <path d="M52.8-27.6h12v11.1h-12zM97.8-27.6h12v11.1h-12z" stroke="none" fill="#704657"/>
  <path d="M52.8-27.6v11.1m12-11.1v11.1m33-11.1v11.1m12-11.1v11.1" stroke="#efad9b" fill="none"/>
  <path d="M51-53H77M86-53H112" stroke="#ffc49f" stroke-width="4"/>
- <path d="M34-44H46" stroke="#ffc3a0"/>
+ <path d="M25-42H46" stroke="#b7dc85" stroke-width="6"/>
+ <rect x="-50" y="-61" width="76" height="24" rx="4" fill="#214635" stroke="#c8e88d"/>
+ <path d="M-45-58H21" stroke="#caef8a" stroke-width="3"/>
  <path d="M117-42H137" stroke="#83dcbc" stroke-width="6"/>
  <rect x="137" y="-61" width="76" height="24" rx="4" fill="#144b47" stroke="#89e8b9"/>
  <path d="M142-58H208" stroke="#8efbee" stroke-width="3"/>
@@ -313,6 +318,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <button class="otters" data-view="otters" aria-label="해달 만으로 이동">해달</button>
 <button class="bloom" data-view="jelly-gallery" aria-label="빛의 해파리관으로 이동"><span>빛의</span> 해파리관</button>
 <button class="spirals" data-view="spirals" aria-label="나선의 바다로 이동">나선의 바다</button>
+<button class="stream" data-view="stream" aria-label="계곡의 숲으로 이동">계곡의 숲</button>
 <button class="meadow" data-view="meadow" aria-label="해초 초원으로 이동">해초 초원</button>
 <button class="south" data-view="ring-return" aria-label="해저 터널로 돌아가기">← 터널</button>
 </aside>
@@ -352,11 +358,11 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <div id="lifeResults" role="list" aria-label="관찰 지점"></div>
  <div id="lifeEmpty" hidden><b></b><p></p></div>
 </section>
-<div class="itinerary" role="group" aria-label="전시관 안내도. 열대 바다관에서 양쪽으로 갈라진 길은 해달 만과 북극 물범관 사이의 빛의 해파리관에서 만나요. 해파리관 뒤의 두 통로는 나선의 바다로 이어지고 오른쪽으로 가면 해초 초원이 나와요.">
+<div class="itinerary" role="group" aria-label="전시관 안내도. 열대 바다관에서 양쪽으로 갈라진 길은 해달 만과 북극 물범관 사이의 빛의 해파리관에서 만나요. 해파리관 뒤의 두 통로는 나선의 바다로 이어져요. 왼쪽은 계곡의 숲, 오른쪽은 해초 초원이에요.">
  <svg class="hallway" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">
   <path vector-effect="non-scaling-stroke" stroke="#efb399" d="M150 28.5H116Q103 28.5 103 42V115Q103 128.5 116 128.5H184Q197 128.5 197 115V42Q197 28.5 184 28.5Z"/>
-  <path vector-effect="non-scaling-stroke" stroke="#85dfb5" d="M174 28.5H250"/>
-  <path vector-effect="non-scaling-stroke" d="M50 78.5H73Q86 78.5 86 92V115Q86 128.5 99 128.5H116M184 128.5H250"/>
+  <path vector-effect="non-scaling-stroke" stroke="#85dfb5" d="M174 28.5H250M50 28.5H126"/>
+  <path vector-effect="non-scaling-stroke" d="M50 128.5H116M184 128.5H250"/>
   <path vector-effect="non-scaling-stroke" d="M50 146V228.5H181Q200 228.5 200 247V311Q200 328.5 220 328.5H250M250 196V228.5M250 296V328.5"/>
   <path vector-effect="non-scaling-stroke" stroke="#87e0e9" d="M150 296V328.5H50"/>
  </svg>
@@ -517,6 +523,20 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
    <path fill="#bdd47c" d="M10 95Q18 86 11 72Q24 84 21 93L38 71 31 95 47 78 43 97 61 70 56 93 71 79 68 98 84 79 80 100H8Z"/>
   </svg></span>
   <span><i>11</i> <b>해초 초원</b></span><em>듀공 · 흰점독가시치</em>
+ </button>
+ <button data-view="stream" style="--room:#c4ed9e">
+  <span class="porthole"><svg viewBox="0 0 100 100" aria-hidden="true">
+   <defs><linearGradient id="streamLight" x1=".15" y1=".01" x2=".69" y2="1"><stop stop-color="#a9d582"/><stop offset=".42" stop-color="#335a40"/><stop offset=".43" stop-color="#399184"/><stop offset="1" stop-color="#12384c"/></linearGradient></defs>
+   <circle cx="50" cy="50" r="50" fill="url(#streamLight)"/>
+   <path fill="#223f38" d="M-2 47 17 21 26 27 42 19 46 32 68 17 79 28 99 24 101 40 58 49Z"/>
+   <path fill="#aad5b6" d="M26 26 18 45 35 45 31 26ZM58 29 51 45H66Z"/>
+   <path fill="#345051" d="M0 81 24 67 54 75 94 60 100 95H-5Z"/>
+   <path fill="#edc08b" d="M90 71C79 89 61 73 50 73L49 81 55 82 47 86 41 76 26 76Q11 74 14 65C18 58 34 57 43 61L46 55 56 56 51 57 49 62C62 61 72 79 90 71Z"/>
+   <path stroke="#9c6942" stroke-width="3" stroke-dasharray="2.5 3" d="M31 63 56 67M29 70 46 71"/>
+   <circle cx="23" cy="65" r="2.1" fill="#251e19"/>
+   <path fill="#e2f8c7" d="M57 54Q66 48 78 53L83 50 82 57 77 55Q65 59 57 54"/>
+  </svg></span>
+  <span><i>12</i> <b>계곡의 숲</b></span><em>일본장수도롱뇽 · 은어</em>
  </button>
 </div>
 <section id="themeList" hidden>
@@ -782,6 +802,14 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <option value="surface-breath">듀공이 숨 고르는 모습</option>
  <option value="rabbitfish">흰점독가시치</option>
 </optgroup>
+<optgroup label="12 계곡의 숲">
+ <option value="stream-entry">계곡의 숲 연결 통로</option>
+ <option value="stream">산골 개울 전체 보기</option>
+ <option value="andrias">일본장수도롱뇽</option>
+ <option value="salamander-face">일본장수도롱뇽 얼굴 확대</option>
+ <option value="ayu">은어 따라보기</option>
+ <option value="cascade">숲속 폭포</option>
+</optgroup>
 <optgroup label="해적선 생태계">
  <option value="lionfish">쏠배감펭</option><option value="crab">갑판의 바위게</option>
  <option value="lobster">바닷가재</option><option value="wreck-moray">해적선 곰치</option>
@@ -828,7 +856,7 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
 <p>오른쪽 길을 따라가면 다시마 숲과 펭귄관이 이어져요. 다시마 숲에서 뒤로 돌면 일본거미게 수조를 볼 수 있어요. 펭귄관 끝 빙하 통로는 북극 물범관으로 이어져요.</p>
 <p>가오리관에서 왼쪽으로 가면 아마존 침수림이에요. 침수림 끝의 나무 산책로를 따라가면 해달 만이 나와요.</p>
 <p>해달 만과 북극 물범관 사이에는 빛의 해파리관이 있어요. 세 수조를 따라 걸으면 반대편으로 나와 한 바퀴 돌 수 있어요.</p>
-<p>빛의 해파리관 뒤쪽 두 통로는 나선의 바다로 이어져요. 암모나이트 오른쪽 길을 따라가면 해초를 뜯는 듀공이 보여요.</p>
+<p>빛의 해파리관 뒤쪽 두 통로는 나선의 바다로 이어져요. 앵무조개 왼쪽 길은 일본장수도롱뇽이 사는 계곡의 숲으로, 암모나이트 오른쪽 길은 듀공의 해초 초원으로 이어져요.</p>
 <p>협곡에서 심해로 내려가면 통안어와 흡혈오징어를 만날 수 있어요. 위쪽 화살표 옆의 생물 이름을 누르면 다음 장면으로 넘어가요.</p>
 <p>생물을 클릭하거나 터치하면 도감이 열립니다. 왼쪽 위에 표시된 생물 이름으로도 도감을 열 수 있습니다.</p>
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
@@ -875,4 +903,4 @@ body.quiet #wingMap:not(:focus-within) button{pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=trench70"></script></html>
+<script src="./scene.js?v=cedar71"></script></html>

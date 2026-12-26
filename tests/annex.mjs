@@ -99,7 +99,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
   [22.33,extension+36.64],[35.19,extension+36.64],[25.93,extension+28.83],[27.72,extension+32.85]]){
   const p={x,d},zones=new Set(),visited=new Set()
   p.next=nextStop(p)
-  for(let i=0;i<8800;i++){
+  for(let i=0;i<11000;i++){
    const dt=i%2?.046:1/60
    const before={...p}
    assert.ok(Number.isFinite(tour(p,dt)))
@@ -111,7 +111,7 @@ test('automatic tour can join from all shortcuts and circles safely at variable 
    visited.add(p.next)
   }
   assert.equal(visited.size,circuit.length,'incomplete lap from '+x+','+d)
-  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','강숲길','피라루쿠 수조','해안 통로','해달 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
+  for(const name of ['해파리관','산호초관','가오리관','중앙 수조','강숲길','피라루쿠 수조','해안 통로','해달 수조','해중림 수조','일본거미게 수조','펭귄 수조','극지 통로','숲길','빙하 통로','고리무늬물범 수조','계곡길','산골 개울','듀공 수조'])assert.ok(zones.has(name),name+' from '+x+','+d)
  }
 })
 test('the through aisle connects both habitats without cutting through a wall',()=>{

@@ -1,0 +1,86 @@
+import * as T from 'three'
+import {stream} from './meadow-route.js'
+import {andrias} from './andrias.js'
+import {streamBed,basking} from './stream-bed.js'
+import {streamFerns} from './ferns.js'
+import {streamMaple} from './maple.js'
+import {ayuSchool,ayuPose} from './ayu.js'
+import {cascade,creekSurface,fireflies} from './stream-water.js'
+
+function grove({k,material}){
+ // Continuous view behind both side returns. The ceiling is a canopy:
+ // visitors right against the glass should not see the roof or the sea.
+ const {grid,add,flush}=k
+ for(const side of [-1,0,1]){
+  add(grid(1,1,(u,v)=>[
+   side?side*8.25:(u-.5)*16.5,5.38*v,side?-8.55*(side<0?u:1-u):-8.55
+  ]),(x,y,z)=>[side?.5+side*(.381-.039*(8.55+z)):.5+x*.04618,1.02-(y-1.7)/3.72,0])
+ }
+ add(new T.PlaneGeometry(16.5,8.55).rotateX(Math.PI/2).translate(0,5.37,-4.275),
+  (x,y,z)=>[.5+.04618*x,.036+.047*(8.55+z),1])
+ flush(null,false,material(`
+  // Project rays through the three walls and roof into one continuous
+  // photograph. A distant virtual eye reduces parallax at the seam.
+  vec3 ray=normalize(mix(L-vec3(.0,1.74,5.8),forestRay,.48));
+  vec2 uv=vec2(.5+atan(ray.x,-ray.z)*.418,1.132-1.929*asin(clamp(ray.y,-.99,.99)));
+  uv=abs(mod(uv,2.)-1.);
+  uv=clamp(1.-uv,.002,.998);
+  float foliage=fb(L.xy*.91+.023*t);
+  vec3 trees=texture(cedarShade,uv).rgb;
+  float glow=pow(sat(1.-abs(uv.x-.224)),6.);
+  float rim=smoothstep(.192,.452,ray.y)+.52*smoothstep(6.48,8.31,abs(L.x));
+  trees*=1.03+.16*foliage-.34*rim;
+  trees+=vec3(.172,.198,.173)*glow*(.83+.2*foliage);
+  col=mix(vec3(.036,.134,.116),trees,smoothstep(1.52,2.97,L.y));
+ `,'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
+  {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
+}
+
+function amphibians(context,targets){
+ const {residents,group}=context
+ let geometry
+ for(const [i,[x,z,yaw,size]] of basking.entries()){
+  const o=andrias(context,geometry)
+  if(i)group.add(o)
+  geometry=o.geometry
+  o.scale.setScalar(size)
+  o.position.set(x,.41,z)
+  o.rotation.y=yaw
+  const info={o,model:'andrias',featured:i===0,length:size*1.43}
+  residents.push(info)
+  if(i)continue
+  // Local target at the shoulder, or between the near eye and snout.
+  for(const [id,px,py,pz,h,w] of [
+   ['andrias',-.066,.099,0,.952,1.849],
+   ['salamander-face',.401,.092,.027,.278,.494]
+  ]){
+   const p=new T.Vector3(px,py,pz).applyQuaternion(o.quaternion).add(o.position)
+   p.x+=stream.x;p.z-=stream.glass
+   const lens=id==='andrias'?[2.284,h,w]:[1.69,h,w]
+   targets.set(id,{info,tracking:lens,still:lens,aim:(t,out)=>out.copy(p)})
+  }
+ }
+}
+
+export function streamTank(targets){
+ return context=>{
+  context.group.position.set(stream.x,0,-stream.glass)
+  grove(context)
+  streamBed(context)
+  streamMaple(context)
+  streamFerns(context)
+  creekSurface(context)
+  cascade(context)
+  fireflies(context)
+  amphibians(context,targets)
+  const info=ayuSchool(context)
+  targets.set('ayu',{
+   info,tracking:[3.52,.294,.519],still:[3.54,1.101,1.52],
+   aim(t,out,fixed){
+    if(fixed)out.set(1.04,1.16,-2.706)
+    else ayuPose(t,out)
+    return out.add(context.group.position)
+   }
+  })
+ }
+}

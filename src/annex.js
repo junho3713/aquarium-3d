@@ -18,8 +18,9 @@ import {bloomShell,bloomHall,blooms} from './bloom-gallery.js'
 import {spiral as sp} from './spiral-route.js'
 import {spiralHall,spiralShell} from './spiral-hall.js'
 import {spiralTank} from './spiral-life.js'
-import {bay,inBay} from './meadow-route.js'
+import {bay,inBay,stream,reflect} from './meadow-route.js'
 import {bayShell,bayHall} from './meadow-hall.js'
+import {streamTank} from './stream-tank.js'
 import {meadowTank} from './meadow-tank.js'
 import {bloom,inBloom} from './bloom-route.js'
 import {microHabitat} from './macro-reef.js'
@@ -56,6 +57,8 @@ export function reserveAnnex(seabed){
  cover(3.92,extension+26.77,extension+31.72,4.08,otterDoor)
  cover(13.20,extension+31.02,extension+45.59,6.37,-18.40)
  cover(14.96,extension+43.64,extension+sp.end+.29,5.08,sp.centre)
+ cover(stream.right-stream.left+.61,extension+stream.front-.26,extension+stream.end+.26,5.94,stream.x)
+ cover(sp.left-stream.right+.42,extension+stream.axis-1.54,extension+stream.axis+1.54,3.71,(stream.right+sp.left)/2)
  cover(bay.right-bay.left+.61,extension+bay.front-.26,extension+bay.end+.26,5.94,bay.x)
  cover(bay.left-sp.right+.42,extension+bay.axis-1.54,extension+bay.axis+1.54,3.71,(bay.left+sp.right)/2)
  cover(30.94,extension+32.12,extension+44.03,5.12,4.6)
@@ -263,6 +266,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  bloomShell(outer,lip)
  spiralShell(outer,lip)
  bayShell(outer,lip)
+ bayShell(outer,lip,true)
  hull.add(flush(null,false,skin))
 
  // A racetrack around a circular reef. The back and sides are glazed
@@ -331,6 +335,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  flush(null,false,skin)
  const lanternRoom=bloomHall({k,material,scene,sign})
  const spiralRoom=spiralHall({k,material,scene,sign,growth:clocks.growth})
+ const streamRoom=bayHall({k,material,scene,sign},true)
  const meadowRoom=bayHall({k,material,scene,sign})
 
  const tropical=new T.Group()
@@ -445,7 +450,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  yield '듀공이 헤엄칠 해초 초원을 만들고 있어요'
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
- const bayDoors=[sp.right,bay.left].map(x=>new T.Box3(
+ yield '계곡의 숲에 물길을 내고 있어요'
+ const brook=habitat(12,streamTank(targets),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
+ const bayDoors=[sp.right,bay.left,sp.left,stream.right].map(x=>new T.Box3(
   V(x-.3,-.08,-extension-bay.axis-bay.half-.12),
   V(x+.3,bay.head+.13,-extension-bay.axis+bay.half+.12)))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
@@ -480,7 +487,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
   const view=frustum.planes?localView.copy(frustum):frustum
   if(view===localView)for(const plane of view.planes)plane.applyMatrix4(inverse,normal)
   const atBay=inBay(p.x,-p.z-extension,sp.right)
-  const atBloom=atBay||inBloom(p.x,-p.z-extension)
+  const atBrook=inBay(reflect(p.x),-p.z-extension,sp.right)
+  const atBloom=atBay||atBrook||inBloom(p.x,-p.z-extension)
   const atFjord=!atBloom&&-p.z>extension+28.91&&p.x>21.68
   const atCoast=!atBloom&&-p.z>=extension+26.95&&p.x< -12.3
   const inRiver=p.x< -7.44&&p.x> -17.8&&-p.z>extension+10.95&&-p.z<extension+26.95
@@ -516,8 +524,13 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    const westDoor=view.intersectsBox(toCove),eastDoor=view.intersectsBox(toFjord)
    const westPass=p.x<=sp.right||view.intersectsBox(bayDoors[0])
    const eastPass=p.x>=bay.left||view.intersectsBox(bayDoors[1])
-   const northView=atBloom&&(!atBay||westPass)||atCoast&&westDoor||atFjord&&eastDoor
-   const spiralView=atBloom&&(!atBay||westPass)&&(-p.z>extension+bloom.back-.2||passages.some(opening=>view.intersectsBox(opening)))
+   const brookPass=p.x>=sp.left||view.intersectsBox(bayDoors[2])
+   const fromSides=(!atBay||westPass)&&(!atBrook||brookPass)
+   const northView=atBloom&&fromSides||atCoast&&westDoor||atFjord&&eastDoor
+   const spiralView=atBloom&&fromSides&&(-p.z>extension+bloom.back-.2||passages.some(opening=>view.intersectsBox(opening)))
+   const seesBrook=atBrook||spiralView&&view.intersectsBox(bayDoors[2])
+   for(const object of streamRoom)object.visible=seesBrook
+   brook(frustum,time,seesBrook&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
    const atLink=atBay||spiralView&&view.intersectsBox(bayDoors[0])
    for(const object of meadowRoom)object.visible=atLink
    meadowClock.detail=atBay&&(eye.zoom>1.26||-p.z-extension>bay.glass-4.1)
@@ -527,11 +540,11 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
    for(const window of jellyWindows)window(frustum,time,northView)
    // The wall and glass also form the backdrop of each door when
    // looking through an adjoining passage.
-   for(const object of lanternRoom)object.visible=(!atBay||westPass)&&(atBloom||atCoast||atFjord||inRiver||p.x>23&&indoors)
-   cove(frustum,time,atCoast||inRiver&&pastCorner&&coastOpen||atBloom&&westDoor)
+   for(const object of lanternRoom)object.visible=fromSides&&(atBloom||atCoast||atFjord||inRiver||p.x>23&&indoors)
+   cove(frustum,time,atCoast||inRiver&&pastCorner&&coastOpen||atBloom&&!atBrook&&westDoor)
    // A diagonal through both jambs of the western link still reveals
    // the Amazon pane, until the eye passes the end of the short link.
-   const upstream=atBloom&&p.x<bloom.west&&westDoor&&coastOpen
+   const upstream=atBloom&&!atBrook&&p.x<bloom.west&&westDoor&&coastOpen
    river(frustum,time+riverClock.offset,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible)for(const move of motion)move(time)

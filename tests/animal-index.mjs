@@ -12,7 +12,7 @@ test('the map, stamps and guide agree on room numbers along the whole route',()=
  const html=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8')
  const route=html.slice(html.indexOf('<div class="itinerary"'),html.indexOf('<section id="themeList"'))
  const views=[...route.matchAll(/<button data-view="([^"]+)"/g)].map(m=>m[1])
- assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals','meadow'])
+ assert.deepEqual(views,['entry','gallery','kelp','penguins','seals','abyss','amazon','otters','jelly-gallery','spirals','meadow','stream'])
  const names=[...route.matchAll(/<i>(\d+)<\/i>\s*<b>([^<]+)<\/b>/g)]
  assert.equal(names.length,views.length)
  for(const [,room,title] of names)assert.deepEqual(ids(title),ids('',Number(room)),title)
@@ -51,7 +51,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'isopod medusa pirarucu arowana piranha otter-close',
   'spotted-jelly flower-hat comb-jelly eagle-ray nautilus ammonite',
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
-  'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp'
+  'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp andrias ayu'
  ].join(' ').split(' '))
 })
 
@@ -60,8 +60,8 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const menu=html.match(/<select\b[^>]*\bid="stops"[^>]*>([\s\S]*?)<\/select>/)[1]
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
- assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11])
- assert.equal(animals.length,72)
+ assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12])
+ assert.equal(animals.length,74)
  assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','clown','remora','anemone-shrimp'])
  assert.deepEqual(ids('어미와 새끼'),['whale'])
  for(const id of Object.keys(bloomStops(0)))assert.ok(views.has(id),id)
@@ -78,7 +78,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
 
 test('every room and tag is browsable, and filters intersect without changing the catalogue',()=>{
  assert.deepEqual(findAnimals('   ',0,''),animals)
- for(const room of [1,2,3,4,5,6,7,8,9,10,11]){
+ for(const room of [1,2,3,4,5,6,7,8,9,10,11,12]){
   assert.deepEqual(findAnimals('',String(room)),animals.filter(a=>a.room===room))
  }
  for(const tag of animalTags){
@@ -118,6 +118,9 @@ test('English and Korean names, aliases and companions find the close observatio
 })
 
 test('one query combines venues, names, companions, aliases, tags and initials',()=>{
+ assert.deepEqual(ids('계곡의 숲'),['andrias','ayu'])
+ assert.deepEqual(ids('양서류'),['andrias'])
+ assert.deepEqual(ids('계류',12,'물고기'),['ayu'])
  assert.deepEqual(ids('해초 초원'),['dugong','rabbitfish'])
  assert.deepEqual(ids('해초초원'),ids('Seagrass Bay'))
  assert.deepEqual(ids('해초 초원 듀공'),['dugong'])

@@ -25,7 +25,8 @@ const shots={
  'sea-fan':[0,1.08], 'blue-star':[0,1.115], 'tree-worms':[2,1.54,.5,.474],
  wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
  dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
- remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18]
+ remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18],
+ andrias:[2.2], ayu:[.9]
 }
 
 function preview(sheet){

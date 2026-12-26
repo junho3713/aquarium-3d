@@ -17,11 +17,10 @@ export function spiralShell(outer,trim){
  doorPanels(outer,left,right,front-.104,4.77,.18)
  for(const side of [-1,1]){
   const u=x+side*(span/2+.093)
-  if(side===1)bayOpening(outer,u,front-.145,end+.145,4.77,.183)
-  else outer(u,2.31,mid,.183,4.81,depth+.29)
+  bayOpening(outer,u,front-.145,end+.145,4.77,.183)
   for(let i=0;i<4;i++){
    const q=front+.45+2.6*i
-   if(side===1&&Math.abs(q-bay.axis)<bay.half+.14)continue
+   if(Math.abs(q-bay.axis)<bay.half+.14)continue
    outer(u+side*.107,1,q,.131,7.32,.235,trim)
   }
  }
@@ -86,17 +85,16 @@ export function spiralHall({k,material,scene,sign,growth={value:-1}}){
  doorPanels(panel,s.left,s.right,front,height,.111)
  for(const edge of [s.left,s.right]){
   const side=Math.sign(x-edge)
-  if(edge===s.right)bayOpening(panel,edge,front,end,height,.14)
-  else panel(edge,2.235,mid,.14,4.54,depth)
+  bayOpening(panel,edge,front,end,height,.14)
   for(let i=0;i<33;i++){
    const q=front+.19+.189*i
-   if(edge===s.right&&Math.abs(q-bay.axis)<bay.half+.09)continue
+   if(Math.abs(q-bay.axis)<bay.half+.09)continue
    const inset=.11+.038*sin(.51*i)
    panel(edge+side*inset,2.175,q,.139,4.366,.089,timber,6)
   }
   for(const y of [.19,4.01]){
-   if(edge===s.right&&y<bay.head){
-    for(const [a,b] of [[front,bay.axis-bay.half],[bay.axis+bay.half,back]])light(edge-.23,y,(a+b)*.5,.042,.018,b-a)
+   if(y<bay.head){
+    for(const [a,b] of [[front,bay.axis-bay.half],[bay.axis+bay.half,back]])light(edge+side*.23,y,(a+b)*.5,.042,.018,b-a)
    }else light(edge+side*.23,y,(front+back)/2,.042,.018,6.46)
   }
  }
