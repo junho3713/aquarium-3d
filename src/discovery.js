@@ -161,7 +161,7 @@ export const programs=[
    shot('bait','전갱이 떼의 은빛 물결',15),
    shot('lantern-school','어둠 속 샛비늘치 무리',12),
    shot('gentoo-pair','젠투펭귄의 맞인사',21),
-   shot('king-family','부모 사이의 아기 왕펭귄',19)
+   shot('king-family','부모를 번갈아 올려다보는 새끼 왕펭귄',19)
   ]
  },
  {

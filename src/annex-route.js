@@ -71,7 +71,7 @@ export const stops={
  penguins:[26.45,extension+18.96,-Math.PI/2,-.056],
  'penguin-close':[28.38,extension+18.96,-Math.PI/2,-.194],
  'penguin-swim':[28.52,extension+18.95,-Math.PI/2,-.17,1.24,-.559],
- 'king-family':[29.06,extension+21.065,-Math.PI/2,-.11,3.21,.72],
+ 'king-family':[29.06,extension+21.04,-Math.PI/2,-.102,3.68,.72],
  'gentoo-pair':[29.04,extension+16.67,-Math.PI/2,-.122,3.17,.72],
  adelie:[29.35,extension+17.96,-Math.PI/2,-.251,4.57,1.92],
  seals:[28.76,extension+33.32,0,-.148,1,.621],

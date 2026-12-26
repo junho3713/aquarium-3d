@@ -5,7 +5,7 @@ import {programs,cue} from '../src/discovery.js'
 import {tourLighting,themePlayer} from '../src/theme-player.js'
 import {cleaning} from '../src/reef-life.js'
 import {hitchPeriod} from '../src/remora-motion.js'
-import {divePeriod} from '../src/penguins.js'
+import {divePeriod,familyPeriod} from '../src/penguins.js'
 import {sharkPeriod,sharkViews} from '../src/shark-window.js'
 import {riverPeriod} from '../src/pirarucu.js'
 import {breathPeriod} from '../src/seal-time.js'
@@ -129,10 +129,9 @@ test('the pairs tour keeps the attachment, cleaning visit and both greeting bows
  assert.equal(cleaning(5).brush,1)
  assert.equal(cleaning(8.9).open,0)
  assert.ok(eel.duration-2.32>=14+8.9-1)
- for(const [id,rate,lag] of [['gentoo-pair',.418,.35],['king-family',.59,1.5]]){
-  const visible=pairs.shots.find(s=>s.id===id).duration-2.32
-  assert.ok(visible>=(2*Math.PI+lag)/rate+2,id)
- }
+ const visible=id=>pairs.shots.find(s=>s.id===id).duration-2.32
+ assert.ok(visible('gentoo-pair')>=(2*Math.PI+.35)/.418+2)
+ assert.ok(visible('king-family')>=familyPeriod+2)
 })
 
 test('the pairs button advances through the family, loops and exits cleanly during a fade',()=>{

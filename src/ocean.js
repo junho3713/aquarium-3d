@@ -2943,6 +2943,12 @@ function habitatZoom(){
  }
  const factor=annexStops[wing.view]?.[4]
  if(!factor)return baseZoom()
+ if(wing.view==='king-family'){
+  // Keep both outer tails in frame as the chick turns. Portrait
+  // displays get a wider vertical field, so fit the ledge horizontally.
+  const fit=5.11*camera.aspect*Math.tan(camera.fov*PI/360)
+  return max(baseZoom(),min(factor,fit))
+ }
  if(wing.view==='otter-close'){
   // Include both flippers on narrow screens, and the entire drift
   // envelope when the user has disabled camera tracking.
@@ -3144,8 +3150,8 @@ book.set('flower-hat',['꽃모자해파리','갓에 돌돌 말린 촉수를 찾�
 book.set('comb-jelly',['빗해파리','몸을 따라 난 여덟 줄의 빗판이 물결치듯 움직여요. 가느다란 섬모에 빛이 닿아 여러 색으로 갈라지면서 무지갯빛이 흘러요.','몸길이'])
 book.set('ringed-seal',['고리무늬물범','등과 옆구리에 옅은 고리 무늬가 있어요. 뒷지느러미를 좌우로 저어 헤엄치다 수면 위로 코를 내밀어 숨을 쉬어요.'])
 book.set('penguin',['젠투펭귄','두 눈 위를 잇는 흰 띠와 주황색 부리를 찾아보세요. 가운데 바위에서 물로 뛰어든 펭귄은 날개로 물살을 가르며 헤엄쳐요.','키'])
-book.set('king-penguin',['왕펭귄','귓가의 선명한 주황색 무늬와 긴 부리가 특징이에요. 왼쪽 바위 위에서 부모 곁을 맴도는 갈색 새끼도 찾아보세요.','키'])
-book.set('king-chick',['어린 왕펭귄','부모 옆에서 짧은 걸음을 옮기는 새끼예요. 아직 갈색 솜털에 덮여 있어요.','키'])
+book.set('king-penguin',['왕펭귄','귓가의 노란 무늬와 긴 부리가 특징이에요. 바위 위에서 부모가 번갈아 고개를 숙일 때 새끼가 어느 쪽을 보는지 살펴보세요.','키'])
+book.set('king-chick',['어린 왕펭귄','갈색 솜털에 덮인 새끼가 짧은 걸음으로 방향을 바꿔요. 부모가 다가오면 목을 길게 빼고 부리를 들어 올려요.','키'])
 book.set('adelie',['아델리펭귄','검은 머리와 가느다란 흰 눈테를 보세요. 뒤쪽 바위에서 작은 걸음으로 오가는 펭귄이에요.','키'])
 book.set('spider-crab',['일본거미게','여덟 다리로 몸을 받치고 앞쪽 집게로 먹이를 집어요. 모래 위에 놓인 조갯살이 입까지 어떻게 옮겨지는지 지켜보세요.','다리 폭'])
 book.set('lionfish',['쏠배감펭','선미 창문 앞에서 부채처럼 넓은 가슴지느러미를 펴고 떠 있어요. 등지느러미 위로 가늘고 긴 가시들이 솟아납니다.'])

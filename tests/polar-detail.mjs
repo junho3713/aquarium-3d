@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
-import {buildPenguins} from '../src/penguins.js'
+import {buildPenguins,familyPeriod} from '../src/penguins.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const group=new T.Group(),motion=[],residents=[]
@@ -23,6 +23,58 @@ buildPenguins({k,material,group,motion,residents})
 const update=t=>motion.forEach(f=>f(t))
 update(0)
 const birds=new Map(residents.map(({model,o})=>[model,o]))
+
+// Measure the actual bill endpoints in the same articulated frame as
+// the shader. Keep a gap even at the top of the chick's answering nod.
+function familyBill(o){
+ const {position:p,uv,tint}=o.geometry.attributes
+ const tip=new T.Box3()
+ for(let i=0;i<p.count;i++){
+  if(uv.getX(i)===2&&tint.getX(i)>.999)tip.expandByPoint(V().fromBufferAttribute(p,i))
+ }
+ const {bodyPose,birdPose}=o.material.uniforms
+ const pivot=V(.064,bodyPose.value.w===3?.9:.889,0)
+ const nod=V(0,0,1),yaw=V(0,-1,0),nape=V(0,.83,0)
+ const local=tip.getCenter(V()).sub(pivot)
+ return ()=>{
+  const {y:bend,z:pitch}=bodyPose.value,look=birdPose.value.z
+  const bill=local.clone().applyAxisAngle(nod,pitch).applyAxisAngle(yaw,look).add(pivot)
+  bill.z+=.028*look
+  if(bend>.0001){
+   bill.sub(nape).applyAxisAngle(nod,-bend)
+   bill.x+=.35*(1-Math.cos(bend))/bend
+   bill.y+=.48+.35*Math.sin(bend)/bend
+  }
+  bill.y-=.46
+  return o.localToWorld(bill)
+ }
+}
+
+test('both parents bow in turn and the chick shuffles around to meet each bill',()=>{
+ const family=residents.slice(0,3).map(r=>r.o)
+ assert.deepEqual(family.map(o=>o.material.uniforms.bodyPose.value.w),[1,1,3])
+ const endpoints=family.map(familyBill),best=[Infinity,Infinity],when=[0,0]
+ let previous
+ for(let i=0;i<=720;i++){
+  const t=familyPeriod*i/720
+  update(t)
+  const pos=endpoints.map(point=>point())
+  if(previous)pos.forEach((p,j)=>assert.ok(p.distanceTo(previous[j])<.018,'continuous turn'))
+  previous=pos
+  for(let j=0;j<2;j++){
+   const gap=pos[j].distanceTo(pos[2])
+   if(gap<best[j]){best[j]=gap;when[j]=t}
+   if(gap<.025){
+    assert.ok(family[j].material.uniforms.bodyPose.value.y>.45)
+    assert.ok(family[2].material.uniforms.bodyPose.value.z>.65)
+    assert.ok(Math.abs(family[2].material.uniforms.birdPose.value.w)<.01)
+    assert.ok((pos[2].z-family[2].position.z)*(j?1:-1)>.05,'chick faces the bowing adult')
+   }
+  }
+ }
+ for(const gap of best)assert.ok(gap>.004&&gap<.018,'closest tip distance '+gap)
+ assert.ok(Math.abs(when[1]-when[0]-familyPeriod*.5)<.18)
+})
 
 test('one indexed skin per species and life stage, shared across the colony',()=>{
  assert.equal(birds.size,4)
@@ -110,6 +162,11 @@ test('pupils stay exposed and orbital rims stay embedded during preening and swi
  for(const [name,o] of birds){
   cheek(o,0,0,0,0)
   cheek(o,0,name==='king-chick'?-.91:-1.18,1,1.34)
+  if(name==='king-chick'){
+   cheek(o,0,.878,0,.33)
+   cheek(o,0,.878,0,-.33)
+  }
+  if(name==='king-penguin')cheek(o,0,-.298,0,0)
   if(name!=='king-chick')cheek(o,1,1.572,0,0)
  }
 })

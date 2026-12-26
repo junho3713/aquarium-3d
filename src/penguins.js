@@ -27,8 +27,20 @@ function penguinBody({grid,add,V},kind){
   const y=p[0]
   const gain=king?(y<.61?.901:y<.8?.81:.905):adelie?1.048:young?(y<.7?1.26:1.224):1
   p[2]*=gain;p[3]*=gain
+  if((king||young)&&y<.29){
+   // The lower breast hangs over the ankles, with a full skirt of
+   // feathers instead of a flat cutoff across both legs.
+   const apron=1-ease(.085,.29,y)
+   p[0]-=(king?.006:.003)*apron
+   p[2]*=1+.144*apron
+   p[3]*=1+.086*apron
+  }
   if(king)p[0]-=.013*Math.max(0,sin(PI*(y-.4)/.41))
-  if(young)p[0]+=.033*sin(y*PI)
+  if(young){
+   p[0]+=.033*sin(y*PI)
+   const ruff=Math.exp(-((y-.669)**2)/.022)*(1-ease(.7,.766,y))
+   p[2]*=1+.168*ruff;p[3]*=1+.161*ruff
+  }
  }
  function row(v,j){
   const a=v*(body.length-1),i=Math.min(body.length-2,Math.floor(a)),u=a-i
@@ -49,7 +61,7 @@ function penguinBody({grid,add,V},kind){
  const dark=[.027,.037,.055],web=king||young?[.184,.166,.153]:adelie?[.828,.493,.362]:[.957,.381,.087]
  function coat(u,v){
   const a=turn*u,y=row(v,0)
-  const fuzz=young?.0048*sin(a*13+v*97)*sin(a*8-v*173)*Math.min(1,v*12,(1-v)*18):0
+  const fuzz=young?(.0062-.0014*ease(.67,.78,y))*sin(a*13+v*97)*sin(a*8-v*173)*Math.min(1,v*12,(1-v)*18):0
   // Full cheek below the orbit, a slight brow over the cornea and a
   // taper from the forehead into the feathered base of the culmen.
   const brow=Math.exp(-((cos(a)-.537)**2)/.078)
@@ -73,8 +85,9 @@ function penguinBody({grid,add,V},kind){
    const p=coat(u,v),tangent=V(-sin(a),0,cos(a))
    const down=coat(u,v-.003).sub(p).normalize()
    const normal=V().crossVectors(tangent,down).normalize()
-   const length=.012+.021*random(),width=.0009+.0024*random()
-   for(const [s,r,l] of [[-width,-.009,0],[width,-.009,0],[(random()-.5)*.014,.005+.007*random(),length]]){
+   const shag=1-ease(.59,.653,v)
+   const length=.012+.005*shag+(.021+.01*shag)*random(),width=.0009+.0024*random()
+   for(const [s,r,l] of [[-width,-.009,0],[width,-.009,0],[(random()-.5)*(.014+.007*shag),.005+.003*shag+.007*(1+shag)*random(),length]]){
     const q=p.clone().addScaledVector(tangent,s).addScaledVector(normal,r).addScaledVector(down,l)
     pos.push(...q);tint.push([cos(a),sin(a),q.y]);centres.push(row(v,1))
    }
@@ -122,7 +135,7 @@ function penguinBody({grid,add,V},kind){
   // Convex lens, recessed limbus, rounded lid and a skirt tucked
   // beneath the cheek. The corners meet in a narrow almond profile.
   const rim=[.001,.32,.564,.708,.802,.92,1.093,1.283,1.571]
-  const lift=[.332,.303,.236,.158,.117,.163,.131,.047,-.834]
+  const lift=[.332,.303,.236,.158,.117,.163,.131,.047,young?-1.064:-.834]
   add(lathe(18,8,(u,v)=>{
    const j=Math.round(v*8),r=radius*rim[j],dx=cos(turn*u),dy=sin(turn*u)
    const lid=dy*(.904-.123*dx*dx)-.054*dx
@@ -141,22 +154,24 @@ function penguinBody({grid,add,V},kind){
   add(lathe(16,18,(u,v)=>{
    const a=u*turn,h=sin(PI*v)**.66
    const w=(.058+.047*h)*(1-.998*v)**.54*Math.min(1,Math.sqrt(.025+v*11))
-   return V(.026-.177*v+.071*sin(v*PI)+w*cos(a),.626-(young?.302:.415)*v,
+   const sweep=king?.112:young?.136:.177
+   return V(.026-sweep*v+(king?.025:.071)*sin(v*PI)+w*cos(a),.626-(young?.351:king?.477:.415)*v,
     side*(shoulder-.038*(1-v)**13+.096*v+.056*h+(.032+.01*cos(a))*(1-.996*v)**.74*sin(a)))
   }),(x,y,z,i)=>[cos(turn*(i%17)/16),sin(turn*(i%17)/16),Math.floor(i/17)/18],4)
   // Tapered feather cuffs overlap the tarsus and three raised toe tendons.
   // uv.y is the foot's articulation weight, zero well inside the haunch.
   const heel=king?.071:young?.085:.078
   add(lathe(14,9,(u,v)=>{
-   const r=(.025+.035*v+.013*sin(PI*v*1.46))*Math.min(1,.03+9*v)
-   return V(-.042+.02*v+.99*r*cos(turn*u),.0005+.1525*v,side*(heel+r*.846*sin(turn*u)))
+   const r=(.027+.029*v+.017*sin(PI*v)**2)*Math.min(1,.03+9*v)
+   return V(-.046+.024*v+r*(1+.167*sin(PI*v))*cos(turn*u),.0005+.1525*v,
+    side*(heel+r*.82*sin(turn*u)))
   }),(x,y,z)=>{
-   const forward=ease(-.082,-.025,x-.18*(y-.07)),cuff=ease(.032,.075,y)
+   const forward=ease(-.064,-.021,x-.18*(y-.07)),cuff=ease(.025,.056,y+.13*x)
    const plume=young?[.33,.227,.17]:[.79,.816,.835]
    return web.map((v,i)=>v+(dark[i]+forward*(plume[i]-dark[i])-v)*cuff)
   },5,(x,y)=>Math.min(1,Math.max(0,(.129-y)/.076)))
   function toe(v,j){
-   return V(-.046+(.168-.018*abs(j))*v,.009+.015*(1-v)**2+.006*sin(PI*v),
+   return V(-.046+((king?.176:.168)-.018*abs(j))*v,.009+.015*(1-v)**2+.006*sin(PI*v),
     side*(heel+.011*v)+(.013+.036*v)*j)
   }
   for(let i=-1;i<=1;i++){
@@ -177,8 +192,15 @@ function penguinBody({grid,add,V},kind){
   }
  }
  for(let i=-2;i<=2;i++){
-  add(lathe(8,4,(u,v)=>V(-.097-(young?.118:king?.151:.211)*v*(1-.04*i*i),
-   .179-.145*v+.034*cos(turn*u)*(1-.965*v),i*.029+.037*sin(turn*u)*(1-.934*v))),dark,6)
+  // Overlapping vanes form one tapered outline at rest. The shorter
+  // outer feathers fan out slightly, covering the base of the tail.
+  const length=young?.089:king?.121:.211
+  add(lathe(8,5,(u,v)=>{
+   const taper=Math.sqrt(1-.993*v**3),spread=1-.034*i*i
+   return V(-.097-length*spread*v-.018*sin(PI*v)+.021*taper*cos(turn*u),
+    .179-(young?.107:king?.166:.145)*spread*v-.018*taper*cos(turn*u),
+    i*(.023-.008*v)+.034*sin(turn*u)*taper)
+  }),dark,6)
  }
 }
 
@@ -218,7 +240,7 @@ const deform=`
   float plant=(-slope-.017*abs(stepBird))/max(.3,modelMatrix[1].y);
   p.y+=weight*(plant+max(0.,stepBird)*(.054+.012*toes));
  }else if(part==6.){
-  mat2 tail=hinge(.974*swim);
+  mat2 tail=hinge((kind==1.?.62:.974)*swim);
   p.xy=tail*(p.xy-vec2(-.104,.176))+vec2(-.104+.026*swim,.176);
   norm.xy=tail*norm.xy;
  }else{
@@ -226,6 +248,10 @@ const deform=`
   float skull=part==1.?smoothstep(.552,.834,h):1.;
   float preen=smoothstep(.921,.998,cos(clockBird*.271))*(1.-swim);
   preen*=smoothstep(-.49,-.142,bodyPose.z)*(1.-.86*abs(birdPose.w));
+  // During a family exchange the birds look at one another. Only the
+  // resting adults use the independent shoulder-preening cycle.
+  if(kind>2.5)preen=0.;
+  if(kind==1.&&swim==0.)preen*=1.-smoothstep(0.,.12,bodyPose.y);
   float look=mix(birdPose.z,1.34+.088*sin(clockBird*5.6),preen);
   float dip=kind>2.5?.846:kind==2.?1.005:kind==1.?1.117:1.083;
   float pitch=mix(bodyPose.z,-dip+.069*sin(clockBird*8.),preen)+1.572*swim;
@@ -255,6 +281,23 @@ const deform=`
   p.xz=gaze*(p.xz-pivot.xz)+pivot.xz;
   norm.xz=gaze*norm.xz;
   p+=shift*skull;
+ }
+ if(kind==1.&&swim==0.&&bodyPose.y>.0001&&part<5.){
+  // Bend the spine along an arc from the sternum to the nape. Every
+  // ring keeps its radius. Bill and eyes ride the final tangent as a
+  // rigid head, while the flippers move with the shoulder attachment.
+  float h=part==4.?.613:part==1.?B.z:.83;
+  float span=clamp(h-.48,0.,.35),bend=bodyPose.y;
+  mat2 arc=hinge(-bend*span/.35);
+  vec2 base=vec2(0.,.48+span),origin=vec2(0.,.48)+(.35/bend)*vec2(1.-arc[0].x,arc[1].x);
+  if(part==4.){
+   // The long blade hangs down from the shoulder as the head dips.
+   base.x=.026;
+   origin+=arc[0]*base.x;
+   arc=hinge(-bend*.126);
+  }
+  p.xy=arc*(p.xy-base)+origin;
+  norm.xy=arc*norm.xy;
  }
  p.y-=.46;
  aboveWater=bodyPose.x+dot(vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y),p)-1.85;
@@ -300,15 +343,13 @@ const feathers=`
    bib=mix(bib,vec3(.987,.503,.089),.71*smoothstep(.632,.734,h+barb));
    float a=mix(h,L.y,.42)+barb;
    float lateral=mix(L.x,U.y+.105*B.x,.50);
-   float earX=.025-.04*smoothstep(.78,.9,a)+.048*(1.-smoothstep(.62,.754,a));
-   float earW=.011+.031*smoothstep(.751,.832,a);
-   float band=abs(lateral-earX)+barb;
-   float ear=(1.-smoothstep(earW-.003,earW+.002,band))*
-    (1.-smoothstep(.045,.049,length(vec2(lateral+.014,max(0.,a-.853))))*smoothstep(.808,.857,a))*
-    smoothstep(.634,.669,a);
+   float earX=.031-.013*smoothstep(.729,.861,a)+.045*(1.-smoothstep(.62,.754,a));
+   float earW=.005+.037*smoothstep(.746,.835,a);
+   float band=length(vec2(lateral-earX,.75*max(a-.848,0.)))+barb;
+   float ear=(1.-smoothstep(earW-.003,earW+.002,band))*smoothstep(.632,.669,a);
    coat+=vec3(.119,.143,.175)*(1.-smoothstep(.466,.727,h));
    vec3 gold=mix(vec3(1.,.747,.165),vec3(.986,.447,.061),smoothstep(.722,.874,a+barb));
-   gold*=.938+.116*tip;
+   gold*=1.08+.116*tip;
    albedo=mix(mix(coat,bib,chest),gold,ear);
   }else{
    float arch=.061+.032*smoothstep(.884,.932,L.y)-.047*smoothstep(.926,.993,L.y);
@@ -321,13 +362,14 @@ const feathers=`
   float groove=mix(valueOf(backPlume),valueOf(breastPlume),lightSide);
   if(species==3.){
    down=1.;
-   float clump=n(vec2(arc*179.,h*72.)+.4*fibers);
-   float fleece=.35*clump+.33*tip+.32*grain;
+   float clump=n(vec2(arc*173.+2.*sin(h*31.+arc*39.),h*43.)+.4*fibers);
+   float fleece=.39*clump+.34*tip+.27*grain;
    albedo=mix(vec3(.184,.101,.058),vec3(.613,.449,.294),fleece);
-   albedo*=1.-.46*smoothstep(.766,.948,h);
-   if(part==4.)albedo*=.81;
+   albedo*=1.-.28*smoothstep(.766,.948,h);
+   if(part==4.)albedo*=.695;
    groove=.7*valueOf(breastPlume)+.3*fleece;
-   albedo*=.3+.84*groove;
+   float guard=smoothstep(.68,.92,clump)*smoothstep(.32,.81,grain);
+   albedo*=.36+.85*groove+.51*guard;
    gleam=.18;
   }else{
    albedo+=mix((backPlume-vec3(.096,.099,.115))*.354,(breastPlume-.853)*.582,lightSide);
@@ -349,7 +391,7 @@ const feathers=`
    albedo=mix(albedo,black,.73*smoothstep(.923,.996,v));
   }else if(species==1.){
    float plate=smoothstep(.115,.203,v)*(1.-smoothstep(.796,.924,v));
-   plate*=smoothstep(-.98,-.815,ridge-.157*v)*(1.-smoothstep(-.24,-.11,ridge));
+   plate*=smoothstep(-1.04,-.948,ridge-.095*v)*(1.-smoothstep(-.137,-.072,ridge));
    albedo=mix(black,mix(vec3(.986,.314,.092),vec3(.936,.481,.416),v),plate);
   }else{
    float bare=species==2.?.66*(1.-smoothstep(.287,.482,v+.094*ridge)):0.;
@@ -539,6 +581,36 @@ function shore(k,material){
  water.renderOrder=2
 }
 
+// The chick turns on the ledge, then reaches up just after each adult
+// bows. Keep this on the aquarium clock so walking up to the window,
+// taking a photograph and joining the tour all see the same encounter.
+export const familyPeriod=10.4
+function family(t,i,x,z,h,yaw,place){
+ const phase=turn*(t-1.85)/familyPeriod
+ const ledge=2.14
+ if(i===2){
+  const c=cos(phase-.108),side=1.18*c-.18*c*c*c
+  const reach=ease(.54,.986,abs(c)),shuffle=1-ease(.32,.89,abs(c))
+  const step=shuffle*sin(phase*16+.51)
+  const lift=.169+.085*sin(2.92*t)
+  const pitch=lift+reach*(.878-lift-.043*(1-cos(12*phase)))
+  const gaze=.33*side+.133*(1-reach)*sin(1.91*t)
+  place(t,x+.011*step,ledge+h*.46+.017*abs(step),z-.066*side,
+   PI-1.382*side,-.029+.069*reach,0,step,0,pitch,gaze)
+  return
+ }
+ const side=i?-1:1,signal=side*cos(phase)
+ const bow=ease(.449,.981,signal),watch=ease(.19,.976,signal)
+ const idle=.094*sin(t*1.738+i*2.8)-.055
+ const pitch=idle+watch*((i?-.298:-.267)-idle)
+ const glance=.278*sin(t*.943+i*2.117)+.148*sin(t*1.52+i)
+ const tilt=-.04+.019*sin(t*1.21+i)
+ const face=yaw+.047*sin(t*.861+i)
+ place(t,x,ledge+h*.46,z,face+watch*((i?2.215:-2.13)-face),
+  tilt+bow*((i?-.081:-.087)-tilt),0,0,0,pitch,
+  glance*(1-watch),(i?.54:.64)*bow)
+}
+
 export function buildPenguins({k,material,group,residents,motion}){
  const {V,flush,add}=k
  shore(k,material)
@@ -569,13 +641,15 @@ export function buildPenguins({k,material,group,residents,motion}){
    patch=usedShadow?shadow.clone():shadow;usedShadow=true
    group.add(patch)
   }
-  return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0)=>{
+  return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0,gaze=null,bend=0)=>{
    const a=t+phase,stroke=sin(a*9.1+.81*sin(a*2.1)),rest=1-swim
    const turn=.52*sin(a*1.24)+.26*sin(a*2.32)
    const swoop=rest*(.081*sin(a*1.16)+.17*abs(step))
      +swim*(.19*stroke-.405*(1-ease(3.3,5.3,abs(z+18.95))))
-   pose.set(swim,swoop,rest*turn,step)
-   body.set(y,stroke,rest*(.115*sin(a*2.16)-.036+nod)+swim*.046*sin(a*3.),kind)
+   pose.set(swim,swoop,gaze??rest*turn,step)
+   // On land the unused stroke channel carries the adult neck bend.
+   const pitch=gaze===null?rest*(.115*sin(a*2.16)-.036+nod)+swim*.046*sin(a*3.):nod
+   body.set(y,swim?stroke:bend,pitch,kind)
    o.position.set(x,y,z)
    o.rotation.set(.098*step,yaw,tilt,'YZX')
    if(bank)o.rotateY(bank)
@@ -590,10 +664,11 @@ export function buildPenguins({k,material,group,residents,motion}){
  // The king family faces inward. Gentoo pairs greet each other, and
  // Adélies alternate between short shuffling walks and watching the pool.
  const colony=[
-  [33.73,-21.46,2.14,.99,-1.89,0,1],
-  [33.75,-20.61,2.14,.944,2.02,0,1],
-  [33.52,-21.02,2.14,.47,2.32,.058,3],
-  [34.87,-20.02,2.64,.682,-2.75,.416,2],
+  [33.73,-21.46,2.14,.99,-2.04,0,1],
+  [33.75,-20.61,2.14,.944,2.12,0,1],
+  [33.55,-21.027,2.14,.534,PI,0,3],
+  // Keep the rear walker out of the parents' profiles from the glass.
+  [34.87,-19.55,2.64,.682,-2.75,.347,2],
   [34.82,-17.96,2.64,.721,2.1,.556,2],
   [33.72,-17.11,2.14,.82,-1.81,0,0],
   [33.66,-16.23,2.14,.771,1.93,0,0],
@@ -606,14 +681,17 @@ export function buildPenguins({k,material,group,residents,motion}){
  ]
  colony.forEach(([x,z,y,h,yaw,travel,kind],i)=>{
   const place=bird(h,i*2.54,y,kind)
+  if(i<3){
+   motion.push(t=>family(t,i,x,z,h,yaw,place))
+   return
+  }
   if(i===4)residents.at(-1).featuredAdelie=true
   motion.push(t=>{
    const a=t*.68+i,walk=travel?sin(t*10+i)*abs(cos(a)):0
    const turn=travel>.1?-PI+1.32*Math.tanh(4*cos(a)):yaw+.127*sin(a)
    const greeting=i===5||i===6?Math.pow(Math.max(0,cos(t*.418+i*.35)),14):0
-   const nuzzle=i<2?Math.pow(Math.max(0,cos(t*.59+i*1.5)),6):0
-   const tilt=.026*sin(2*a)-.047-.19*greeting-.106*nuzzle
-   const nod=-.626*greeting-.578*nuzzle+(kind===3?.297:0)
+   const tilt=.026*sin(2*a)-.047-.19*greeting
+   const nod=-.626*greeting
    place(t,x+.027*walk,y+h*.46+.017*abs(walk),z+travel*sin(a),turn,tilt,0,walk,0,nod)
   })
  })
