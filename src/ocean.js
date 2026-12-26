@@ -241,7 +241,7 @@ function material(body,deform='',opts={},extra={},decl="",vertexDecl=""){
 return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,pickKey:{value:0},stroke:{value:v(0,1,0)}},side:T.DoubleSide,vertexShader:`
 ${courseUniforms}
 attribute vec3 tint;
-#ifdef USE_INSTANCING
+#if defined(USE_INSTANCING) && !defined(EXHIBIT_SCHOOL)
 attribute vec3 stroke;
 #else
 uniform vec3 stroke;
@@ -258,9 +258,18 @@ void main(){
  objectKey=4096.+pickKey+float(gl_InstanceID);
  #endif
  U=uv;B=tint;vec3 p=position;L=p;vec3 norm=normal;
+ #ifdef EXHIBIT_SCHOOL
+  // Animals in a shared draw have independent rhythms.
+  float t=exhibitTime+float(gl_InstanceID)*5.13;
+ #endif
  ${trimPectorals}
  ${deform}
  ${followCourse}
+ #ifdef EXHIBIT_SCHOOL
+  p=(instanceMatrix*vec4(p,1.)).xyz;
+  norm=mat3(instanceMatrix)*norm;
+  objectKey=pickKey+float(gl_InstanceID);
+ #endif
  P=(modelMatrix*vec4(p,1.)).xyz;
  N=normalize(mat3(modelMatrix)*norm);
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -482,7 +491,7 @@ const roomPaint=galleryPaint(uniforms,loader)
 function skin(url,w,h,mask=tunnel){
  return {tex:roomPaint.texture(url,mask),w,h}
 }
-const atlas=skin(atlasURL,1254,1254,skins.reef),tip=skin(tipURL,2172,724),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
+const atlas=skin(atlasURL,1254,1254,skins.reef),tip=skin(tipURL,2172,724,skins.blacktip),twins=skin(sharkURL,1774,887),rare=skin(molaURL,1536,1024),pelagic=skin(deepURL,2172,724)
 const turtleURL='./assets/turtle.png'
 const faceURL='./assets/chelonia.png'
 const headMap=skin(faceURL,1254,1254,skins.turtle)
@@ -495,7 +504,7 @@ const giants=skin(giantsURL,1774,887),livSkin=skin(livURL,2172,724)
 const livHeadURL='./assets/livhead.png'
 const headSkin=skin(livHeadURL,1536,1024)
 const fishSkin=skin('./assets/gallery-fish.png',1254,1254,skins.clown)
-const newSkin=skin('./assets/marine-skin.png',1254,1254)
+const newSkin=skin('./assets/marine-skin.png',1254,1254,skins.mosasaur)
 uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254,skins.habitat).tex}
 uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254,skins.sand).tex}
 uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254,skins.rock).tex}
@@ -2369,7 +2378,7 @@ const world=new T.Scene()
 world.add(scene)
 roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
-const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,clocks}))
+const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks}))
 world.add(annex.root)
 // WebGLRenderer.compileAsync traverses hidden descendants too. Use the
 // actual tank roots so distant rooms can wait until they come into view.

@@ -1,6 +1,6 @@
-import {Object3D,Vector3,Vector4} from 'three'
-import {colony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
-import {landscape} from './east-land.js'
+import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
+import {colony,instanceColony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
+import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 const {sin,cos,PI,atan2}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
@@ -20,13 +20,14 @@ const lengths={
 const routes={
  'mosa-pass':[-.31,2.26,-3.483,2.695,1.077,.166,3.08],
  elasmo:[.13,3.692,-3.712,2.136,1.127,.171,3.063],
- archelon:[-.42,1.028,-2.861,2.374,1.241,.29,-.957],
+ archelon:[-.42,1.187,-2.861,2.374,1.241,.29,-.957],
  beluga:[-.636,1.697,-2.593,2.573,.816,.273,.064],
  narwhal:[-.211,.942,-3.061,2.115,1.172,.201,3.216],
  'island-turtle':[-.486,1.217,-2.658,2.624,.923,.229,-.288],
  'lagoon-ray':[0,.642,-2.368,2.766,.936,.279,.091],
  'reef-pup':[.464,1.764,-3.092,2.728,1.124,.367,.238]
 }
+const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
 const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
 export const feeding=t=>pulse(1.15,4.51,9.8,14.6,wrap(t,23))
 export function eastPose(id,t,o,j=0){
@@ -55,19 +56,21 @@ export function eastPose(id,t,o,j=0){
    yaw=atan2(.977*sin(s),1.599*cos(s))
   }
  }else if(id==='fiddler'){
-  p.set([3.273,2.693,-3.048,-3.691][j],1.791,[-2.176,-2.013,-2.908,-2.66][j]+.068*sin(1.72*a))
-  yaw=-1.032+.127*sin(a)
+  p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))
+  yaw=-1.193+.126*sin(a)
  }else if(id==='mudskipper'||id==='rockskipper'){
   const sign=id==='mudskipper'?1:-1
   const hop=pulse(2.4,2.99,7.5,8.09,wrap(a,12))
-  p.set(sign*(2.411+(sign===1?0:.854)+.251*hop+j*.458),1.819+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.784-.279*j)
+  p.set(sign*(2.411+(sign===1?0:.693)+.251*hop+j*(sign===1?.385:.293)),1.782+.101*lengths[id][j]+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.705-.304*j)
   pitch=.082*sin(2*PI*hop)
   yaw=-.367+PI*pulse(6.385,7.43,10.7,11.53,wrap(a,12))
  }else if(id==='hermit'){
-  p.set(-3.156+1.512*j+.086*sin(1.2*a),.294,-1.352-.267*cos(j*2.628))
-  yaw=-.876+.347*sin(a*.413)
+  p.set(-3.156+1.512*j+.086*sin(1.2*a),0,-1.352-.267*cos(j*2.628))
+  p.y=bedHeight(p.x,p.z)+lengths.hermit[j]*.049
+  yaw=-.249+.223*sin(a*.413)
  }else if(id==='softshell'){
-  p.set((j?2.854:-2.18)+.213*sin(t*.658),.406,-1.214-.378*j+.086*cos(a))
+  p.set((j?2.854:-2.18)+.213*sin(t*.658),0,-1.214-.378*j+.086*cos(a))
+  p.y=bedHeight(p.x,p.z)+lengths.softshell[j]*.166
   yaw=-.467+.228*cos(.64*a)
  }else if(id==='koi'){
   const u=.185*t+tau*j/10-.183
@@ -88,23 +91,54 @@ export function eastPose(id,t,o,j=0){
  }
  o.rotation.set(roll,yaw,pitch,'YZX')
 }
-function windowLife(context,targets,area,clock){
+function tankSchool(context,id,[geometry,source],move){
+ // Only the geometry, maps and global lighting are shared. The main tank
+ // drives animals through a full skeletal course with predator controls.
+ const seconds={value:0}
+ const uniforms={...source.uniforms,pickKey:{value:0},brookTime:seconds,exhibitTime:seconds,
+  stroke:{value:new Vector3(0,.82,0)},attack:{value:new Vector3()}}
+ const shader=new ShaderMaterial({
+  side:source.side,uniforms,defines:{EXHIBIT_SCHOOL:1,KELP_FOREST:1},
+  vertexShader:'uniform float exhibitTime;\n'+source.vertexShader,fragmentShader:source.fragmentShader
+ })
+ return instanceColony(context,id,lengths[id],geometry,shader,move,seconds)
+}
+function windowLife(context,targets,area,clock,pelagic){
  for(const animal of area.animals){
-  const {id}=animal,{shape,motion,skin}=species(id)
+  const {id}=animal
   const size=lengths[id][0]
   const event=id==='archer'||id==='koi'
   const acting=event?clock:null
-  const info=colony(context,id,lengths[id],shape,(t,o,j)=>eastPose(id,t,o,j),skin,motion,acting)
+  const cast=bottomDwellers.has(id)
+  const first=context.shadowCount
+  if(cast)context.shadowCount+=lengths[id].length
+  const move=(t,o,j)=>{
+   eastPose(id,t,o,j)
+   if(cast){
+    const r=lengths[id][j]*(id==='mudskipper'||id==='rockskipper'?.331:.513)
+    context.shadows[first+j].set(o.position.x,o.position.z,r,
+     Math.max(0,1-Math.max(0,o.position.y-1.82)*6))
+   }
+  }
+  let info
+  if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
+  else{
+   const {shape,motion,skin}=species(id)
+   info=colony(context,id,lengths[id],shape,move,skin,motion,acting)
+  }
   const pose=new Object3D()
   eastPose(id,0,pose)
   const start=pose.position.clone()
-  const near=routes[id],body=size*(id==='walrus'||id==='goldfish'||id==='archelon'?1.239:1)*(id==='elasmo'?1.34:id==='narwhal'?1.47:id==='lagoon-ray'?1.821:1)
-  const w=id==='archer'?2.334:id==='koi'?4.989:body*1.466
-  const h=id==='archer'?2.39:id==='koi'?2.14:body*.816
+  const near=routes[id],body=size*({
+   hermit:1.213,archelon:1.54,walrus:1.239,goldfish:1.239,elasmo:1.34,
+   narwhal:1.47,'lagoon-ray':1.821
+  }[id]??1)
+  const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
+  const h=id==='archer'?2.217:id==='koi'?2.14:body*.816
   const still=near?[1-near[2],h*1.168,2*near[3]+body*1.19]:[1-start.z,h*1.23,w*1.45]
   const center=near?[near[0],near[1],near[2]]:start.toArray()
   if(id==='goldfish'){center.splice(0,3,0,.72,-2.661);still.splice(0,3,3.78,2.41,10.63)}
-  if(id==='archer')center.splice(0,3,-1.083,1.979,-2.346)
+  if(id==='archer')center.splice(0,3,-1.083,1.996,-2.346)
   if(id==='koi')center.splice(0,3,0,1.32,-2.598)
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
   if(id==='hermit'||id==='softshell')still[2]+=.322
@@ -112,7 +146,7 @@ function windowLife(context,targets,area,clock){
    if(event)return out.set(...center)
    eastPose(id,t,pose)
    out.copy(pose.position)
-   if(id==='hermit')out.y+=.062
+   if(id==='hermit')out.y+=.045
    if(id==='walrus')out.y+=.172
    if(id==='fiddler')out.y+=.038
    if(id==='narwhal')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),.478)
@@ -145,22 +179,41 @@ function surface({k,level,material},i,ring){
 function strike({k,level,material,motion},clock,ring){
  const aim=new Vector3(-.691,2.862,-2.346)
  const jet={value:new Vector3()},cycle={value:0},fish=new Object3D()
- const {oval}=sculpt(k)
- for(let i=0;i<62;i++)oval(0,0,0,.014,.018,.014,[i/61,sin(41*i),cos(53*i)],0,0,6,4)
+ const {oval,surface}=sculpt(k)
+ // A continuous, tapering jet with a free leading edge. The wet
+ // stream and the separate spray meet at the same ballistic point.
+ surface(76,8,(u,a)=>[u,cos(a),sin(a)],[1,1,1],2)
+ for(let i=0;i<43;i++){
+  const r=.0038+.004*(.5+.5*cos(i*4.77))
+  oval(0,0,0,r,r*1.6,r,[i/42,sin(41*i),cos(53*i)],0,0,6,4)
+ }
  oval(0,0,0,.052,.025,.022,[.221,.12,.05],1)
  for(const s of [-1,1])oval(-.033,.018,.026*s,.053,.006,.018,[.796,.637,.295],1,.42)
  const drops=k.flush(null,false,material(`
-  col=U.x<.5?mix(vec3(.363,.788,.917),vec3(1.),.46+.466*top):B*(.63+.54*top);
+  if(U.x>1.5){
+   float glint=pow(sat(.46+.48*L.y+.12*sin(44.*L.x)),5.);
+   col=mix(vec3(.39,.65,.722),vec3(.964,.995,1.),glint+.29*abs(L.z));
+  }else col=U.x<.5?mix(vec3(.363,.788,.917),vec3(1.),.46+.466*top):B*(.63+.54*top);
  `,`
   float fall=max(phase-4.01,0.);
-  if(U.x<.5){
+  if(U.x>1.5){
+   float head=clamp((phase-3.52)/.423,0.,1.);
+   float end=clamp((phase-3.826)/.423,0.,1.);
+   float u=mix(end,head,p.x);
+   vec3 tangent=normalize(target-mouth+vec3(0.,.38*(1.-2.*u),0.));
+   vec3 side=vec3(-tangent.y,tangent.x,0.);
+   float r=(.006+.005*u+.0015*sin(67.*u-phase*155.))*smoothstep(.0,.061,head-end);
+   vec3 path=mix(mouth,target,u)+vec3(0.,.38*u*(1.-u),0.);
+   norm=side*p.y+vec3(0.,0.,p.z);
+   p=path+r*norm;
+  }else if(U.x<.5){
    float flight=(phase-3.52-B.x*.306)/.423;
    float scatter=max(.0,flight-1.);
-   if(flight<0.||scatter>1.48)p=mouth;
+   if(flight<.47||scatter>1.48)p=mouth;
    else{
     float u=min(flight,1.);
     p+=mix(mouth,target,u)+vec3(0.,.38*u*(1.-u),0.);
-    p+=vec3(B.y,.73*B.z,B.z)*(.006+.271*scatter);
+    p+=vec3(B.y,.73*B.z,B.z)*(.003+.021*smoothstep(.47,1.,u)+.271*scatter);
     p.y-=.926*scatter*scatter;
    }
   }else{
@@ -210,15 +263,17 @@ function petals({k,material,motion},clock,ring){
   ring.value.set(0,-2.604,.773*ripple,pulse(2.65,3.51,8.7,10.6,p)*pulse(0,.13,.44,1.312,ripple))
  })
 }
-export function eastTank(area,targets){
+export function eastTank(area,targets,pelagic){
  return context=>{
   const i=area.index,level={value:levels[i]},ring={value:new Vector4()}
   const clock={offset:0,period:i===0?16:23,peak:i===0?3.938:6.07}
   context.group.position.set(area.x,0,-54.02)
   context.level=level
+  context.shadowCount=0
+  context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   landscape(context,i)
   surface(context,i,ring)
-  windowLife(context,targets,area,clock)
+  windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,ring)
   if(i===4)petals(context,clock,ring)
  }

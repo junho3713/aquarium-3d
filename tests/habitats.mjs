@@ -31,7 +31,7 @@ function galleries(){
  globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){}})})}
  try{
   return buildAnnex({grid,material,school:Array.from({length:6},model),
-   clown:model(),anemone:model(),ray:model(),turtle:model()})
+   clown:model(),anemone:model(),ray:model(),blacktip:model(),mosa:model(),turtle:model()})
  }finally{
   if(original===undefined)delete globalThis.document
   else globalThis.document=original
@@ -56,6 +56,41 @@ function cast(x,y,d,axis,far){
  const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
+
+test('shared pelagic meshes use the east exhibit clock and independent selection',()=>{
+ const {info:turtle}=targets.get('island-turtle')
+ for(const id of ['island-turtle','mosa-pass','reef-pup']){
+  const {info:{batch}}=targets.get(id)
+  const {defines,uniforms}=batch.material
+  assert.equal(defines.EXHIBIT_SCHOOL,1)
+  assert.equal(uniforms.exhibitTime,uniforms.brookTime)
+  if(id!=='island-turtle')assert.notEqual(uniforms.pickKey,turtle.batch.material.uniforms.pickKey)
+ }
+})
+
+test('close views keep anatomical features in the same instanced geometry',()=>{
+ function extent(id,tag){
+  const {geometry}=targets.get(id).info.batch
+  const {position,uv}=geometry.attributes
+  const bounds=new T.Box3(),p=new T.Vector3()
+  for(let j=0;j<position.count;j++){
+   if(uv.getX(j)===tag)bounds.expandByPoint(p.fromBufferAttribute(position,j))
+  }
+  assert.ok(!bounds.isEmpty(),id+' missing part '+tag)
+  return bounds
+ }
+ // The tusk projects beyond the snout, and flukes span the caudal joint.
+ assert.ok(extent('narwhal',5).max.x>.89)
+ assert.ok(extent('beluga',2).min.z<-.15)
+ assert.ok(extent('walrus',2).min.y<0)
+ assert.ok(extent('walrus',3).max.x>.52)
+ assert.ok(extent('elasmo',1).min.x>extent('elasmo',2).max.x)
+ assert.ok(extent('archelon',1).max.z>.7)
+ assert.ok(extent('softshell',1).min.y<-.1)
+ assert.ok(extent('lagoon-ray',0).min.y<-.034)
+ assert.ok(extent('hermit',9).max.y>.42)
+ assert.ok(extent('goldfish',2).max.z>extent('koi',2).max.z+.1)
+})
 
 test('the five east tanks share one batch per species and keep hidden clocks still',()=>{
  const initial=eye.position.clone()

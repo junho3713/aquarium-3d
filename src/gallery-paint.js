@@ -20,7 +20,8 @@ const reef=1<<2,kelp=1<<3
 // A material may also be used in a second tank, e.g. the green turtle
 // and the silver shoal in the kelp forest. All 16 maps serve the tunnel.
 export const skins={
- reef:tunnel|reef|kelp,clown:tunnel|reef,turtle:tunnel|kelp,
+ reef:tunnel|reef|kelp,clown:tunnel|reef,turtle:tunnel|kelp|(1<<14),
+ blacktip:tunnel|(1<<14),mosasaur:tunnel|(1<<16),
  habitat:tunnel|reef|kelp|arctic|abyss|(1<<7)|(1<<8),
  sand:tunnel|reef|kelp|(1<<10)|(1<<11),
  rock:tunnel|(1<<10)|(1<<11)|(1<<12)

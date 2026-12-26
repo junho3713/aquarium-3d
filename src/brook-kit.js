@@ -47,7 +47,7 @@ const fragment=`
  varying float heightInRoom;
 `
 export function colony(context,model,lengths,shape,move,skin='',deform='',clock=null,extra={}){
- const {k,group,material,residents,motion}=context
+ const {k,material}=context
  const seconds={value:0}
  const rootHeight={value:0}
  const shader=material(`
@@ -83,7 +83,13 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
  shape(sculpt(k))
  const template=k.flush(null,false,shader)
  template.removeFromParent()
- const batch=new T.InstancedMesh(template.geometry,shader,lengths.length)
+ return instanceColony(context,model,lengths,template.geometry,shader,move,seconds,rootHeight,clock)
+}
+
+// Keep picking IDs, camera targets and culling identical for shared
+// ocean meshes and animals sculpted in the local exhibit.
+export function instanceColony({group,residents,motion},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
+ const batch=new T.InstancedMesh(geometry,shader,lengths.length)
  batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
  batch.boundingSphere=new T.Sphere()
  const items=lengths.map((length,i)=>{
@@ -107,7 +113,7 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
    batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
    radius=Math.max(radius,batch.position.distanceTo(o.position)+length)
   }
-  rootHeight.value=batch.position.y
+  if(rootHeight)rootHeight.value=batch.position.y
   batch.boundingSphere.radius=radius/lengths[0]
   batch.instanceMatrix.needsUpdate=true
  }

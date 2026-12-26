@@ -218,7 +218,7 @@ export function buildAnnex(context){
  while(!state.done)
  return state.value
 }
-export function* annexStages({grid,material,school,clown,ray,anemone,turtle,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
+export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
  const root=new T.Group(),scene=new T.Group()
  root.position.copy(origin);root.rotation.y=annexYaw
  scene.position.z=-extension;root.add(scene)
@@ -490,7 +490,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
  const brook=habitat(12,streamTank(targets,clocks.night),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
- const displayFor=a=>habitat(a.room,eastTank(a,targets),1737+a.room,
+ const pelagic={'mosa-pass':mosa,'island-turtle':turtle,'reef-pup':blacktip}
+ const displayFor=a=>habitat(a.room,eastTank(a,targets,pelagic),1737+a.room,
   [V(-7.1,0,-8.5),V(7.1,5.41,.03)])
  yield '맹그로브와 산호섬의 물가를 만들고 있어요'
  const displays=eastWing.slice(0,2).map(displayFor)

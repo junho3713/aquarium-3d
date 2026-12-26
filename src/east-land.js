@@ -128,6 +128,12 @@ function garden(k){
   oval(x,1.822+k.roll(.0,.016),k.roll(-4.61,-1.498),.167,.012,.173,[.234,.461,.071],4,0,11,4)
  }
 }
+export function bedHeight(x,z){
+ const v=-z/8.41
+ const relief=.029*sin(2.43*x+v*41.3)+.023*sin(5.92*x-31.2*v)
+ return .253+relief*(.21+.79*T.MathUtils.smoothstep(-z,1.72,2.39))
+}
+
 export function landscape(context,i){
  const {k,level,material}=context
  const {grid,add,flush,roll}=k
@@ -139,7 +145,7 @@ export function landscape(context,i){
   const x=(u-.5)*14.15,z=-8.41*v
   const bank=T.MathUtils.smoothstep(v,.596+.026*sin(1.93*x),.832+.036*sin(2.68*x))
   const shoal=deep?.32:beach?depth+.711+.197*sin(x+.51):depth+.064
-  return [x,.253+.029*sin(2.43*x+v*41.3)+.023*sin(5.92*x-31.2*v)+bank*(shoal-.25+.066*sin(x*3)),z]
+  return [x,bedHeight(x,z)+bank*(shoal-.25+.066*sin(x*3)),z]
  }),bed[i],0)
  for(let j=0;j<175;j++){
   const x=roll(-6.99,6.99),z=roll(-7.91,-.41)
@@ -166,14 +172,23 @@ export function landscape(context,i){
    add(grid(29,20,(u,v)=>{
     const dx=(u-.5)*2.76,dz=(v-.5)*2.04
     const r=Math.hypot(dx/1.371,dz)+.091*sin(u*14+v*26)*T.MathUtils.smoothstep(Math.hypot(dx,dz),.62,.97)
-    const h=1-T.MathUtils.smoothstep(r,.522,.998)
-    return [center+dx,.215+1.567*h+.013*sin(18*u+13*v),z+dz]
+    const h=1-T.MathUtils.smoothstep(r,.648,.998)
+    return [center+dx,.215+1.567*h+.003*sin(18*u+13*v),z+dz]
    }),bed[i],0)
   }
  }
  if(beach)palms(k)
  if(ice){
-  add(new T.IcosahedronGeometry(1,1).scale(1.566,1.047,1.371).translate(4.03,1.866,-4.78),slate[3],6)
+  // A level haul-out shelf with a broken ice edge and soft contact shadow.
+  add(grid(48,18,(u,v)=>{
+   const a=2*Math.PI*u,r=v*(1.39+.035*sin(9*a)+.063*cos(7*a))
+   const y=2.901+.009*cos(16*r+3*a)*v-.841*T.MathUtils.smoothstep(v,.738,1)
+   return [4.03+1.17*r*cos(a),y,-4.78+.959*r*sin(a)]
+  }),slate[3],6,(x,y,z)=>{
+   const u=x-4.03,v=z+4.78
+   const d=Math.hypot((.616*u-.788*v)/1.084,(.788*u+.616*v)/.494)
+   return .37+.63*T.MathUtils.smoothstep(d,.33,1.12)
+  })
   for(let j=0;j<15;j++){
    const x=(j%2?-1:1)*roll(j%2?4.534:5.923,6.674)
    add(new T.IcosahedronGeometry(1,0).scale(1.159,1.063,.946).translate(x,2.623,roll(-6.146,-2.471)),rock,6)
@@ -219,6 +234,13 @@ export function landscape(context,i){
   if(type==0.){
    float ripples=sin(28.*L.z+7.*patina+L.x*4.);
    col*=.755+.28*grain+.187*speck+.07*ripples;
+   ${context.shadows.length?`
+    for(int j=0;j<${context.shadows.length};j++){
+     vec4 footprint=bedShadows[j];
+     vec2 offset=(L.xz-footprint.xy)/footprint.z;
+     col*=1.-.56*footprint.w*(1.-smoothstep(.0,1.,dot(offset,offset)));
+    }
+   `:''}
   }else if(type==1.){
    col*=.413+.486*noiseA+.347*grain+.207*speck;
    col=mix(col,vec3(.176,.297,.114)*(.83+.46*speck),smoothstep(.574,.814,patina)*.58*top);
@@ -229,11 +251,13 @@ export function landscape(context,i){
   else if(type==6.){
    col=mix(vec3(.046,.304,.486),B,sat(top*.794+.353*noiseA+.153*speck));
    col+=vec3(.103,.184,.217)*smoothstep(.61,.724,grain);
+   col*=U.y;
   }else if(type==7.)col=B*1.28;
   float raysA=caustic(P,1.829);
   col*=mix(1.,.759+.53*raysA,sub);
   col*=.73+.27*smoothstep(.13,.434,L.y);
   col=mix(col,col*vec3(.748,.968,1.033),sub);
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
- `,'',{}, {eastLevel:level},'uniform float eastLevel;'))
+ `,'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
+  (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
 }

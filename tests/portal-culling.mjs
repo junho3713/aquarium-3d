@@ -24,7 +24,7 @@ function building(){
  globalThis.document={createElement:()=>({getContext:()=>({fillText(){},fillRect(){}})})}
  try{
   return buildAnnex({grid,material,school:Array.from({length:6},model),
-   clown:model(),anemone:model(),ray:model(),turtle})
+   clown:model(),anemone:model(),ray:model(),blacktip:model(),mosa:model(),turtle})
  }finally{
   if(old===undefined)delete globalThis.document
   else globalThis.document=old
