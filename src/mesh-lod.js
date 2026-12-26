@@ -97,16 +97,21 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
  for(const model of [clown,marlin,tuna])register(model,183,3)
  for(const model of school)register(model,66,2)
  register(anemone,95,2)
- for(const [[high],threshold,reduce=shadowLOD] of distant){
+ // Dense, smoothly curved models can also request an intermediate
+ // screen span. Keep every perimeter sample on the finer grid too.
+ for(const [[high],threshold,reduce=shadowLOD,fullAt] of distant){
   const low=reduce(high)
-  if(low!==high)models.set(high,{high,low,threshold})
+  if(low!==high){
+   const middle=fullAt?coarse(high,2,true):null
+   models.set(high,{high,low,threshold,middle,fullAt})
+  }
  }
  for(const info of individuals){
   if(!info)continue
   const {o,length}=info,model=models.get(o.geometry)
   if(!model)continue
   if(!groups.has(o.parent))groups.set(o.parent,[])
-  groups.get(o.parent).push({info,o,model,limit:length/model.threshold})
+  groups.get(o.parent).push({info,o,model,limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
   o.geometry=model.low
  }
  return (camera,height=1080,target)=>{
@@ -119,13 +124,16 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    while(p&&p.visible)p=p.parent
    if(p)continue
    const e=view.multiplyMatrices(camera.matrixWorldInverse,parent.matrixWorld).elements
-   for(const {info,o,model,limit} of fish){
+   for(const {info,o,model,limit,full} of fish){
     if(!o.visible)continue
     const {x,y,z}=o.position
     const depth=-(e[2]*x+e[6]*y+e[10]*z+e[14])
-    const near=depth<pixels*limit*(o.geometry===model.high?1.17:1)
+    const near=depth<pixels*limit*(o.geometry===model.low?1:1.17)
     const tracking=target&&(info===target||info.model===target.model&&!info.annex)
-    o.geometry=near||tracking?model.high:model.low
+    if(tracking)o.geometry=model.high
+    else if(!near)o.geometry=model.low
+    else if(full&&depth>=pixels*full*(o.geometry===model.high?1.17:1))o.geometry=model.middle
+    else o.geometry=model.high
    }
   }
  }

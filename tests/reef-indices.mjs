@@ -96,3 +96,82 @@ test('leave unrecognized topology and existing draw ranges alone',()=>{
   assert.equal(g.index,index)
  }
 })
+
+function closedShelf(scale,x){
+ const g=shelf(),p=g.attributes.position
+ // foliose() explicitly collapses the final ring, unlike sin(PI).
+ for(let i=300;i<330;i++)p.setXYZ(i,0,p.getY(300),0)
+ return g.scale(1,scale,1).translate(x,0,0)
+}
+
+test('mixed range lowers small errors first and removes only exact pole duplicates at full resolution',()=>{
+ // Original order by error is large, small, medium. All have a common
+ // outer radius and a different amount of curvature in the omitted rows.
+ const g=mergeGeometries([closedShelf(4,-1),closedShelf(.3,1),closedShelf(2,0)])
+ const before=g.index.array,p=g.attributes.position
+ const a=patch(g,0),b=patch(g,-25),update=reefIndices([a,b])
+ const camera=new T.PerspectiveCamera(60,16/9)
+ function draw(distance,zoom=1){
+  camera.position.z=a.bounds.max.z+distance
+  camera.zoom=zoom
+  camera.updateProjectionMatrix()
+  update(camera,1080)
+  return a.batch.geometry
+ }
+ function parts(geometry){
+  const out=[[],[],[]],src=drawn(geometry)
+  for(let i=0;i<src.length;i+=3){
+   const part=Math.floor(src[i]/330)
+   assert.equal(Math.floor(src[i+1]/330),part)
+   assert.equal(Math.floor(src[i+2]/330),part)
+   out[part].push(src[i],src[i+1],src[i+2])
+  }
+  return out.map(faces)
+ }
+ const kept=[]
+ function same(a,b){
+  return p.getX(a)===p.getX(b)&&p.getY(a)===p.getY(b)&&p.getZ(a)===p.getZ(b)
+ }
+ for(let i=0;i<before.length;i+=3){
+  const x=before[i],y=before[i+1],z=before[i+2]
+  if(!same(x,y)&&!same(y,z)&&!same(x,z))kept.push(x,y,z)
+ }
+ const full=draw(3),fine=parts(full)
+ assert.equal(full,g)
+ assert.deepEqual(faces(drawn(full)),faces(kept))
+ assert.deepEqual(fine.map(a=>a.length),[522,522,522])
+ const far=draw(100),coarse=parts(far)
+ assert.deepEqual(coarse.map(a=>a.length),[348,348,348])
+ assert.equal(far.index,g.index)
+ assert.equal(g.index.array.byteLength-before.byteLength,3*174*2)
+ assert.equal(draw(8),g)
+ const partial=draw(18)
+ assert.deepEqual(parts(partial),[fine[0],coarse[1],fine[2]])
+ assert.deepEqual(parts(b.batch.geometry),[fine[0],coarse[1],coarse[2]])
+ assert.equal(partial.index,b.batch.geometry.index)
+ assert.equal(partial.attributes.position,p)
+ assert.notEqual(partial,b.batch.geometry)
+ // The middle plate has a projected 1 px limit around 31.6m. Its
+ // detail should change neither on tiny steps nor on the return to 34m.
+ assert.deepEqual(parts(draw(34)),[fine[0],coarse[1],fine[2]])
+ assert.equal(draw(42),partial)
+ assert.deepEqual(parts(draw(34)),[fine[0],coarse[1],coarse[2]])
+ assert.deepEqual(parts(draw(30)),[fine[0],coarse[1],fine[2]])
+ assert.equal(draw(18,6),g)
+ assert.deepEqual(faces(drawn(g)),faces(kept))
+})
+
+test('lowered copies sharing the index use their own error and preserve any opened poles',()=>{
+ const g=mergeGeometries([closedShelf(4,-1),closedShelf(.3,1)])
+ const deep=g.clone().setIndex(g.index).scale(1,.2,1)
+ const open=g.clone().setIndex(g.index),original=g.index
+ open.attributes.position.setY(301,.002)
+ const near=patch(g,-25),lowered=patch(deep,-25),other=patch(open,-25)
+ const update=reefIndices([near,lowered,other])
+ update(new T.PerspectiveCamera(60,16/9))
+ assert.equal(near.batch.geometry.drawRange.count/3,522+348)
+ assert.equal(lowered.batch.geometry.drawRange.count/3,348*2)
+ assert.equal(lowered.batch.geometry.index,g.index)
+ assert.equal(other.batch.geometry.index,original)
+ assert.equal(other.batch.geometry.drawRange.count,Infinity)
+})

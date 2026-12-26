@@ -431,6 +431,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  // skip both animation and rendering for animals behind opaque walls.
  for(const info of residents)info.room=2
  const otterClock={offset:0}
+ let visibleRooms=0
  function habitat(room,build,seed,bounds){
   const group=new T.Group(),moves=[]
   scene.add(group)
@@ -452,7 +453,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
   group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
   return (frustum,time,possible)=>{
    group.visible=possible&&frustum.intersectsBox(box)
-   if(group.visible)for(const move of moves)move(time)
+   if(group.visible){
+    visibleRooms|=1<<room
+    for(const move of moves)move(time)
+   }
   }
  }
  yield '다시마 숲과 거미게 수조를 준비하고 있어요'
@@ -526,6 +530,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
  }
  const seeMoon=sidePane(-1,moons,moonMoves),seeReef=sidePane(1,eastFish,eastMoves)
  function prepare(eye,frustum,time){
+  visibleRooms=0
   const p=localEye.copy(eye.position).applyMatrix4(inverse)
   const view=frustum.planes?localView.copy(frustum):frustum
   if(view===localView)for(const plane of view.planes)plane.applyMatrix4(inverse,normal)
@@ -622,5 +627,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,cloc
   }
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
- return {root,origin,residents,prepare,riverClock,otterClock,meadowClock,targets}
+ return {root,origin,residents,prepare,riverClock,otterClock,meadowClock,targets,get visibleRooms(){return visibleRooms}}
 }

@@ -30,7 +30,7 @@ function building(){
  }
 }
 
-const {root,prepare,residents}=building()
+const annex=building(),{root,prepare,residents}=annex
 const room=id=>residents.find(r=>r.model===id).o.parent
 const river=room('pirarucu'),tropical=room('moon-jelly'),kelp=room(turtle),otters=room('sea-otter')
 const trench=room('spider-crab'),polar=room('penguin'),seals=room('ringed-seal')
@@ -66,6 +66,9 @@ function view(x,y,d,tx,td,format=0,edge=0,checkGlass=false,{ty=y,zoom=1}={}){
  }
  const before=frustum.clone()
  const main=prepare(camera,frustum,tick++/60)
+ for(const [index,group] of [[4,polar],[5,seals],[7,river],[8,otters]]){
+  assert.equal(!!(annex.visibleRooms&(1<<index)),group.visible&&group.parent.visible,'visible room '+index)
+ }
  assert.deepEqual(frustum.planes,before.planes)
  return main
 }

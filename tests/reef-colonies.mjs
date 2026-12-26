@@ -68,7 +68,8 @@ test('large whorls retain the entire rim and a continuous seam at both distances
  const update=reefIndices([{batch,bounds:new T.Box3().setFromObject(batch)}])
  const camera=new T.PerspectiveCamera()
  update(camera,1080)
- assert.equal(batch.geometry.drawRange.count/3,580)
+ // One collapsed face at each of the 29 upper and lower pole joins.
+ assert.equal(batch.geometry.drawRange.count/3,580-2*29)
  camera.position.z=300
  update(camera,1080)
  assert.equal(batch.geometry.drawRange.count/3,348)
@@ -124,7 +125,7 @@ test('both shelf resolutions retain every triangle of the surrounding sealed att
   return indices.filter(i=>high.attributes.uv.getX(i)!==3)
  }
  const expected=attachments(original)
- for(const [z,count] of [[0,580],[300,348],[0,580]]){
+ for(const [z,count] of [[0,522],[300,348],[0,522]]){
   camera.position.z=z
   update(camera,1080)
   const {index,drawRange:{start,count:n}}=batch.geometry

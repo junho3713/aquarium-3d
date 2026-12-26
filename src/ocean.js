@@ -84,6 +84,8 @@ import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
 import {annexStages,annexYaw,reserveAnnex} from './annex.js'
 import {arrival,pending} from './arrival.js'
+import {galleryPaint,galleryGate} from './gallery-paint.js'
+import {programs} from './discovery.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
 import {spiralLOD} from './spiral-lod.js'
@@ -503,17 +505,19 @@ const headSkin=skin(livHeadURL,1536,1024)
 const fishSkin=skin('./assets/gallery-fish.png',1254,1254)
 const newSkin=skin('./assets/marine-skin.png',1254,1254)
 uniforms.habitat={value:skin('./assets/abyss-materials.jpg',1254,1254).tex}
-uniforms.iceFields={value:skin('./assets/glacier-bay.jpg',2172,724).tex}
-uniforms.fjordSky={value:skin('./assets/fjord.jpg',1774,887).tex}
-uniforms.forestSky={value:skin('./assets/floodplain.jpg',2172,724).tex}
-uniforms.coveSky={value:skin('./assets/cypress-cove.jpg',2172,724).tex}
-uniforms.cedarShade={value:skin('./assets/cedar-ravine.jpg',2172,724).tex}
-uniforms.meadowBay={value:skin('./assets/seagrass-bay.jpg',2172,724).tex}
-uniforms.plumage={value:skin('./assets/polar-detail.jpg',1254,1254).tex}
+const roomPaint=galleryPaint(uniforms,loader)
 uniforms.microReef={value:skin('./assets/micro-reef.jpg',1254,1254).tex}
 uniforms.submerged={value:skin('./assets/submerged.jpg',1254,1254).tex}
 welcome.files(loading.length)
 const ready=pending(loading)
+// Start the first requested backdrop while GPU programs are compiling.
+const params=new URLSearchParams(location.search),view=params.get('view')
+const firstShot=params.has('tour')?programs.find(p=>p.id===params.get('tour'))?.shots[0]?.id:view
+if(firstShot==='penguin-dive')roomPaint.warm(1<<4)
+else if(Object.hasOwn(annexStops,firstShot)){
+ const [x,d]=annexStops[firstShot]
+ roomPaint.warm(1<<section({x,d}))
+}
 await welcome.stage(5,'고래와 상어의 모습을 다듬고 있어요')
 // The labial folds are traced in the atlas coordinate system of each head.
 // The first station is the centre of the lower lip, well behind the rostrum.
@@ -3066,6 +3070,7 @@ function draw(){
  }
  if(!watch?.specimen)viewBounds()
  scene.visible=annex.prepare(camera,frustum,t)
+ if(roomPaint.needs(annex.visibleRooms)&&roomGate.wait(annex.visibleRooms))return
  if(scene.visible){
   sky.position.copy(camera.position)
   for(let f of anim)f(t)
@@ -3201,7 +3206,7 @@ for(let info of individuals.slice(1)){
 }
 // Build the light proxies from the original surfaces before any swaps.
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
- distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194],[manta,306],
+ distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194,undefined,340],[manta,306],
   [remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){
@@ -4150,7 +4155,7 @@ const album=photoAlbum({
 })
 for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{if(e.detail)b.blur()})
 addEventListener('keydown',e=>{
- if(!$('loading').hidden)return
+ if(!$('loading').hidden||roomGate.busy)return
  if(guideMap.open||album.open||e.code==='KeyB')return
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
@@ -4234,6 +4239,7 @@ document.addEventListener('visibilitychange',()=>{
  last=performance.now();pace=measure=frames=spare=0;warmup=6
 })
 function frame(now){
+ if(roomGate.busy){last=now;requestAnimationFrame(frame);return}
  if(album.open||guideMap.open){last=now;requestAnimationFrame(frame);return}
  // Smooth alternating long/short frames without storing a backlog of time.
  // A tab switch or a long stall must not launch the fish forward.
@@ -4310,6 +4316,10 @@ function frame(now){
  yaw+=auto&&joining&&!reduced?clamp(-dt*.87,dt*.87,turn):turn
  pitch+=(tarPitch-pitch)*k
  draw();dirty=false
+ if(firstPaint&&!roomGate.busy){
+  firstPaint=false
+  welcome.finish();$('loading').hidden=true;hints()
+ }
  }
  requestAnimationFrame(frame)
 }
@@ -4925,23 +4935,30 @@ $('stops').onchange=e=>{
  else if(id)lookAtAnimal(id)
  e.target.selectedIndex=0;e.target.blur()
 }
+let firstPaint=true
+const roomGate=galleryGate(roomPaint,$('roomWait'),home=>{
+ if(home)reset()
+ dirty=true;warmup=5;pace=0
+})
+// A map or destination menu gives the JPEGs a head start. Honour
+// data saver by fetching only the rooms that reach the actual frustum.
+if(!navigator.connection?.saveData){
+ const warmRooms=()=>roomPaint.warm()
+ guideMap.addEventListener('toggle',e=>{if(e.newState==='open')warmRooms()},{once:true})
+ $('stops').addEventListener('pointerdown',warmRooms,{once:true})
+}
 setPaused(paused);resize();openingView()
-// Keep offscreen rooms warm for direct links and camera cuts. GPU programs
-// have been compiling alongside geometry, textures and UI setup.
 await welcome.stage(4,'생물의 무늬와 물빛을 입히고 있어요')
 const [surfaces]=await Promise.all([ready(),deepLight(),roomLight(),sunlight()])
- // Room panoramas upload on first use. A visitor staying in the tunnel
- // needn't allocate their mip chains in GPU memory.
- const roomSkins=new Set(['iceFields','fjordSky','forestSky','coveSky','cedarShade','meadowBay','plumage'].map(k=>uniforms[k].value))
- for(const tex of surfaces)if(!roomSkins.has(tex))renderer.initTexture(tex)
- await welcome.stage(4,'첫 장면을 준비하고 있어요')
- const params=new URLSearchParams(location.search),view=params.get('view')
- if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
- if(params.has('tour'))themes.start(params.get('tour'))
- else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
- lighting.value.copy(targetLight)
- last=performance.now();frame(last);welcome.finish();$('loading').hidden=true;hints()
- if(view==='guide'&&!params.has('tour'))guide.open()
+// Room panoramas upload on first use.
+for(const tex of surfaces)renderer.initTexture(tex)
+await welcome.stage(4,'첫 장면을 준비하고 있어요')
+if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
+if(params.has('tour'))themes.start(params.get('tour'))
+else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
+lighting.value.copy(targetLight)
+last=performance.now();frame(last);
+if(view==='guide'&&!params.has('tour'))guide.open()
 }
 openAquarium().catch(error=>{
  $('loading').hidden=true
