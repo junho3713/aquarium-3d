@@ -28,7 +28,7 @@ export const skins={
  rock:tunnel|(1<<10)|(1<<11)|(1<<12)
 }
 
-export function galleryPaint(uniforms,loader){
+export function galleryPaint(uniforms,loader,prepareTexture){
  const entries=[]
  let missing=0
  function register(mask,start){
@@ -51,6 +51,7 @@ export function galleryPaint(uniforms,loader){
    }
    tex.image=original.image
    tex.needsUpdate=true
+   prepareTexture?.(tex,mask)
   })
   return tex
  }

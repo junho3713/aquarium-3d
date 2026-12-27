@@ -447,7 +447,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  function deck(room,key,label,group,bounds,advance){
   if(!decks.has(room))decks.set(room,[])
   const [lo,hi]=bounds
-  decks.get(room).push({room,key,label,group,advance,
+  // The local +z face is open except for the side galleries and
+  // the trench across the aisle from the kelp forest.
+  const front=key==='trench'?PI:room===4||key==='reef-hall'?-PI/2:key==='jelly-hall'?PI/2:0
+  decks.get(room).push({room,key,label,group,advance,front,bottom:Math.max(0,lo.y),
    x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2,width:hi.x-lo.x,depth:hi.z-lo.z,top:hi.y})
  }
  function upperReef(time){

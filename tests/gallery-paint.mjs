@@ -6,6 +6,18 @@ import {galleryPaint,galleryGate,galleryMask,tunnel,abyss,skins} from '../src/ga
 const penguins=1<<4,seals=1<<5,river=1<<7,cove=1<<8,grass=1<<11,brook=1<<12
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
 
+test('shared textures are prepared once on decode, including overlapping first visits',async()=>{
+ const warmed=[]
+ const paint=galleryPaint({},{
+  async loadAsync(url){return {image:{url}}}
+ },(tex,mask)=>warmed.push([tex.image.url,tex.version,mask]))
+ paint.warm(penguins)
+ await paint.load(penguins|seals)
+ assert.equal(warmed.length,3)
+ assert.deepEqual(warmed.filter(([url])=>url.endsWith('polar-detail.jpg')),
+  [['./assets/polar-detail.jpg',1,penguins|seals]])
+})
+
 test('tunnel needs no gallery JPEGs and direct links share the polar detail image',async()=>{
  const requests=[],uniforms={}
  const paint=galleryPaint(uniforms,{async loadAsync(url){requests.push(url);return {image:{url}}}})

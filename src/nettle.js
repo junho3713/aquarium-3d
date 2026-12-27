@@ -307,7 +307,7 @@ export function nettleLOD(jelly,individuals){
     else view.copy(camera.matrixWorldInverse)
    }
    const {x,y,z}=o.position,e=view.elements
-   const depth=-(e[2]*x+e[6]*y+e[10]*z+e[14])
+   const depth=camera.isOrthographicCamera?1:-(e[2]*x+e[6]*y+e[10]*z+e[14])
    const span=length*pixels/max(.02,depth)
    o.geometry=info===focus||span>(o.geometry===high?141:164)?high:
     span>(o.geometry===far?64:55)?medium:far

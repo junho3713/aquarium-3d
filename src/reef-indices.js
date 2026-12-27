@@ -139,16 +139,18 @@ export function reefIndices(windows,forum){
   // also changes depth, shifting both axes most at the viewport corners.
   const p=camera.projectionMatrix.elements,v=camera.matrixWorldInverse.elements
   const tilt=Math.abs(v[6]),x=Math.abs(v[4])+tilt/p[0],y=Math.abs(v[5])+tilt/p[5]
-  const pixels=.5*height*Math.hypot(1,p[5]/p[0],p[5])*Math.hypot(x,y)
+  const ortho=camera.isOrthographicCamera
+  const pixels=ortho?.5*height*p[5]*Math.hypot(v[4],v[5]):
+   .5*height*Math.hypot(1,p[5]/p[0],p[5])*Math.hypot(x,y)
   for(const entry of entries){
    const {batch,bounds,high,variant,level}=entry
    if(!batch.visible)continue
    const {errors,range}=variant
-   const d=bounds.distanceToPoint(camera.position)
+   const d=ortho?1:bounds.distanceToPoint(camera.position)
    let n=0
    // Test every member of the prefix with the current variant's actual
    // error. Each plate has the original 10 m exclusion and hysteresis.
-   while(n<errors.length&&d>Math.max(10,errors[n]*pixels)*(n<level?1:1.15))n++
+   while(n<errors.length&&d>Math.max(ortho?0:10,errors[n]*pixels)*(n<level?1:1.15))n++
    if(n===level)continue
    entry.level=n
    // Share both endpoints. Reuse one range per placement in between,

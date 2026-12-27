@@ -18,6 +18,10 @@ test('water grids cover the same square and allocate each fallback only when req
  class PlaneGeometry extends T.PlaneGeometry {
   constructor(...args){super(...args);created.push(args)}
  }
+ assert.equal(waterQuality(1,396),'low')
+ assert.equal(waterQuality(1,800),'medium')
+ assert.equal(waterQuality(1,1080),'full')
+ assert.equal(waterQuality(.67,1080),'low')
  const grids=waterMesh({PlaneGeometry})
  assert.deepEqual(created,[[2,2,300,300]])
  const low=grids.low

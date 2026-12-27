@@ -278,7 +278,7 @@ void main(){
 uniform float picking;
 flat varying float objectKey;
 void main(){
- vec3 rd=isOrthographic?vec3(0.,-1.,0.):normalize(P-cameraPosition),norm=normalize(N);
+ vec3 rd=isOrthographic?-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(P-cameraPosition),norm=normalize(N);
  if(dot(norm,rd)>0.)norm=-norm;
  float d=isOrthographic?abs(P.y-cameraPosition.y):distance(P,cameraPosition);
  float top=sat(norm.y);
@@ -488,7 +488,11 @@ const sharkURL='./assets/sharks.png'
 const molaURL='./assets/mola.png'
 const deepURL='./assets/oceanic.png'
 const loader=new T.TextureLoader()
-const roomPaint=galleryPaint(uniforms,loader)
+// Transfer shared maps as they finish decoding during construction.
+// Leave the tunnel's individual portraits and unvisited rooms on demand.
+const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
+ if(mask!==tunnel&&(mask&firstMask))renderer.initTexture(tex)
+})
 function skin(url,w,h,mask=tunnel){
  return {tex:roomPaint.texture(url,mask),w,h}
 }
@@ -1310,7 +1314,13 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // subjects against the visitor's previous location inside the tunnel.
  o.visible=!!(watch?.sub&&(watch.specimen===info||watch.companion===info))||
   p.distanceToSquared(camera.position)<(size>=6||model===manta||watch?.specimen===info||watch?.family===model?44:28)**2
- if(o.visible&&size<1.2&&!watch?.specimen&&!inView(p,3.9))o.visible=false
+ if(o.visible&&!watch?.specimen){
+  // Keep neighbours near the frame for avoidance and cast shadows.
+  // Offshore hunters, play partners and the cleaner keep their routes.
+  if(size<1.2&&!inView(p,3.9))o.visible=false
+  else if(size>=1.2&&size<4&&!info.hunt&&model!==moray&&model!==dolphin&&
+    !inView(p,size+5)&&p.distanceToSquared(camera.position)>18*18)o.visible=false
+ }
  if(!o.visible)return
  if(route===pufferRoute){
   o.position.copy(p)
@@ -2602,7 +2612,7 @@ anim.push(time=>{
  // A camera out at sea can be closer to a reef than to its station.
  const offshore=!!watch?.sub||!!upper.deck
  cullReef(camera.position,frustum,offshore)
- reefDetail(camera,renderer.domElement?.height)
+ reefDetail(upper.deck?upper.camera:camera,renderer.domElement?.height)
  if(returning){
   swimSchool(returning)
   for(const info of arrivals)space.place(info.body,info.o)
@@ -3023,8 +3033,9 @@ function resize(){
 }
 // A change in render scale has no effect on the visitor's field of view.
 function resizeBuffer(){
- const ratio=level*min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
+ const ratio=level*min(devicePixelRatio,Math.sqrt(3000000/(innerWidth*innerHeight)))
  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
+ waterPass.geometry=waterGrids[waterQuality(level,innerHeight*ratio)]
  bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
 }
 addEventListener('resize',resize)
@@ -3033,15 +3044,25 @@ const macroOptics=macroFocus()
 const polarPortraits=new Map([['king-family',4.61],['gentoo-pair',4.67],['adelie',5.51]])
 const upper=new Overlook()
 const walkTips=$('tips').firstElementChild.textContent,touchTips=$('small').textContent
-const upperButton=$('overlook'),nextTank=$('nextTank')
+const upperButton=$('overlook'),diagonal=$('diagonal'),nextTank=$('nextTank')
+const deckPitch=$('deckPitch'),tilt=$('tilt')
 function deckControls(){
- const active=!!upper.deck
+ const active=!!upper.deck,angled=active&&upper.tilt!=null
  document.body.classList.toggle('above',active)
- $('tips').firstElementChild.textContent=active?'드래그 이동　휠 확대　0 구도 초기화　V 관람석으로':walkTips
+ $('tips').firstElementChild.textContent=active?'드래그 이동　휠 확대　0 구도 초기화　Esc 관람석으로':walkTips
  $('small').textContent=active?'드래그 이동　·　두 손가락 줌　·　생물 터치 도감':touchTips
- upperButton.setAttribute('aria-pressed',String(active))
- upperButton.querySelector('span').textContent=active?'관람석으로':'위에서 보기'
- upperButton.title=(active?'관람석으로':'위에서 보기')+' (V)'
+ function setButton(button,on,label,key){
+  button.setAttribute('aria-pressed',String(on))
+  button.querySelector('span').textContent=on?'관람석으로':label
+  button.title=(on?'관람석으로':label)+' ('+key+')'
+ }
+ setButton(upperButton,active&&!angled,'위에서 보기','V')
+ setButton(diagonal,angled,'대각선','X')
+ deckPitch.hidden=!angled
+ if(angled){
+  tilt.value=upper.elevation
+  deckPitch.querySelector('output').value=tilt.value+'°'
+ }
  nextTank.hidden=!active||upper.tanks.length<2
  if(!nextTank.hidden){
   nextTank.querySelector('span').textContent=upper.deck.label
@@ -3052,10 +3073,12 @@ function deckControls(){
 }
 function leaveDeck(){
  if(!upper.deck)return
+ upper.sky?.removeFromParent()
  upper.deck=null
  deckControls()
 }
-function enterDeck(saved){
+function enterDeck(saved,elevation=null){
+ upper.tilt=elevation
  if(auto)walk(false)
  themes.stop()
  entering=false;joining=false;trip=null;vx=vz=glide=0
@@ -3076,19 +3099,35 @@ function enterDeck(saved){
  deckControls()
  hints()
 }
-upperButton.onclick=()=>upper.deck?leaveDeck():enterDeck()
+function toggleDeck(elevation){
+ if(!upper.deck)return enterDeck(null,elevation)
+ if((upper.tilt==null)===(elevation==null))return leaveDeck()
+ upper.tilt=elevation
+ upper.dx=upper.dz=0
+ deckControls()
+ hints()
+}
+upperButton.onclick=()=>toggleDeck(null)
+diagonal.onclick=()=>toggleDeck(Number(tilt.defaultValue))
+tilt.oninput=()=>{
+ upper.tilt=Number(tilt.value)
+ deckPitch.querySelector('output').value=tilt.value+'°'
+ dirty=true
+ hints()
+}
+tilt.onpointerup=()=>tilt.blur()
 nextTank.onclick=()=>{upper.next();showInfo(null);updateArea();deckControls();hints()}
 
 function drawDeck(){
  const {room,group,advance}=upper.deck
  if(roomPaint.needs(1<<room)&&roomGate.wait(1<<room,firstPaint))return
  uT.value=t
- const lens=upper.frame(camera.aspect)
+ const lens=upper.frame(camera.aspect,lighting.value.y)
  if(room===6)observatory.animate(t)
  else{
   clocks.night.value=lighting.value.y
   clocks.growth.value=reduced?-1:t-growthStart
-  waterFrame()
+  if(room!==9||lightTime===-Infinity)waterFrame()
   if(room===1){
    // Keep the normal tracking shot intact, but cull the sea from the
    // upper lens. A close-up's visibility filters would hide other fish.
@@ -3111,11 +3150,16 @@ function drawDeck(){
    advance(t)
    skylight.aim(lens.position,lighting.value)
   }
+  fishDetail(lens,renderer.domElement?.height,null,group)
+  if(room===1)jellyDetail(lens,renderer.domElement?.height)
  }
  exposeScene()
 }
 function waterFrame(){
- if(lightTime===t)return
+ // The slowly moving light pattern is common to all cameras. Reuse it
+ // between updates without throttling animation, input or the main pass.
+ if(t>=lightTime&&t-lightTime<.03)return
+ waterPass.geometry=waterGrids[waterQuality(level,renderer.domElement?.height)] // respect offscreen sizes
  renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
  lightTime=t
 }
@@ -3355,11 +3399,13 @@ for(let info of individuals.slice(1)){
 // Build the light proxies from the original surfaces before any swaps.
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
  distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194,undefined,340],[manta,306],
+  ...[blueWhale,whale,liv,mega,mosa,whaleShark,dolphin,orca,mola,ribbon].map(model=>[model,245]),
   [remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){
  const cam=(upper.deck?upper.camera:camera).clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
+ if(upper.deck)upper.clipLid(cam)
  const current=upper.deck?.group??(dive?observatory.scene:world),skip=[]
  current.traverseVisible(o=>{
   if(o.material&&((o.material.transparent&&!o.userData.pickId)||!o.material.uniforms?.picking))skip.push(o)
@@ -4253,7 +4299,7 @@ function captureView(){
  if(roomGate.busy)throw new Error('Waiting for gallery textures')
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
- const title=upper.deck?(upper.deck.label||area)+' · 위에서 보기':
+ const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+upper.elevation+'°'):
   wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
@@ -4372,8 +4418,10 @@ addEventListener('keydown',e=>{
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
- if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
+ if(e.target===tilt&&['Escape','KeyX','KeyV'].includes(e.code))tilt.blur()
+ else if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
+ if(e.code==='KeyX'&&!e.repeat){diagonal.click();return}
  if(e.code==='KeyV'&&!e.repeat){upperButton.click();return}
  if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){leaveDeck();return}
  if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
@@ -4439,7 +4487,7 @@ function sampleLoad(elapsed){
  // a shader warm-up, shouldn't cause another drawing-buffer allocation.
  if(warmup>0){warmup--;return}
  measure+=min(.06,elapsed)
- if(++frames<15||measure<.9)return
+ if(++frames<15||measure<.55)return
  const average=measure/frames
  let next=level
  if(average>.022){
@@ -4448,7 +4496,7 @@ function sampleLoad(elapsed){
  }else if(average<.0178&&level<1){
   if(++spare>=10){next=min(1,level*1.065);spare=0}
  }else spare=0
- if(next!==level){level=next;waterPass.geometry=waterGrids[waterQuality(level)];resizeBuffer();warmup=3}
+ if(next!==level){level=next;resizeBuffer();warmup=3}
  measure=frames=0
 }
 document.addEventListener('visibilitychange',()=>{
@@ -4468,8 +4516,8 @@ function frame(now){
  }
  const dt=advance?pace:min(elapsed,.046)
  themes.advance(advance?dt:0)
- if(advance){
-  t+=dt
+ if(advance)t+=dt
+ if(advance&&!upper.deck){
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
   if(wing?.view==='otter-close'&&!reduced)watchOtter()
   if(wing?.view==='eagle-ray'&&!reduced){
@@ -4493,8 +4541,8 @@ function frame(now){
    const shore=isShore(nearCase())&&-sin(heading-branchYaw)>.78
    tarPitch=shore?-.18:section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
-  sampleLoad(elapsed)
  }
+ if(advance)sampleLoad(elapsed)
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(upper.deck&&(f||r)){
@@ -5181,7 +5229,7 @@ if(!navigator.connection?.saveData){
 }
 setPaused(paused);resize();openingView()
 await welcome.stage(4,'생물의 무늬와 물빛을 입히고 있어요')
-// Three uploads the textures actually bound by the visible materials.
+// The first draw binds the remaining artwork for the visible materials.
 // The room gate handles late assets and retries on the first frame too.
 await waterLight()
 await welcome.stage(4,'첫 장면을 준비하고 있어요')
@@ -5189,7 +5237,11 @@ if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
 if(params.has('tour'))themes.start(params.get('tour'))
 else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
 lighting.value.copy(targetLight)
-if(params.get('above')==='1'&&!params.has('tour')&&view!=='guide')enterDeck()
+const above=Number(params.get('above'))
+if(!params.has('tour')&&view!=='guide'){
+ if(above===1)enterDeck()
+ else if(above>=30&&above<=90)enterDeck(null,Math.round(above))
+}
 last=performance.now();frame(last);
 }
 openAquarium().catch(error=>{

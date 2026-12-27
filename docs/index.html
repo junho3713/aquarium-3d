@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=current90" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=current91" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -299,7 +299,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  #wingMap:not([hidden])+#area #nearby{border-left:0;max-width:100%;padding:0 3px}
 }
 </style>
-<link rel="stylesheet" href="./album.css?v=3">
+<link rel="stylesheet" href="./album.css?v=4">
 <link rel="stylesheet" href="./discovery.css?v=2">
 <link rel="stylesheet" href="./guide.css?v=28">
 <style>
@@ -1076,10 +1076,12 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 <p>음표 버튼으로 곡을 고르거나 바다 소리만 들을 수 있습니다. 자동 전환에서는 관람 구역과 조명에 따라 곡이 바뀝니다. 스피커 버튼이나 M 키로 전체 소리를 켜고 끕니다.</p>
 <p>생물 찾기에서 하트를 누르면 좋아하는 생물을 모을 수 있어요. ‘찜한 생물’을 선택하고 ‘이어 보기’를 누르면 찜한 순서로 장면이 바뀌어요.</p>
 <p>관람 위치의 수중 카메라에서 고래와 함께 헤엄치거나 고래상어와 만타가오리의 먹이 시간을 지켜보세요. 드래그로 각도를 바꾸고 0을 누르면 원래 구도로 돌아와요. Esc로 터널에 돌아갈 수 있어요.</p>
-<p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>위에서 보기 · 관람석으로</dt><dd>V</dd><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>시점 확대 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
+<p>카메라를 누르면 안내판이 없는 장면을 찍어요. 사진첩에서 촬영 위치와 조명으로 돌아갈 수 있어요. 생물을 따라가며 찍은 사진은 다시 관찰할 수 있어요.</p><dl><dt>대각선 보기 · 관람석으로</dt><dd>X</dd><dt>위에서 보기 · 관람석으로</dt><dd>V</dd><dt>촬영 · 사진첩</dt><dd>C · P</dd><dt>안내도 · 생물 찾기 · 테마 관람</dt><dd>B · N · T</dd><dt>테마 이전 · 다음 장면</dt><dd>[ · ]</dd><dt>미니맵 구역 선택</dt><dd>구역 이동</dd><dt>미니맵 금색 점</dt><dd>전망 홀</dd><dt>보행로 이동</dt><dd>WASD · 방향키</dd><dt>달리기</dt><dd>Shift + 이동 키</dd><dt>가운데 생물 도감</dt><dd>Enter</dd><dt>시선 · 확대</dt><dd>드래그 · 휠 / 두 손가락</dd><dt>시점 확대 초기화</dt><dd>0</dd><dt>자동 산책 · 조명</dt><dd>G · L</dd><dt>재생 / 일시 정지</dt><dd>Space</dd><dt>음악·소리 / 전체 화면</dt><dd>M · F</dd><dt>처음으로 · 닫기</dt><dd>R · Esc</dd></dl></div>
 </nav>
 <div id="photoTools" role="group" aria-label="관람 시점과 사진">
  <button id="overlook" title="위에서 보기 (V)" aria-pressed="false" aria-keyshortcuts="V"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-4 4 4 4-4M7 12l-4 4 9 5 9-5-4-4"/></svg><span>위에서 보기</span></button>
+ <button id="diagonal" title="대각선 보기 (X)" aria-pressed="false" aria-keyshortcuts="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 10 10m-6 0h6V7M6 13l-3 3 9 5 9-5-3-3"/></svg><span>대각선</span></button>
+ <label id="deckPitch" hidden><input type="range" id="tilt" min="30" max="90" value="30" aria-label="내려다보는 각도" title="30° 대각선부터 90° 천장 시점까지"><output for="tilt">30°</output></label>
  <button id="nextTank" hidden><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
  <button id="takePhoto" title="사진 찍기 (C)" aria-label="사진 찍기" aria-keyshortcuts="C"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.7H7L9 4h6l2 2.7h3.5Q22 6.7 22 8.2V18.5Q22 20 20.5 20h-17Q2 20 2 18.5V8.2Q2 6.7 3.5 6.7Z"/><circle cx="12" cy="13" r="4.1"/><path d="M18.9 9.5h.1"/></svg></button>
  <button id="openAlbum" title="내 사진첩 (P)" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="album"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="15" height="14" rx="2"/><path d="M3 7v12a1.5 1.5 0 0 0 1.5 1.5H17M6 14l4-4 3 3 3.5-4.5L21 14"/><circle cx="11" cy="7" r=".8"/></svg>사진첩</button>
@@ -1124,4 +1126,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current90"></script></html>
+<script src="./scene.js?v=current91"></script></html>

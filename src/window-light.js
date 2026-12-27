@@ -12,8 +12,9 @@ export function waterMesh(T){
   get low(){return low??=plane(152)}
  }
 }
-export function waterQuality(level){
- return level>=.96?'full':level>=.73?'medium':'low'
+export function waterQuality(level,height=Infinity){
+ if(height<620||level<.73)return 'low'
+ return height<980||level<.96?'medium':'full'
 }
 
 // A small patch of the tank in light space, following the walking camera.

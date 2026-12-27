@@ -91,6 +91,59 @@ test('overhead camera stays inside translated and rotated tanks and restores the
   assert.equal(lens.deck,tanks[0])
  }
 })
+test('tilted cameras clip the same lid even in a seven pixel pick and restore the saved angle',()=>{
+ const lens=new Overlook()
+ for(const tanks of decks.values())for(const tank of tanks){
+  lens.select(tanks,tank.key)
+  for(const aspect of [.46,1.78])for(const pitch of [30,45,75,89,90]){
+   lens.tilt=pitch
+   const cam=lens.frame(aspect)
+   assert.ok(Math.abs(cam.getWorldDirection(new T.Vector3()).y+Math.sin(pitch*Math.PI/180))<1e-6)
+   const pick=cam.clone()
+   pick.setViewOffset(1200,720,393,649,7,7)
+   lens.clipLid(pick)
+   for(const a of [-1,1])for(const b of [-1,1]){
+    const p=new T.Vector3(tank.x+a*tank.width*.4,tank.top,tank.z+b*tank.depth*.4)
+    tank.group.localToWorld(p)
+    assert.ok(p.clone().project(cam).z<-1)
+    p.y-=cam.near+.05
+    const depth=p.clone().project(cam).z
+    assert.ok(depth>-1&&depth<1)
+    assert.ok(Math.abs(p.clone().project(pick).z-depth)<1e-6)
+    assert.ok(p.clone().project(cam).unproject(cam).distanceTo(p)<1e-6)
+   }
+   lens.magnify(2)
+   lens.pan(.2,-.12)
+   const eye=lens.frame(aspect).position.clone(),state=lens.snapshot()
+   lens.reset()
+   lens.tilt=null
+   lens.restore(state)
+   assert.equal(lens.tilt,pitch)
+   assert.ok(lens.frame(aspect).position.distanceTo(eye)<1e-6)
+   delete state.elevation
+   lens.restore(state)
+   assert.equal(lens.elevation,90)
+   assert.equal(lens.tilt,null)
+   lens.reset()
+  }
+ }
+ lens.sky?.removeFromParent()
+})
+test('moving to the ceiling preserves the same screen-right direction and leaves the slider active',()=>{
+ const lens=new Overlook()
+ for(const tanks of decks.values())for(const tank of tanks){
+  lens.select(tanks,tank.key)
+  lens.tilt=30
+  const right=new T.Vector3().setFromMatrixColumn(lens.frame(.46).matrixWorld,0)
+  for(const angle of [45,89,90,89,30]){
+   lens.tilt=angle
+   const cam=lens.frame(.46)
+   assert.ok(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0).distanceTo(right)<1e-6)
+   assert.equal(lens.snapshot().elevation,angle)
+  }
+ }
+ lens.sky?.removeFromParent()
+})
 test('silver schools share one finite, articulated background mesh',()=>{
  const school=decks.get(16)[0].group.getObjectByName('Cretaceous silver shoals')
  assert.equal(school.count,48)

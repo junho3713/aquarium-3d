@@ -615,6 +615,12 @@ const rock=`
   // Infinite angular backdrop. Only the remote coast is on this
   // layer. The ice, rocks, waves and animals retain full parallax.
   float u=atan(rd.z,rd.x)+.0886,v=rd.y;
+  // Parallel rays have only one direction. Span the distant panorama
+  // across the back wall so a high viewing angle still shows the coast.
+  if(isOrthographic){
+   u=atan(L.z+18.95,L.x-26.45);
+   v=.06+.098*(L.y-3.1);
+  }
   vec2 uv=vec2(.5+.501*u,.972-1.48*v);
   uv.x=1.-abs(mod(uv.x,2.)-1.);
   float horizon=smoothstep(-.025,.1,v);

@@ -35,7 +35,7 @@ const shore=`
  float kind=floor(U.x+.5);
  float y=L.y-2.42;
  if(kind==2.&&y>=0.){
-  vec2 a=fjordAngles(rd);
+  vec2 a=isOrthographic?vec2((L.x-28.76)*.118,.043+(L.y-2.42)*.141):fjordAngles(rd);
   vec3 peaks=mountains(a);
   float cloud=fb(rd.xz*5.1+vec2(.005*t,rd.y*13.));
   vec3 highSky=vec3(.194,.374,.532)+vec3(.323,.319,.315)*cloud;

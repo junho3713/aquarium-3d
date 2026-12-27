@@ -106,28 +106,56 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    models.set(high,{high,low,threshold,middle,fullAt})
   }
  }
+ // A colony shares one geometry. Its first transform is just an anchor,
+ // so test every member and promote the entire draw if any is close.
+ const colonies=new Map()
+ for(const info of individuals){
+  if(!info?.batch)continue
+  const {batch}=info
+  if(!colonies.has(batch)){
+   colonies.set(batch,[])
+   const high=batch.geometry
+   if(high?.index?.count>=4500&&!models.has(high)){
+    const low=shadowLOD(high)
+    if(low!==high)models.set(high,{high,low,threshold:150})
+   }
+  }
+  colonies.get(batch).push(info)
+ }
  for(const info of individuals){
   if(!info)continue
   const {o,length}=info,model=models.get(o.geometry)
   if(!model)continue
   if(!groups.has(o.parent))groups.set(o.parent,[])
-  groups.get(o.parent).push({info,o,model,limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
+  groups.get(o.parent).push({info,o,model,members:colonies.get(o),limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
   o.geometry=model.low
  }
- return (camera,height=1080,target)=>{
+ return (camera,height=1080,target,root)=>{
   // Use camera-space depth, including zoom and habitat transforms, not
   // distance around the ring. The small dead band prevents toggling when
   // hovering near a threshold or changing the rendering resolution.
-  const pixels=.5*Math.max(900,height)*camera.projectionMatrix.elements[5]
+  const ortho=camera.isOrthographicCamera
+  const pixels=.5*Math.max(540,height)*camera.projectionMatrix.elements[5]
   for(const [parent,fish] of groups){
    let p=parent
-   while(p&&p.visible)p=p.parent
-   if(p)continue
+   while(p&&p!==root&&p.visible)p=p.parent
+   if(root?p!==root:p)continue
    const e=view.multiplyMatrices(camera.matrixWorldInverse,parent.matrixWorld).elements
-   for(const {info,o,model,limit,full} of fish){
+   for(const {info,o,model,members,limit,full} of fish){
     if(!o.visible)continue
+    if(members){
+     const limit=pixels*(o.geometry===model.low?1:1.17)/model.threshold
+     let near=target?.batch===o
+     for(let i=0;!near&&i<members.length;i++){
+      const {x,y,z}=members[i].o.position
+      const depth=ortho?1:-(e[2]*x+e[6]*y+e[10]*z+e[14])
+      near=depth<limit*members[i].length
+     }
+     o.geometry=near?model.high:model.low
+     continue
+    }
     const {x,y,z}=o.position
-    const depth=-(e[2]*x+e[6]*y+e[10]*z+e[14])
+    const depth=ortho?1:-(e[2]*x+e[6]*y+e[10]*z+e[14])
     const near=depth<pixels*limit*(o.geometry===model.low?1:1.17)
     const tracking=target&&(info===target||info.model===target.model&&!info.annex)
     if(tracking)o.geometry=model.high

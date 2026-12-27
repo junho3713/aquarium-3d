@@ -76,16 +76,35 @@ body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) :is
  #snapStatus{bottom:calc(160px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#photoTools{transition:none}}
-#overlook,#nextTank{padding:0 12px;gap:6px;white-space:nowrap}
-#overlook svg,#nextTank svg{width:18px}
-#overlook[aria-pressed=true]{color:#002734;background:var(--accent)}
-#nextTank:not([hidden]){display:flex;position:absolute;right:0;bottom:52px;background:#001827ec;border:1px solid #c8f3ff42}
+#overlook,#diagonal,#nextTank{padding:0 12px;gap:6px;white-space:nowrap}
+#overlook svg,#diagonal svg,#nextTank svg{width:18px}
+#photoTools button[aria-pressed=true]{color:#002734;background:var(--accent)}
+#nextTank:not([hidden]),#deckPitch:not([hidden]){display:flex;position:absolute;bottom:52px;background:#001827ec;border:1px solid #c8f3ff42}
+#nextTank{right:0}
 #nextTank svg{color:var(--accent)}
+#deckPitch{left:0;align-items:center;border-radius:24px;padding:0 12px;gap:6px;height:44px;font-size:13px}
+#tilt{accent-color:var(--accent);width:102px;margin:0;cursor:pointer;height:38px;touch-action:none}
+#deckPitch output{color:var(--accent);font-variant-numeric:tabular-nums;min-width:27px}
 body.above #nearby{display:none}
 body.above #ocean{cursor:grab}
 body.above #ocean:active{cursor:grabbing}
-@media(max-width:410px){
+@media(max-width:480px){
  #photoTools button{font-size:12px}
- #overlook,#openAlbum{padding-inline:9px}
- #overlook svg{display:none}
+ #overlook,#diagonal,#openAlbum,#nextTank{padding-inline:9px}
+ #overlook svg,#diagonal svg{display:none}
+ #deckPitch{padding-inline:9px}
+ #tilt{width:82px}
+}
+@media(pointer:coarse) and (max-width:540px){
+ body.above #pad{display:none}
+ body:not(.above) #photoTools{bottom:calc(246px + env(safe-area-inset-bottom))}
+}
+@media(pointer:coarse) and (max-height:475px) and (max-width:540px){
+ body:not(.above) #photoTools{bottom:calc(209px + env(safe-area-inset-bottom))}
+}
+@media(max-width:354px){
+ #photoTools #openAlbum{font-size:0;gap:0}
+ #photoTools #nextTank{max-width:124px}
+ #nextTank span{overflow:hidden;text-overflow:ellipsis}
+ #tilt{width:68px}
 }

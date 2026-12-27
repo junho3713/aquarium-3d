@@ -1,4 +1,4 @@
-import {OrthographicCamera,Vector3,MathUtils} from 'three'
+import {OrthographicCamera,Vector3,MathUtils,Mesh,PlaneGeometry,ShaderMaterial,Vector4} from 'three'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiralAnimals,spiralWindows,spiral} from './spiral-route.js'
 import {extension,heading,section} from './annex-route.js'
@@ -37,13 +37,51 @@ export function tankAt(wing,yaw,near){
  return [room]
 }
 
+// Some open displays rely on the wall behind the visitor's gallery.
+// Fill only uncovered pixels when that wall is outside the tank group.
+// This layer is invisible to the walking camera and the picking pass.
+function waterBackdrop(){
+ const sky=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
+  depthWrite:false,
+  uniforms:{frame:{value:new Vector4()},strength:{value:1},night:{value:0}},
+  vertexShader:`
+   varying vec2 coord;
+   uniform vec4 frame;
+   void main(){
+    coord=frame.xy+position.xy*frame.zw;
+    gl_Position=vec4(position.xy,1.,1.);
+   }`,
+  fragmentShader:`
+   varying vec2 coord;
+   uniform float strength,night;
+   void main(){
+    float y=smoothstep(-1.1,1.2,coord.y);
+    float x=coord.x-.36*coord.y;
+    float glow=exp(-1.8*(x+.54)*(x+.54));
+    float rays=.5+.23*sin(x*16.)+.16*cos(x*47.)+.11*sin(x*72.);
+    float light=(.33+.42*glow+.25*rays)*y;
+    vec3 tint=vec3(.004,.041,.086)+vec3(.009,.42,.49)*light;
+    gl_FragColor=vec4(tint*strength*(1.-.55*night),1.);
+   }`
+ }))
+ sky.layers.set(1)
+ sky.frustumCulled=false
+ sky.renderOrder=1000
+ return sky
+}
+
 export class Overlook{
  constructor(){
   this.camera=new OrthographicCamera(-1,1,1,-1,.045,96)
+  this.camera.layers.enable(1)
   this.deck=null
-  this.up=new Vector3()
+  this.target=new Vector3()
+  this.tilt=null
   this.reset()
  }
+ // null selects the original auto-oriented top view. The slider may
+ // reach 90° too, keeping the same front edge all the way up and back.
+ get elevation(){return this.tilt??90}
  reset(){
   this.zoom=1
   this.dx=this.dz=0
@@ -51,6 +89,13 @@ export class Overlook{
  select(tanks,key){
   this.tanks=tanks
   this.deck=tanks.find(d=>d.key===key)||tanks[0]
+  const {room,group,key:id}=this.deck
+  this.sky?.removeFromParent()
+  if(room===2||room===9||room===10){
+   this.sky??=waterBackdrop()
+   this.sky.material.uniforms.strength.value=room===9||id==='jelly-hall'?.29:room===10?.55:1
+   group.add(this.sky)
+  }
   this.reset()
  }
  next(){
@@ -65,37 +110,62 @@ export class Overlook{
   this.zoom=clamp(this.zoom*scale,1,10)
  }
  snapshot(){
-  return {key:this.deck.key,dx:this.dx,dz:this.dz,zoom:this.zoom}
+  return {key:this.deck.key,dx:this.dx,dz:this.dz,zoom:this.zoom,elevation:this.tilt}
  }
  restore(state){
   if(![state.dx,state.dz,state.zoom].every(Number.isFinite))return
+  this.tilt=Number.isFinite(state.elevation)?clamp(state.elevation,30,90):null
   this.dx=state.dx
   this.dz=state.dz
   this.zoom=clamp(state.zoom,1,10)
  }
- frame(aspect){
-  const {x,z,top,width,depth,group,heading=0}=this.deck
-  const cam=this.camera
-  const rotated=(depth>width)!==(aspect<1)
+ // A regular tilted near plane would cut through the foreground and
+ // expose the lid at the back. Measure depth along world Y instead.
+ // The same correction must be applied after a pick's setViewOffset.
+ clipLid(cam){
+  if(this.elevation===90)return
+  const rad=this.elevation*Math.PI/180
+  const m=cam.projectionMatrix.elements
+  const scale=-2/(cam.far-cam.near)
+  m[6]=scale*Math.cos(rad)
+  m[10]=scale*Math.sin(rad)
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+ }
+ frame(aspect,night=0){
+  const {x,z,top,width,depth,group,heading=0,front=0,bottom=0}=this.deck
+  const cam=this.camera,adjustable=this.tilt!=null
+  // Stand on the open side of the glass, including mirrored tanks.
+  const angle=heading+(adjustable?front:(depth>width)!==(aspect<1)?Math.PI/2:0)
+  const rotated=adjustable?Math.abs(Math.sin(front))>.5:(depth>width)!==(aspect<1)
   const w=rotated?depth:width,h=rotated?width:depth
-  const scale=Math.min(.495*h,.495*w/aspect)/this.zoom
-  // Cut below the thickness of enclosed tank lids. The little
-  // display cases have much less clearance above their animals.
   cam.near=top>4?.34:.045
+  const rad=this.elevation*Math.PI/180
+  const down=Math.sin(rad),back=this.elevation===90?0:Math.cos(rad)
+  const ceiling=top-cam.near
+  const height=h*down+(ceiling-bottom)*back
+  const scale=Math.min(.495*height,.495*w/aspect)/this.zoom
   cam.right=scale*aspect
   cam.left=-cam.right
   cam.top=scale
   cam.bottom=-scale
   cam.updateProjectionMatrix()
-  const rx=w/2-cam.right,rz=h/2-cam.top
+  this.clipLid(cam)
+  const rx=w/2-cam.right,rz=height/2-cam.top
   this.dx=clamp(this.dx,-rx,rx)
   this.dz=clamp(this.dz,-rz,rz)
-  const angle=heading+(rotated?Math.PI/2:0)
+  if(this.sky?.parent){
+   const {frame,night:light}=this.sky.material.uniforms
+   frame.value.set(this.dx,-this.dz,cam.right,cam.top).multiplyScalar(2/height)
+   light.value=night
+  }
+  // dz is measured in screen space, so panning is independent of pitch.
+  const shift=(this.dz+(top-(ceiling+bottom)*.5)*back)/down
   const a=Math.cos(angle),b=Math.sin(angle)
   group.updateWorldMatrix(true,false)
-  cam.position.set(x+a*this.dx+b*this.dz,top,z-b*this.dx+a*this.dz).applyMatrix4(group.matrixWorld)
-  cam.up.set(-b,0,-a).transformDirection(group.matrixWorld)
-  cam.lookAt(this.up.copy(cam.position).setY(cam.position.y-1))
+  cam.position.set(x+a*this.dx+b*shift,top,z-b*this.dx+a*shift).applyMatrix4(group.matrixWorld)
+  cam.up.set(-b*down,back,-a*down).transformDirection(group.matrixWorld)
+  this.target.set(-b*back,-down,-a*back).transformDirection(group.matrixWorld).add(cam.position)
+  cam.lookAt(this.target)
   cam.updateMatrixWorld()
   return cam
  }

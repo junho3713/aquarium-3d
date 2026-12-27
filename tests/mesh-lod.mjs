@@ -109,6 +109,44 @@ test('coarse triangles stay on their own anatomical patch and preserve the silho
  }
 })
 
+test('oblique tank views use the zoom and can draw an isolated room in a hidden wing',()=>{
+ const {fish,root,update}=group([clown,clown])
+ const wing=new T.Group()
+ wing.visible=false
+ wing.add(root)
+ const camera=new T.OrthographicCamera(-6,6,6,-6,.01,100)
+ const low=fish[0].o.geometry
+ fish[0].o.position.z=-.3
+ update(camera,1000,null,root)
+ assert.equal(fish[0].o.geometry,low)
+ camera.zoom=4
+ camera.updateProjectionMatrix()
+ update(camera,1000,null,root)
+ for(const f of fish)assert.equal(f.o.geometry,clown[0])
+})
+
+test('a close colony member promotes the whole batch and tracking overrides the distance',()=>{
+ const camera=new T.PerspectiveCamera(90,1,.035,85)
+ const high=grid(38,24),root=new T.Group()
+ const batch=new T.InstancedMesh(high,new T.MeshBasicMaterial(),2)
+ const members=[batch,new T.Object3D()].map(o=>{
+  root.add(o)
+  o.position.z=-12
+  return {batch,o,length:1,annex:true}
+ })
+ const update=fishLOD(members,models)
+ update(camera,1000)
+ assert.notEqual(batch.geometry,high)
+ members[1].o.position.z=-1
+ update(camera,1000)
+ assert.equal(batch.geometry,high)
+ members[1].o.position.z=-13
+ update(camera,1000)
+ assert.notEqual(batch.geometry,high)
+ update(camera,1000,members[1])
+ assert.equal(batch.geometry,high)
+})
+
 test('zoom, tracking and transformed rooms select the full model with hysteresis',()=>{
  const {camera,root,fish,update}=group([clown,clown,ray])
  const [a,b,c]=fish.map(f=>f.o),low=a.geometry
