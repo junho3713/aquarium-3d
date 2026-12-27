@@ -91,7 +91,12 @@ export const polarRock=`
   float powder=crust*shelf*mix(.51,1.,dust);
   vec3 snowpack=vec3(.691,.821,.911)*(.262+.83*frost)*(.91+.118*fleck+.08*g);
   col=mix(shale,snowpack,powder)*(.699+.46*bounce)*(.29+.71*U.y);
-  col*=1.-.316*blackIce;
+  // Flooded seams of the shelf pick up a dark violet coralline crust.
+  float bands=sin(14.1*L.y+1.8*L.z+.8*L.x+5.*g+.96*fine);
+  float flooded=(1.-shelf)*(1.-smoothstep(.29,.74,top));
+  shale=mix(vec3(.081,.071,.093),vec3(.411,.259,.265),smoothstep(.25,.73,grain+.21*fleck));
+  col=mix(col,shale,.51*flooded*smoothstep(.54,.92,fine+.19*bands));
+  col*=1.-.316*blackIce-.32*flooded*smoothstep(.79,.99,bands);
   vec3 refl=reflect(rd,normalRock);
   float spec=pow(sat(dot(refl,normalize(vec3(.5,.82,-.2)))),16.);
   float fresnel=pow(sat(1.+dot(rd,normalRock)),3.);

@@ -142,6 +142,12 @@ const interior=`
   float light=pow(sat(ray+.074),3.)*(.28+.76*smoothstep(.55,4.,h));
   col=B*(.26+.59*smoothstep(.62,4.2,h)+.84*light+.22*w);
   col+=vec3(.03,.061,.079)*light;
+  // Low shelves fade into a second blue ridge on the far lagoon wall.
+  float ridge=.72+.61*sin(.918*u+.36)+.39*sin(2.21*u)+.21*rough;
+  float bank=.29+.52*abs(sin(1.2*u))+.19*g+.12*rough;
+  float shore=1.-smoothstep(1.02+ridge,1.14+ridge,h);
+  col=mix(col,vec3(.039,.309,.364)*(.48+.32*w+.24*light),.52*shore);
+  col*=.69+.31*smoothstep(bank,bank+.126,h);
  }else if(id==11.){
   // Violet downlight between soft blue pools in a dark kreisel.
   vec2 q=vec2(-L.z+.178*h,h);
@@ -640,14 +646,33 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    const eastPass=p.x>=bay.left||view.intersectsBox(bayDoors[1])
    const brookPass=p.x>=sp.left||view.intersectsBox(bayDoors[2])
    const fromSides=(!atBay||westPass)&&(!atBrook||brookPass)
-   const through=atBloom&&fromSides&&passages.some(([a,b])=>view.intersectsBox(a)&&view.intersectsBox(b))
+   // A wide lens at the jelly windows can intersect both portals without
+   // seeing the tanks beyond. Clip horizontal ray slopes against both
+   // ends of each passage. Leave the full range while crossing a jamb.
+   const inPassage=depth>bloom.back-.2
+   let through=false,lo=Infinity,hi=-Infinity
+   if(atBloom&&fromSides)for(let i=0;i<passages.length;i++){
+    const [a,b]=passages[i]
+    if(!view.intersectsBox(a)||!view.intersectsBox(b))continue
+    if(inPassage){through=true;break}
+    const x=sp.doors[i]-p.x,r=sp.half+.18
+    const d0=bloom.back-depth,d1=sp.front-depth
+    const left=Math.max((x-r)/d0,(x-r)/d1),right=Math.min((x+r)/d0,(x+r)/d1)
+    if(left>right)continue
+    through=true
+    lo=Math.min(lo,left)
+    hi=Math.max(hi,right)
+   }
    const northView=atBloom&&fromSides&&(!beyond||through)||atCoast&&westDoor||atFjord&&eastDoor
-   const spiralView=atBloom&&fromSides&&(depth>bloom.back-.2||through)
-   const seesBrook=atBrook||spiralView&&view.intersectsBox(bayDoors[2])
+   const spiralView=atBloom&&fromSides&&(inPassage||through)
+   const start=bay.axis-bay.half-.16-depth,end=bay.axis+bay.half+.16-depth
+   const westReach=inPassage||p.x+lo*(lo<0?end:start)<=sp.left+.31
+   const eastReach=inPassage||p.x+hi*(hi>0?end:start)>=sp.right-.31
+   const seesBrook=atBrook||spiralView&&westReach&&view.intersectsBox(bayDoors[2])
    for(const object of streamRoom)object.visible=seesBrook
    brook(frustum,time,seesBrook&&bayPane(reflect(p.x),depth)&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
    const inEast=atBay&&p.x>eastGate-.26
-   const atLink=atBay&&(!inEast||p.x<eastStart+.31||view.intersectsBox(bayDoors[4]))||spiralView&&view.intersectsBox(bayDoors[0])
+   const atLink=atBay&&(!inEast||p.x<eastStart+.31||view.intersectsBox(bayDoors[4]))||spiralView&&eastReach&&view.intersectsBox(bayDoors[0])
    const eastVisible=inEast||atLink&&view.intersectsBox(bayDoors[4])
    for(const object of eastRooms)object.visible=eastVisible
    for(let i=0;i<displays.length;i++){
@@ -662,7 +687,11 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    meadowClock.detail=atBay&&(eye.zoom>1.26||-p.z-extension>bay.glass-4.1)
    meadow(frustum,time,atLink&&eastPass&&bayPane(p.x,depth))
    for(const object of spiralRoom)object.visible=spiralView
-   for(const window of spiralCases)window(frustum,time,spiralView)
+   for(let i=0;i<spiralCases.length;i++){
+    const dx=sp.windows[i]-p.x,dist=sp.back-depth
+    const clear=inPassage||(lo*dist<=dx+2.53&&hi*dist>=dx-2.53)
+    spiralCases[i](frustum,time,spiralView&&clear)
+   }
    for(const window of jellyWindows)window(frustum,time,northView)
    // The wall and glass also form the backdrop of each door when
    // looking through an adjoining passage.

@@ -1,3 +1,4 @@
+import {spongeBank} from './marine-detail.js'
 import {current,canyonGlow} from './plankton.js'
 import {basaltDen} from './canyon-den.js'
 const {sin,cos,abs,max,min,PI,sqrt}=Math
@@ -74,6 +75,8 @@ export function ravine(k){
   }
   flush()
  }
+ spongeBank(k,[[3.84,.416,-12.58,.694],[-3.69,-.21,-12.18,.71],[-3.59,-1.28,-9.05,.671],
+  [2.76,-2.23,-6.84,.65],[-2.68,-4.73,-10.17,.583]])
  scenicReef(k,footing)
  silversides(k)
  basaltDen(k)

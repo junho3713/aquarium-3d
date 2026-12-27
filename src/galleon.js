@@ -1,3 +1,4 @@
+import {spongeBank} from './marine-detail.js'
 import * as T from 'three'
 const {PI,cos,sin,abs,min,max,pow,sqrt}=Math
 const tau=2*PI
@@ -440,5 +441,24 @@ export function galleon(k){
   const x=s*roll(8.23,14.76),z=roll(-16.8,-6.62),y=-2.043-.051*x,r=roll(.54,1.77)
   blob(x,y,z,r*1.41,r,r*1.2,pick(slate),0,3)
   if(i%3===1)colony(x,y+.89*r,z,roll(.45,1.36),i%2===1)
+ }
+ spongeBank(k,[[-6.87,-1.51,-10.82,1.34],[-5.71,-1.57,-10.54,.73],
+  [4.29,-2.04,-8.54,1.16],[6.74,-1.96,-8.77,1.53]])
+ // Split casks among the ballast, with sprung staves and surviving hoops.
+ for(const [x,y,z,yaw,lean] of [[-3.84,-1.53,-8.33,.63,1.32],[-4.65,-1.54,-9.19,.39,.27]]){
+  const local=g=>g.rotateX(lean).rotateY(yaw).translate(x,y,z)
+  for(let i=0;i<16;i++){
+   const height=i===6?.48:i===7?.74:1
+   const g=grid(2,7,(u,v)=>{
+    const a=tau*(i+.97*u)/16,r=.361+.072*sin(PI*height*v)
+    return V(cos(a)*r,1.11*(height*v-.5),sin(a)*r)
+   })
+   add(local(g),i%3?oak:worn,5)
+  }
+  for(const t of [.093,.316,.816]){
+   const hoop=new T.TorusGeometry(.366+.072*sin(PI*t),.026,5,24)
+   add(local(hoop.rotateX(PI*.5).translate(0,1.11*(t-.5),0)),rust,11)
+  }
+  add(local(new T.CircleGeometry(.381,16).rotateX(PI*.5).translate(0,-.489,0)),tar,5)
  }
 }

@@ -1,3 +1,5 @@
+import {detailSkin} from './habitat-detail.js'
+import {patchReef} from './marine-detail.js'
 import * as T from 'three'
 import {seagrassBed} from './seagrass-bed.js'
 import {bay} from './meadow-route.js'
@@ -59,7 +61,8 @@ function water({k,material},spout){
  }
  // Dark headspace behind the crest, above the actual water.
  add(new T.PlaneGeometry(16.5,8.55).rotateX(PI/2).translate(0,5.33,-4.275),[.5,0,0])
- flush(null,false,material(lagoon,'',{},{},'uniform sampler2D meadowBay;'))
+ patchReef(k)
+ flush(null,false,material(detailSkin(lagoon),'',{},{},'uniform sampler2D meadowBay;'))
  const ripples=grid(156,89,(u,v)=>[(u-.5)*16.5,bay.water,-8.55*v])
  add(ripples,[1,1,1])
  const sheet=flush(null,false,material(shimmer,`

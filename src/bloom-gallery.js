@@ -150,6 +150,8 @@ const columnWater=`
  col=vec3(.001,.015,.052)+vec3(.018,.138,.219)*h*(.267+.89*shafts);
  col+=vec3(.009,.233,.269)*(h*h*h+.109*shafts);
  col+=vec3(.03,.21,.209)*foot*(.59+.53*rays);
+ float ripple=caustic(vec3(L.x,L.y*.17,L.z),1.86);
+ col+=vec3(.021,.247,.323)*ripple*(.48*foot+.42*h*h*h);
  alpha=.84+.144*path;
 `
 
@@ -219,6 +221,15 @@ const hallShader=`
   col+=wash*exp(-6.*abs(L.y-.58))*(.089+.16*shimmer);
   col+=wash*exp(-10.*abs(L.y-3.31))*(.19+.3*ca);
   col+=vec3(.07,.22,.291)*(.07+.21*rays)*smoothstep(1.09,1.83,depth);
+  // Broken caustics on the liner and fine suspended particles.
+  float along=x+.43*depth;
+  float frill=caustic(vec3(along,h*.19,L.y+.38*depth),1.97);
+  float band=pow(abs(2.*h-1.),3.);
+  float flakes=smoothstep(.863,.964,n(vec2(along,L.y)*48.+vec2(.27*t,-.62*t)));
+  col+=tint*(frill*(.184*band+.016)+flakes*(.095+.22*ca));
+  float ledge=.052+.048*ca+.167*(1.-center);
+  float fingers=n(vec2(19.*x+.72*sin(14.*h+.37*t+3.*x),depth*.82));
+  col*=.57+.43*smoothstep(.01,ledge,h-.092*fingers*fingers*(1.-center));
  }else if(kind==6.){
   col=vec3(.069,.42,.537)*(.41+.39*shimmer+.34*exp(-7.*abs(radius-1.36)));
  }else if(kind==7.){

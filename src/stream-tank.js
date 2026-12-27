@@ -1,3 +1,5 @@
+import {detailSkin} from './habitat-detail.js'
+import {brookBank} from './bank-detail.js'
 import * as T from 'three'
 import {stream} from './meadow-route.js'
 import {andrias} from './andrias.js'
@@ -24,7 +26,8 @@ function grove({k,material}){
  }
  add(new T.PlaneGeometry(16.5,8.55).rotateX(Math.PI/2).translate(0,5.37,-4.275),
   (x,y,z)=>[.5+.04618*x,.036+.047*(8.55+z),1])
- flush(null,false,material(`
+ brookBank(k)
+ flush(null,false,material(detailSkin(`
   // Project rays through the three walls and roof into one continuous
   // photograph. A distant virtual eye reduces parallax at the seam.
   vec3 ray=normalize(mix(L-vec3(.0,1.74,5.8),forestRay,.48));
@@ -38,7 +41,7 @@ function grove({k,material}){
   trees*=1.03+.16*foliage-.34*rim;
   trees+=vec3(.172,.198,.173)*glow*(.83+.2*foliage);
   col=mix(vec3(.036,.134,.116),trees,smoothstep(1.52,2.97,L.y));
- `,'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
+ `),'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
 }
 

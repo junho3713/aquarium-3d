@@ -318,6 +318,18 @@ export function tropicalCorals({k,material,centre}){
   mound(x,sand(x,z)-.009,z,w,w*range(.36,.781),w*.773,
    tone(choose(mineral),range(.572,1.54)),stone,6)
  }
+ // Ruffled tiers on the deeper flank of each reef.
+ for(const [x,y,z,w] of [[-.39,1.63,-centre-.41,.563],[.37,1.616,-centre-.33,.48],
+  [10.16,1.1,-9.21,.52],[10.21,1.36,-12.83,.598],[10.12,1.31,-15.77,.54]]){
+  for(let i=0;i<4;i++){
+   const c=i%2?[.871,.389,.191]:[.967,.603,.31]
+   strip(scroll,c,12,3,(u,v)=>{
+    const a=tau*u,r=w*(.054+.94*v)*(1+.09*sin(5*a+i))*(1-.127*i)
+    return [x+r*cos(a)+.038*i,y+.143*i+.19*v+.051*sin(4*a+x+i)*v,
+     z+r*sin(a),.39+.73*v]
+   })
+  }
+ }
  // Keep the shared sequence at the first lagoon sample used before
  // these two gardens acquired their own generator.
  for(let j=0;j<5615;j++)k.rnd()

@@ -1,3 +1,5 @@
+import {detailSkin} from './habitat-detail.js'
+import {floodedBranches} from './bank-detail.js'
 import * as T from 'three'
 import {buildForest} from './flood-forest.js'
 import {buildRiverFish,riverPass,riverPeriod,gulpAt,riverBreaths} from './pirarucu.js'
@@ -102,7 +104,8 @@ export function floodplain({group,k,material,motion,residents}){
  add(new T.PlaneGeometry(width,6.1).translate(0,3.05,-depth),[1,1,1],1)
  for(const sign of [-1,1])add(new T.PlaneGeometry(depth,6.1).rotateY(Math.PI/2).translate(8*sign,3.05,-4),[1,1,1],1)
  add(new T.PlaneGeometry(width,depth).rotateX(Math.PI/2).translate(0,6.092,-4),[1,1,1],2)
- k.flush(null,false,material(wall,'',{},{},distant))
+ floodedBranches(k)
+ k.flush(null,false,material(detailSkin(wall),'',{},{},distant))
  const points=buildForest({k,material})
  buildRiverFish({group,k,material,motion,residents,points})
  buildShoal({group,k,material,motion,residents})

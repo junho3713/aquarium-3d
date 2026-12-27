@@ -202,6 +202,19 @@ test('the tunnel jambs reveal the island first, then each real side window on an
  assert.ok(sample.every(o=>!o.visible))
 })
 
+test('the jelly windows cannot see through a solid wall into the neighbouring bays',()=>{
+ for(const west of [true,false]){
+  const [x,d]=stops[west?'spotted-pool':'comb-pool']
+  for(let i=0;i<3;i++){
+   view(x,1.58,d,x,extension+bloom.back,i)
+   assert.equal(room('andrias').visible,false)
+   assert.equal(room('dugong').visible,false)
+   assert.equal(spirals[west?0:1][0].visible,false)
+   assert.equal(bays[west?0:2].visible,true)
+  }
+ }
+})
+
 test('the rear links hide the tanks behind their jambs but retain the far glass at grazing angles',()=>{
  for(const west of [true,false]){
   const mirror=x=>west?reflect(x):x

@@ -1,3 +1,4 @@
+import {blackSmokers} from './marine-detail.js'
 import * as T from 'three'
 import {kit} from './landscapes.js'
 import {isopod,carapace,isopodPath,steps,medusa,jellySkin,pulse} from './deep-fauna.js'
@@ -400,6 +401,7 @@ export function deepSea({grid,material,t,scale,squid}){
  sky.renderOrder=-2
  const {cast,texture}=shadows()
  seabed(k,cast)
+ blackSmokers(k)
  k.flush(null,false,material(mineral,'',{},{bedShade:{value:texture}},
   'uniform sampler2D bedShade;\n'+isopodPath+deepWater))
  angler(k)

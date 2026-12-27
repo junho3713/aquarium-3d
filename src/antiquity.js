@@ -2,6 +2,32 @@ import {BufferGeometry,Float32BufferAttribute,ShapeUtils,Vector2} from 'three'
 
 const {sin,cos,max,min,abs,exp,PI}=Math
 const turn=PI*2
+
+// Growing shelves wrap round the seaward half of the ancient drums.
+// Keep the shaft's batch and collision cylinder, and leave the broken
+// capitals clear for the octopus.
+export function pillarCoral(grid,x,z,h,r){
+ const plates=[]
+ const tone=x<0?[.793,.337,.202]:[.934,.591,.273]
+ for(let j=0;j<6;j++){
+  const angle=1.57+.67*sin(x*3+j*.83),y=.47*h+.16*j+.053*cos(j*4+x)
+  const size=r*(.69+.32*cos(3.71*j+z))
+  const g=grid(13,4,(u,v)=>{
+   const a=angle+1.84*(u-.5)
+   const w=r*.78+size*(.07+v)*(.81+.24*sin(PI*u)+.09*cos(6*a)+.031*sin(18*a))
+   return [x+w*cos(a),y+size*v*(.46+.11*sin(7*a+x)+.08*sin(12*a+j)),z+w*sin(a)]
+  })
+  const uv=g.attributes.uv,colors=[]
+  for(let i=0;i<uv.count;i++){
+   const t=Math.floor(i/14)/4
+   uv.setXY(i,3,t)
+   for(const c of tone)colors.push(c*(.42+.55*t+.061*cos(j)))
+  }
+  g.setAttribute('tint',new Float32BufferAttribute(colors,3))
+  plates.push(g)
+ }
+ return plates
+}
 const saturate=x=>max(0,min(1,x))
 const mix=(a,b,t)=>a+(b-a)*t
 

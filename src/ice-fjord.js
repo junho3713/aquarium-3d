@@ -1,3 +1,4 @@
+import {glacier} from './ice-detail.js'
 // Snow cornices, pressure ridges and loose ice share one shallow cove.
 // Coordinates are relative to the gallery, with d along the viewing axis.
 const {PI,cos,sin,abs,max,min,pow}=Math
@@ -319,6 +320,7 @@ function surfaceAndSnow(k,material,params){
 export function iceFjord({k,material,annexYaw=0}){
  const params={fjordAxis:{value:[cos(annexYaw),sin(annexYaw)]},...polarLighting()}
  ridge(k)
+ glacier(k,true)
  k.flush(null,false,material(shore,pack,{},params,coast))
  surfaceAndSnow(k,material,params)
 }

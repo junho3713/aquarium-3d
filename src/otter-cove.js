@@ -1,3 +1,5 @@
+import {detailSkin} from './habitat-detail.js'
+import {coastalPines} from './bank-detail.js'
 import * as T from 'three'
 import {seaOtter} from './sea-otter.js'
 
@@ -206,7 +208,8 @@ export function otterCove({group,k,material,motion,residents,otterClock}){
  const adult=new T.Vector4(),companion=new T.Vector4()
  const ripple={adult:{value:adult},companion:{value:companion},covePhase:{value:0}}
  floor(k)
- flush(null,false,material(stone,'bayLight=normalize(mat3(modelMatrix)*vec3(-.56,.81,.34));',
+ coastalPines(k)
+ flush(null,false,material(detailSkin(stone),'bayLight=normalize(mat3(modelMatrix)*vec3(-.56,.81,.34));',
   {},ripple,granite,'varying vec3 bayLight;'))
  add(grid(142,98,(u,w)=>V(12*u-6,waterline,-8.5*w)),[1,1,1])
  flush(null,false,material(glint,swell,{transparent:true,depthWrite:false,forceSinglePass:true},

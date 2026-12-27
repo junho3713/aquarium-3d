@@ -1,3 +1,4 @@
+import {glacier} from './ice-detail.js'
 import * as T from 'three'
 import {polarLighting,polarSky,polarLight} from './polar-night.js'
 
@@ -745,6 +746,7 @@ function shore(k,material,wakeTime){
   const x=roll(30.44,35.64),z=roll(-28.8,-9.16),r=roll(.018,.19)
   blob(x,.087,z,r*1.31,r*.65,r,tint(slate,roll(.52,1.54)),1,0)
  }
+ glacier(k,false)
  const lamps=polarLighting(true)
  flush(null,false,material(rock,'',{},lamps,detail+'uniform sampler2D iceFields;'+polarSky))
  add(grid(42,116,(u,v)=>V(30.264+10.88*u,level,-28.922+19.944*v)),snow,0)

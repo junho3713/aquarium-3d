@@ -1,3 +1,4 @@
+import {farCanopy} from './marine-detail.js'
 const {cos,sin,min,max,PI,hypot,atan2}=Math
 const tau=2*PI
 const center=16.225
@@ -223,6 +224,7 @@ function glide(o,speed,phase,rx,rz,y,rise,bank){
 
 export function buildKelp({k,material,animal,school,turtle,motion}){
  forest(k)
+ farCanopy(k)
  k.flush(null,false,material(underCanopy,current))
  // The flippers have their own unobstructed lane, below the first shoal
  // and in front of the nearest blades, even at full extension.

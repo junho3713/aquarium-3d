@@ -330,6 +330,27 @@ export function spiralBed({k,group,material},ancient){
   }
  }
 
+ // A second formation beyond the inhabited ledge, higher at the two
+ // ends of the case. The ribbed cast sits partly buried in its face.
+ for(const side of [-1,1]){
+  const peak=ancient?1.67:1.89
+  add(grid(36,12,(u,v)=>{
+   const x=side*(.004+2.18*u),edge=ease((u-.154)*1.57)
+   const top=peak+.112*sin(9*u+phase)+.07*cos(17*u+side)+.042*cos(51*u)
+   const y=.63+v*(.22+edge*(top-.85))
+   const seam=.014*sin(33*x+4*v)+.016*cos(24*v+2*x)
+   return V(x,y,-2.062+edge*(.058+seam)-.048*v**19)
+  }),stone[side+1],2,(x,y)=>.46+.41*ease(y-.61))
+ }
+ if(ancient){
+  loop(7,84,(a,v)=>{
+   const theta=12.8*v-.84,r=.018+.196*v*v
+   const shell=(.009+.06*v*v)*(.92+.098*cos(v*PI*54))
+   return V(-1.48+(r+shell*cos(a))*cos(theta),1.33+(r+shell*cos(a))*sin(theta),
+    -2.006+.017*v+.811*shell*sin(a))
+  },[.793,.677,.469],2,.95)
+ }
+
  const shader=material(sediment,bend,{},{
   bedWarmth:{value:ancient?1:0},bedContact:{value:texture}
  },marineGLSL+sandGLSL+declare+'uniform sampler2D bedContact; uniform float bedWarmth;',drift)

@@ -75,7 +75,7 @@ import {coralGarden} from './coral-garden.js'
 import {cleaningLedge} from './cleaning-ledge.js'
 import {armillary,armillaryMotion,armillaryZoom} from './armillary.js'
 import {ruinBatches} from './ruin-batches.js'
-import {ashlar,drum} from './antiquity.js'
+import {ashlar,drum,pillarCoral} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
 import {themePlayer,tourLighting} from './theme-player.js'
@@ -1773,6 +1773,7 @@ function pillar(x,z,h,r){
  slab(x,y+.11,z,2.86*r,.22,2.86*r)
  }
  shafts.push(...blocks.splice(start))
+ if(h>3.5&&z> -16)shafts.push(...pillarCoral(grid,x,z,h,r))
 }
 for(let i=0;i<9;i++){
  let h=(i+1)*.186
