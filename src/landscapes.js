@@ -190,6 +190,36 @@ export function kit(api,station,seed){
  return {material,add,box,rod,line,ring,blob,colony,flush,V,grid,rnd,roll,pick,tint,objects}
 }
 
+// Each station has its own merged buffers. While the station is still
+// outside the display radius, bind one mesh per frame with an empty
+// draw range. This uploads the real vertex/index buffers and material
+// without drawing a distant ship or touching the collision geometry.
+export function stationVisibility(objects,origin,eye){
+ let cursor=0,staged=null
+ const records=objects.map(o=>{
+  const g=o.geometry
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  return {o,culled:o.frustumCulled,count:g.drawRange.count}
+ })
+ return ()=>{
+  if(staged){
+   staged.o.geometry.drawRange.count=staged.count
+   staged.o.frustumCulled=staged.culled
+   staged=null
+  }
+  const d2=origin.distanceToSquared(eye)
+  const show=d2<42*42
+  for(const o of objects)o.visible=show
+  if(show)cursor=records.length
+  else if(cursor<records.length&&d2<51*51){
+   staged=records[cursor++]
+   staged.o.frustumCulled=false
+   staged.o.geometry.drawRange.count=0
+   staged.o.visible=true
+  }
+ }
+}
+
 export function landscapes(api){
  const dens=new Map()
  for(const [id,build] of [['wreck',wreck],['canyon',ravine]]){
@@ -205,10 +235,11 @@ export function landscapes(api){
   if(k.glow)api.onGlow(k.glow)
   k.flush()
   const p=frame(site[id]).origin
-  api.anim.push(()=>{const show=p.distanceToSquared(api.camera.position)<42*42
-   for(const o of k.objects)o.visible=show
-  })
+  // Activate the residents before their pose callbacks run. Include the
+  // additional meshes built by wreckLife in the same warm-up sequence.
+  const slot=api.anim.length
   if(id==='wreck')wreckLife(k,api.anim,api.residents)
+  api.anim.splice(slot,0,stationVisibility(k.objects,p,api.camera.position))
  }
  return dens
 }

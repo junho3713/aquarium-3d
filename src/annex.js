@@ -564,6 +564,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const inverse=root.matrixWorld.clone().invert(),normal=new T.Matrix3().getNormalMatrix(inverse)
  const localEye=V(),localView=new T.Frustum()
  const opening=new T.Box3(V(-radius-.05,-.08,-extension-5.72),V(radius+.05,3.06,-extension-4.28))
+ const outerArch=new T.Box3(V(-radius-.06,-.09,-extension-4.56),V(radius+.06,3.12,-extension-4.27))
  const iceDoor=new T.Box3(V(25.1,-.08,-extension-32.18),V(28.54,3.63,-extension-28.68))
  const coastDoor=new T.Box3(V(otterDoor-otterHalf-.13,-.08,-extension-31.68),V(otterDoor+otterHalf+.13,3.64,-extension-26.74))
  const northDoor=x=>new T.Box3(V(x-.24,-.08,-extension-bloom.axis-bloom.half-.1),
@@ -730,7 +731,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    polar(frustum,time,indoors&&!atBloom&&(atFjord?open:east>polarPass.b))
    fjord(frustum,time,atBloom?eastDoor:indoors&&p.x>20.5&&(atFjord||open))
   }
-  return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
+  // Looking along the inner jamb from the gallery does not expose the
+  // ocean until the view also reaches the far end of the arch.
+  return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
+   (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
  return {root,hull,exhibits,decks,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
 }

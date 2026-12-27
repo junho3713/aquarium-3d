@@ -90,6 +90,8 @@ import {habitatDetail} from './habitat.js'
 import {annexStages,annexYaw,reserveAnnex} from './annex.js'
 import {arrival,pending} from './arrival.js'
 import {galleryPaint,galleryGate,skins,tunnel,abyss} from './gallery-paint.js'
+import {neighbours,walkAhead,uploadQueue} from './walk-ahead.js'
+import {frameStep} from './frame-pace.js'
 import {programs,composeShot} from './discovery.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
@@ -493,11 +495,20 @@ const sharkURL='./assets/sharks.png'
 const molaURL='./assets/mola.png'
 const deepURL='./assets/oceanic.png'
 const loader=new T.TextureLoader()
-// Transfer shared maps as they finish decoding during construction.
-// Leave the tunnel's individual portraits and unvisited rooms on demand.
+// Give the current view priority. Pace speculative work between paints
+// so turning towards a door doesn't upload every new atlas at once.
+function idleFrame(run){
+ requestAnimationFrame(()=>{
+  if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:180})
+  else setTimeout(run,0)
+ })
+}
+const uploadLater=uploadQueue(tex=>renderer.initTexture(tex),idleFrame)
 const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
- if(mask!==tunnel&&(mask&firstMask))renderer.initTexture(tex)
+ if(mask&firstMask)renderer.initTexture(tex)
+ else uploadLater(tex)
 })
+const lookAhead=walkAhead(roomPaint,idleFrame)
 function skin(url,w,h,mask=tunnel){
  return {tex:roomPaint.texture(url,mask),w,h}
 }
@@ -530,7 +541,10 @@ function roomMask(id){
  const [x,d]=annexStops[id]
  return 1<<section({x,d})
 }
-const firstMask=roomMask(firstShot)
+// The central stop is on the threshold itself. Both directions are
+// visible with a single drag, including the entire tunnel behind us.
+const dataSaver=!!navigator.connection?.saveData
+const firstMask=roomMask(firstShot)|(!dataSaver&&firstShot==='gallery'?tunnel:0)
 roomPaint.warm(firstMask,welcome)
 await welcome.stage(5,'고래와 상어의 모습을 다듬고 있어요')
 // The labial folds are traced in the atlas coordinate system of each head.
@@ -2455,6 +2469,11 @@ const dancingShrimp=onReef(thor,shrimpLength,firstNest.perch,null,5.5)
 dancingShrimp.o.scale.setScalar(shrimpLength)
 dancingShrimp.o.rotation.y=firstNest.yaw+PI+.27
 anim.push(()=>{saddle.visible=dancingShrimp.o.visible})
+// These two materials were created after the initial tunnel compile.
+// Prepare the shaders before the entrance reef comes within 5.5 m.
+roomPaint.register(tunnel,()=>renderer.compileAsync(saddle,camera,world))
+roomPaint.register(tunnel,()=>renderer.compileAsync(dancingShrimp.o,camera,world))
+roomPaint.warm(firstMask)
 const dolphins=bySize.filter(i=>i.model===dolphin)
 const calf=dolphins.at(-1)
 const pod=bySize.filter(i=>i.model===orca)
@@ -3220,6 +3239,43 @@ function exposeScene(fullQuality=level===1){
   renderer.render(dive?observatory.scene:world,camera)
  }
 }
+function animateTunnel(){
+ sky.position.copy(camera.position)
+ for(const update of anim)update(t)
+ calfBreath()
+ // Keep the tentacle contact tests even when the squid is outside the lens.
+ if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
+  giantSquid.o.userData.jet.commit()
+ skylight.render(renderer,camera.position,lighting.value)
+ court.expose(camera.position)
+}
+
+// The central stop starts right in the open doorway. Bind the buffers
+// behind the visitor under the opening screen. A single tiny viewport
+// primes both sides of the arch without advancing time or moving the eye.
+function primeDoorway(){
+ const pose=camera.quaternion.clone(),fov=camera.fov,zoom=camera.zoom
+ const viewport=renderer.getViewport(new T.Vector4())
+ const inside=annex.root.visible
+ try{
+  camera.rotation.y+=PI
+  camera.fov=120;camera.zoom=1;camera.updateProjectionMatrix()
+  viewBounds()
+  scene.visible=true;annex.root.visible=false
+  animateTunnel()
+  syncVisible(scene)
+  fishDetail(camera,renderer.domElement.height)
+  jellyDetail(camera,renderer.domElement.height)
+  renderer.setViewport(0,0,2,2)
+  renderer.render(world,camera)
+ }finally{
+  renderer.setViewport(viewport)
+  scene.visible=false;annex.root.visible=inside
+  camera.quaternion.copy(pose);camera.fov=fov;camera.zoom=zoom
+  camera.updateProjectionMatrix()
+  viewBounds()
+ }
+}
 function draw(){
  // Close both mouths when leaving a feeding camera, even on pause.
  filterFeeder.o.material.uniforms.feast.value.set(0,0,0,0)
@@ -3283,19 +3339,12 @@ function draw(){
  if(!selfLit||lightTime===-Infinity)waterFrame()
  if(!watch?.specimen)viewBounds()
  scene.visible=annex.prepare(camera,frustum,t)
- const visible=annex.visibleRooms|(scene.visible?tunnel:0)
+ const prime=firstPaint&&!dataSaver&&!scene.visible&&wing?.view==='gallery'
+ const visible=annex.visibleRooms|(scene.visible||prime?tunnel:0)
  if(roomPaint.needs(visible)&&roomGate.wait(visible,firstPaint))return
- if(scene.visible){
-  sky.position.copy(camera.position)
-  for(let f of anim)f(t)
-  calfBreath()
-  // Continue tentacle contact tests off camera. Only deform the high
-  // resolution surface if the current view includes the squid.
-  if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
-   giantSquid.o.userData.jet.commit()
-  skylight.render(renderer,camera.position,lighting.value)
-  court.expose(camera.position)
- }else skylight.aim(camera.position,lighting.value)
+ if(prime)primeDoorway()
+ if(scene.visible)animateTunnel()
+ else skylight.aim(camera.position,lighting.value)
  syncVisible(scene)
  syncVisible(annex.root)
  fishDetail(camera,renderer.domElement?.height,watch?.specimen??annex.targets.get(wing?.view)?.info)
@@ -4012,6 +4061,10 @@ function updateArea(){
  const atBloom=wing&&section(wing)>=9
  const room=wing?(atBloom||abs(wing.x)>=11.72?section(wing):2):dive?6:1
  updateVenue(room)
+ if(!dataSaver&&!upper.deck&&!dive){
+  lookAhead(wing?neighbours(section(wing),wing.x,wing.d-extension):
+   neighbours(1,0,abs(distance(s,entrance))))
+ }
  let name=wing?areaName(wing):dive?'심해 관측소':zones[zoneIndex(s)].name
  if(room===10&&facingBrook())name='계곡의 숲 입구'
  if(room===10&&facingMeadow())name='해초 초원 입구'
@@ -4557,23 +4610,26 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();fingers.clear()})
 addEventListener('resize',()=>dirty=true)
-let frames=0,measure=0,level=1,spare=0,pace=0,warmup=6
-function sampleLoad(elapsed){
+let frames=0,measure=0,level=1,spare=0,pace=0,warmup=6,late=0
+function sampleLoad(elapsed,moving=false){
  // Observe real time (not simulation time). A single slow frame, including
  // a shader warm-up, shouldn't cause another drawing-buffer allocation.
- if(warmup>0){warmup--;return}
+ if(warmup>0){late=0;warmup--;return}
+ if(elapsed>.024)late++
  measure+=min(.06,elapsed)
  if(++frames<15||measure<.55)return
  const average=measure/frames
  let next=level
- if(average>.022){
+ // Several missed refreshes during a walk can be visible well before
+ // the average frame time reaches 22 ms. Never resize for a lone spike.
+ if(average>.022||moving&&average>.018&&late>=4&&late*6>=frames){
   next=max(.55,level*(average>.033?.81:.91))
   spare=0
- }else if(average<.0178&&level<1){
+ }else if(average<.0178&&level<1&&!moving){
   if(++spare>=10){next=min(1,level*1.065);spare=0}
  }else spare=0
  if(next!==level){level=next;resizeBuffer();warmup=3}
- measure=frames=0
+ measure=frames=late=0
 }
 document.addEventListener('visibilitychange',()=>{
  last=performance.now();pace=measure=frames=spare=0;warmup=6
@@ -4586,10 +4642,7 @@ function frame(now){
  const elapsed=clamp(0,.1,(now-last)*.001);last=now
  const advance=!paused&&!document.hidden
  if(!advance)pace=0
- else if(elapsed>0){
-  const step=min(.046,elapsed)
-  pace=pace?lerp(pace,step,.28):min(step,1/60)
- }
+ else pace=frameStep(pace,elapsed)
  const dt=advance?pace:min(elapsed,.046)
  if(upper.deck&&upper.advance(dt,reduced))dirty=true
  themes.advance(advance?dt:0)
@@ -4619,7 +4672,7 @@ function frame(now){
    tarPitch=shore?-.18:section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
  }
- if(advance)sampleLoad(elapsed)
+ if(advance)sampleLoad(elapsed,!!(fingers.size||contact!=null||abs(vz)+abs(vx)+abs(glide)>.01||entering||trip))
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(upper.deck&&(f||r)){
