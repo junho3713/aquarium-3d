@@ -668,7 +668,7 @@ const surface=`
  vec3 underside=mix(vec3(.018,.201,.306),vec3(.136,.693,.756),streak);
  underside+=vec3(.258,.441,.522)*glint+.09*bend;
  col=mix(col,underside,inside);
- alpha=mix(alpha,.86+.1*bend,inside);
+ alpha=isOrthographic?alpha*.34:mix(alpha,.86+.1*bend,inside);
  ${wakeSurface}
  if(mood.y>.001){
   float az=atan(rd.z,rd.x)+.0886+.486*rip.y;

@@ -148,7 +148,7 @@ const water=`
   foam+=wake*(exp(-abs(crest)*35.)+.42*exp(-abs(crest+.156)*54.));
  }
  col+=foam*vec3(.42,.527,.616);
- alpha=min(1.,alpha+foam*.33);
+ alpha=min(1.,(isOrthographic?.29:1.)*alpha+foam*.33);
  if(mood.y>.001){
   vec3 glass=polarWash(a.x+.432*rip.y,ridge,streak);
   vec3 lit=col*vec3(.796,.644,.527)+glass*(.54+.41*ridge+.213*streak);

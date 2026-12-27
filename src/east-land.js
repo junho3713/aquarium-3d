@@ -1,3 +1,4 @@
+import {silverSchool} from './cretaceous-shoal.js'
 import * as T from 'three'
 import {sculpt,tau} from './brook-kit.js'
 const {sin,cos,PI}=Math
@@ -34,35 +35,6 @@ function escarpment(k,x,y,z,rx,rz,height,ice=false){
   return [x+rx*(c*r+.12*v*sin(phase)),y+height*h,z+s*r*rz]
  }),ice?slate[3]:slate[2],ice?6:8)
 }
-// A distant shoal gives a scale reference behind the reptiles. Pack
-// the route, phase and body height into the existing terrain batch.
-function shoal(k){
- const {surface,V}=sculpt(k)
- const rows=[[-.39,.143,.002],[-.358,.103,.012],[-.304,.034,.021],
-  [-.21,.056,.036],[.01,.102,.059],[.16,.112,.066],[.32,.088,.049],
-  [.438,.043,.032],[.5,.001,.001]]
- for(let j=0;j<48;j++){
-  const lane=j%6,rank=Math.floor(j/6)
-  const phase=(rank-3.5)*.083+lane*.019+k.roll(-.017,.017)+(lane<3?0:2.56)
-  const size=k.roll(.31,.47)
-  surface(8,8,(u,a)=>{
-   const [x,y,z]=rows[Math.round(8*u)]
-   return V(size*(x-(u===0?.122*Math.abs(sin(a)):0)),size*y*sin(a),size*z*cos(a))
-  },[phase,5.36+.217*lane+k.roll(-.072,.072),k.roll(-.078,.078)],9)
- }
-}
-const passage=`
- if(U.x>8.5){
-  float arc=.119*t+B.x;
-  float beat=7.9*t+43.*B.x;
-  p.z+=.041*sin(beat-16.*p.x)*smoothstep(.02,.16,-L.x);
-  vec2 tangent=normalize(vec2(8.74*cos(arc),-.36*sin(arc)));
-  mat2 orient=mat2(tangent,vec2(-tangent.y,tangent.x));
-  p.xz=orient*p.xz+vec2(8.74*sin(arc),-13.21+.36*cos(arc)+B.z);
-  norm.xz=orient*norm.xz;
-  p.y+=B.y+.268*sin(2.*arc+.5*t)+.043*cos(.34*beat);
- }
-`
 function backdrop({k,material,level},i,{span,height,depth}){
  const width=span-.42,h=height-.03,far=depth-.13
  const {grid,add,flush}=k
@@ -212,7 +184,6 @@ export function landscape(context,i,area){
   k.blob(x,.22,z,a,h,a*.743,rock,1,1)
  }
  if(deep){
-  shoal(k)
   for(let j=0;j<17;j++){
    const x=(j-8)*1.54,flank=Math.abs(x)/edge
    escarpment(k,x,.04,-13.98,roll(1.08,2.11),.786,roll(.73,2.14)+flank**2*roll(1.7,4.57))
@@ -363,10 +334,7 @@ export function landscape(context,i,area){
   col*=.73+.27*smoothstep(.13,.434,L.y);
   col=mix(col,col*vec3(.748,.968,1.033),sub);
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
-  ${deep?`if(type==9.){
-   float glimmer=sat(.51+norm.y*.62+.19*sin(t*3.23+26.*B.x));
-   col=mix(vec3(.042,.199,.282),vec3(.364,.654,.702),glimmer);
-  }`:''}
- `,deep?passage:'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
+ `,'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
+ if(deep)silverSchool(context)
 }

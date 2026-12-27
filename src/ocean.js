@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Overlook,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {shower} from './brook-weather.js'
@@ -277,9 +278,9 @@ void main(){
 uniform float picking;
 flat varying float objectKey;
 void main(){
- vec3 rd=normalize(P-cameraPosition),norm=normalize(N);
+ vec3 rd=isOrthographic?vec3(0.,-1.,0.):normalize(P-cameraPosition),norm=normalize(N);
  if(dot(norm,rd)>0.)norm=-norm;
- float d=distance(P,cameraPosition);
+ float d=isOrthographic?abs(P.y-cameraPosition.y):distance(P,cameraPosition);
  float top=sat(norm.y);
  float facing=max(0.,dot(norm,sun));
  vec3 col=B;float alpha=1.;
@@ -2337,9 +2338,9 @@ function inView(point,radius){
  testSphere.center.copy(point);testSphere.radius=radius
  return frustum.intersectsSphere(testSphere)
 }
-function viewBounds(){
- camera.getWorldDirection(sight)
- frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+function viewBounds(lens=camera){
+ lens.getWorldDirection(sight)
+ frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse))
 }
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75,true)
 const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],[manta,'ray'],
@@ -2599,7 +2600,7 @@ anim.push(time=>{
  cullScenery(camera.position,frustum)
  // Along the tunnel, the station is a cheap proxy for the window.
  // A camera out at sea can be closer to a reef than to its station.
- const offshore=!!watch?.sub
+ const offshore=!!watch?.sub||!!upper.deck
  cullReef(camera.position,frustum,offshore)
  reefDetail(camera,renderer.domElement?.height)
  if(returning){
@@ -3030,7 +3031,100 @@ addEventListener('resize',resize)
 let lightTime=-Infinity
 const macroOptics=macroFocus()
 const polarPortraits=new Map([['king-family',4.61],['gentoo-pair',4.67],['adelie',5.51]])
+const upper=new Overlook()
+const walkTips=$('tips').firstElementChild.textContent,touchTips=$('small').textContent
+const upperButton=$('overlook'),nextTank=$('nextTank')
+function deckControls(){
+ const active=!!upper.deck
+ document.body.classList.toggle('above',active)
+ $('tips').firstElementChild.textContent=active?'드래그 이동　휠 확대　0 구도 초기화　V 관람석으로':walkTips
+ $('small').textContent=active?'드래그 이동　·　두 손가락 줌　·　생물 터치 도감':touchTips
+ upperButton.setAttribute('aria-pressed',String(active))
+ upperButton.querySelector('span').textContent=active?'관람석으로':'위에서 보기'
+ upperButton.title=(active?'관람석으로':'위에서 보기')+' (V)'
+ nextTank.hidden=!active||upper.tanks.length<2
+ if(!nextTank.hidden){
+  nextTank.querySelector('span').textContent=upper.deck.label
+  nextTank.setAttribute('aria-label',upper.deck.label+' · 다음 수조 보기')
+  nextTank.title='다음 수조 · '+upper.tanks[(upper.tanks.indexOf(upper.deck)+1)%upper.tanks.length].label
+ }
+ dirty=true
+}
+function leaveDeck(){
+ if(!upper.deck)return
+ upper.deck=null
+ deckControls()
+}
+function enterDeck(saved){
+ if(auto)walk(false)
+ themes.stop()
+ entering=false;joining=false;trip=null;vx=vz=glide=0
+ showInfo(null);showHelp(false)
+ if(wing){
+  const [room,key]=tankAt(wing,yaw,nearCase())
+  const tanks=annex.decks.get(room)
+  upper.select(tanks,saved?.key??key)
+ }else if(dive){
+  upper.select([{room:6,key:'abyss',group:observatory.scene,x:0,z:-3.6,top:5.27,width:19,depth:19}])
+ }else{
+  const center=loc(s,offset,0)
+  upper.select([{room:1,key:'ring',group:scene,x:center.x,z:center.z,top:8.84,
+   width:38,depth:35,heading:-s/R}])
+ }
+ if(saved)upper.restore(saved)
+ updateArea()
+ deckControls()
+ hints()
+}
+upperButton.onclick=()=>upper.deck?leaveDeck():enterDeck()
+nextTank.onclick=()=>{upper.next();showInfo(null);updateArea();deckControls();hints()}
+
+function drawDeck(){
+ const {room,group,advance}=upper.deck
+ if(roomPaint.needs(1<<room)&&roomGate.wait(1<<room,firstPaint))return
+ uT.value=t
+ const lens=upper.frame(camera.aspect)
+ if(room===6)observatory.animate(t)
+ else{
+  clocks.night.value=lighting.value.y
+  clocks.growth.value=reduced?-1:t-growthStart
+  waterFrame()
+  if(room===1){
+   // Keep the normal tracking shot intact, but cull the sea from the
+   // upper lens. A close-up's visibility filters would hide other fish.
+   const saved=watch,aim=windowAim
+   watch=windowAim=null
+   scene.visible=true
+   camera.position.copy(lens.position)
+   uniforms.depthMix.value=depth01(s)
+   advanceHunts(t)
+   intertidal.prepare(camera,t)
+   viewBounds(lens)
+   for(const {shell} of walkway)shell.setDrawRange(0,Infinity)
+   sky.position.copy(lens.position)
+   for(const animate of anim)animate(t)
+   if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))giantSquid.o.userData.jet.commit()
+   skylight.render(renderer,lens.position,lighting.value)
+   court.expose(lens.position)
+   watch=saved;windowAim=aim
+  }else{
+   advance(t)
+   skylight.aim(lens.position,lighting.value)
+  }
+ }
+ exposeScene()
+}
+function waterFrame(){
+ if(lightTime===t)return
+ renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
+ lightTime=t
+}
 function exposeScene(fullQuality=level===1){
+ if(upper.deck){
+  macroOptics.release()
+  renderer.render(upper.deck.group,upper.camera)
+  return
+ }
  const lens=watch?.sub?.lens
  if(lens instanceof NestLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture,fullQuality)
@@ -3053,6 +3147,7 @@ function draw(){
  mantaRay.o.material.uniforms.feast.value.set(0,0,0,0)
  food.hide()
  whaleBubbles.hide()
+ if(upper.deck)return drawDeck()
  if(dive){
   if(roomPaint.needs(abyss)&&roomGate.wait(abyss,firstPaint))return
   camera.position.set(0,0,0)
@@ -3106,10 +3201,7 @@ function draw(){
  clocks.night.value=lighting.value.y
  clocks.growth.value=reduced?-1:t-growthStart
  const selfLit=wing&&(bloomAnimals.includes(wing.view)||bloomWindows.includes(wing.view))
- if(t!==lightTime&&(!selfLit||lightTime===-Infinity)){
-  renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
-  lightTime=t
- }
+ if(!selfLit||lightTime===-Infinity)waterFrame()
  if(!watch?.specimen)viewBounds()
  scene.visible=annex.prepare(camera,frustum,t)
  const visible=annex.visibleRooms|(scene.visible?tunnel:0)
@@ -3266,9 +3358,9 @@ const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
   [remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){
- const cam=camera.clone(),w=innerWidth,h=innerHeight
+ const cam=(upper.deck?upper.camera:camera).clone(),w=innerWidth,h=innerHeight
  cam.setViewOffset(w,h,Math.round(x)-3,Math.round(y)-3,7,7)
- const current=dive?observatory.scene:world,skip=[]
+ const current=upper.deck?.group??(dive?observatory.scene:world),skip=[]
  current.traverseVisible(o=>{
   if(o.material&&((o.material.transparent&&!o.userData.pickId)||!o.material.uniforms?.picking))skip.push(o)
  })
@@ -3743,6 +3835,7 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
+ if(upper.deck?.label)return lookAtAnimal(caseViews[upper.deck.key]||upper.deck.key)
  if(watch?.schoolId)return lookAtAnimal(watch.tracking?watch.schoolId:schoolDetail(watch.schoolId))
  if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0],false,watch.specimen??watch.shark)
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
@@ -3874,6 +3967,11 @@ function updateArea(){
    wing.view==='penguin-swim'?'펭귄관 전체 보기':wing.showDive?'젠투펭귄과 나란히 ↗':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
   if(diveWatch.textContent!==text)diveWatch.textContent=text
  }
+ if(upper.deck?.label){
+  name=upper.deck.label
+  diveWatch.hidden=false
+  diveWatch.textContent='이 수조 정면에서 보기 ↗'
+ }
  if(wingMap.hidden===!!wing){
   $('course').hidden=!!wing
   wingMap.hidden=!wing
@@ -3889,6 +3987,7 @@ function updateArea(){
   $('zone').textContent=name
   updateSound()
  }
+ if(upper.deck)return
  let best=null,score=0,dir=camera.getWorldDirection(v()),delta=v()
  const inGallery=wing&&wing.d>extension+5.3
  const deepTarget=dive==='lantern-school'?'lanternfish':dive
@@ -3931,6 +4030,7 @@ function updateArea(){
  }
 }
 function magnify(ratio){
+ if(upper.deck){upper.magnify(ratio);dirty=true;hints();return}
  themes.stop()
  if(watch?.sub){
   watch.sub.magnify(ratio)
@@ -3960,6 +4060,7 @@ function gateSpeed(at){
  return 1-eased(gateHalf+.1,gateHalf+2,Math.min(...gates.map(g=>abs(distance(at,g)))))
 }
 function walk(state){
+ leaveDeck()
  themes.stop()
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
@@ -4008,7 +4109,12 @@ if(!$('full').hidden){
  })
 }
 let vx=0,vz=0,stickX=0,stickZ=0,joining=false,contact=null
-function move(ds){themes.stop();entering=false;trip=null;watch=null;if(auto)walk(false);glide=clamp(-3,3,glide+ds)}
+function move(ds){
+ if(upper.deck){upper.pan(0,ds*.19);dirty=true;return}
+ themes.stop();entering=false;trip=null;watch=null
+ if(auto)walk(false)
+ glide=clamp(-3,3,glide+ds)
+}
 const pad=$('pad')
 function dragPad(e){
  if(e.pointerId!==contact)return
@@ -4085,6 +4191,7 @@ canvas.onpointermove=e=>{
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
  else if(old.moved){
+  if(upper.deck){upper.pan(dx/innerWidth,dy/innerHeight);dirty=true;return}
   themes.stop()
   if(watch?.sub){
    const factor=1.68/(innerHeight*zoom)
@@ -4146,11 +4253,16 @@ function captureView(){
  if(roomGate.busy)throw new Error('Waiting for gallery textures')
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
- const title=wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
+ const title=upper.deck?(upper.deck.label||area)+' · 위에서 보기':
+  wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
+ if(upper.deck){
+  view.overhead=upper.snapshot()
+  view.subject=null
+ }
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(riverViews.has(view.subject))view.riverTime=t+annex.riverClock.offset
  if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
@@ -4229,6 +4341,7 @@ function revisit(view){
  }
  camera.zoom=zoom=zoomGoal
  camera.updateProjectionMatrix()
+ if(view.overhead)enterDeck(view.overhead)
  dirty=true;hints()
 }
 const themes=themePlayer({
@@ -4261,6 +4374,8 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
  if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
+ if(e.code==='KeyV'&&!e.repeat){upperButton.click();return}
+ if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){leaveDeck();return}
  if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
  if(e.code==='KeyN'&&!e.repeat){e.preventDefault();guide.open(true);return}
  if(themes.active&&e.code==='Escape'&&!e.repeat){themes.stop();return}
@@ -4278,6 +4393,7 @@ addEventListener('keydown',e=>{
  }
  keys.add(e.code)
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){
+ if(upper.deck)return
  move(0)
  if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code))vz+=['ArrowUp','KeyW'].includes(e.code)?.36:-.36
  if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code))vx+=['ArrowRight','KeyD'].includes(e.code)?.36:-.36
@@ -4305,6 +4421,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Equal'||e.code==='NumpadAdd')magnify(1.22)
  if(e.code==='Minus'||e.code==='NumpadSubtract')magnify(1/1.22)
  if(e.code==='Digit0'){
+  if(upper.deck){upper.reset();dirty=true;return}
   if(watch?.sub){watch.sub.reset();dirty=true}
   else magnify(baseZoom()/zoomGoal)
  }
@@ -4380,6 +4497,10 @@ function frame(now){
  }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
+ if(upper.deck&&(f||r)){
+  upper.pan(-r*dt*.55,f*dt*.55)
+  dirty=true;f=r=0
+ }
  if(f||r){entering=false;watch=null;trip=null}
  transit(dt)
  const running=key('ShiftLeft')||key('ShiftRight')
@@ -4689,6 +4810,7 @@ function followFish(id){
 }
 let windowAim=null
 function lookAtAnimal(id,fromPhoto=false,preferred=null){
+ leaveDeck()
  if(id==='penguin-dive'&&!fromPhoto){
   const clock=annex.diveClock
   clock.offset=diveCue(t+clock.offset,wing&&section(wing)===4,paused||reduced)-t
@@ -5067,6 +5189,7 @@ if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
 if(params.has('tour'))themes.start(params.get('tour'))
 else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
 lighting.value.copy(targetLight)
+if(params.get('above')==='1'&&!params.has('tour')&&view!=='guide')enterDeck()
 last=performance.now();frame(last);
 }
 openAquarium().catch(error=>{

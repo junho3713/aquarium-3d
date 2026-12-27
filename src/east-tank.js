@@ -175,6 +175,7 @@ function surface({k,level,material},i,ring,{span,depth}){
   float sparkle=pow(sat(.22+textureLod(lightMap,q*.263+.157*ripple,2.).r),6.);
   col=mix(vec3(${waterColor[i]}),vec3(.851,.997,.994),sat(sparkle+.49*rim+.24*edge));
   alpha=.179+.497*edge+.272*sparkle+.334*abs(rim);
+  if(isOrthographic)alpha*=.46;
   ${i===2?`alpha*=1.-smoothstep(9.6,14.49,-q.y);
   alpha*=1.-smoothstep(8.9,12.52,abs(q.x));`:''}
  `,`

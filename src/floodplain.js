@@ -63,6 +63,7 @@ const surface=`
  col+=vec3(.941,.944,.792)*abs(radial)*6.7;
  col+=golden*disturbance.z*exp(-near*7.8)*(.25+.7*shine);
  alpha=.324+.333*glint+.19*shine+.094*(1.-fade)*disturbance.z;
+ if(isOrthographic)alpha*=.38;
 `
 const chop=`
  riverRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;

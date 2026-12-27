@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildAnnex} from '../src/annex.js'
 import {macroPoint,caseX,caseY,caseD} from '../src/macro-reef.js'
-import {extension,stops,walkways} from '../src/annex-route.js'
+import {extension,stops,walkways,heading} from '../src/annex-route.js'
+import {Overlook,tankAt} from '../src/overlook.js'
 import {bloom,bloomAnimals} from '../src/bloom-route.js'
 import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
@@ -40,7 +41,64 @@ function galleries(){
  }
 }
 
-const {root,prepare,residents,targets,diveClock}=galleries()
+const {root,prepare,residents,targets,diveClock,decks}=galleries()
+
+test('upper lens selects the same habitat from each gallery and close-up',()=>{
+ assert.deepEqual([...decks.keys()].sort((a,b)=>a-b),[2,3,4,5,7,8,9,10,11,12,13,14,16,17,19])
+ const all=[...decks.values()].flat()
+ assert.equal(all.length,26)
+ for(const [id,key] of Object.entries({
+  gallery:'gallery',kelp:'kelp','crab-feed':'trench','seal-close':'5',amazon:'7',penguins:'4',
+  'eagle-ray':'lagoon-hall','moon-jelly':'jelly-hall','reef-hall':'reef-hall',seahorses:'seahorse',
+  'sponge-reef':'nudibranch','eel-garden':'garden-eel',cuttlefish:'cuttlefish',
+  'spotted-jelly':'spotted-pool','flower-hat':'flower-pool','comb-jelly':'comb-pool',
+  nautilus:'nautilus-pool',ammonite:'ammonite-pool',kingfisher:'12',dugong:'11',otters:'8',
+  mangrove:'13',islet:'14',cretaceous:'16',aurora:'17','koi-pond':'19'
+ })){
+  const [x,d,a]=stops[id]
+  const [room,selected]=tankAt({x,d,view:id},heading+a)
+  assert.equal(selected||String(room),key,id)
+  assert.ok(decks.get(room).some(o=>o.key===key),id)
+ }
+})
+test('overhead camera stays inside translated and rotated tanks and restores the frame',()=>{
+ const lens=new Overlook()
+ for(const tanks of decks.values()){
+  lens.select(tanks)
+  for(const tank of tanks){
+   assert.equal(lens.deck,tank)
+   for(const aspect of [.46,1,1.78,2.39]){
+    lens.reset()
+    const cam=lens.frame(aspect)
+    const center=tank.group.worldToLocal(cam.position.clone())
+    assert.ok(center.distanceTo(new T.Vector3(tank.x,tank.top,tank.z))<1e-6)
+    assert.ok(cam.getWorldDirection(new T.Vector3()).y<-.99999)
+    lens.magnify(4)
+    lens.pan(23,-13)
+    lens.frame(aspect)
+    for(const a of [-1,1])for(const b of [-1,1]){
+     const p=tank.group.worldToLocal(new T.Vector3(a,b,0).unproject(cam))
+     assert.ok(Math.abs(p.x-tank.x)<=tank.width*.5+.00001)
+     assert.ok(Math.abs(p.z-tank.z)<=tank.depth*.5+.00001)
+    }
+    const state=lens.snapshot(),p=cam.position.clone()
+    lens.reset()
+    lens.restore(state)
+    assert.ok(lens.frame(aspect).position.distanceTo(p)<1e-6)
+   }
+   lens.next()
+  }
+  assert.equal(lens.deck,tanks[0])
+ }
+})
+test('silver schools share one finite, articulated background mesh',()=>{
+ const school=decks.get(16)[0].group.getObjectByName('Cretaceous silver shoals')
+ assert.equal(school.count,48)
+ assert.ok(school.isInstancedMesh)
+ const g=school.geometry
+ for(const name of ['position','normal','uv','tint'])assert.ok(g.attributes[name].array.every(Number.isFinite),name)
+ assert.ok(g.index.count/3<1500)
+})
 const point=(x,y,d)=>root.localToWorld(new T.Vector3(x,y,-d))
 const eye={position:point(stops.kelp[0],1.58,stops.kelp[1])}
 const frame=(t,visible=true)=>prepare(eye,{intersectsBox:()=>visible},t)

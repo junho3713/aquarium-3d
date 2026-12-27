@@ -43,7 +43,7 @@ const shimmer=`
  col+=vec3(.381,.611,.661)*disturbance;
  col+=vec3(.672,.793,.752)*breath*(.562*meniscus+.711*foam*exp(-2.4*dist));
  col*=.758+.242*smoothstep(.0,.74,8.55+L.z);
- alpha=.911-.52*breath*exp(-8.*dist*dist);
+ alpha=isOrthographic?.115+.22*disturbance:.911-.52*breath*exp(-8.*dist*dist);
 `
 
 function water({k,material},spout){

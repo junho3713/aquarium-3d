@@ -76,3 +76,16 @@ body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) :is
  #snapStatus{bottom:calc(160px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#photoTools{transition:none}}
+#overlook,#nextTank{padding:0 12px;gap:6px;white-space:nowrap}
+#overlook svg,#nextTank svg{width:18px}
+#overlook[aria-pressed=true]{color:#002734;background:var(--accent)}
+#nextTank:not([hidden]){display:flex;position:absolute;right:0;bottom:52px;background:#001827ec;border:1px solid #c8f3ff42}
+#nextTank svg{color:var(--accent)}
+body.above #nearby{display:none}
+body.above #ocean{cursor:grab}
+body.above #ocean:active{cursor:grabbing}
+@media(max-width:410px){
+ #photoTools button{font-size:12px}
+ #overlook,#openAlbum{padding-inline:9px}
+ #overlook svg{display:none}
+}

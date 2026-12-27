@@ -441,8 +441,28 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  // skip both animation and rendering for animals behind opaque walls.
  for(const info of residents)info.room=2
  const otterClock={offset:0},diveClock={offset:0}
+ // Keep the upper lens in tank coordinates. It can draw one habitat
+ // directly without moving the visitor or looking through the ceiling.
+ const decks=new Map()
+ function deck(room,key,label,group,bounds,advance){
+  if(!decks.has(room))decks.set(room,[])
+  const [lo,hi]=bounds
+  decks.get(room).push({room,key,label,group,advance,
+   x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2,width:hi.x-lo.x,depth:hi.z-lo.z,top:hi.y})
+ }
+ function upperReef(time){
+  tropical.visible=true
+  reef.setDrawRange(0,Infinity)
+  for(const o of moons)o.visible=true
+  for(const o of eastFish)o.visible=true
+  for(const moves of [motion,moonMoves,eastMoves])for(const move of moves)move(time)
+ }
+ deck(2,'gallery','산호섬',tropical,[V(-2.62,0,-centre-2.62),V(2.62,4.28,-centre+2.62)],upperReef)
+ deck(2,'lagoon-hall','가오리 수조',tropical,[V(-7.87,0,-31.55),V(7.87,4.3,-20.86)],upperReef)
+ deck(2,'jelly-hall','보름달물해파리',tropical,[V(-11.25,0,-17.2),V(-7.9,4.3,-7.1)],upperReef)
+ deck(2,'reef-hall','열대어 수조',tropical,[V(7.9,0,-17.2),V(11.25,4.3,-7.1)],upperReef)
  let visibleRooms=0
- function habitat(room,build,seed,bounds){
+ function habitat(room,build,seed,bounds,key=String(room),label=''){
   const group=new T.Group(),moves=[]
   scene.add(group)
   exhibits.push([room,group])
@@ -459,6 +479,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   const start=residents.length
   build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock})
   for(let i=start;i<residents.length;i++)residents[i].room=room
+  deck(room,key,label,group,bounds,time=>{
+   group.visible=true
+   for(const move of moves)move(time)
+  })
   // Two translated exhibits can share the same local bounds.
   const box=new T.Box3().set(...bounds)
   group.updateWorldMatrix(true,false);box.applyMatrix4(group.matrixWorld)
@@ -471,8 +495,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   }
  }
  yield '다시마 숲과 거미게 수조를 준비하고 있어요'
- const forest=habitat(3,buildKelp,2174,[V(11.68,-.2,-31.76),V(20.76,5.94,-24.36)])
- const trench=habitat(3,buildTrench,8261,[V(11.71,-.2,-13.36),V(20.73,4.62,-6.5)])
+ const forest=habitat(3,buildKelp,2174,[V(11.68,-.2,-31.76),V(20.76,5.94,-24.36)],'kelp','해중림')
+ const trench=habitat(3,buildTrench,8261,[V(11.71,-.2,-13.36),V(20.73,4.62,-6.5)],'trench','일본거미게')
  yield '펭귄과 물범이 사는 해안을 만들고 있어요'
  const polar=habitat(4,buildPenguins,3691,[V(30.17,-.2,-29),V(41.3,7.2,-8.9)])
  const fjord=habitat(5,arctic,9113,[V(21.68,-.2,-46.02),V(35.87,6.14,-37.21)])
@@ -482,9 +506,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  yield '해파리관과 나선의 바다를 준비하고 있어요'
  const targets=new Map()
  const jellyWindows=[0,1,2].map(i=>habitat(9,blooms(i,targets),81834+i,
-  i===1?[V(-1.56,.499,-1.56),V(1.56,3.81,1.56)]:[V(-2.63,.549,-1.93),V(2.63,3.34,.031)]))
+  i===1?[V(-1.56,.499,-1.56),V(1.56,3.81,1.56)]:[V(-2.63,.549,-1.93),V(2.63,3.34,.031)],['spotted-pool','flower-pool','comb-pool'][i],
+  ['라군해파리','꽃모자해파리','빗해파리'][i]))
  const spiralCases=[0,1].map(i=>habitat(10,spiralTank(i,targets,clocks),44237+i,
-  [V(-2.24,.576,-2.168),V(2.24,3.174,.036)]))
+  [V(-2.24,.576,-2.168),V(2.24,3.174,.036)],i?'ammonite-pool':'nautilus-pool',i?'암모나이트':'앵무조개'))
  yield '듀공이 헤엄칠 해초 초원을 만들고 있어요'
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
@@ -503,11 +528,11 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const eastPanes=eastWing.map(({west,east,height})=>new T.Box3(
   V(west+.13,.07,-extension-bay.glass-.13),V(east-.13,height-.67,-extension-bay.glass+.13)))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
- const seagrass=habitat(2,microHabitat(1),147912,display)
- const sponges=habitat(2,microHabitat(-1),34607,display)
+ const seagrass=habitat(2,microHabitat(1),147912,display,'seahorse','해마의 숲')
+ const sponges=habitat(2,microHabitat(-1),34607,display,'nudibranch','갯민숭달팽이')
  const arrivals=visitors()
- const cuttle=habitat(3,shoreHabitat('cuttlefish'),881163,display)
- const garden=habitat(3,shoreHabitat('garden-eel',arrivals.level),59861,display)
+ const cuttle=habitat(3,shoreHabitat('cuttlefish'),881163,display,'cuttlefish','넓적갑오징어')
+ const garden=habitat(3,shoreHabitat('garden-eel',arrivals.level),59861,display,'garden-eel','가든일 정원')
  const riverClock={offset:0}
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
@@ -659,5 +684,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   }
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8
  }
- return {root,hull,exhibits,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
+ return {root,hull,exhibits,decks,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
 }
