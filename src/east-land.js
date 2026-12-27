@@ -1,3 +1,4 @@
+import {garden,gardenBed,gardenSurface,cherrySurface} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import * as T from 'three'
 import {sculpt,tau} from './brook-kit.js'
@@ -10,7 +11,7 @@ const sky=[
  'vec3(.031,.123,.206)',
  `mix(vec3(.297,.422,.593),vec3(.017,.061,.194),smoothstep(.18,.88,h))
    +vec3(.443,.586,.677)*smoothstep(.962,.999,n(floor(uv*vec2(394.,191.))))*(1.-smoothstep(.04,.21,length(fract(uv*vec2(394.,191.))-.5)))`,
- 'texture(cedarShade,uv).rgb*vec3(1.33,1.089,.837)'
+ 'mix(texture(cedarShade,uv).rgb*vec3(.922,.923,.948),vec3(.328,.522,.527),.223+.26*h)'
 ]
 const seas=['.128,.378,.301','.016,.562,.644','.014,.191,.318','.059,.342,.528','.184,.309,.213']
 const bed=[[.426,.322,.197],[.913,.827,.626],[.263,.332,.329],[.521,.68,.727],[.562,.436,.283]]
@@ -123,37 +124,6 @@ function mangroves(k){
   leaf.computeVertexNormals()
  }
 }
-function garden(k){
- const {line,oval}=sculpt(k)
- for(const s of [-1,1]){
-  const x=5.51*s,z=-5.773
-  line([[x,1.455,z,1.44],[x-.182*s,2.56,z],[x+.132*s,3.29,z+.294,.78],[x-1.213*s,4.16,z,.28]],.207,bark,3,10,5)
-  for(let j=0;j<12;j++){
-   const u=j/12,X=x-s*(3.676*u-.858),Y=3.634+.872*u+.334*sin(j*3.73),Z=z+.961*cos(j)
-   line([[x,2.969,z],[x*.49+X*.51,Y-.163,Z,.645],[X,Y,Z,.16]],.091,bark,3,7,4)
-   for(let b=0;b<17;b++)k.blob(X+k.roll(-.64,.64),Y+k.roll(-.193,.21),Z+k.roll(-.429,.453),
-    .274,.173,.313,[.991,.631+.197*k.rnd(),.744+.087*k.rnd()],5,0)
-  }
-  const lx=s*3.452
-  k.box(lx,2.474,-5.433,.172,1.121,.161,slate[4],1)
-  k.box(lx,2.955,-5.433,.571,.177,.554,slate[4],1)
-  k.box(lx,3.207,-5.433,.394,.342,.395,[1,.682,.261],7)
-  for(const a of [-1,1])for(const b of [-1,1])k.box(lx+a*.208,3.217,-5.433+b*.214,.057,.391,.058,bark,3)
-  for(let j=0;j<5;j++)k.box(lx,3.398+j*.056,-5.433,.841-.15*j,.062,.841-.15*j,slate[4],1)
-  oval(lx,3.713,-5.433,.082,.104,.082,slate[4],1)
- }
- // A shallow arched footbridge behind the pond.
- for(let i=0;i<36;i++){
-  const x=(i-17.5)*.18,y=2.754-.064*x*x
-  k.box(x,y,-6.358,.182,.139,1.187,[.543,.133,.051],3)
-  if(i%4===1)k.box(x,y+.26,-5.827,.074,.539,.077,[.617,.127,.058],3)
- }
- for(const y of [2.981,3.272])line(Array.from({length:9},(_,i)=>{const x=.791*(i-4);return [x,y-.064*x*x,-5.82]}),.039,[.72,.15,.053],3,8,3)
- for(let j=0;j<39;j++){
-  const x=(j%2?-1:1)*k.roll(2.15,6.52)
-  oval(x,1.822+k.roll(.0,.016),k.roll(-4.61,-1.498),.167,.012,.173,[.234,.461,.071],4,0,11,4)
- }
-}
 export function bedHeight(x,z){
  const v=-z/8.41
  const relief=.029*sin(2.43*x+v*41.3)+.023*sin(5.92*x-31.2*v)
@@ -170,6 +140,7 @@ export function landscape(context,i,area){
  const rock=slate[i]
  add(grid(92,62,(u,v)=>{
   const x=(u-.5)*2*edge,z=-back*v
+  if(i===4)return [x,gardenBed(x,z,bedHeight(x,z)),z]
   // Recess the foot of the Arctic shelf along the narwhal's rear
   // turn. Keep the above-water ice and the walrus ledge in place.
   const channel=ice?.104*(1-T.MathUtils.smoothstep(Math.abs(x),2.75,4.66)):0
@@ -179,7 +150,7 @@ export function landscape(context,i,area){
  }),bed[i],0)
  for(let j=0;j<175;j++){
   const x=roll(-edge+.09,edge-.09),z=roll(-back+.5,-.41)
-  if(Math.abs(x)<4.14&&z> -4.74)continue
+  if(Math.abs(x)<4.14&&z> -4.74||i===4&&z< -4.79)continue
   const a=roll(.059,.584),h=roll(.082,.28)
   k.blob(x,.22,z,a,h,a*.743,rock,1,1)
  }
@@ -191,7 +162,7 @@ export function landscape(context,i,area){
   for(const s of [-1,1])for(let j=0;j<9;j++){
    escarpment(k,s*roll(11.82,12.29),.06,-1.61-j*1.4,.94,roll(1.1,1.79),roll(.71,4.74))
   }
- }else for(let j=0;j<25;j++){
+ }else if(i!==4)for(let j=0;j<25;j++){
   const x=roll(-6.914,6.914),z=roll(-7.787,-6.01)
   if(beach)continue
   if(ice){
@@ -247,10 +218,10 @@ export function landscape(context,i,area){
   }
  }
  if(i===4)garden(k)
- if(i===4||i===0){
+ if(i===0){
   const {line}=sculpt(k)
   for(let j=0;j<99;j++){
-   const x=(j%2?-1:1)*roll(i===4?5.09:3.977,6.67),z=roll(-4.89,-.49)
+   const x=(j%2?-1:1)*roll(3.977,6.67),z=roll(-4.89,-.49)
    const height=roll(.18,.83)
    for(let blade=0;blade<5;blade++){
     const h=height*roll(.56,1.37),lean=roll(-.34,.34),w=roll(.018,.037)
@@ -259,15 +230,16 @@ export function landscape(context,i,area){
    }
   }
  }
- flush(null,false,material(`
+ const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
-  float noiseA=fb(L.xy*4.7+L.z*vec2(2.3,4.5));
-  float speck=n(136.*L.xz+L.y*vec2(122.,42.));
-  float grain=fb(L.xz*47.+L.y*12.);
-  float lit=sat(dot(norm,normalize(vec3(-.483,.81,.316))));
-  float sub=1.-smoothstep(eastLevel-.05,eastLevel+.012,L.y);
-  float patina=fb(L.xz*1.721+L.y*1.179);
   float type=floor(U.x+.1);
+  float speck=n(136.*L.xz+L.y*vec2(122.,42.));
+  float lit=sat(dot(norm,normalize(vec3(-.483,.81,.316))));
+  ${i===4?cherrySurface:''}{
+  float noiseA=fb(L.xy*4.7+L.z*vec2(2.3,4.5));
+  float grain=${i===4?'n':'fb'}(L.xz*47.+L.y*12.);
+  float sub=1.-smoothstep(eastLevel-.05,eastLevel+.012,L.y);
+  float patina=${i===4?'n':'fb'}(L.xz*1.721+L.y*1.179);
   col=B*(.586+.322*top+.17*lit+.19*noiseA);
   ${context.shadows.length?`
    // Centimetre-scale fragments and pinholes on the actual bed. Fade
@@ -329,12 +301,15 @@ export function landscape(context,i,area){
    col+=vec3(.167,.209,.171)*smoothstep(.44,.936,top)*(.324+patina);
    col=mix(col,vec3(.04,.23,.334),smoothstep(7.,15.,-L.z)*.49);
   }
+  ${i===4?gardenSurface:''}
   float raysA=caustic(P,1.829);
   col*=mix(1.,.759+.53*raysA,sub);
   col*=.73+.27*smoothstep(.13,.434,L.y);
   col=mix(col,col*vec3(.748,.968,1.033),sub);
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
+  }
  `,'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
+ if(i===4)land.name='Golden pond garden'
  if(deep)silverSchool(context)
 }

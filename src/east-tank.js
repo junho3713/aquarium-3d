@@ -176,6 +176,32 @@ function surface({k,level,material},i,ring,{span,depth}){
   col=mix(vec3(${waterColor[i]}),vec3(.851,.997,.994),sat(sparkle+.49*rim+.24*edge));
   alpha=.179+.497*edge+.272*sparkle+.334*abs(rim);
   if(isOrthographic)alpha*=.46;
+  ${i===4?`
+  // Project the bridge and lanterns onto the rippled surface. The
+  // reflected image fades out as the observer looks straight down.
+  vec2 lightRay=vec2(rd.x,-rd.z);
+  vec2 sampleAt=q+vec2(.21,.28)*ripple;
+  float mirror=smoothstep(.38,.86,lightRay.y)*(1.-smoothstep(.32,.91,abs(rd.y)));
+  float height=(sampleAt.y+6.52)*abs(rd.y)/max(.18,lightRay.y);
+  float across=sampleAt.x+lightRay.x*(sampleAt.y+6.52)/max(.18,lightRay.y);
+  float deck=height-(1.11-.084*across*across);
+  float reflection=1.-smoothstep(.084,.251,abs(deck+.061));
+  reflection+=.59*(1.-smoothstep(.023,.115,abs(deck-.53)));
+  reflection*=1.-smoothstep(2.94,3.21,abs(across));
+  col=mix(col,vec3(.557,.183,.079),.67*mirror*reflection);
+  float lamp=exp(-5.*abs(abs(across)-3.81)-1.6*abs(height-1.13));
+  col+=vec3(1.1,.56,.112)*lamp*(.316+1.616*mood.y)*mirror;
+  alpha+=mirror*(.214*reflection+.36*lamp);
+  if(q.y< -5.8&&abs(q.x)<1.7){
+   float spray=length((q+vec2(.21,7.106)+ripple*.142)*vec2(.76,1.68));
+   float foam=(1.-smoothstep(.036,.325,spray))*(.48+.41*n(q*84.-t*1.52));
+   float wavelet=sin(48.*spray-7.*t);
+   float crest=foam+.32*wavelet*wavelet*wavelet*wavelet*(1.-smoothstep(.16,.89,spray));
+   col=mix(col,vec3(.812,.946,.93),crest);
+   alpha+=.63*crest;
+  }
+  alpha=min(1.,alpha);
+  `:''}
   ${i===2?`alpha*=1.-smoothstep(9.6,14.49,-q.y);
   alpha*=1.-smoothstep(8.9,12.52,abs(q.x));`:''}
  `,`

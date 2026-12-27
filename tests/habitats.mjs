@@ -17,6 +17,8 @@ import {birdPose} from '../src/brook-birds.js'
 import {shower,strikes} from '../src/brook-weather.js'
 import {east} from '../src/east-route.js'
 import {eastPose,feeding,tide} from '../src/east-tank.js'
+import {gardenBed} from '../src/pond-garden.js'
+import {bedHeight} from '../src/east-land.js'
 
 // Build the real walls, glazing, habitats and birds. Only placard printing,
 // GPU materials and the existing open-ocean animal models need stand-ins.
@@ -183,6 +185,41 @@ function cast(x,y,d,axis,far){
  const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
+
+test('the pond garden shares one terrain draw, with clear water under the footbridge',()=>{
+ const garden=decks.get(19)[0].group.getObjectByName('Golden pond garden')
+ const g=garden.geometry
+ assert.ok(g.index.count/3<84000)
+ const {position,uv,normal,tint}=g.attributes
+ const tags=new Set()
+ let low=Infinity,high=-Infinity
+ for(let i=0;i<position.count;i++){
+  const type=uv.getX(i)
+  tags.add(type)
+  const h=position.getY(i)
+  if(type===16){low=Math.min(low,h);high=Math.max(high,h)}
+  assert.ok(Number.isFinite(h+position.getX(i)+position.getZ(i)+normal.getX(i)+tint.getY(i)))
+  if(type===12)assert.ok(h<5.43,'cherry blossom clips the roof')
+ }
+ for(const tag of [7,9,10,12,13,14,15,16])assert.ok(tags.has(tag))
+ assert.ok(low<1.821&&high>2.74,'cascade should reach the water')
+ const at=(x,z)=>gardenBed(x,z,bedHeight(x,z))
+ for(const x of [-3.13,3.13])assert.ok(Math.abs(at(x,-6.52)-2.04)<.06)
+ for(let z=-7.1;z<=-4.6;z+=.1)assert.ok(at(0,z)<1.7)
+})
+
+test('the banks leave room for the full koi and goldfish circuits and the turtle tracks',()=>{
+ const o=new T.Object3D()
+ for(const id of ['koi','goldfish','softshell']){
+  for(let j=0;j<(id==='softshell'?2:10);j++)for(let frame=0;frame<720;frame++){
+   eastPose(id,frame/10,o,j)
+   const {x,y,z}=o.position
+   const bed=bedHeight(x,z)
+   if(id==='softshell')assert.equal(gardenBed(x,z,bed),bed)
+   else assert.ok(gardenBed(x,z,bed)<y-.19)
+  }
+ }
+})
 
 test('pond fish keep an exact pigment selector across every triangle',()=>{
  for(const id of ['koi','goldfish']){
