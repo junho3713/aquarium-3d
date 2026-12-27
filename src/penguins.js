@@ -80,11 +80,17 @@ function penguinBody({grid,add,V},kind){
   const flank=Math.exp(-((y-.58)**2)/.015)*Math.exp(-((cos(a)-.19)**2)/.089)
   // Round the breast up off the ground but carry two lobes of short
   // feathers down over the legs. Blend to the keel above the knees.
-  const r=row(v,2),w=row(v,3),fore=cos(a),z=sin(a)*(w+fuzz+orbit-.008*flank)
+  const r=row(v,2),w=row(v,3),fore=cos(a)
+  // The paired breast muscles bulge beside a narrower keel. The ridge
+  // behind each flipper runs down and back into the side of the trunk.
+  const mass=young?0:Math.exp(-((y-.43)**2)/.028)
+  const breast=mass*Math.max(0,fore)**3*(.011-.008*Math.exp(-((sin(a)/.2)**2)))
+  const scapula=.007*mass*Math.exp(-((fore+.44-.8*(y-.46))**2)/.069)
+  const z=sin(a)*(w+fuzz+orbit-.008*flank+scapula)
   const hem=1-ease(young?.116:.086,young?.24:.198,y)
   const thigh=hem*ease(.002,.081,abs(z))*(1-ease(.103,.184,abs(z)))
   const fold=(king?.022:young?.031:.037)*Math.max(fore,0)*hem*ease(0,.106,r)
-  return V(row(v,1)+fore*(r+fuzz)+bridge+nape,y+fold-(king?.032:.029)*thigh,z)
+  return V(row(v,1)+fore*(r+fuzz)+bridge+nape+breast,y+fold-(king?.032:.029)*thigh,z)
  }
  const n=young?56:40,m=young?54:44
  add(lathe(n,m,coat),(x,y,z,i)=>[cos(turn*(i%(n+1))/n),sin(turn*(i%(n+1))/n),y],1,
@@ -506,7 +512,16 @@ const feathers=`
    // Snow catches the pale tips of the short mantle feathers.
    float flecks=smoothstep(.62,.842,tip)*smoothstep(.47,.76,grain);
    albedo+=vec3(.145,.143,.139)*flecks*(1.-lightSide)*smoothstep(.081,.46,h);
-   gleam=(.69+.512*tip)*(1.-.49*lightSide);
+   // Overlapping tips in staggered rows. Attenuate them before they
+   // become subpixel and let the existing mipmapped coat take over.
+   vec2 rows=tract*vec2(13.,7.6)+vec2(.29*grain,.33*tip);
+   float resolved=1.-smoothstep(.18,.52,length(fwidth(rows)));
+   float side=abs(fract(rows.x+.5*mod(floor(rows.y),2.))-.5);
+   float vane=fract(rows.y)+side*side*1.45;
+   float edgeTip=resolved*smoothstep(.48,.81,vane)*(1.-smoothstep(.82,.99,vane));
+   albedo*=1.+.084*edgeTip-.041*resolved*smoothstep(.86,.99,vane);
+   groove+=.056*edgeTip;
+   gleam=(.67+.512*tip+.27*edgeTip)*(1.-.49*lightSide);
   }
   norm=microNormal(P,norm,.00148*groove+.00043*tip+.00019*grain);
  }else if(part==2.){

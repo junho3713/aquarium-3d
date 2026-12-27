@@ -39,8 +39,11 @@ function hide(section,a){
  const pad=bell((x-.473)/.023)*bell((y-.044)/.016)
  const lip=lipHeight(z)
  const fold=bell((y-lip)/.0028)*bell((x-.472)/.026)
- return [x+.005*pad*bell((abs(z)-.019)/.013)-.0022*fold,y,
-  z+s*(.0036*brow-.005*orbit+.0047*pad-.0028*fold),c,s,0]
+ const shoulder=.0048*bell((x-.219+.042*c)/.059)*s*s
+ const neck=.0033*bell((x-.309+.024*c)/.022)*(1-.58*c)
+ const contour=shoulder-neck
+ return [x+.005*pad*bell((abs(z)-.019)/.013)-.0022*fold,y+c*contour,
+  z+s*(.0036*brow-.005*orbit+.0047*pad-.0028*fold+contour),c,s,0]
 }
 
 // Reserve six edges on each cheek for the folded mouth lining. They
@@ -288,7 +291,8 @@ const coat=`
  vec2 mirrored=1.-abs(mod(flow,2.)-1.);
  vec3 textureRGB=texture(plumage,vec2(.512,.012)+.476*mirrored).rgb;
  float fibres=valueOf(textureRGB)-.833;
- float fuzz=n(q*vec2(489.,1423.))-.5;
+ float detail=1.-smoothstep(.001,.006,length(fwidth(L)));
+ float fuzz=detail*(n(q*vec2(489.,1423.))-.5);
  float cloud=fb(q*28.+seed);
  float grain=fb(q*157.)-.5;
  float fur=id==1.||id==3.||id==5.||id==6.?1.:0.;
@@ -307,6 +311,10 @@ const coat=`
   // A paler hood with darker tear markings sweeping back from the eye.
   float hood=smoothstep(.266,.399,x);
   col=mix(col,mix(slate*1.36,silver,.13+.81*belly),hood);
+  // Loose skin gathers under the chin, tapering towards the nape.
+  float neck=x+.024*B.x+.005*grain;
+  float crease=(1.-smoothstep(-.33,.91,B.x))*smoothstep(.17,.36,abs(B.y));
+  col*=1.-crease*(.195*exp(-abs(neck-.309)*128.)+.105*exp(-abs(neck-.276)*158.));
   vec2 orbit=(L.xy-vec2(.432,.069))*vec2(33.,54.);
   float mask=exp(-dot(orbit,orbit))*smoothstep(.017,.059,z);
   col*=1.-.61*mask;
@@ -361,6 +369,8 @@ const coat=`
  float rim=pow(sat(1.+dot(rd,norm)),3.);
  float gloss=pow(sat(dot(reflect(rd,norm),key)),id==2.?71.:26.);
  float water=1.-smoothstep(-.012,.015,sealHeight);
+ // Cool reflected light skims the guard hairs of the wet back.
+ shine+=fur*(.052+.094*water)*sky*sky*(.82+.59*fibres+.18*grain);
  col*=vec3(.58,.641,.69)+(.411*light+.203*sky);
  col+=vec3(.69,.841,.91)*(gloss*shine+rim*(.123+.158*shine)*(.46+.54*sky));
  col+=vec3(.12,.146,.172)*rim*fur*(1.+fuzz);

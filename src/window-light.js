@@ -13,7 +13,7 @@ export function waterMesh(T){
  }
 }
 export function waterQuality(level,height=Infinity){
- if(height<620||level<.73)return 'low'
+ if(height<=750||level<.73)return 'low'
  return height<980||level<.96?'medium':'full'
 }
 

@@ -21,13 +21,13 @@ export function tourLighting(read,apply){
 
 // The controls operate the live 3D world. A change of viewpoint happens
 // only under the opaque part of the fade, never by interpolating through glass.
-export function themePlayer({select,play,paused,reduced,lights,resumeGuide}){
+export function themePlayer({select,play,paused,reduced,lights,resumeGuide,prepare,compose,finish}){
  const $=id=>document.getElementById(id)
  const map=$('visitorMap'),menu=$('themeList'),toggle=$('switchThemes')
  const title=$('mapTitle'),hint=$('mapHint'),mapTitle=title.textContent,mapHint=hint.textContent
  const bar=$('tourBar'),caption=$('tourCaption'),curtain=$('curtain')
  const programsById=new Map(programs.map(p=>[p.id,p]))
- let program=null,time=0,index=-1,changing=false,transition=null,opacity=0
+ let program=null,time=0,index=-1,changing=false,transition=null,opacity=0,prepared=false
  function setMenu(show){
   title.textContent=show?'테마 관람':mapTitle
   hint.textContent=show?'장면이 자동으로 바뀌며 반복돼요.':mapHint
@@ -73,10 +73,12 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide}){
  }
  function openShot(current){
   index=current.index
+  prepared=false
   changing=true
   try{
    lights.cue(current.shot.light)
-   select(current.shot.id)
+   select(current.shot.id,current.shot)
+   if(current.shot.camera)compose?.(current.shot,reduced?0:current.elapsed)
   }finally{changing=false}
   const position=(index+1)+' / '+program.shots.length
   caption.querySelector('small').textContent=program.title+'  ·  '+position
@@ -100,6 +102,7 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide}){
  function stop(){
   if(!program||changing)return false
   lights.finish()
+  if(program.shots[index]?.camera)finish?.()
   program=null;transition=null;index=-1
   fade(0)
   bar.hidden=true
@@ -131,6 +134,11 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide}){
   time+=dt
   const current=cue(program,time)
   if(current.index!==index)openShot(current)
+  else if(current.shot.camera&&!reduced)compose?.(current.shot,current.elapsed)
+  if(!prepared&&current.shot.duration-current.elapsed<=5){
+   prepared=true
+   prepare?.(program.shots[(index+1)%program.shots.length].id)
+  }
   fade(reduced?0:current.shade)
  }
  $('tourPrev').onclick=e=>{skip(-1);if(e.detail)e.currentTarget.blur()}

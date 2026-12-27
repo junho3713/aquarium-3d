@@ -69,14 +69,17 @@ export function largeRoutes(){
  // Share the adult's distance clock, with less drift in the current.
  // Lead past the long flipper before climbing or diving. The outside
  // normal of the circuit keeps the calf on the same flank through turns.
- function calf(t){
+ function travel(t){
   const current=.9*sin(.107*t+home)+.47*sin(.058*t+start)
-  const d=start+speed*t+.72*current
+  return start+speed*t+.72*current
+ }
+ function calf(t){
+  const d=travel(t)
   const phase=(d+1.11)*tau/track.length,rise=sin(phase)
   const lead=6.45+1.14*cos(2*phase)+.63*rise
   const {along,side,a}=track.sample(d+lead)
   const flank=4.57+.59*rise+.164*sin(.24*t)
-  const height=3.56+3.48*rise+.16*sin(.36*t)+.13*sin(.135*t)
+  const height=3.56+3.48*rise+.16*sin(.36*t)+.13*sin(.135*t)+.13*max(0,rise)**4
   return at(R+gap+track.half-side-flank*cos(a),along+flank*sin(a),height)
  }
  return {
@@ -85,6 +88,9 @@ export function largeRoutes(){
   whale:hump(start,false),
   second:hump(start+track.length*.5,true),
   calf,
+  // Fraction of the lap since the last crest, with zero at the
+  // surface. Use the swimming clock, including the moving current.
+  crest:t=>(travel(t)+1.11)/track.length-.25,
   mega:bay(halls[0],10.66,12.6,15,1.62,-7.6,
    (t,a)=>1.78+.61*sin(2*a+.6)+.32*sin(.087*t-2.4)),
   // Rise past the deep-water shark on the west turn, descend on the

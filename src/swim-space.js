@@ -439,7 +439,9 @@ export class SwimSpace {
     if(score<=this.score)return
     this.score=score;this.partner=a
     const lane=this.lane
-    if(same&&miss<clearance*.8){
+    // A neighbour crossing the centre line can flip the miss vector
+    // while the tails are still abreast. Finish the established pass.
+    if(same&&(miss<clearance*.8||b.lane.x*mx+b.lane.y*my+b.lane.z*mz<0)){
       lane.copy(b.lane)
     }else if(miss>.025){
       lane.set(mx,my,mz).multiplyScalar(1/miss)
@@ -458,9 +460,10 @@ export class SwimSpace {
     for(const a of this.large)if(a.length<=max(b.school?1.25:4.6,b.length*3.6))this.encounter(b,a,p)
     const r=min(2.65,this.range+.42)
     const x1=cellX(p.x+r),y1=cellY(p.y+r),z1=cellZ(p.z+r)
-    for(let y=cellY(p.y-r);y<=y1;y++)for(let z=cellZ(p.z-r);z<=z1;z++){
+    const x0=cellX(p.x-r),z0=cellZ(p.z-r)
+    for(let y=cellY(p.y-r);y<=y1;y++)for(let z=z0;z<=z1;z++){
       const base=y*row+z*grid
-      for(let i=base+cellX(p.x-r);i<=base+x1;i++){
+      for(let i=base+x0;i<=base+x1;i++){
         for(let a=this.traffic[i];a;a=a.next)this.encounter(b,a,p)
       }
     }
@@ -690,7 +693,10 @@ export class SwimSpace {
       const turn=max(0,min(1,(h-.012)/min(.18,b.length*.47)))
       const dx=cos(b.yaw),dz=-sin(b.yaw)
       const angle=Math.atan2(dz*dir.x-dx*dir.z,dx*dir.x+dz*dir.z)
-      const yaw=2.38*Math.tanh(angle*4.36)*turn
+      // Once committed to a U-turn, keep the existing bank through the
+      // atan2 seam. A small lateral wake must not reverse it every frame.
+      const turningBack=abs(angle)>2.72&&abs(b.yawRate)>.38
+      const yaw=2.38*Math.tanh((turningBack?Math.sign(b.yawRate)*abs(angle):angle)*4.36)*turn
       const pitch=.72*Math.tanh(Math.atan2(dir.y,h)/.72)
       b.yawRate+=max(-13*dt,min(13*dt,(yaw-b.yawRate)*response))
       const climb=1.54*Math.tanh((pitch-b.pitch)*6.53)*smooth(.01,.1,speed)
@@ -704,7 +710,7 @@ export class SwimSpace {
       // sideways while the nose is still facing the old direction.
       const forward=intended.dot(b.axis)
       const lateral=dir.copy(intended).addScaledVector(b.axis,-forward)
-      const slip=.055+.15*b.length+.35*max(0,forward)+.69*give
+      const slip=.055+.15*b.length+(.35-.075*min(1,abs(b.yawRate)))*max(0,forward)+.69*give
       if(lateral.lengthSq()>slip*slip)lateral.setLength(slip)
       p.copy(b.position).addScaledVector(b.axis,max(0,forward)*dt).addScaledVector(lateral,dt)
       // Look ahead along the current track before reaching the hard reef

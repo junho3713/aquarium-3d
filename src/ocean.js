@@ -79,6 +79,8 @@ import {ashlar,drum} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
 import {themePlayer,tourLighting} from './theme-player.js'
+import {lightingAt,dayLength} from './daylight.js'
+import {fieldNotes} from './field-notes.js'
 import {finishTurtle} from './turtle-detail.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
@@ -88,7 +90,7 @@ import {habitatDetail} from './habitat.js'
 import {annexStages,annexYaw,reserveAnnex} from './annex.js'
 import {arrival,pending} from './arrival.js'
 import {galleryPaint,galleryGate,skins,tunnel,abyss} from './gallery-paint.js'
-import {programs} from './discovery.js'
+import {programs,composeShot} from './discovery.js'
 import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiral,spiralAnimals,spiralWindows} from './spiral-route.js'
 import {spiralLOD} from './spiral-lod.js'
@@ -232,7 +234,10 @@ vec3 water(vec3 rd){
 }
 vec3 mist(vec3 col,vec3 rd,float d){
  float dist=max(0.,d-2.35);
- vec3 att=exp(-vec3(.098,.048,.039)*dist);
+ // Longer blue-green falloff towards the bright surface, deeper
+ // absorption on the way down to the reef floor.
+ float path=dist*(1.-.19*rd.y);
+ vec3 att=exp(-vec3(.098,.048,.039)*path);
  return col*att+water(rd)*(1.-att);
 }
 ${lightShafts}
@@ -2391,6 +2396,15 @@ roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
 const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks}))
 world.add(annex.root)
+// Normal viewing shares one scene between the tunnel and all galleries.
+// The renderer otherwise updates every hidden school, including its
+// per-fish tracking transforms, even on a narrow view through one pane.
+world.matrixWorldAutoUpdate=false
+function syncVisible(node){
+ if(!node.visible)return
+ node.updateWorldMatrix(false,false)
+ for(let i=0;i<node.children.length;i++)syncVisible(node.children[i])
+}
 // WebGLRenderer.compileAsync traverses hidden descendants too. Use the
 // actual tank roots so distant rooms can wait until they come into view.
 roomPaint.register(tunnel,()=>renderer.compileAsync(annex.hull,camera,world))
@@ -3045,7 +3059,13 @@ const polarPortraits=new Map([['king-family',4.61],['gentoo-pair',4.67],['adelie
 const upper=new Overlook()
 const walkTips=$('tips').firstElementChild.textContent,touchTips=$('small').textContent
 const upperButton=$('overlook'),diagonal=$('diagonal'),nextTank=$('nextTank')
-const deckPitch=$('deckPitch'),tilt=$('tilt')
+const deckPitch=$('deckPitch'),tilt=$('tilt'),orbitSlider=$('orbit'),deckYaw=$('deckYaw')
+function swivel(value){
+ upper.swivel(value)
+ orbitSlider.value=upper.goal
+ deckYaw.querySelector('output').value=(upper.goal>0?'+':'')+Math.round(upper.goal)+'°'
+ dirty=true
+}
 function deckControls(){
  const active=!!upper.deck,angled=active&&upper.tilt!=null
  document.body.classList.toggle('above',active)
@@ -3058,8 +3078,9 @@ function deckControls(){
  }
  setButton(upperButton,active&&!angled,'위에서 보기','V')
  setButton(diagonal,angled,'대각선','X')
- deckPitch.hidden=!angled
+ deckPitch.hidden=deckYaw.hidden=!angled
  if(angled){
+  swivel(upper.goal)
   tilt.value=upper.elevation
   deckPitch.querySelector('output').value=tilt.value+'°'
  }
@@ -3100,24 +3121,36 @@ function enterDeck(saved,elevation=null){
  hints()
 }
 function toggleDeck(elevation){
+ themes.stop()
+ if(!reduced)canvas.animate([{opacity:.38},{opacity:1}],{duration:240,easing:'ease-out'})
  if(!upper.deck)return enterDeck(null,elevation)
  if((upper.tilt==null)===(elevation==null))return leaveDeck()
  upper.tilt=elevation
- upper.dx=upper.dz=0
+ upper.pitchGoal=null
+ upper.dx=upper.dz=upper.turn=upper.goal=0
  deckControls()
  hints()
 }
 upperButton.onclick=()=>toggleDeck(null)
 diagonal.onclick=()=>toggleDeck(Number(tilt.defaultValue))
 tilt.oninput=()=>{
- upper.tilt=Number(tilt.value)
+ upper.incline(Number(tilt.value))
  deckPitch.querySelector('output').value=tilt.value+'°'
  dirty=true
  hints()
 }
-tilt.onpointerup=()=>tilt.blur()
+orbitSlider.oninput=()=>{swivel(Number(orbitSlider.value));hints()}
+orbitSlider.onpointerup=tilt.onpointerup=e=>e.currentTarget.blur()
 nextTank.onclick=()=>{upper.next();showInfo(null);updateArea();deckControls();hints()}
 
+function calfBreath(){
+ // The dedicated family tour has its own cues. In the tunnel release
+ // the air just before the calf crests, including on a view from above.
+ if(watch?.companion||!humpbackCalf.o.visible)return
+ const phase=passes.crest(t)
+ const age=10+familyPeriod*(phase-Math.round(phase))
+ if(age>=7.8&&age<17)whaleBubbles.update(null,humpbackCalf.o,age,lighting.value.y,t)
+}
 function drawDeck(){
  const {room,group,advance}=upper.deck
  if(roomPaint.needs(1<<room)&&roomGate.wait(1<<room,firstPaint))return
@@ -3142,6 +3175,7 @@ function drawDeck(){
    for(const {shell} of walkway)shell.setDrawRange(0,Infinity)
    sky.position.copy(lens.position)
    for(const animate of anim)animate(t)
+   calfBreath()
    if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))giantSquid.o.userData.jet.commit()
    skylight.render(renderer,lens.position,lighting.value)
    court.expose(lens.position)
@@ -3253,6 +3287,7 @@ function draw(){
  if(scene.visible){
   sky.position.copy(camera.position)
   for(let f of anim)f(t)
+  calfBreath()
   // Continue tentacle contact tests off camera. Only deform the high
   // resolution surface if the current view includes the squid.
   if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
@@ -3260,6 +3295,8 @@ function draw(){
   skylight.render(renderer,camera.position,lighting.value)
   court.expose(camera.position)
  }else skylight.aim(camera.position,lighting.value)
+ syncVisible(scene)
+ syncVisible(annex.root)
  fishDetail(camera,renderer.domElement?.height,watch?.specimen??annex.targets.get(wing?.view)?.info)
  jellyDetail(camera,renderer.domElement?.height,watch?.specimen)
  exposeScene()
@@ -3432,6 +3469,7 @@ function identify(x,y){
 function showInfo(info){
  if(!info||!book.has(info.model)){card.hidden=true;return}
  const [name,desc,note]=book.get(info.model)
+ finds.inspect(info===dancingShrimp?'anemone-shrimp':info.model)
  $('animal').textContent=name
  const focus=$('focusAnimal')
  const wreck=info.portrait
@@ -3577,7 +3615,8 @@ function reportSound(status,playing){
 }
 function updateSound(){
  if(!sound?.enabled)return
- sound.music.select(trackFor(choice,$('zone').textContent,lightMode.value))
+ const lamp=lightMode.value==='cycle'&&targetLight.y>.58?'night':lightMode.value
+ sound.music.select(trackFor(choice,$('zone').textContent,lamp))
 }
 for(const button of choices)button.onclick=()=>{
  choice=button.dataset.track
@@ -3690,10 +3729,12 @@ function confine(){
  offset=clamp(-outside,width,offset)
 }
 const lightMode=$('lightMode')
-let targetLight=vec()
+const targetLight=vec()
+let daylight=0
 function setLight(mode){
  lightMode.value=mode
- targetLight.set(Number(mode==='dusk'),Number(mode==='night'))
+ if(mode==='cycle')lightingAt(daylight,targetLight)
+ else targetLight.set(Number(mode==='dusk'),Number(mode==='night'))
  updateSound();dirty=true
 }
 const tourLights=tourLighting(()=>lightMode.value,setLight)
@@ -3915,6 +3956,10 @@ const updateVenue=visitorMap(lookAtAnimal,()=>{
 const updateWingMap=wingGuide(wingMap,lookAtAnimal,prepareMap)
 let entering=false
 const guide=fieldGuide(lookAtAnimal,program=>themes.begin(program))
+const finds=fieldNotes({
+ prepare:prepareMap,go:lookAtAnimal,
+ name:id=>book.get(id==='anemone-shrimp'?thor:id)[0]
+})
 sideDoor.onclick=()=>{
  if(entering){entering=false;return}
  if(wing){lookAtAnimal('ring-return');return}
@@ -4076,7 +4121,7 @@ function updateArea(){
  }
 }
 function magnify(ratio){
- if(upper.deck){upper.magnify(ratio);dirty=true;hints();return}
+ if(upper.deck){themes.stop();upper.magnify(ratio);dirty=true;hints();return}
  themes.stop()
  if(watch?.sub){
   watch.sub.magnify(ratio)
@@ -4156,7 +4201,7 @@ if(!$('full').hidden){
 }
 let vx=0,vz=0,stickX=0,stickZ=0,joining=false,contact=null
 function move(ds){
- if(upper.deck){upper.pan(0,ds*.19);dirty=true;return}
+ if(upper.deck){themes.stop();upper.pan(0,ds*.19);dirty=true;return}
  themes.stop();entering=false;trip=null;watch=null
  if(auto)walk(false)
  glide=clamp(-3,3,glide+ds)
@@ -4237,7 +4282,7 @@ canvas.onpointermove=e=>{
  old.x=e.clientX;old.y=e.clientY
  if(gap)magnify(pinchGap()/gap)
  else if(old.moved){
-  if(upper.deck){upper.pan(dx/innerWidth,dy/innerHeight);dirty=true;return}
+  if(upper.deck){themes.stop();upper.pan(dx/innerWidth,dy/innerHeight);dirty=true;return}
   themes.stop()
   if(watch?.sub){
    const factor=1.68/(innerHeight*zoom)
@@ -4299,12 +4344,13 @@ function captureView(){
  if(roomGate.busy)throw new Error('Waiting for gallery textures')
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
- const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+upper.elevation+'°'):
+ const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
   wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
+ if(lightMode.value==='cycle')view.daylight=daylight
  if(upper.deck){
   view.overhead=upper.snapshot()
   view.subject=null
@@ -4349,6 +4395,7 @@ function revisit(view){
  if(!view||![view.s,view.offset,view.yaw,view.pitch,view.zoom].every(Number.isFinite))return
  if(view.wing&&![view.wing.x,view.wing.d,view.wing.lift].every(Number.isFinite))return
  walk(false);windowAim=watch=null
+ if(view.light==='cycle'&&Number.isFinite(view.daylight))daylight=view.daylight%dayLength
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
@@ -4391,10 +4438,32 @@ function revisit(view){
  dirty=true;hints()
 }
 const themes=themePlayer({
+ prepare(id){
+  if(navigator.connection?.saveData)return
+  const mask=roomMask(id)
+  if(!roomPaint.needs(mask))return
+  const warm=()=>roomPaint.warm(mask)
+  if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:1400})
+  else setTimeout(warm,0)
+ },
  resumeGuide:id=>guide.resume(id),
- select(id){
+ select(id,shot){
   lookAtAnimal(id)
   zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
+  document.body.classList.toggle('cinema',!!shot.camera)
+  if(shot.camera)enterDeck(null,shot.camera[0])
+ },
+ compose(shot,elapsed){
+  composeShot(upper,shot,elapsed)
+  dirty=true
+ },
+ finish(){
+  document.body.classList.remove('cinema')
+  if(upper.deck){
+   upper.incline(Math.round(upper.tilt))
+   upper.swivel(Math.round(upper.turn))
+   deckControls()
+  }
  },
  play(){setPaused(false);hints()},
  paused:()=>paused,reduced,lights:tourLights
@@ -4414,16 +4483,22 @@ const album=photoAlbum({
 for(let b of document.querySelectorAll('button'))b.addEventListener('click',e=>{if(e.detail)b.blur()})
 addEventListener('keydown',e=>{
  if(!$('loading').hidden||roomGate.busy)return
- if(guideMap.open||album.open||e.code==='KeyB')return
+ if(guideMap.open||wingRoutes.open||album.open||finds.active||e.code==='KeyB')return
  if(e.target.tagName==='SELECT')return
  if(e.altKey||e.ctrlKey||e.metaKey)return
  if(e.code==='Escape'&&!musicPanel.hidden){showMusic(false);musicButton.focus();return}
- if(e.target===tilt&&['Escape','KeyX','KeyV'].includes(e.code))tilt.blur()
+ if((e.target===tilt||e.target===orbitSlider)&&['Escape','KeyX','KeyV','Digit0','KeyQ','KeyE'].includes(e.code))e.target.blur()
  else if(e.target.tagName==='INPUT'&&e.code!=='KeyM')return
  hints()
  if(e.code==='KeyX'&&!e.repeat){diagonal.click();return}
+ if(upper.deck&&upper.tilt!=null&&(e.code==='KeyQ'||e.code==='KeyE')){
+  themes.stop()
+  swivel(upper.goal+(e.code==='KeyE'?1:-1)*(e.repeat?1:5))
+  return
+ }
  if(e.code==='KeyV'&&!e.repeat){upperButton.click();return}
- if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){leaveDeck();return}
+ if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){themes.stop();leaveDeck();return}
+ if(e.code==='KeyH'&&!e.repeat){finds.open();return}
  if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
  if(e.code==='KeyN'&&!e.repeat){e.preventDefault();guide.open(true);return}
  if(themes.active&&e.code==='Escape'&&!e.repeat){themes.stop();return}
@@ -4451,7 +4526,7 @@ addEventListener('keydown',e=>{
   if(animal)themes.stop()
   showInfo(animal)
  }
- if(e.code==='KeyL'){lightMode.selectedIndex=(lightMode.selectedIndex+1)%3;lightMode.onchange()}
+ if(e.code==='KeyL'){lightMode.selectedIndex=(lightMode.selectedIndex+1)%lightMode.options.length;lightMode.onchange()}
  if(e.code==='KeyM')$('sound').click()
  if(e.code==='Slash')showHelp(help.hidden)
  if(e.code==='Escape'){
@@ -4469,7 +4544,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Equal'||e.code==='NumpadAdd')magnify(1.22)
  if(e.code==='Minus'||e.code==='NumpadSubtract')magnify(1/1.22)
  if(e.code==='Digit0'){
-  if(upper.deck){upper.reset();dirty=true;return}
+  if(upper.deck){themes.stop();upper.reset();deckControls();return}
   if(watch?.sub){watch.sub.reset();dirty=true}
   else magnify(baseZoom()/zoomGoal)
  }
@@ -4504,7 +4579,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 function frame(now){
  if(roomGate.busy){last=now;requestAnimationFrame(frame);return}
- if(album.open||guideMap.open||wingRoutes.open){last=now;requestAnimationFrame(frame);return}
+ if(album.open||guideMap.open||wingRoutes.open||finds.active){last=now;requestAnimationFrame(frame);return}
  // Smooth alternating long/short frames without storing a backlog of time.
  // A tab switch or a long stall must not launch the fish forward.
  const elapsed=clamp(0,.1,(now-last)*.001);last=now
@@ -4515,6 +4590,7 @@ function frame(now){
   pace=pace?lerp(pace,step,.28):min(step,1/60)
  }
  const dt=advance?pace:min(elapsed,.046)
+ if(upper.deck&&upper.advance(dt,reduced))dirty=true
  themes.advance(advance?dt:0)
  if(advance)t+=dt
  if(advance&&!upper.deck){
@@ -4546,6 +4622,7 @@ function frame(now){
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(upper.deck&&(f||r)){
+  themes.stop()
   upper.pan(-r*dt*.55,f*dt*.55)
   dirty=true;f=r=0
  }
@@ -4574,6 +4651,12 @@ function frame(now){
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
+ if(advance&&lightMode.value==='cycle'){
+  const night=targetLight.y>.58
+  daylight=(daylight+dt)%dayLength
+  lightingAt(daylight,targetLight)
+  if(night!==(targetLight.y>.58))updateSound()
+ }
  if(lighting.value.distanceToSquared(targetLight)>.000001){
  lighting.value.lerp(targetLight,reduced?1:1-exp(-dt*5));dirty=true
  }
@@ -4589,6 +4672,7 @@ function frame(now){
   firstPaint=false
   welcome.finish();$('loading').hidden=true;hints()
   if(view==='guide'&&!params.has('tour'))guide.open()
+  if(view==='finds'&&!params.has('tour'))finds.open()
  }
  }
  requestAnimationFrame(frame)
@@ -5206,6 +5290,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
 $('stops').onchange=e=>{
  const id=e.target.value
  if(id==='guide')guide.open()
+ else if(id==='finds')finds.open()
  else if(id.startsWith('film-'))themes.start(id.slice(5))
  else if(id)lookAtAnimal(id)
  e.target.selectedIndex=0;e.target.blur()
@@ -5233,12 +5318,12 @@ await welcome.stage(4,'생물의 무늬와 물빛을 입히고 있어요')
 // The room gate handles late assets and retries on the first frame too.
 await waterLight()
 await welcome.stage(4,'첫 장면을 준비하고 있어요')
-if(['night','dusk'].includes(params.get('light')))setLight(params.get('light'))
+if(['night','dusk','cycle'].includes(params.get('light')))setLight(params.get('light'))
 if(params.has('tour'))themes.start(params.get('tour'))
-else if(view&&view!=='guide'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
+else if(view&&view!=='guide'&&view!=='finds'&&!view.startsWith('film-')&&(schoolSubject(view)||Array.from($('stops').options).some(o=>o.value===view)))lookAtAnimal(view)
 lighting.value.copy(targetLight)
 const above=Number(params.get('above'))
-if(!params.has('tour')&&view!=='guide'){
+if(!params.has('tour')&&view!=='guide'&&view!=='finds'){
  if(above===1)enterDeck()
  else if(above>=10&&above<=90)enterDeck(null,Math.round(above))
 }

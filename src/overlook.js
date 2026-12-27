@@ -84,6 +84,8 @@ export class Overlook{
  get elevation(){return this.tilt??90}
  reset(){
   this.zoom=1
+  this.pitchGoal=null
+  this.turn=this.goal=0
   this.dx=this.dz=0
  }
  select(tanks,key){
@@ -102,6 +104,26 @@ export class Overlook{
   const i=(this.tanks.indexOf(this.deck)+1)%this.tanks.length
   this.select(this.tanks,this.tanks[i].key)
  }
+ swivel(degrees){
+  this.goal=clamp(degrees,-22,22)
+ }
+ incline(degrees){
+  if(this.tilt!=null)this.pitchGoal=clamp(degrees,10,90)
+ }
+ advance(dt,reduced=false){
+  if(this.turn===this.goal&&this.pitchGoal==null)return false
+  const step=reduced?1:1-Math.exp(-12*dt)
+  if(this.pitchGoal!=null){
+   const delta=this.pitchGoal-this.tilt
+   if(reduced||Math.abs(delta)<.025){
+    this.tilt=this.pitchGoal
+    this.pitchGoal=null
+   }else this.tilt+=delta*step
+  }
+  const delta=this.goal-this.turn
+  this.turn+=reduced||Math.abs(delta)<.025?delta:delta*step
+  return true
+ }
  pan(dx,dy){
   this.dx-=dx*this.camera.right*2
   this.dz-=dy*(this.camera.top-this.camera.bottom)
@@ -110,11 +132,14 @@ export class Overlook{
   this.zoom=clamp(this.zoom*scale,1,10)
  }
  snapshot(){
-  return {key:this.deck.key,dx:this.dx,dz:this.dz,zoom:this.zoom,elevation:this.tilt}
+  return {key:this.deck.key,dx:this.dx,dz:this.dz,zoom:this.zoom,elevation:this.tilt,turn:this.turn}
  }
  restore(state){
   if(![state.dx,state.dz,state.zoom].every(Number.isFinite))return
+  this.pitchGoal=null
   this.tilt=Number.isFinite(state.elevation)?clamp(state.elevation,10,90):null
+  this.swivel(this.tilt!=null&&Number.isFinite(state.turn)?state.turn:0)
+  this.turn=this.goal
   this.dx=state.dx
   this.dz=state.dz
   this.zoom=clamp(state.zoom,1,10)
@@ -135,7 +160,8 @@ export class Overlook{
   const {x,z,top,width,depth,group,heading=0,front=0,bottom=0}=this.deck
   const cam=this.camera,adjustable=this.tilt!=null
   // Stand on the open side of the glass, including mirrored tanks.
-  const angle=heading+(adjustable?front:(depth>width)!==(aspect<1)?Math.PI/2:0)
+  const yaw=adjustable?this.turn*Math.PI/180:0
+  const angle=heading+(adjustable?front+yaw:(depth>width)!==(aspect<1)?Math.PI/2:0)
   const rotated=adjustable?Math.abs(Math.sin(front))>.5:(depth>width)!==(aspect<1)
   const w=rotated?depth:width,h=rotated?width:depth
   cam.near=top>4?.34:.045
@@ -150,12 +176,30 @@ export class Overlook{
   if(room===11||key==='lagoon-hall')inset=.15
   if(key==='reef-hall')inset=.23
   const height=(h*down+(ceiling-bottom)*back)*(1-inset*(1-MathUtils.smoothstep(this.elevation,10,30)))
-  const scale=Math.min(.495*height,.495*w/aspect)/this.zoom
+  // Inscribe the image in the projected tank. Each pair of parallel
+  // edges limits one strip, including the far corners at high pitch.
+  const c=Math.cos(yaw),s=Math.abs(Math.sin(yaw))
+  const v=(ceiling-bottom)*back*(height/(h*down+(ceiling-bottom)*back))
+  // A side panel seen edge-on projects to a strip h*sin(yaw) wide.
+  // Keep both side panels out, even if they carry a sky photograph.
+  const sideMargin=room===1||room===6?0:s
+  const span=Math.max(w*.51,w*c-h*sideMargin)
+  const safeW=w*down+s*v,safeH=(h*down+c*v)*(key==='reef-hall'?1-.42*s:1)
+  const scale=.495*Math.min(height,span/aspect,
+   safeW/(down*c*aspect+s),safeH/(down*s*aspect+c))/this.zoom
   cam.right=scale*aspect
   cam.left=-cam.right
-  const rx=w/2-cam.right,rz=height/2-scale
+  const rx=span/2-cam.right,rz=height/2-scale
   this.dx=clamp(this.dx,-rx,rx)
   this.dz=clamp(this.dz,-rz,rz)
+  if(yaw){
+   const ax=Math.abs(this.dx),az=Math.abs(this.dz)
+   const k=Math.min(1,
+    Math.max(0,safeW*.5-c*down*cam.right-s*scale)/Math.max(1e-8,c*down*ax+s*az),
+    Math.max(0,safeH*.5-s*down*cam.right-c*scale)/Math.max(1e-8,s*down*ax+c*az))
+   this.dx*=k
+   this.dz*=k
+  }
   if(this.sky?.parent){
    const {frame,night:light}=this.sky.material.uniforms
    frame.value.set(this.dx,-this.dz,cam.right,scale).multiplyScalar(2/height)

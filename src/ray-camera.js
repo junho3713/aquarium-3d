@@ -12,10 +12,14 @@ export function rayPath(time,i,p,body){
  // Reserve the swept wing envelope at both ends. The largest disc is
  // 3.82 m wide and the first rear coral starts at d=29.80 m.
  const yaw=atan2(2.36*sin(a),4.23*cos(a))
- p.set(4.23*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3,-25.35+2.36*cos(a))
+ // A rising current runs down the line of rays. The tangent includes
+ // the climb, so that the nose leads both the ascent and the descent.
+ const u=max(0,min(1,((time+66-1.38*i)%69)/11))
+ const lift=sin(PI*u)**2,rate=sin(2*PI*u)
+ p.set(4.23*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3+.243*lift,-25.35+2.36*cos(a))
  if(body){
-  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a))/hypot(2.36*sin(a),4.23*cos(a))
-  body.rotation.set(.117*sin(a+.46),yaw,slope,'YZX')
+  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*.185)*rate)/hypot(2.36*sin(a),4.23*cos(a))
+  body.rotation.set(.117*sin(a+.46)+.183*lift*rate,yaw,slope,'YZX')
   // In a clockwise turn the whip follows the inside of the path.
   body.userData.spine.set(.04*cos(b),.057,.05*sin(a),-.39-.127*sin(a)**2)
  }

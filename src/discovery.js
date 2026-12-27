@@ -2,7 +2,34 @@
 // clock keeps running, and every programme can start at any point in a cycle.
 const shot=(id,title,duration)=>({id,title,duration})
 const moonlit=(id,title,duration,light='night')=>({...shot(id,title,duration),light})
+// elevation, swivel and magnification at each end of a wide shot
+const glide=(id,title,...camera)=>({...shot(id,title,18),camera})
+export function composeShot(view,shot,elapsed){
+ const [a,b,c,d,e,f]=shot.camera
+ const t=Math.min(1,Math.max(0,elapsed/shot.duration))
+ const u=t*t*(3-2*t)
+ view.tilt=a+(b-a)*u
+ // Ease through head-on to avoid a sudden zoom reversal as the
+ // limiting edge of the projected tank switches sides.
+ const angle=c+(d-c)*u
+ view.goal=view.turn=angle*Math.min(1,Math.abs(angle)/3)*(2-Math.min(1,Math.abs(angle)/3))
+ view.zoom=e+(f-e)*u
+}
 export const programs=[
+ {
+  id:'cinema',title:'시네마틱 관람',
+  description:'가오리의 활공부터 빙하 해안까지, 수조 위를 천천히 돌아봐요.',
+  shots:[
+   glide('lagoon-hall','햇살 아래 가오리의 활공',29,45,-6,6,1.03,1.14),
+   glide('islet','모래톱을 따라 헤엄치는 바다거북',52,32,8,-4,1.1,1.02),
+   glide('stream','나무 그늘 아래로 흐르는 계곡',26,39,-4,7,1.03,1.14),
+   glide('amazon','물에 잠긴 숲 사이로',44,25,5,-6,1.12,1.02),
+   glide('koi-pond','꽃잎 사이를 누비는 비단잉어',56,79,-8,8,1.03,1.15),
+   glide('cretaceous','긴 목의 수장룡이 지나는 길',37,21,6,-5,1.07,1.02),
+   glide('penguins','빙벽 아래 펭귄들의 물길',23,37,-4,4,1.03,1.12),
+   glide('aurora','오로라가 비치는 얼음 해안',38,22,5,-6,1.08,1.01)
+  ]
+ },
  {
   id:'calm',title:'잔잔한 바다',
   description:'산호초에서 심해까지, 느린 물결을 따라가요.',

@@ -79,12 +79,12 @@ body:has(#guide:not([hidden]),#keys:not([hidden]),#musicPanel:not([hidden])) :is
 #overlook,#diagonal,#nextTank{padding:0 12px;gap:6px;white-space:nowrap}
 #overlook svg,#diagonal svg,#nextTank svg{width:18px}
 #photoTools button[aria-pressed=true]{color:#002734;background:var(--accent)}
-#nextTank:not([hidden]),#deckPitch:not([hidden]){display:flex;position:absolute;bottom:52px;background:#001827ec;border:1px solid #c8f3ff42}
+#nextTank:not([hidden]),:is(#deckPitch,#deckYaw):not([hidden]){display:flex;position:absolute;bottom:52px;background:#001827ec;border:1px solid #c8f3ff42}
 #nextTank{right:0}
 #nextTank svg{color:var(--accent)}
-#deckPitch{left:0;align-items:center;border-radius:24px;padding:0 12px;gap:6px;height:44px;font-size:13px}
-#tilt{accent-color:var(--accent);width:102px;margin:0;cursor:pointer;height:38px;touch-action:none}
-#deckPitch output{color:var(--accent);font-variant-numeric:tabular-nums;min-width:27px}
+:is(#deckPitch,#deckYaw){left:0;align-items:center;border-radius:24px;padding:0 12px;gap:6px;height:44px;font-size:13px}
+:is(#tilt,#orbit){accent-color:var(--accent);width:84px;margin:0;cursor:pointer;height:38px;touch-action:none}
+:is(#deckPitch,#deckYaw) output{color:var(--accent);font-variant-numeric:tabular-nums;min-width:27px}
 body.above #nearby{display:none}
 body.above #ocean{cursor:grab}
 body.above #ocean:active{cursor:grabbing}
@@ -92,8 +92,8 @@ body.above #ocean:active{cursor:grabbing}
  #photoTools button{font-size:12px}
  #overlook,#diagonal,#openAlbum,#nextTank{padding-inline:9px}
  #overlook svg,#diagonal svg{display:none}
- #deckPitch{padding-inline:9px}
- #tilt{width:82px}
+ :is(#deckPitch,#deckYaw){padding-inline:9px}
+ :is(#tilt,#orbit){width:64px}
 }
 @media(pointer:coarse) and (max-width:540px){
  body.above #pad{display:none}
@@ -104,7 +104,44 @@ body.above #ocean:active{cursor:grabbing}
 }
 @media(max-width:354px){
  #photoTools #openAlbum{font-size:0;gap:0}
- #photoTools #nextTank{max-width:124px}
+ :is(#tilt,#orbit){width:50px}
+}
+#deckYaw:not([hidden]){bottom:102px}
+:is(#deckPitch,#deckYaw) span{color:#d3edf5;font-size:12px}
+:is(#deckPitch,#deckYaw) output{min-width:31px;text-align:right}
+body.cinema #photoTools :is(#deckPitch,#deckYaw,#nextTank){display:none}
+@media(min-width:606px) and (max-width:1090px){
+ body.cinema #tourBar{bottom:calc(142px + env(safe-area-inset-bottom))}
+}
+@media(min-width:481px){
+ #photoTools #nextTank{max-width:135px}
  #nextTank span{overflow:hidden;text-overflow:ellipsis}
- #tilt{width:68px}
+}
+@media(max-width:480px){
+ :is(#deckPitch,#deckYaw){font-size:12px;gap:3px;padding-inline:7px}
+ :is(#deckPitch,#deckYaw) output{min-width:27px}
+ #photoTools #nextTank{max-width:min(120px,31vw)}
+ #nextTank span{overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:365px){
+ :is(#deckPitch,#deckYaw) span{display:none}
+}
+#finds{width:min(680px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:clamp(15px,3vw,26px);border-radius:22px;color:var(--ink);border:1px solid #9bd9eb55;background:linear-gradient(150deg,#0b3646,#031c2c 62%);box-shadow:0 20px 80px #0007;touch-action:pan-y}
+#finds::backdrop{background:#010d18ac}
+#finds header{display:flex;justify-content:space-between;align-items:center}
+#finds h2{margin:0 0 5px;font-size:22px}
+#findsCount{color:var(--accent);font-size:14px}
+#findsHelp{color:#c6dfe8;font-size:14px;line-height:1.6;margin:13px 0 17px;word-break:keep-all}
+#findsList{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+#findsList button{display:block;position:relative;text-align:left;width:100%;white-space:normal;word-break:keep-all;padding:14px 26px 14px 15px;height:auto;border:1px solid #84acc240;background:#14425860;border-radius:13px;touch-action:pan-y}
+#findsList button::after{content:'›';position:absolute;right:11px;top:calc(50% - 14px);color:var(--accent);font-size:22px}
+#findsList button:hover,#findsList button:focus-visible{background:#16556a}
+#findsList b{display:block;font-size:14px;margin:0 0 6px;color:#e8fbff}
+#findsList span{color:#b2cdd9;font-size:13px;line-height:1.52;font-weight:400}
+#findsList .found{background:#12575852;border-color:#7aeace6b}
+#findsList .found b,#guide #discoveryBadge{color:var(--accent)}
+#guide #discoveryBadge{font-size:13px;padding:0 10px;margin:0 4px 4px 0;min-height:38px;background:#114353}
+@media(max-width:570px){
+ #findsList{grid-template-columns:1fr;gap:7px}
+ #findsList button{padding-block:10px}
 }

@@ -82,7 +82,14 @@ export function silverSchool({k,material,group}){
   vec2 tangent=signX*vec2(cos(arc),-sin(arc));
   // Roll into the end turn, keeping the dorsal surface facing up
   // on both straight runs (vertical component = tangent.x squared).
-  mat2 bank=mat2(tangent.x,-tangent.y,tangent.y,tangent.x);
+  // A swell passes through the 48 fish in rank order. Raise both
+  // lanes together and let their silver sides roll into the light.
+  float swell=clamp((mod(t,58.)-32.-rank*.46-lane*.077)/7.,0.,1.);
+  float wave=sin(3.141593*swell);
+  height+=.39*wave*wave;
+  float roll=.57*wave*wave*sin(6.283185*swell);
+  mat2 bank=mat2(tangent.x,-tangent.y,tangent.y,tangent.x)
+           *mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
   p.yz=bank*p.yz;
   norm.yz=bank*norm.yz;
   mat2 turn=mat2(tangent,vec2(-tangent.y,tangent.x));
