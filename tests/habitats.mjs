@@ -16,7 +16,8 @@ import {brookViews,stream} from '../src/meadow-route.js'
 import {birdPose} from '../src/brook-birds.js'
 import {shower,strikes} from '../src/brook-weather.js'
 import {east} from '../src/east-route.js'
-import {eastPose,feeding,tide} from '../src/east-tank.js'
+import {eastPose,feeding,tide,lengths} from '../src/east-tank.js'
+import {mudflat,sandbar} from '../src/intertidal.js'
 import {gardenBed} from '../src/pond-garden.js'
 import {bedHeight} from '../src/east-land.js'
 
@@ -185,6 +186,63 @@ function cast(x,y,d,axis,far){
  const dir=new T.Vector3(...axis).transformDirection(root.matrixWorld)
  return new T.Raycaster(point(x,y,d),dir,0,far).intersectObjects(structure,false)[0]
 }
+
+test('coastal scenery fits the terrain batches with intact material tags and no exposed tips through the roof',()=>{
+ for(const [room,name,limit,types] of [[13,'Mangrove creek',97000,[3,9]],
+  [14,'Coral island shore',88000,[2,9,10]],[16,'Chalk canyon',97000,[8,11,12]],
+  [17,'Arctic fjord',42000,[6,13,14]]]){
+  const land=decks.get(room)[0].group.getObjectByName(name)
+  const g=land.geometry,{position:p,uv}=g.attributes
+  const maxHeight=east.find(a=>a.room===room).height
+  const tags=new Set()
+  assert.ok(g.index.count/3<limit,name+' has '+g.index.count/3+' triangles')
+  for(let i=0;i<p.count;i++){
+   const tag=Math.floor(uv.getX(i)+.1)
+   tags.add(tag)
+   assert.ok(p.getY(i)<maxHeight,name+' roof: '+p.getY(i))
+   if(tag===14)assert.ok(Math.abs(p.getX(i))>4.26||p.getZ(i)< -5.39,'drift envelope outside the turn')
+  }
+  for(const tag of types)assert.ok(tags.has(tag))
+  const type=i=>uv.getX(g.index.getX(i))
+  for(let i=0;i<g.index.count;i+=3){
+   assert.ok(type(i)===type(i+1)&&type(i+1)===type(i+2))
+  }
+ }
+})
+
+test('low tide exposes the feeding platforms and the new beach leaves both crab and turtle circuits open',()=>{
+ assert.ok(sandbar(.38,-8.26,.253)<1)
+ for(const x of [-5,5])assert.ok(sandbar(x,-7.43,.253)>2.3)
+ const o=new T.Object3D()
+ for(const id of ['fiddler','mudskipper','rockskipper','hermit','island-turtle','lagoon-ray','reef-pup']){
+  for(let j=0;j<lengths[id].length;j++)for(let frame=0;frame<480;frame++){
+   eastPose(id,frame/10,o,j)
+   const {x,y,z}=o.position
+   if(['fiddler','mudskipper','rockskipper'].includes(id)){
+    const ground=x>0?mudflat(x-2.86,z+2.36):mudflat(x+3.4,z+2.89)
+    assert.ok(Math.abs(ground-1.782)<.008,id+' leaves mudflat at '+x+','+z)
+    assert.ok(ground>tide(0)&&ground<tide(32))
+   }else{
+    const floor=bedHeight(x,z)
+    assert.equal(sandbar(x,z,floor),floor)
+    assert.ok(floor<y)
+   }
+  }
+ }
+})
+
+test('the chalk arch has an open span behind the large swimmers and below the silver shoals',()=>{
+ const land=decks.get(16)[0].group.getObjectByName('Chalk canyon')
+ const {position:p,uv}=land.geometry.attributes
+ let crown=0
+ for(let i=0;i<p.count;i++){
+  if(p.getZ(i)< -12.35&&Math.abs(p.getX(i))<10.15)assert.ok(p.getY(i)<3.91)
+  if(uv.getX(i)!==8||Math.abs(p.getX(i)+5.28)>.76||p.getZ(i)> -12.59)continue
+  assert.ok(p.getY(i)>1.62&&p.getY(i)<3.91)
+  crown=Math.max(crown,p.getY(i))
+ }
+ assert.ok(crown>3.2)
+})
 
 test('the pond garden shares one terrain draw, with clear water under the footbridge',()=>{
  const garden=decks.get(19)[0].group.getObjectByName('Golden pond garden')

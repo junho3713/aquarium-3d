@@ -15,7 +15,7 @@ test('shared textures are prepared once on decode, including overlapping first v
  await paint.load(penguins|seals)
  assert.equal(warmed.length,3)
  assert.deepEqual(warmed.filter(([url])=>url.endsWith('polar-detail.jpg')),
-  [['./assets/polar-detail.jpg',1,penguins|seals]])
+  [['./assets/polar-detail.jpg',1,penguins|seals|(1<<17)]])
 })
 
 test('tunnel needs no gallery JPEGs and direct links share the polar detail image',async()=>{
@@ -48,6 +48,22 @@ test('tunnel needs no gallery JPEGs and direct links share the polar detail imag
  assert.equal(requests.length,8)
  assert.equal(new Set(requests).size,8)
  for(const url of requests)assert.ok(statSync(new URL('../docs/'+url,import.meta.url)).size)
+})
+
+test('east coast links load the shared landscapes only once, including a first visit to the Arctic',async()=>{
+ const urls=[],m={}
+ const paint=galleryPaint(m,{async loadAsync(url){urls.push(url);return {image:{url}}}})
+ paint.texture('./assets/abyss-materials.jpg',skins.habitat)
+ await paint.load(1<<17)
+ assert.ok(m.fjordSky.value.image&&m.plumage.value.image)
+ assert.equal(m.iceFields.value.image,null)
+ assert.equal(urls.length,3)
+ await paint.load(1<<13)
+ assert.ok(urls.includes('./assets/abyss-materials.jpg'))
+ const count=urls.length
+ for(const room of [14,16,5,17])await paint.load(1<<room)
+ assert.equal(urls.length,count)
+ assert.equal(new Set(urls).size,count)
 })
 
 test('all five east rooms share a single skin atlas without a tunnel request',async()=>{

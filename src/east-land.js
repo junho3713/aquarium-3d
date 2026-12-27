@@ -1,8 +1,10 @@
+import {iceField,chalkReef,iceShade,iceDrift,polarSky,reefShade} from './east-shelf.js'
+import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface,tidalShade,breeze} from './intertidal.js'
 import {garden,gardenBed,gardenSurface,cherrySurface} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import * as T from 'three'
-import {sculpt,tau} from './brook-kit.js'
-const {sin,cos,PI}=Math
+import {tau} from './brook-kit.js'
+const {sin,cos}=Math
 const sky=[
  'texture(forestSky,uv).rgb*vec3(1.08,1.08,.98)',
  `mix(vec3(.863,.969,.957),vec3(.121,.675,.948),smoothstep(.12,.92,h))
@@ -16,25 +18,23 @@ const sky=[
 const seas=['.128,.378,.301','.016,.562,.644','.014,.191,.318','.059,.342,.528','.184,.309,.213']
 const bed=[[.426,.322,.197],[.913,.827,.626],[.263,.332,.329],[.521,.68,.727],[.562,.436,.283]]
 const slate=[[.263,.21,.139],[.591,.542,.462],[.175,.225,.258],[.78,.889,.947],[.283,.327,.217]]
-const bark=[.267,.157,.081]
 // A stepped cliff profile leaves the central channel open. All ledges
 // share the terrain mesh and stay outside the animals' turning radii.
-function escarpment(k,x,y,z,rx,rz,height,ice=false){
+function escarpment(k,x,y,z,rx,rz,height){
  const phase=x*3.617+z
- const ledges=ice?4:7
- const peak=ice?.22:.25
- k.add(k.grid(26,21,(u,v)=>{
+ const ledges=7
+ const peak=.25
+ k.add(k.grid(20,17,(u,v)=>{
   const a=tau*u,s=sin(a),c=cos(a)
   const f=v*ledges+.127*c+.092*s
   const shelf=(Math.floor(f)+T.MathUtils.smoothstep(f%1,.61,.89))/ledges
   const split=.06*cos(7*a+phase)+.083*sin(5*a+phase)+.04*cos(11*a+.8*v)
   const lip=.816+.061*cos(3*a+phase)+.032*sin(8*a)
-  const base=ice?.89+.08*sin(3*v):1.04-.53*shelf+.05*cos(11*v+phase)
-  const keel=ice?T.MathUtils.smoothstep(v,0,.326+.075*cos(3*a+phase)):1
-  const r=(base+split)*(1-T.MathUtils.smoothstep(v,lip,1))*keel
+  const base=1.04-.53*shelf+.05*cos(11*v+phase)
+  const r=(base+split)*(1-T.MathUtils.smoothstep(v,lip,1))
   const h=Math.min(v*1.08,.935)+peak*(.23*c-.32*s+.15*sin(a*4+phase)+.26*sin(2*a))*v*r
   return [x+rx*(c*r+.12*v*sin(phase)),y+height*h,z+s*r*rz]
- }),ice?slate[3]:slate[2],ice?6:8)
+ }),slate[2],8)
 }
 function backdrop({k,material,level},i,{span,height,depth}){
  const width=span-.42,h=height-.03,far=depth-.13
@@ -53,10 +53,9 @@ function backdrop({k,material,level},i,{span,height,depth}){
   float beam=fb(vec2(q.x*94.+.521*t,h*1.32));
   float band=exp(-6.*abs(h-arch-.062*beam))*smoothstep(.13,.43,h);
   horizon+=mix(vec3(.087,.754,.493),vec3(.443,.243,.71),smoothstep(.38,.95,h))*band*(.18+.85*beam);
-  horizon+=vec3(.139,.404,.527)*exp(-.73*abs(h-arch))*beam*.23;`:''}
-  ${i===1?`
-  float island=.024+.187*fb(vec2(q.x*16.7,3.5))*smoothstep(.007,.324,abs(q.x+.117));
-  horizon=mix(vec3(.18,.529,.54)+.128*fb(q*47.),horizon,smoothstep(island-.009,island+.007,h));`:''}
+  horizon+=vec3(.139,.404,.527)*exp(-.73*abs(h-arch))*beam*.23;
+  horizon+=mood.y*band*beam*vec3(.204,.989,.636);`:''}
+  ${i===1?islandSky:i===3?polarSky:''}
   vec3 sea=vec3(${seas[i]});
   float layer=sat(1.+q.y*12./eastLevel);
   float streak=fb(vec2(33.*q.x+q.y*7.+t*.063,q.y*4.)+.311*fb(q*12.));
@@ -69,61 +68,13 @@ function backdrop({k,material,level},i,{span,height,depth}){
   blue+=vec3(.226,.477,.498)*layer*(.57*shafts*shafts+.38*shaft);
   blue+=vec3(.053,.144,.137)*pow(layer,6.);
   blue*=.72+.28*smoothstep(-.29,.24,ray.x);
+  float channel=q.x+.26+.17*q.y;
+  blue+=vec3(.019,.094,.122)*exp(-57.*channel*channel)*(.82+.73*mood.y);
   horizon=blue;`:''}
   col=mix(blue,horizon,smoothstep(eastLevel-.017,eastLevel+.011,L.y));
- `,'',{}, {eastLevel:level},'uniform float eastLevel;'+(i===0?'uniform sampler2D forestSky;':i===4?'uniform sampler2D cedarShade;':'')))
+ `,'',{}, {eastLevel:level},'uniform float eastLevel;'+(i===0?'uniform sampler2D forestSky;':i===4?'uniform sampler2D cedarShade;':i===3?'uniform sampler2D fjordSky;':'')))
 }
 
-function palms(k){
- const {line,add,grid}=sculpt(k)
- for(const [x,y,z,s] of [[-5.45,4.17,-6.82,1],[-3.98,3.76,-7.36,1],[5.26,4.41,-6.65,-1]]){
-  line([[x-.72*s,1.915,z,1.37],[x-.512*s,2.736,z+.086],[x-.223*s,y-.465,z],[x,y,z,.61]],.102,bark,3,10,5)
-  for(let l=0;l<12;l++){
-   const a=2.4*l,span=1.3+.69*cos(l*.91)
-   const point=(u,v)=>{
-    const w=sin(PI*u)**.62*(v-.5)*.531
-    return [x+span*u*cos(a)-w*sin(a),y+.539*sin(u*2.71)-u*u*(.42+.365*cos(l))-.71*Math.abs(w),z+sin(a)*span*u+w*cos(a)]
-   }
-   for(let j=0;j<19;j++)for(const side of [-1,1]){
-    add(grid(2,2,(u,v)=>point(Math.min(.999,(j+u*.81)/21+.069*v),.5+.5*side*v)),
-     [.148+.057*sin(l),.357+.098*cos(l*3),.108],4)
-   }
-   line([0,.24,.48,.71,.94].map(u=>[...point(u,.5),1-u]),.031,[.386,.492,.167],3,5,3)
-  }
- }
-}
-function mangroves(k){
- const {line,grid}=sculpt(k)
- for(const [x,z,size] of [[-5.5,-3.414,1.17],[-4.26,-6.25,1],[-2.2,-7.64,.7],[.391,-6.92,.93],[3.714,-6.01,1],[5.61,-3.458,1.14]]){
-  const lean=.472*sin(x)
-  line([[x,2.23,z],[x+lean*.4,3.2,z,.94],[x+lean,4.59,z,.73],[x+lean*1.4,5.39,z,.54]],.172*size,bark,3,11,4)
-  for(let j=0;j<10;j++){
-   const a=j*2.399+x,d=cos(a)*1.357*size*k.roll(.79,1.34),b=sin(a)*.97*size
-   line([[x+lean*.36,2.54+j*.071,z,1],[x+.46*d,2.31+.37*cos(a),z+.61*b,.86],[x+.892*d,1.79+.264*sin(a),z+b,.62],
-    [x+d,1.038,z+b*1.21,.411],[x+d*1.21,.184,z+b*1.31,.29]],.093*size,bark,3,7,3)
-  }
-  for(let j=0;j<6;j++){
-   const dx=cos(j*2.4)*1.234
-   line([[x+lean*.6,3.342,z],[x+lean+dx*.45,4.04,z-.264,.59],[x+lean+dx,4.367,z-.524,.17]],.086,bark,3,7,3)
-   const crown=4.635+.37*sin(j*2.44+x)
-   for(let c=0;c<13;c++){
-    const X=x+lean+dx+k.roll(-.831,.831),Y=crown+k.roll(-.417,.4),Z=z-.56+k.roll(-.58,.676)
-    k.blob(X,Y,Z,.48,.281,.38,[.103,.276+.123*sin(j+c),.059],4,0)
-    for(let m=0;m<7;m++){
-     const a=m*2.39,ox=X+.419*cos(a),oz=Z+.401*sin(a)
-     k.add(grid(2,2,(u,v)=>[ox+.31*cos(a)*v-(u-.5)*.157*sin(a),Y-.128*v+.138*sin(v*PI)-.06*Math.abs(u-.5),oz+.31*sin(a)*v+(u-.5)*.157*cos(a)]),[.212,.358+.175*cos(c+m),.046],4)
-    }
-   }
-  }
- }
- line([[-4.36,3.472,-4.63],[-3.28,3.445,-3.504,.75],[-1.64,3.143,-2.714,.39],[-.511,2.867,-2.346,.05]],.086,bark,3,8,5)
- for(let j=0;j<27;j++){
-  const u=j/27
-  const leaf=k.add(new T.SphereGeometry(1,7,4).scale(.194,.013,.071).rotateY(j*2.39).rotateZ(.67*sin(j))
-    .translate(-3.21+2.415*u,3.456-.473*u,-3.438+1.141*u),[.316,.516+.096*cos(j),.067],4)
-  leaf.computeVertexNormals()
- }
-}
 export function bedHeight(x,z){
  const v=-z/8.41
  const relief=.029*sin(2.43*x+v*41.3)+.023*sin(5.92*x-31.2*v)
@@ -140,37 +91,43 @@ export function landscape(context,i,area){
  const rock=slate[i]
  add(grid(92,62,(u,v)=>{
   const x=(u-.5)*2*edge,z=-back*v
+  if(beach)return [x,sandbar(x,z,bedHeight(x,z)),z]
   if(i===4)return [x,gardenBed(x,z,bedHeight(x,z)),z]
-  // Recess the foot of the Arctic shelf along the narwhal's rear
-  // turn. Keep the above-water ice and the walrus ledge in place.
-  const channel=ice?.104*(1-T.MathUtils.smoothstep(Math.abs(x),2.75,4.66)):0
-  const bank=T.MathUtils.smoothstep(v,.596+channel+.026*sin(1.93*x),.832+.036*sin(2.68*x))
-  const beachHeight=deep?.32:beach?depth+.711+.197*sin(x+.51):depth+.064
+  // Open water extends under the pack. A low moraine leaves enough
+  // clearance for the narwhal even where its tusk describes a wide arc.
+  if(ice){
+   const ridge=T.MathUtils.smoothstep(-z,5.98+.16*cos(x*2),7.93)
+   const toe=.146+.091*sin(2.31*x+z)+.062*cos(4.61*x-2.23*z)
+   return [x,bedHeight(x,z)+ridge*toe,z]
+  }
+  const bank=T.MathUtils.smoothstep(v,.596+.026*sin(1.93*x),.832+.036*sin(2.68*x))
+  const beachHeight=deep?.32:depth+.064
   return [x,bedHeight(x,z)+bank*(beachHeight-.25+.066*sin(x*3)),z]
  }),bed[i],0)
  for(let j=0;j<175;j++){
   const x=roll(-edge+.09,edge-.09),z=roll(-back+.5,-.41)
-  if(Math.abs(x)<4.14&&z> -4.74||i===4&&z< -4.79)continue
+  if((Math.abs(x)<4.14&&z> -4.74)||((i===4||beach)&&z< -4.79))continue
   const a=roll(.059,.584),h=roll(.082,.28)
-  k.blob(x,.22,z,a,h,a*.743,rock,1,1)
+  k.blob(x,.22,z,a,h,a*.743,rock,1,deep&&a<.34?0:1)
  }
  if(deep){
+  chalkReef(k)
   for(let j=0;j<17;j++){
    const x=(j-8)*1.54,flank=Math.abs(x)/edge
-   escarpment(k,x,.04,-13.98,roll(1.08,2.11),.786,roll(.73,2.14)+flank**2*roll(1.7,4.57))
+   // Keep the eroded arch clear down to the bed, including the wide
+   // feet of the neighbouring columns on either side of its span.
+   if(x> -8&&x< -2.93)continue
+   escarpment(k,x,.04,-13.98,roll(1.02,1.72),.786,roll(.73,1.46)+flank**2*roll(1.27,2.24))
   }
   for(const s of [-1,1])for(let j=0;j<9;j++){
    escarpment(k,s*roll(11.82,12.29),.06,-1.61-j*1.4,.94,roll(1.1,1.79),roll(.71,4.74))
   }
- }else if(i!==4)for(let j=0;j<25;j++){
-  const x=roll(-6.914,6.914),z=roll(-7.787,-6.01)
-  if(beach)continue
-  if(ice){
-   const foot=.73+.216*sin(x*7.15)
-   escarpment(k,x,depth-foot,z,.89,.838,roll(.81,1.827)+foot-.61,true)
-  }else k.blob(x,depth-.152,z,.576,roll(.246,.493),.51,rock,1,2)
  }
  if(i===0){
+  for(let j=0;j<23;j++){
+   const x=roll(-6.914,6.914),z=roll(-7.787,-6.01)
+   k.blob(x,depth-.152,z,.576,roll(.246,.493),.51,rock,1,2)
+  }
   mangroves(k)
   for(const [center,z] of [[2.86,-2.36],[-3.4,-2.89]]){
    for(let j=0;j<37;j++){
@@ -179,13 +136,11 @@ export function landscape(context,i,area){
    }
    add(grid(29,20,(u,v)=>{
     const dx=(u-.5)*2.76,dz=(v-.5)*2.04
-    const r=Math.hypot(dx/1.371,dz)+.091*sin(u*14+v*26)*T.MathUtils.smoothstep(Math.hypot(dx,dz),.62,.97)
-    const h=1-T.MathUtils.smoothstep(r,.648,.998)
-    return [center+dx,.215+1.567*h+.003*sin(18*u+13*v),z+dz]
+    return [center+dx,mudflat(dx,dz),z+dz]
    }),bed[i],0)
   }
  }
- if(beach)palms(k)
+ if(beach)coralBeach(k)
  if(ice){
   // A level haul-out shelf with a broken ice edge and soft contact shadow.
   add(grid(48,26,(u,v)=>{
@@ -198,17 +153,12 @@ export function landscape(context,i,area){
    const d=Math.hypot((.616*u-.788*v)/1.084,(.788*u+.616*v)/.494)
    return .37+.63*T.MathUtils.smoothstep(d,.33,1.12)
   })
-  for(let j=0;j<15;j++){
-   // The adult beluga's fluke sweeps outboard on the left-hand bend.
-   const x=(j%2?-1:1)*roll(j%2?5.376:5.923,6.674)
-   const foot=1.19+.393*cos(j*2.358)
-   escarpment(k,x,foot,roll(-6.146,-2.471),.953,.924,roll(3.08,4.003)-foot,true)
-  }
+  iceField(k)
  }
  if(beach){
-  for(let j=0;j<31;j++){
-   const x=(j%2?-1:1)*roll(4.29,6.79),z=roll(-5.734,-2.54),h=roll(.211,1.124)
-   k.blob(x,.36,z,.639,h,.631,rock,1,2)
+  for(let j=0;j<23;j++){
+   const x=(j%2?-1:1)*roll(4.29,6.79),z=roll(-5.15,-2.54),h=roll(.211,1.124)
+   k.blob(x,.36,z,.592,h,.536,rock,1,2)
    k.colony(x,.39+h*.83,z,roll(.37,.716),j%5===0)
   }
   for(const s of [-1,1])for(let j=0;j<14;j++){
@@ -218,18 +168,6 @@ export function landscape(context,i,area){
   }
  }
  if(i===4)garden(k)
- if(i===0){
-  const {line}=sculpt(k)
-  for(let j=0;j<99;j++){
-   const x=(j%2?-1:1)*roll(3.977,6.67),z=roll(-4.89,-.49)
-   const height=roll(.18,.83)
-   for(let blade=0;blade<5;blade++){
-    const h=height*roll(.56,1.37),lean=roll(-.34,.34),w=roll(.018,.037)
-    line([[x,.19,z,.72],[x-lean*.19,.26+h*.25,z+.03],
-     [x+lean*.35,.29+h*.69,z-.066,.77],[x+lean,.25+h,z+.128,.042]],w,[.201,roll(.29,.61),.094],4,4,1)
-   }
-  }
- }
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
   float type=floor(U.x+.1);
@@ -237,14 +175,14 @@ export function landscape(context,i,area){
   float lit=sat(dot(norm,normalize(vec3(-.483,.81,.316))));
   ${i===4?cherrySurface:''}{
   float noiseA=fb(L.xy*4.7+L.z*vec2(2.3,4.5));
-  float grain=${i===4?'n':'fb'}(L.xz*47.+L.y*12.);
+  float grain=${i!==2?'n':'fb'}(L.xz*47.+L.y*${i===4?'12.':'vec2(12.,-21.)'});
   float sub=1.-smoothstep(eastLevel-.05,eastLevel+.012,L.y);
-  float patina=${i===4?'n':'fb'}(L.xz*1.721+L.y*1.179);
+  float patina=${i===4||ice?'n':'fb'}(L.xz*1.721+L.y*${i===4?'1.179':'vec2(.917,-1.179)'});
   col=B*(.586+.322*top+.17*lit+.19*noiseA);
   ${context.shadows.length?`
    // Centimetre-scale fragments and pinholes on the actual bed. Fade
    // them before they become pixels in the wide view through the glass.
-   vec2 bed=L.xz+vec2(.47,.86)*L.y;
+   vec2 bed=L.xz+${i===4?'vec2(.47,.86)':'vec2(.47,-.693)'}*L.y;
    float nearBed=1.-smoothstep(.0011,.007,length(fwidth(bed)));
   `:''}
   if(type==0.){
@@ -301,15 +239,30 @@ export function landscape(context,i,area){
    col+=vec3(.167,.209,.171)*smoothstep(.44,.936,top)*(.324+patina);
    col=mix(col,vec3(.04,.23,.334),smoothstep(7.,15.,-L.z)*.49);
   }
-  ${i===4?gardenSurface:''}
+  ${i<3?`
+  if(type==0.||type==1.||type==3.||type==8.){
+   // Sample the existing limestone / sediment scan in axes that
+   // still have area on the near-vertical banks and root surfaces.
+   vec2 ground=L.xz+vec2(.217,-.613)*L.y;
+   vec2 wood=vec2(L.x+.797*L.z,L.y);
+   vec2 uv=type==3.?wood*vec2(1.43,.379):ground*.551;
+   vec3 sediment=habitatTex(vec2(1.),uv+.042*patina);
+   float rockTone=valueOf(sediment);
+   col*=.681+.739*rockTone;
+   if(type==1.||type==8.)col=mix(col,sediment*(.416+.512*lit),.231);
+  }`:''}
+  ${i<2?coastalSurface:''}
+  ${i===0?tidalShade:beach?beachShade:deep?reefShade:ice?iceShade:gardenSurface}
   float raysA=caustic(P,1.829);
   col*=mix(1.,.759+.53*raysA,sub);
   col*=.73+.27*smoothstep(.13,.434,L.y);
   col=mix(col,col*vec3(.748,.968,1.033),sub);
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
+  ${i<4?`col+=mood.y*vec3(.061,.119,.149)*(.23+.57*lit+.43*top)*(.63+.64*noiseA);`:''}
   }
- `,'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
+ `,ice?iceDrift:i<2?breeze:'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
+  (ice?'uniform sampler2D plumage;':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
- if(i===4)land.name='Golden pond garden'
+ land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
  if(deep)silverSchool(context)
 }

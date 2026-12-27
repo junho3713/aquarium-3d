@@ -3,11 +3,11 @@ import {Texture} from 'three'
 // The annex and the tunnel share the glass, fish and rock materials.
 // Each gallery requests the maps it can see, including adjacent rooms.
 // A sightline through a door may include more than one room.
-const polar=1<<4,arctic=1<<5
+const polar=1<<4,arctic=1<<5,fjord=1<<17
 const images=[
  ['iceFields','glacier-bay',polar],
- ['fjordSky','fjord',arctic],
- ['plumage','polar-detail',polar|arctic],
+ ['fjordSky','fjord',arctic|fjord],
+ ['plumage','polar-detail',polar|arctic|fjord],
  ['forestSky','floodplain',(1<<7)|(1<<13)],
  ['coveSky','cypress-cove',1<<8],
  ['meadowBay','seagrass-bay',1<<11],
@@ -23,7 +23,7 @@ const reef=1<<2,kelp=1<<3
 export const skins={
  reef:tunnel|reef|kelp,clown:tunnel|reef,turtle:tunnel|kelp|(1<<14),
  blacktip:tunnel|(1<<14),mosasaur:tunnel|(1<<16),
- habitat:tunnel|reef|kelp|arctic|abyss|(1<<7)|(1<<8),
+ habitat:tunnel|reef|kelp|arctic|abyss|(1<<7)|(1<<8)|(1<<13)|(1<<14)|(1<<16),
  sand:tunnel|reef|kelp|(1<<10)|(1<<11),
  rock:tunnel|(1<<10)|(1<<11)|(1<<12)
 }
