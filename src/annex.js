@@ -382,7 +382,9 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return o
  }
  const discs=Array.from({length:3},()=>new T.Vector4())
- tropical.add(lagoon({k,material,animal,school,motion,discs}))
+ const lagoonBed=lagoon({k,material,animal,school,motion,discs})
+ tropical.add(lagoonBed)
+ const lagoonLife=residents.map(info=>info.o),islandStart=residents.length
  for(let j=0;j<3;j++){
   const angle=2*PI*j/3+.32
   animal(anemone,1.57,1.48*cos(angle),1.105,centre+1.48*sin(angle))
@@ -398,6 +400,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    o.rotation.set(.048*sin(t+phase),a+(rate>0?PI/2:-PI/2),.067*cos(phase+t),'YZX')
   })
  }
+ const islandLife=residents.slice(islandStart).map(info=>info.o)
  const eastFish=[],eastMoves=[],moonMoves=[]
  for(let i=0;i<21;i++){
   const level=i%3,phase=(i-level)/7*2.0944+level*.72
@@ -411,6 +414,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  }
  for(let i=0;i<3;i++){
   const o=animal(ray,.86+.104*i,0,0,0)
+  lagoonLife.push(o)
   residents[residents.length-1].lagoonIndex=i
   motion.push(t=>{
    const yaw=rayPath(t,i,o.position,o)
@@ -450,15 +454,25 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   // The local +z face is open except for the side galleries and
   // the trench across the aisle from the kelp forest.
   const front=key==='trench'?PI:room===4||key==='reef-hall'?-PI/2:key==='jelly-hall'?PI/2:0
-  decks.get(room).push({room,key,label,group,advance,front,bottom:Math.max(0,lo.y),
+  decks.get(room).push({room,key,label,group,advance:time=>advance(time,key),front,bottom:Math.max(0,lo.y),
    x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2,width:hi.x-lo.x,depth:hi.z-lo.z,top:hi.y})
  }
- function upperReef(time){
+ // At grazing angles the foreground and opposite tanks overlap in
+ // projection. Keep the normal shared draw, but isolate each upper view.
+ function showCentre(island,rays){
+  lagoonBed.visible=rays
+  for(const o of lagoonLife)o.visible=rays
+  for(const o of islandLife)o.visible=island
+ }
+ function upperReef(time,key){
   tropical.visible=true
-  reef.setDrawRange(0,Infinity)
-  for(const o of moons)o.visible=true
-  for(const o of eastFish)o.visible=true
-  for(const moves of [motion,moonMoves,eastMoves])for(const move of moves)move(time)
+  const island=key==='gallery',east=key==='reef-hall',moon=key==='jelly-hall'
+  showCentre(island,key==='lagoon-hall')
+  corals.visible=island||east
+  reef.setDrawRange(east?islandCount:0,east?Infinity:islandCount)
+  for(const o of moons)o.visible=moon
+  for(const o of eastFish)o.visible=east
+  for(const move of moon?moonMoves:east?eastMoves:motion)move(time)
  }
  deck(2,'gallery','산호섬',tropical,[V(-2.62,0,-centre-2.62),V(2.62,4.28,-centre+2.62)],upperReef)
  deck(2,'lagoon-hall','가오리 수조',tropical,[V(-7.87,0,-31.55),V(7.87,4.3,-20.86)],upperReef)
@@ -661,6 +675,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible){
     visibleRooms|=1<<2
+    showCentre(true,true)
+    corals.visible=true
     for(const move of motion)move(time)
     seeMoon(p,view,time)
     reef.setDrawRange(0,seeReef(p,view,time)?Infinity:islandCount)

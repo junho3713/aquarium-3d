@@ -104,7 +104,7 @@ export class Overlook{
  }
  pan(dx,dy){
   this.dx-=dx*this.camera.right*2
-  this.dz-=dy*this.camera.top*2
+  this.dz-=dy*(this.camera.top-this.camera.bottom)
  }
  magnify(scale){
   this.zoom=clamp(this.zoom*scale,1,10)
@@ -114,7 +114,7 @@ export class Overlook{
  }
  restore(state){
   if(![state.dx,state.dz,state.zoom].every(Number.isFinite))return
-  this.tilt=Number.isFinite(state.elevation)?clamp(state.elevation,30,90):null
+  this.tilt=Number.isFinite(state.elevation)?clamp(state.elevation,10,90):null
   this.dx=state.dx
   this.dz=state.dz
   this.zoom=clamp(state.zoom,1,10)
@@ -142,24 +142,35 @@ export class Overlook{
   const rad=this.elevation*Math.PI/180
   const down=Math.sin(rad),back=this.elevation===90?0:Math.cos(rad)
   const ceiling=top-cam.near
-  const height=h*down+(ceiling-bottom)*back
+  // The shallow sand beds and the meadow backdrop stop a little
+  // inside the display box. Keep their exposed edges outside the frame
+  // at low angles and match the original framing from 30° upward.
+  const {room,key}=this.deck
+  let inset=room===1||room===9?0:.055
+  if(room===11||key==='lagoon-hall')inset=.15
+  if(key==='reef-hall')inset=.23
+  const height=(h*down+(ceiling-bottom)*back)*(1-inset*(1-MathUtils.smoothstep(this.elevation,10,30)))
   const scale=Math.min(.495*height,.495*w/aspect)/this.zoom
   cam.right=scale*aspect
   cam.left=-cam.right
-  cam.top=scale
-  cam.bottom=-scale
-  cam.updateProjectionMatrix()
-  this.clipLid(cam)
-  const rx=w/2-cam.right,rz=height/2-cam.top
+  const rx=w/2-cam.right,rz=height/2-scale
   this.dx=clamp(this.dx,-rx,rx)
   this.dz=clamp(this.dz,-rz,rz)
   if(this.sky?.parent){
    const {frame,night:light}=this.sky.material.uniforms
-   frame.value.set(this.dx,-this.dz,cam.right,cam.top).multiplyScalar(2/height)
+   frame.value.set(this.dx,-this.dz,cam.right,scale).multiplyScalar(2/height)
    light.value=night
   }
-  // dz is measured in screen space, so panning is independent of pitch.
-  const shift=(this.dz+(top-(ceiling+bottom)*.5)*back)/down
+  // At low angles the eye would retreat far outside the animal and
+  // scenery culling radius. Carry the remaining shift in the orthographic
+  // window, preserving both the projected centre and the horizontal lid.
+  const rise=this.dz+(top-(ceiling+bottom)*.5)*back
+  const shift=clamp(rise/down,-h*.25,h*.25)
+  const offset=shift*down-rise
+  cam.top=offset+scale
+  cam.bottom=offset-scale
+  cam.updateProjectionMatrix()
+  this.clipLid(cam)
   const a=Math.cos(angle),b=Math.sin(angle)
   group.updateWorldMatrix(true,false)
   cam.position.set(x+a*this.dx+b*shift,top,z-b*this.dx+a*shift).applyMatrix4(group.matrixWorld)

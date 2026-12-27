@@ -5240,7 +5240,7 @@ lighting.value.copy(targetLight)
 const above=Number(params.get('above'))
 if(!params.has('tour')&&view!=='guide'){
  if(above===1)enterDeck()
- else if(above>=30&&above<=90)enterDeck(null,Math.round(above))
+ else if(above>=10&&above<=90)enterDeck(null,Math.round(above))
 }
 last=performance.now();frame(last);
 }

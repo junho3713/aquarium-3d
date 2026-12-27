@@ -95,10 +95,13 @@ test('tilted cameras clip the same lid even in a seven pixel pick and restore th
  const lens=new Overlook()
  for(const tanks of decks.values())for(const tank of tanks){
   lens.select(tanks,tank.key)
-  for(const aspect of [.46,1.78])for(const pitch of [30,45,75,89,90]){
+  for(const aspect of [.46,1.78])for(const pitch of [10,20,30,45,75,89,90]){
    lens.tilt=pitch
    const cam=lens.frame(aspect)
    assert.ok(Math.abs(cam.getWorldDirection(new T.Vector3()).y+Math.sin(pitch*Math.PI/180))<1e-6)
+   const midpoint=new T.Vector3(tank.x,(tank.bottom+tank.top-cam.near)/2,tank.z)
+   const centre=tank.group.localToWorld(midpoint).project(cam)
+   assert.ok(Math.hypot(centre.x,centre.y)<1e-6,tank.key+' at '+pitch)
    const pick=cam.clone()
    pick.setViewOffset(1200,720,393,649,7,7)
    lens.clipLid(pick)
@@ -135,7 +138,7 @@ test('moving to the ceiling preserves the same screen-right direction and leaves
   lens.select(tanks,tank.key)
   lens.tilt=30
   const right=new T.Vector3().setFromMatrixColumn(lens.frame(.46).matrixWorld,0)
-  for(const angle of [45,89,90,89,30]){
+  for(const angle of [10,20,45,89,90,89,30,10]){
    lens.tilt=angle
    const cam=lens.frame(.46)
    assert.ok(new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0).distanceTo(right)<1e-6)
@@ -143,6 +146,17 @@ test('moving to the ceiling preserves the same screen-right direction and leaves
   }
  }
  lens.sky?.removeFromParent()
+})
+test('shallow tunnel angles keep the camera close enough for local shoals to remain visible',()=>{
+ const lens=new Overlook()
+ lens.select([{room:1,key:'ring',group:new T.Group(),x:0,z:0,top:8.84,width:38,depth:35}])
+ for(const tilt of [30,20,10]){
+  lens.tilt=tilt
+  const cam=lens.frame(16/9)
+  assert.ok(cam.position.length()<14)
+  const centre=new T.Vector3(0,4.25,0).project(cam)
+  assert.ok(Math.abs(centre.y)<1e-6)
+ }
 })
 test('silver schools share one finite, articulated background mesh',()=>{
  const school=decks.get(16)[0].group.getObjectByName('Cretaceous silver shoals')
@@ -955,6 +969,23 @@ test('stream spray coincides with both crossings per bird and the rain fades in 
   assert.equal(crossings,2)
  }
  assert.deepEqual([0,22,24.5,32,39.5,42,86+32].map(shower),[0,0,.5,1,.5,0,1])
+})
+
+test('the overhead reef isolates adjacent tanks, then restores them for the visitor',()=>{
+ const previous=eye.position
+ const rays=residents.filter(r=>r.lagoonIndex!=null)
+ const moon=residents.find(r=>r.featuredMoon)
+ assert.ok(rays.length&&moon)
+ for(const tank of decks.get(2)){
+  tank.advance(2)
+  assert.equal(moon.o.visible,tank.key==='jelly-hall')
+  for(const ray of rays)assert.equal(ray.o.visible,tank.key==='lagoon-hall')
+ }
+ eye.position=point(stops.gallery[0],1.58,stops.gallery[1])
+ frame(3)
+ assert.ok(rays.every(r=>r.o.visible))
+ eye.position=previous
+ frame(4)
 })
 
 test('the entire gallery has finite geometry, with separate polar species and life stages',()=>{
