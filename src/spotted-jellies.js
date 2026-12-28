@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {Float32BufferAttribute,Mesh,Sphere,Vector3} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {finishSurface} from './field-detail.js'
@@ -274,7 +275,7 @@ export function buildSpottedJellies({k,group,material,residents,motion}){
   const seed=i*2.399963
   const rate=.221+.054*cos(3.11*i)+.027*sin(1.39*i)
   return t=>{
-   const a=t*rate+seed
+   const a=flow(t*.82,seed,.34)*rate+seed
    const lean=bank+.362*sin(.864*a+seed)+.093*cos(.581*t+seed)
    const roll=(i===0 ? .348 : .556)*cos(.739*a+1.3*seed)+.098*sin(.441*t)
    const yaw=seed+.466*sin(.617*a)+.201*cos(.327*t+seed)

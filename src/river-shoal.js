@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {greenDiscus} from './river-discus.js'
@@ -98,6 +99,9 @@ function trajectory(i){
  const span=3.777,half=2*span+PI*.43
  const offset=i<school.length?0:6.44
  return (time,out)=>{
+  // The packs on opposite passes take turns surging. Keep each
+  // tight formation together through the narrow return bend.
+  time=flow(time,offset+17,.79)
   const now=.524*time+.143*sin(.928*time)+.022*sin(.791*time+phase)
   const compression=1.+.047*sin(.467*time+station)
   const at=now+station*compression+.048*sin(.423*time+3.7*depth)+offset

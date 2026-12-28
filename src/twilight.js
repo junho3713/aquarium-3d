@@ -1,3 +1,4 @@
+import {shoalTime} from './habitat-motion.js'
 import {barreleye,barreleyeScan} from './barreleye.js'
 import {vampireSquid} from './vampire-squid.js'
 import {lanternfish} from './lanternfish.js'
@@ -68,6 +69,6 @@ export function twilight({k,material,mesh,register}){
       -.384-.192*sin(jet-.146),-.109+.123*cos(jet),.22*sin(jet+.64))
   scout(.122*sin(.64*time),.063*sin(.896*time-.83),.081*cos(.488*time),
       -.172-.178*sin(.64*time),.034+.083*cos(.896*time-.83),-.116+.082*sin(a))
-  for(let i=0;i<shoal.length;i++)cruise(shoal[i],i,time)
+  for(let i=0;i<shoal.length;i++)cruise(shoal[i],i,.65*time+.35*shoalTime(time,33+i%3,7-Math.floor(i/3),i))
  }
 }

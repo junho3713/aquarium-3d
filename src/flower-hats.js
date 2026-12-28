@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,Sphere,Vector3,Vector4} from 'three'
 
@@ -313,6 +314,7 @@ export function buildFlowerHats({group,k,material,residents,motion}){
   residents.push({o,model:'flower-hat',length:size,featuredBloom:i===0})
   const rest=i>=13
   function update(t){
+   t=flow(t,seed,.61)
    const beat=rate*t+seed+.323*sin(.417*t+seed)
    const landing=rest?ease(-.56,.271,cos(.108*t+seed)):0
    const a=rest||!i?0:.054*t+.083*sin(.199*t)+.026*sin(.174*t+seed)

@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import * as T from 'three'
 import {suspensions} from './bloom-gallery.js'
 import {spiral,spiralAnimals} from './spiral-route.js'
@@ -55,7 +56,7 @@ export function spiralTank(i,targets,clocks){
     const {o}=family[j],t=time+phase
     // A short impulse and a longer glide. The siphon contracts on the
     // same clock as the shell-first motion rather than an arbitrary bob.
-    const beat=t*(ancient?1.63:2*PI/3.2),a=t*(.125+.011*j)+phase
+    const beat=t*(ancient?1.63:2*PI/3.2),a=flow(t,phase,.91)*(.125+.011*j)+phase
     const jet=sin(beat)+.29*sin(2*beat)
     const glide=.931*sin(a)-.045*dir*jet
     const lift=(ancient?.132:.113)*(j?1:.68)

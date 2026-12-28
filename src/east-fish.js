@@ -250,11 +250,19 @@ export function fish(id){
    }
   `:`
    p.z*=1.+.026*sin(4.89*age)*exp(-pow(abs(28.*(p.x-.266)),2.));
-   float t1=age*${long?'5.872':'4.39'}+9.13*p.x;
+   // Ease the tail into a glide between strokes. Surface feeding
+   // needs only small corrections from the tail and paired fins.
+   float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
+   float t1=age*${long?'5.872':'4.39'}+9.13*p.x-.86*cos(.91*age);
+   ${id==='koi'?`
+    float meal=mod(brookTime,23.);
+    effort*=1.-(smoothstep(2.3,4.51,meal)-smoothstep(9.8,12.6,meal));
+   `:''}
    float reach=max(.0,.174-p.x);
    float amp=${long?'.391':'.317'}*reach*reach;
+   amp*=.42+.58*effort;
    p.z+=amp*sin(t1);
-   norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*sin(t1));
+   norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*(.42+.58*effort)*sin(t1));
    if(part==4.)p.z+=sign(p.z)*.019*sin(5.71*age+4.*p.x)*smoothstep(.0,.17,.238-p.x);
    if(part==2.){
     float tip=smoothstep(.179,.537,-p.x);

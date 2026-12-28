@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 
@@ -45,8 +46,12 @@ function swim({spine,axes,pose,center},slot,time){
  const cycle=clock-floor(clock+.5),angle=tau*cycle
  const elapsed=cycle*period
  const half=2*span+PI*r
- const at=2*half*(cycle-(silver?0:.039)*sin(angle))
- const wave=time*(silver?3.63+index*.13:2.513)+index
+ // Bring the speed variation gently back to zero before the head
+ // reaches the air, so the lips and the expanding surface ring agree.
+ const weight=silver?1:ease(.84,5.1,Math.abs(elapsed))
+ const coast=(flow(time,slot+1,.63)-time)*weight
+ const at=2*half*(cycle+coast/period-(silver?0:.039)*sin(angle))
+ const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
  const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
  pose.set(wave,gulp,silver?1:0,length)
  const step=length/segments

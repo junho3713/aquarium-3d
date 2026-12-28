@@ -74,7 +74,10 @@ export function silverSchool({k,material,group}){
   float radius=.892;
   float leg=2.*halfRun+3.141593*radius;
   float drift=.317*sin(.42*t+2.71*lane)+.112*sin(.5*t+rank*1.55+lane);
-  float path=mod(1.194*t+rank*.953+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
+  // Two schools gather speed in sequence, front to back.
+  float lead=t+.255*rank-4.31*step(3.,lane);
+  float surge=.789*sin(.452*lead+.71*sin(.257*lead))+.126*sin(1.247*lead);
+  float path=mod(1.194*t+surge+rank*.953+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
   float signX=1.-2.*step(leg,path);
   float along=mod(path,leg);
   float arc=max(0.,along-2.*halfRun)/radius;

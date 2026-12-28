@@ -1,5 +1,6 @@
+import {flow,shoalTime,swim} from './habitat-motion.js'
 import {farCanopy} from './marine-detail.js'
-const {cos,sin,min,max,PI,hypot,atan2}=Math
+const {cos,sin,min,max,PI}=Math
 const tau=2*PI
 const center=16.225
 
@@ -205,23 +206,6 @@ function forest(k){
  }
 }
 
-// Advance along a shallow oval, spending less time in the bends. Using
-// the derivative for pitch and yaw avoids sudden heading changes at a turn.
-function glide(o,speed,phase,rx,rz,y,rise,bank){
- return t=>{
-  const cycle=t*speed+phase
-  const angle=cycle-.166*sin(2*cycle)
-  const velocity=speed*(1-.332*cos(2*cycle))
-  const dx=rx*cos(angle)*velocity,dz=-rz*sin(angle)*velocity
-  const depth=angle+.47
-  const ripple=.65*t+phase
-  const dy=-rise*velocity*sin(depth)+.208*rise*cos(ripple)
-  const h=y+rise*(cos(depth)+.32*sin(ripple))
-  o.position.set(center+rx*sin(angle),h,-26.342+rz*cos(angle))
-  o.rotation.set(bank*sin(angle),atan2(-dz,dx),atan2(dy,hypot(dx,dz)),'YZX')
- }
-}
-
 export function buildKelp({k,material,animal,school,turtle,motion}){
  forest(k)
  farCanopy(k)
@@ -229,13 +213,15 @@ export function buildKelp({k,material,animal,school,turtle,motion}){
  // The flippers have their own unobstructed lane, below the first shoal
  // and in front of the nearest blades, even at full extension.
  const green=animal(turtle,1.64,center,2.35,26.34)
- motion.push(glide(green,.245,0,3.034,.816,2.35,.236,.18))
+ motion.push(t=>swim(green,flow(t,17,.81),17,center,2.35,-26.342,3.034,.816,.245,0,.286,.18))
  for(let i=0;i<17;i++){
   const upper=i<11,j=upper?i:i-11
   const row=j%3
   const fish=animal(school[upper?2:3],k.roll(.312,.46),center,upper?4:.8,26.34)
   const phase=(upper?1.72:3.51)+.56*Math.floor(j/3)+row*.201
   const y=upper?3.86+.242*row:.683+.194*row
-  motion.push(glide(fish,upper?-.364:.312,phase,3.591-.164*row,1.194-.23*row,y,upper?.118:.051,.138))
+  const rank=upper?j:5-j
+  motion.push(t=>swim(fish,shoalTime(t,upper?8:4,rank,i),i,center,y,-26.342,
+   3.591-.164*row,1.194-.23*row,upper?-.364:.312,phase,upper?.15:.066,.138))
  }
 }

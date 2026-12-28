@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 const {sin,cos,PI,pow}=Math
 const tau=2*PI
 const slices=64
@@ -159,7 +160,7 @@ export function moonJellies({k,material,mesh,residents,motion}){
   const seed=i*2.39996,rate=.239+.058*cos(3.91*i)
   const speed=1.67+.54/size
   const update=t=>{
-   const a=rate*t+seed,cycle=t*speed+size*23.4
+   const a=rate*flow(t,seed)+seed,cycle=t*speed+size*23.4
    const lean=tilt+.28*sin(.769*a)+.086*sin(.659*t+seed)
    const roll=.386*cos(.838*a+seed)
    const jet=.031*size*sin(cycle)

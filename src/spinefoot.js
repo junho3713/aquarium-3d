@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,Sphere,Vector3,Vector4} from 'three'
 import {section} from './anatomy.js'
 
@@ -284,6 +285,7 @@ function cruise(o,i){
  const [station,y,length,delay]=rows[i],seed=i*2.39996
  const before=new Vector3(),after=new Vector3(),v=new Vector3()
  function at(t,out){
+  t=flow(t,12,.64)+.072*(flow(t,seed)-t)
   const a=.276*t+.045*sin(.463*t)+delay+.028*sin(.524*t+seed)
   const u=sin(a),drift=sin(.39*t+seed*.53)
   return out.set(station*(1+.042*sin(.349*t))+.75*u*(.81+.19*u*u)+.015*drift,

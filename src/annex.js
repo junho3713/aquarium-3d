@@ -1,3 +1,4 @@
+import {drift,flow,reefPose} from './habitat-motion.js'
 import * as T from 'three'
 import {sign} from './placards.js'
 import {buildKelp} from './kelp.js'
@@ -397,26 +398,23 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  }
  const reefFish=[clown,school[0],school[1],school[4],school[5]]
  for(let i=0;i<16;i++){
-  const group=i%4,phase=i*2.4,r=2.119-.25*(group%2)
+  const group=i%4,phase=Math.floor(i/4)*PI/2+2.41*group,r=2.141-.143*(group%2)
   const o=animal(reefFish[i%5],roll(.273,.468),0,0,0)
   motion.push(t=>{
-   const rate=group%2?-.273:.203
-   const a=t*rate+phase+.07*sin(t+phase)
-   o.position.set(r*cos(a),1.37+.487*group+.113*sin(phase+t*.87),-centre-r*sin(a))
-   o.rotation.set(.048*sin(t+phase),a+(rate>0?PI/2:-PI/2),.067*cos(phase+t),'YZX')
+   const u=flow(t,i+1)
+   const rate=group%2?-.273:.203,a=u*rate+phase
+   const reach=r+.107*drift(.21*u,i)
+   const lift=.184*sin(phase+u*.58)
+   o.position.set(reach*cos(a),1.398+.487*group+lift,-centre-reach*sin(a))
+   o.rotation.set(.113*sin(u*.64+phase),a+(rate>0?PI/2:-PI/2),.19*cos(phase+u*.58),'YZX')
   })
  }
  const islandLife=residents.slice(islandStart).map(info=>info.o)
  const eastFish=[],eastMoves=[],moonMoves=[]
  for(let i=0;i<21;i++){
-  const level=i%3,phase=(i-level)/7*2.0944+level*.72
   const o=animal(reefFish[(i+2)%5],roll(.29,.555),0,0,0)
   eastFish.push(o)
-  eastMoves.push(t=>{
-   const a=.217*t+phase
-   o.position.set(8.754+.375*cos(a),1.11+.779*level+.238*sin(1.54*a+i),-12.09+4.455*sin(a))
-   o.rotation.set(.09*sin(a),Math.atan2(-4.455*cos(a),-.375*sin(a)),.089*cos(t*.54+i),'YZX')
-  })
+  eastMoves.push(t=>reefPose(o,t,i))
  }
  for(let i=0;i<3;i++){
   const o=animal(ray,.86+.104*i,0,0,0)

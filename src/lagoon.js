@@ -1,4 +1,5 @@
-const {PI,cos,sin,atan2,hypot,min,max,abs,round}=Math
+import {swim,shoalTime} from './habitat-motion.js'
+const {PI,cos,sin,hypot,min,max,abs,round}=Math
 const tau=2*PI
 const bed=(x,d)=>.316+.021*sin(2.93*d-x*.807)+.019*cos(d*.83+x*2.79)
 const rocks=[[.424,.361,.286],[.348,.379,.356],[.438,.329,.307],[.413,.401,.323]]
@@ -348,15 +349,8 @@ export function lagoon({k,material,animal,school,motion,discs}){
   const row=i%2,h=2.586+.531*row,rx=4.01-row*.313
   const o=animal(school[3],k.roll(.363,.483),0,h,30.538)
   scad.push(o.position)
-  motion.push(t=>{
-   const u=.227*t+PI*(i-row)/4+.29*row
-   const a=u+.061*sin(2*u),rate=.227*(1+.122*cos(2*u))
-   const dx=rx*cos(a)*rate,dz=-.403*sin(a)*rate
-   const y=h+.123*sin(a+.794)+.039*sin(t*.752+i)
-   const dy=.123*cos(a+.794)*rate+.02933*cos(t*.752+i)
-   o.position.set(rx*sin(a),y,-30.538+.403*cos(a))
-   o.rotation.set(.181*sin(a)+.037*cos(t+i),atan2(-dz,dx),atan2(dy,hypot(dx,dz)),'YZX')
-  })
+  motion.push(t=>swim(o,shoalTime(t*.68,18+row,7-i,i),row,0,h,-30.538,rx,.403,.163,
+   PI*(i-row)/4+.29*row,.162,.181))
  }
  return habitat
 }

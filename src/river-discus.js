@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {Vector3} from 'three'
 import {anatomy,section} from './anatomy.js'
 
@@ -179,7 +180,7 @@ function track(time,out,band,i){
  const [x0,span,y0,speed,heading]=families[band]
  const [s,h,spread]=slots[i],phase=2.4*i+1.81*band
  const turn=.212,half=2*span+PI*turn
- const t=time-1.3
+ const t=flow(time,23+band,.92)-1.3
  const at=s+speed*t+.094*sin(1.071*t+band)+.048*sin(.81*t+s+.2*phase)+.73*band
  const lap=floor((at+span)/half),dir=lap%2?-1:1
  const u=at-half*lap,angle=Math.max(0,u-span)/turn

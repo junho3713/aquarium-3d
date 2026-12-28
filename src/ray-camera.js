@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {Vector3} from 'three'
 
 const {cos,sin,atan2,hypot,PI,exp,abs,min,max,tan}=Math
@@ -7,18 +8,23 @@ const phase=(time,i)=>time*.185+i*2*PI/3+.36
 // A gradual descent towards the sand on the near pass exposes the
 // spotted back before the turn, while the outer wing stays above it.
 export function rayPath(time,i,p,body){
- const a=phase(time,i),b=a*1.69+i
+ // Keep the approach visible from the balcony while the three rays
+ // ease into their turns and open and close the gaps independently.
+ const t=flow(time*.145,20+i,.103)/.145
+ const a=phase(t,i),b=a*1.69+i
  const near=.5+.5*cos(a)
  // Reserve the swept wing envelope at both ends. The largest disc is
  // 3.82 m wide and the first rear coral starts at d=29.80 m.
- const yaw=atan2(2.36*sin(a),4.23*cos(a))
+ const sweep=.83*a+1.7*i,r=.932+.068*cos(sweep),dr=-.068*.83*sin(sweep)
+ const dx=4.23*(r*cos(a)+dr*sin(a)),dz=2.36*(dr*cos(a)-r*sin(a))
+ const yaw=atan2(-dz,dx)
  // A rising current runs down the line of rays. The tangent includes
  // the climb, so that the nose leads both the ascent and the descent.
- const u=max(0,min(1,((time+66-1.38*i)%69)/11))
+ const u=max(0,min(1,((t+66-1.38*i)%69)/11))
  const lift=sin(PI*u)**2,rate=sin(2*PI*u)
- p.set(4.23*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3+.243*lift,-25.35+2.36*cos(a))
+ p.set(4.23*r*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3+.243*lift,-25.35+2.36*r*cos(a))
  if(body){
-  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*.185)*rate)/hypot(2.36*sin(a),4.23*cos(a))
+  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*.185)*rate)/hypot(dx,dz)
   body.rotation.set(.117*sin(a+.46)+.183*lift*rate,yaw,slope,'YZX')
   // In a clockwise turn the whip follows the inside of the path.
   body.userData.spine.set(.04*cos(b),.057,.05*sin(a),-.39-.127*sin(a)**2)

@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {blackSmokers} from './marine-detail.js'
 import * as T from 'three'
 import {kit} from './landscapes.js'
@@ -440,20 +441,23 @@ export function deepSea({grid,material,t,scale,squid}){
  const drift=twilight({k,material,mesh,register})
  function animate(time){
   drift(time)
-  const a=time*.31
-  const cruise=.081*time-.182-.009*cos(1.95*time)
+  const hover=flow(time,17,.65),a=hover*.31
+  const cruise=.081*flow(time,5,.54)-.182-.009*cos(1.95*time)
   mantle.position.set(9.6*sin(cruise),3.16+.262*sin(.47*time),-9.6*cos(cruise))
   mantle.rotation.set(.21,-cruise,.055*sin(.34*time),'YZX')
-  fish.position.set(-.592+.193*sin(a),.003+.104*sin(time*.72),-3.46+.15*cos(a))
-  fish.rotation.set(.046*sin(a),-.696+.32*cos(.27*time),.081+.139*cos(a),'YZX')
+  fish.position.set(-.592+.193*sin(a),.003+.104*sin(hover*.72),-3.46+.15*cos(a))
+  fish.rotation.set(.046*sin(a),-.696+.32*cos(.27*hover),.081+.139*cos(a),'YZX')
   lure.set(esca[0]+.027*sin(.774*time),esca[1]+.017*cos(1.29*time),esca[2]+.072*sin(1.46*time)).applyQuaternion(fish.quaternion).add(fish.position)
-  bug.position.set(.723+.155*sin(a*.64),-1.463,-2.96+.049*cos(a))
-  bug.rotation.y=-.54+.184*sin(a)
+  // Keep the planted feet and the basalt shelf on the same clock.
+  const crawl=.31*time
+  bug.position.set(.723+.155*sin(crawl*.64),-1.463,-2.96+.049*cos(crawl))
+  bug.rotation.y=-.54+.184*sin(crawl)
   for(let i=0;i<colony.length;i++){
    const o=colony[i],[x,y,z,r]=bells[i]
-   o.position.set(x+.176*sin(a+i),y+.174*sin(.389*time+i*2)+.056*sin(time*(1.52+.61/r)+15*r-.71),z+.22*cos(a-i))
-   o.rotation.z=.226*sin(.31*time+i*3)
-   o.rotation.x=.13*cos(.267*time+i*.86)
+   const current=flow(time,12+i,.77)
+   o.position.set(x+.176*sin(.31*current+i),y+.174*sin(.389*current+i*2)+.056*sin(time*(1.52+.61/r)+15*r-.71),z+.22*cos(.31*current-i))
+   o.rotation.z=.226*sin(.31*current+i*3)
+   o.rotation.x=.13*cos(.267*current+i*.86)
   }
  }
  return {scene,residents,animate}

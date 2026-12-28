@@ -1,3 +1,4 @@
+import {swim,shoalTime} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {shapes} from './marine-forms.js'
@@ -601,10 +602,7 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
  for(let i=0;i<8;i++){
   const row=i%3,o=animal(school[2],k.roll(.38,.594),16.21,2.75,9.77)
   o.material=silver
-  motion.push(t=>{
-   const u=t*.251+.81*i,a=u-.163*sin(2*u),rx=3.32-.192*row,rz=1.26-.241*row
-   o.position.set(16.21+rx*sin(a),2.58+.345*row+.23*cos(a+i),-9.86+rz*cos(a))
-   o.rotation.set(.089*sin(a),atan2(rz*sin(a),rx*cos(a)),.083*cos(a+i),'YZX')
-  })
+  motion.push(t=>swim(o,shoalTime(t,27,7-i,i),row,16.21,2.58+.345*row,-9.86,
+   3.32-.192*row,1.26-.241*row,.251,.81*i,.205,.114))
  }
 }

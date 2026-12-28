@@ -1,3 +1,4 @@
+import {flow,shoalTime} from './habitat-motion.js'
 import {section} from './anatomy.js'
 import {colony,portrait,pulse,wrap} from './brook-kit.js'
 
@@ -134,7 +135,7 @@ function swim(bottom){
  `
 }
 export function amagoPose(t,out,i=0){
- const a=t+i*1.42
+ const a=flow(t,i+22)+i*1.42
  return out.set([-3.62,-5.19,-2.23,-.66,2.21,3.72,5.41][i]+.143*sin(.68*a)+.038*sin(1.69*a),
  .926+.067*cos(.93*a)+.031*sin(i*5.8),-2.46+.137*sin(.65*a))
 }
@@ -145,15 +146,16 @@ export function forage(t,side){
 }
 const spacing=[0,.292,.665,1.439,1.918,2.567]
 export function chubPose(t,out,i=0){
- const lane=i%6,s=i<6?1:-1,a=t+lane*.646
+ const lane=i%6,s=i<6?1:-1
+ const u=shoalTime(t,7+s,lane,i),a=u+lane*.646
  const dive=lane===2?forage(t,s):0
- const x=2.03+spacing[lane]+.461*sin(t*.51)+.067*cos(1.9*a)
+ const x=2.03+spacing[lane]+.461*sin(u*.51)+.067*cos(1.9*a)
  const y=1.411+.058*sin(a*2.2)+.048*cos(lane*3)
  const z=-1.56-.119*sin(.76*a)-.153*(lane%3)
  return out.set(s*(x*(1-dive)+2.71*dive),y*(1-dive)+.656*dive,z*(1-dive)-.729*dive)
 }
 export function sculpinPose(t,out,i=0){
- const a=wrap(t+4.5*i,19)
+ const a=wrap(flow(t,18+i,.65)+4.5*i,19)
  const lunge=pulse(3.1,3.7,11,14,a)
  return out.set([-1.63,1.89,-3.22,3.21][i]+.185*lunge,
   .429+.031*sin(PI*lunge),-.463-.078*lunge)

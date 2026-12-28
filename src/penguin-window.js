@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {Vector3,CatmullRomCurve3} from 'three'
 import {diveAt,ease,stepLift,divePeriod} from './penguin-path.js'
 
@@ -29,7 +30,10 @@ const ahead=new Vector3(),next=new Vector3()
 export function swimmerAt(t,i,pt,delta){
  // Start the near lane clear of the diver's beak during the first
  // feeding pass. The swimming camera follows this same shifted path.
+ // Do not move the dive cue or the tracking lens relative to the
+ // near bird. The rest vary their spacing within the lane clearance.
  t+=2
+ if(i)t=flow(t,i,.23)
  const p=t*.058+i/7+.007*sin(t*1.24+i)+.009*sin(t*.36+i*2.37)
  const u=p-Math.floor(p)
  sample(u,pt)

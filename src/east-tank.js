@@ -1,3 +1,4 @@
+import {flow,drift,swim,shoalTime} from './habitat-motion.js'
 import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
 import {colony,instanceColony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
@@ -22,11 +23,11 @@ export const lengths={
 const routes={
  // Last column limits vertical travel to leave room for extended
  // flippers and the narwhal's tusk on turns at the viewing window.
- 'mosa-pass':[-.62,4.125,-7.14,5.71,2.38,.128,.12,.94],
+ 'mosa-pass':[-.62,4.125,-7.14,5.52,2.38,.128,.12,.94],
  elasmo:[.41,6.786,-7.296,5.051,2.22,.15,3.822,.918],
  archelon:[-.59,1.864,-5.684,5.723,2.179,.189,-.568,.89],
  beluga:[-.511,1.796,-2.593,2.447,.816,.242,.37,.642],
- narwhal:[-.211,.899,-3.061,2.115,1.172,.192,3.702,.47],
+ narwhal:[-.211,.899,-3.298,2.115,1.172,.192,3.702,.47],
  'island-turtle':[-.486,1.217,-2.658,2.624,.923,.229,-.288],
  'lagoon-ray':[0,.642,-2.368,2.766,.936,.279,.091],
  'reef-pup':[.464,1.764,-3.092,2.728,1.124,.367,.238]
@@ -34,66 +35,87 @@ const routes={
 const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
 const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
 export const feeding=t=>pulse(1.15,4.51,9.8,14.6,wrap(t,23))
+// The food is present at the same time for the whole pond. Neighbours
+// notice it in waves and linger for different lengths of time. The delay
+// changes only between meals, when every fish is back on its own route.
+export function koiInterest(t,j){
+ const beat=wrap(t,23),turn=j*tau/10+Math.floor(t/23)*2.39
+ return pulse(.24+.87*(1+sin(turn)),4.51,9.8,13.8+1.58*(1+cos(turn)),beat)
+}
 export function eastPose(id,t,o,j=0){
- const a=t+j*5.13,p=o.position
- let yaw=0,pitch=0,roll=0
+ const seed=id.charCodeAt(0)*.41+id.length*1.91+j*1.73
+ const p=o.position
  if(routes[id]){
-  const [cx,y,z,w,d,f,start,lift=1]=routes[id],s=f*t+start+j*tau/lengths[id].length
+  const [cx,y,z,w,d,f,start,lift=1]=routes[id]
   const child=id==='beluga'&&j===1
-  p.set(cx+w*sin(s),y+lift*(.109*sin(2*s+.7)+.078*cos(a*.6))+(child?.162:0),z+d*cos(s))
-  yaw=atan2(d*sin(s),w*cos(s))
-  roll=(id==='archelon'?.037:.096)*sin(2.24*s)
-  pitch=.074*Math.sqrt(lift)*cos(.626*a)
-  if(id==='beluga')p.y+=.201*pulse(.82,1.46,1.79,2.26,wrap(s,tau))
- }else if(id==='walrus'){
+  const u=flow(t,seed,w>4?.5:.68),phase=start+j*tau/lengths[id].length
+  // Longer rises in the tall Cretaceous tank. Use the same pose
+  // for the lens and the animal even when returning mid-dive.
+  const rise=(id==='archelon'?.23:w>4?.47:id==='beluga'?.279:.187)*lift
+  swim(o,u,seed,cx,y+(child?.162:0),z,w,d,f,phase,rise,id==='archelon'?.037:.096)
+  if(id==='beluga'){
+   const pass=wrap(f*u+phase,tau)
+   const crest=.164+.054*drift(t*.069,seed)
+   p.y+=crest*pulse(.64,1.46,1.79,2.57,pass)
+   o.rotation.z+=.15*pulse(.64,1,1.12,1.46,pass)-.154*pulse(1.79,2.1,2.21,2.57,pass)
+  }
+  return
+ }
+ const a=flow(t,seed,.83)+j*5.13
+ let yaw=0,pitch=0
+ if(id==='walrus'){
   p.set(4.03,3.171,-4.78)
-  yaw=PI+.913+.043*cos(.93*a)
+  yaw=PI+.913+.143*drift(.29*t,seed)+.036*cos(.93*a)
  }else if(id==='archer'){
   if(!j){
    const aim=archerAim(t)
-   p.set(-1.428+.101*sin(.829*a),tide(t)-.352+.133*aim,-2.346)
+   p.set(-1.428+.101*sin(.829*t),tide(t)-.352+.133*aim,-2.346)
    pitch=.061+.868*aim
-   yaw=.083*sin(a*.91)*(1-aim)
+   yaw=.083*sin(t*.91)*(1-aim)
   }else{
-   const s=.341*t+j*1.571
-   p.set(1.599*sin(s),.859+.126*sin(1.2*a),-2.652+.977*cos(s))
-   yaw=atan2(.977*sin(s),1.599*cos(s))
+   return swim(o,a-j*5.13,seed,0,.859,-2.652,1.599,.977,.341,j*1.571,.126)
   }
  }else if(id==='fiddler'){
   p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))
   yaw=-1.193+.126*sin(a)
  }else if(id==='mudskipper'||id==='rockskipper'){
   const sign=id==='mudskipper'?1:-1
-  const hop=pulse(2.4,2.99,7.5,8.09,wrap(a,12))
+  const local=wrap(t+j*5.13+(sign<0?3.7:0)+.95*drift(t*.082,seed),12)
+  const hop=pulse(2.4,2.99,7.5,8.09,local)
   p.set(sign*(2.411+(sign===1?0:.693)+.251*hop+j*(sign===1?.385:.293)),1.782+.101*lengths[id][j]+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.705-.304*j)
   pitch=.082*sin(2*PI*hop)
-  yaw=-.367+PI*pulse(6.385,7.43,10.7,11.53,wrap(a,12))
+  yaw=-.367+PI*pulse(6.385,7.43,10.7,11.53,local)
  }else if(id==='hermit'){
   p.set(-3.156+1.512*j+.086*sin(1.2*a),0,-1.352-.267*cos(j*2.628))
   p.y=bedHeight(p.x,p.z)+lengths.hermit[j]*.049
   yaw=-.249+.223*sin(a*.413)
  }else if(id==='softshell'){
-  p.set((j?2.854:-2.18)+.213*sin(t*.658),0,-1.214-.378*j+.086*cos(a))
+  p.set((j?2.854:-2.18)+.213*sin(a*.658),0,-1.214-.378*j+.086*cos(a))
   p.y=bedHeight(p.x,p.z)+lengths.softshell[j]*.166
   yaw=-.467+.228*cos(.64*a)
  }else if(id==='koi'){
-  const u=.185*t+tau*j/10-.183
-  const l=feeding(t),b=u+.041*sin(a*.6)
+  const l=koiInterest(t,j),depart=wrap(t,23)>8.4
+  // Slow to a hover at the feeding rings, then fan out. Keep the
+  // angular ordering of the two concentric rows around the food.
+  const u=.148*flow(t,9,.36)-.424*sin(tau*(t-7)/23)+tau*j/10-.183
+   +.071*drift(t*.214,seed)*(1-l)
+  const b=u+.042*sin(a*.6)
   const r=j%2===0?1.203:1.831
   const x=4.673*sin(u),z=-2.728+1.837*cos(u)
   const dx=r*sin(b),dz=-2.604+r*.673*cos(b)
   p.set(x+l*(dx-x),1.067+.104*(1-l)*sin(a*.861)+l*(.551+.038*cos(4.62*a)),z+l*(dz-z))
   const heading=atan2(1.837*sin(u),4.673*cos(u))
   const delta=atan2(.673*cos(b),-sin(b))-heading
-  yaw=heading+l*atan2(sin(delta),cos(delta))
-  pitch=.048*cos(a)+.467*l
+  // Turn away from the food before pushing back out to the banks.
+  const look=depart?pulse(.26,4.5,8.4,10.56+.45*sin(j),wrap(t,23)):l
+  yaw=heading+look*atan2(sin(delta),cos(delta))
+  pitch=.048*cos(a)+(.467+.084*sin(a*2.2))*look-.164*(l-look)
  }else{
-  const b=.333*t+j*tau/10+.37
-  p.set(4.156*sin(b),.747+.057*sin(a),-2.283+.927*cos(b))
-  yaw=atan2(.927*sin(b),4.156*cos(b))
-  pitch=.116*cos(a*.58)
+  const row=j%2,rank=4-Math.floor(j/2)
+  return swim(o,shoalTime(t,6+row,rank,seed),6+row,0,.658+.214*row,-2.283,
+   4.156-.31*row,.927,.273+.044*row,j*tau/10+.37,.051)
  }
- o.rotation.set(roll,yaw,pitch,'YZX')
+ o.rotation.set(0,yaw,pitch,'YZX')
 }
 function tankSchool(context,id,[geometry,source],move){
  // Keep the gallery clock and picking independent of the main course.

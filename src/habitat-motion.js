@@ -1,0 +1,72 @@
+const {sin,cos,atan2,hypot}=Math
+
+// A bounded, C2 current. No integrated state: picking, the film camera and
+// an animal returning after culling all agree at the same exhibit time.
+export function drift(t,seed){
+ const a=t+seed*1.73,k=Math.floor(a),f=a-k
+ const u=f*f*f*(10+f*(6*f-15))
+ const phase=k*2.19+seed*3.87
+ const v=sin(phase+1.68*sin(k*1.16))
+ return v+u*(sin(phase+2.19+1.68*sin((k+1)*1.16))-v)
+}
+
+// Independent strokes, glides and a slower change of pace. At full strength
+// the derivative of the offset is bounded by .84, so a glide never reverses.
+export function flow(t,seed,strength=1){
+ const rate=.69+.16*sin(seed*3.73)
+ return t+strength*(.77*drift(t*.124,seed)+.37*sin(t*rate+seed*2.69)
+  +.118*sin(t*1.34+seed*.79))
+}
+
+// A change of pace propagates along each shoal instead of firing in unison.
+export function shoalTime(t,school,rank,seed){
+ const delay=.24*rank
+ return flow(t-delay,school,.8)+delay+.2*(flow(t,seed)-t)
+}
+
+// Left/right turns use a little more time than the long crossing. The
+// depth of the S-bend, preferred height and reach vary over successive
+// passes, inside the original free-water envelope. Positive X is forward.
+export function swim(o,t,seed,x,y,z,rx,rz,rate,phase,rise,bank=.13){
+ const a=t*rate+phase
+ const axis=Math.abs(rx)>Math.abs(rz)?1:-1
+ const bend=axis*(.19+.084*sin(t*.213+seed))
+ const q=a+bend*sin(2*a)
+ const dq=rate*(1+2*bend*cos(2*a))+axis*.084*.213*cos(t*.213+seed)*sin(2*a)
+ const s=sin(q),c=cos(q)
+ const b=.172*t+seed*2.41,k=.287*t+seed
+ const reach=.935+.065*cos(b)
+ const meander=.18*sin(k)
+ const h=.31*t+seed*1.89
+ const height=.4*sin(q+seed)+.34*cos(h)+.26*sin(1.74*h+q)
+ o.position.set(x+rx*s*reach,y+rise*height,z+rz*(.82*c+meander*s*s))
+ // Analytic tangent includes drift, so fins bank into a bend instead of
+ // snapping round when the swimmer reaches the end of a narrow window.
+ const vx=rx*(c*dq*reach-.065*.172*s*sin(b))
+ const vz=rz*((-.82+2*meander*c)*s*dq+.18*.287*cos(k)*s*s)
+ const vy=rise*(.4*dq*cos(q+seed)-.34*.31*sin(h)+.26*(1.74*.31+dq)*cos(1.74*h+q))
+ o.rotation.set(bank*(.78*s+.22*sin(h)),atan2(-vz,vx),atan2(vy,hypot(vx,vz,.12)),'YZX')
+}
+
+// Six residents stay near a coral head. Their clock nearly stops during
+// inspection, but the head keeps making tiny movements in the current.
+// The other fifteen use the open water between those feeding stations.
+export function reefPose(o,t,i){
+ const level=i%3,rank=Math.floor(i/3)
+ if(rank===1||rank===5){
+  const u=flow(t,i,.47),frequency=.761+.128*cos(i*2.71)
+  const beat=frequency*u+2.16*i
+  const local=u-.946*sin(beat)/frequency
+  const look=((1+cos(beat))*.5)**4
+  swim(o,local,i,8.919,1.57+.753*level,rank===1?-9.44:-14.86,.363,1.38,
+   .334+.061*sin(i),2.24*i,.124,.156)
+  o.rotation.z-=look*(.272+.06*sin(t*7+i))
+  o.rotation.y+=.114*look*sin(t*3.45+i)
+  return
+ }
+ const slot=rank-(rank>1?1:0)-(rank>5?1:0)
+ const reverse=level===1
+ const u=shoalTime(t,13+level,reverse?slot:4-slot,i)
+ swim(o,u,level*2.11+.19*slot,8.742,1.172+.763*level,-12.09,.479,5.34,
+  reverse?-.201:.174+.019*level,slot*Math.PI*.4+.73*level,.151,.144)
+}

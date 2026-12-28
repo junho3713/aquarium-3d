@@ -1,3 +1,4 @@
+import {flow} from './habitat-motion.js'
 import {glacier} from './ice-detail.js'
 import * as T from 'three'
 import {polarLighting,polarSky,polarLight} from './polar-night.js'
@@ -910,6 +911,8 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
   }
   if(i===4)residents.at(-1).featuredAdelie=true
   motion.push(t=>{
+   // Preserve the pair's greeting while staggering the other turns.
+   t=flow(t,i===6?5:i,.83)
    const a=t*.68+i,walk=travel?sin(t*10+i)*abs(cos(a)):0
    const turn=travel>.1?-PI+1.32*Math.tanh(4*cos(a)):yaw+.127*sin(a)
    const greeting=i===5||i===6?Math.pow(Math.max(0,cos(t*.418+i*.35)),14):0
