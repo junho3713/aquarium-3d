@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {loadGraphics,saveGraphics,renderRatio} from './graphics.js'
 import {swimTime} from './swim-rhythm.js'
 import {Overlook,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
@@ -162,7 +163,8 @@ vec2 wave(vec2 p){
 }
 `
 // Focus parallel light through a moving wave field. Overlapping projected triangles accumulate light.
-const light=new T.WebGLRenderTarget(768,768,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
+let graphics=loadGraphics()
+const light=new T.WebGLRenderTarget(graphics.caustics,graphics.caustics,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
 const pass=new T.Scene(),flat=new T.Camera()
 const lens=new T.ShaderMaterial({uniforms:{t:uT,randomMap:uniforms.randomMap},vertexShader:noise+`
 varying vec2 src,dst;
@@ -3107,9 +3109,9 @@ function resize(){
 }
 // A change in render scale has no effect on the visitor's field of view.
 function resizeBuffer(){
- const ratio=level*min(devicePixelRatio,Math.sqrt(3000000/(innerWidth*innerHeight)))
+ const ratio=level*renderRatio(graphics,innerWidth,innerHeight,devicePixelRatio)
  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
- waterPass.geometry=waterGrids[waterQuality(level,innerHeight*ratio)]
+ waterPass.geometry=waterGrids[waterQuality(level,innerHeight*ratio,graphics.id)]
  bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
 }
 addEventListener('resize',resize)
@@ -3237,7 +3239,7 @@ function drawDeck(){
    for(const animate of anim)animate(t)
    calfBreath()
    if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))giantSquid.o.userData.jet.commit()
-   skylight.render(renderer,lens.position,lighting.value)
+   skylight.render(renderer,lens.position,lighting.value,graphics.shadows)
    court.expose(lens.position)
    watch=saved;windowAim=aim
   }else{
@@ -3252,19 +3254,23 @@ function drawDeck(){
 function waterFrame(){
  // The slowly moving light pattern is common to all cameras. Reuse it
  // between updates without throttling animation, input or the main pass.
- if(t>=lightTime&&t-lightTime<.03)return
- waterPass.geometry=waterGrids[waterQuality(level,renderer.domElement?.height)] // respect offscreen sizes
+ if(t>=lightTime&&t-lightTime<graphics.interval)return
+ waterPass.geometry=waterGrids[waterQuality(level,renderer.domElement?.height,graphics.id)] // respect offscreen sizes
  renderer.setRenderTarget(light);renderer.render(pass,flat);renderer.setRenderTarget(null)
  lightTime=t
 }
-function exposeScene(fullQuality=level===1){
+function exposeScene(photo=false){
+ const fullQuality=photo||level===1
  if(upper.deck){
   macroOptics.release()
   renderer.render(upper.deck.group,upper.camera)
   return
  }
  const lens=watch?.sub?.lens
- if(lens instanceof NestLens){
+ if(!photo&&!graphics.focus){
+  macroOptics.release()
+  renderer.render(dive?observatory.scene:world,camera)
+ }else if(lens instanceof NestLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture,fullQuality)
  }else if(wing?.view==='salamander-face'||wing?.view==='ayu'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,wing.view==='ayu'?.023:.012,fullQuality)
@@ -3286,7 +3292,7 @@ function animateTunnel(){
  // Keep the tentacle contact tests even when the squid is outside the lens.
  if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))
   giantSquid.o.userData.jet.commit()
- skylight.render(renderer,camera.position,lighting.value)
+ skylight.render(renderer,camera.position,lighting.value,graphics.shadows)
  court.expose(camera.position)
 }
 
@@ -3844,6 +3850,24 @@ lightMode.onchange=()=>{
  tourLights.manual()
  setLight(lightMode.value)
  lightMode.blur();hints()
+}
+const graphicsMode=$('graphicsMode')
+graphicsMode.value=graphics.id
+let pointerChoice=false
+graphicsMode.onpointerdown=()=>{pointerChoice=true}
+graphicsMode.onkeydown=()=>{pointerChoice=false}
+graphicsMode.onchange=()=>{
+ graphics=saveGraphics(graphicsMode.value)
+ light.setSize(graphics.caustics,graphics.caustics)
+ lightTime=-Infinity
+ // Keep the adaptive factor when switching under load. Clear only its
+ // measurements, so a slow frame from reallocation cannot lower it.
+ measure=frames=late=spare=0
+ warmup=6
+ resizeBuffer()
+ dirty=true
+ if(pointerChoice)graphicsMode.blur()
+ hints()
 }
 function zoomLimit(){
  if(watch?.schoolId)return 30

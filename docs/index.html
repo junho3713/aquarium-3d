@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=current108" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=current109" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -43,8 +43,13 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.65;strok
 @media(pointer:coarse){#pad{display:block}body.quiet #pad{opacity:.37}#tips{display:none}#walk{margin-right:auto}}
 @media(pointer:fine) and (max-width:700px){#small{display:none}}
 @media(max-height:460px){#pad{bottom:76px}#small{display:none}}
-#stops,#lightMode{font:inherit;font-size:14px;color:var(--ink);background:#011826c2;border:1px solid #d7f2ff57;border-radius:8px;padding:0 9px;height:46px;line-height:normal;padding-block:0;cursor:pointer;pointer-events:auto;max-width:142px}
-#lightMode:focus-visible,#stops:focus-visible{outline:2px solid var(--accent)}
+#stops,#lightMode,#graphicsMode{font:inherit;font-size:14px;color:var(--ink);background:#011826c2;border:1px solid #d7f2ff57;border-radius:8px;padding:0 9px;height:46px;line-height:normal;padding-block:0;cursor:pointer;pointer-events:auto;max-width:142px}
+#graphicsMode:focus-visible,#lightMode:focus-visible,#stops:focus-visible{outline:2px solid var(--accent)}
+#graphics{position:relative;display:block;flex:none}
+#walk,#musicButton{white-space:nowrap;flex:none}
+#graphics svg{position:absolute;left:10px;top:14px;width:18px;height:18px;pointer-events:none;color:var(--accent)}
+#graphicsMode{width:110px;padding-left:34px;padding-right:3px}
+#graphicsMode:hover{border-color:var(--accent)}
 body.quiet nav:not(:focus-within) select{pointer-events:none}
 @media(max-width:830px){#tips{display:none}#stops{margin-right:auto}}
 @media(max-width:520px){nav{padding-inline:5px;gap:0}#stops{width:101px;font-size:13px;padding:0 3px}#walk{padding:0 6px;gap:4px;font-size:13px}button{min-width:44px;padding:0 7px}}
@@ -88,17 +93,46 @@ body:has(#keys:not([hidden])) nav{opacity:1}
 @media(max-width:735px){
 nav{padding:50px 6px max(10px,env(safe-area-inset-bottom));justify-content:center;gap:0}
 nav button{padding:0 7px;min-width:44px}
-#walk,#stops{margin:0}#lightMode,#walk{font-size:13px;gap:4px}
+#walk,#stops{margin:0}#lightMode,#graphicsMode,#walk{font-size:13px;gap:4px}
+#graphicsMode{width:91px;padding-left:25px}
+#graphics svg{left:6px;top:15px;width:16px;height:16px}
 #small{font-size:12px;width:100%;left:0}
 }
+@media(min-width:606px) and (max-width:860px){
+ #musicButton span{display:none}
+ nav{padding-inline:8px;gap:2px}
+ nav button{min-width:44px;padding-inline:6px}
+ #walk{gap:4px;padding:0 4px}
+ #stops{min-width:78px;padding-inline:3px}
+ #lightMode{padding:0 3px;flex:none}
+}
+@media(min-width:606px) and (max-width:654px){
+ nav{gap:1px}
+ #walk svg{display:none}
+}
 @media(max-width:605px){
-nav{display:grid;grid-template-columns:repeat(18,1fr);column-gap:3px;padding:38px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));row-gap:3px}
-#stops,#lightMode,#walk{grid-column:span 6;width:100%;max-width:none;justify-content:center}
-#stops{min-width:0;font-size:13px}
-nav button{grid-column:span 3}
+nav{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:3px;padding:38px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));row-gap:3px}
+#stops,#lightMode,#graphics,#walk{grid-column:span 3;min-width:0;width:100%;max-width:none;justify-content:center}
+#graphicsMode{min-width:0;width:100%}
+#lightMode,#stops{padding-inline:3px}
+#walk{padding-inline:2px;white-space:nowrap}
+#stops{font-size:13px}
+nav button{grid-column:span 2}
 #pad{bottom:calc(147px + env(safe-area-inset-bottom))}
 #small{top:11px}
 #guide,#keys{top:max(16px,env(safe-area-inset-top));left:16px;bottom:auto;padding:15px 18px;max-height:calc(100dvh - 172px)}
+}
+@media(max-width:380px){
+ #walk svg{display:none}
+ #graphics svg{width:14px;left:5px}
+ #graphicsMode{padding-left:22px}
+}
+@media(max-width:360px){
+ #graphics svg{display:none}
+ #graphicsMode{padding-left:5px}
+}
+@media(max-width:340px){
+ #stops,#lightMode{font-size:12px;padding-inline:1px}
 }
 @media(pointer:coarse){#guide{top:max(16px,env(safe-area-inset-top));bottom:auto;left:auto;right:16px}}
 @media(max-height:475px){#small{display:none}#guide,#keys{top:8px;bottom:auto;max-height:calc(100dvh - 93px);padding:12px 16px;left:auto;right:12px}#pad{bottom:72px}}
@@ -127,7 +161,7 @@ nav button{grid-column:span 3}
 #musicMix input{accent-color:var(--accent);cursor:pointer;margin:0}
 #musicLevel{flex:1;height:26px;min-width:0}
 #withWater{width:18px;height:18px}
-@media(max-width:1160px){#tips{display:none}#stops{margin-left:0;margin-right:auto}}
+@media(max-width:1240px){#tips{display:none}#stops{margin-left:0;margin-right:auto}}
 @media(max-width:735px){#musicButton span{display:none}}
 @media(max-width:605px){
  #stops{margin:0}
@@ -1060,6 +1094,12 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 <optgroup label="특별 관찰"><option value="penguin-dive">펭귄 다이빙</option><option value="play">돌고래와 복어 놀이</option></optgroup>
 <optgroup label="사냥 관찰"><option value="hunt-orca">범고래 협동 사냥</option><option value="hunt-white">백상아리 사냥</option><option value="hunt-hammer">귀상어 사냥</option><option value="hunt-tip">블랙팁 상어 사냥</option><option value="hunt-mega">메갈로돈 사냥</option></optgroup></select>
 <select id="lightMode" aria-label="수족관 조명" title="조명 선택 (L) · 하루 순환은 4분"><option value="day">주간</option><option value="dusk">노을</option><option value="night">야간</option><option value="cycle">하루 순환</option></select>
+<label id="graphics">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3m-4 0h8"/></svg>
+ <select id="graphicsMode" aria-label="그래픽 품질" title="그래픽 품질">
+  <optgroup label="그래픽 품질"><option value="low">저사양</option><option value="standard" selected>기본</option><option value="high">고화질</option></optgroup>
+ </select>
+</label>
 <button id="walk" aria-pressed="false" title="자동 산책 (G)"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-1 3 4 4 1m-7-5-2 7 5 2 1 5m-6-7-2 4-4 2"/></svg><span>자동 산책</span></button>
 <button id="musicButton" title="음악 선택" aria-label="음악 선택" aria-expanded="false" aria-controls="musicPanel"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg><span>음악</span></button>
 <section id="musicPanel" aria-label="음악 선택" hidden>
@@ -1083,6 +1123,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 <button id="full" title="전체 화면 (F)" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 <button id="help" title="조작법 (?)" aria-label="조작법" aria-expanded="false" aria-controls="keys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3h.01"/></svg></button>
 <div id="keys" tabindex="0" hidden><b>조작법</b><p>왼쪽 위 안내도를 열면 원하는 전시관으로 이동할 수 있어요. 방문한 곳에는 체크 표시가 남아요.</p>
+<p>화면이 끊기면 조명 옆 그래픽 품질에서 저사양을 선택하세요. 고화질에서는 물빛과 그림자가 더 선명해져요. 생물 수와 움직임은 그대로예요.</p>
 <p>시네마틱 관람은 T 키로 테마 관람을 열어 선택하세요. [ 와 ] 키로 장면을 넘길 수 있어요. 조명에서 하루 순환을 고르면 4분 동안 새벽부터 밤까지 빛이 달라져요.</p>
 <p>메인 코스인 해저 터널의 74m 지점에서 바깥쪽 유리 통로로 들어가면 열대 바다관에 도착해요. 미니맵의 민트색 고리로 통로 앞까지 이동할 수 있어요.</p>
 <p>중앙 수조 왼쪽에는 보름달물해파리 수조가 있고 오른쪽에는 산호초관이 있어요. 두 길이 만나는 가오리관에서 양옆으로 작은 수조가 있어요. 오른쪽 통로에서는 해마를, 왼쪽 통로에서는 갯민숭달팽이를 찾아보세요.</p>
@@ -1147,4 +1188,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current108"></script></html>
+<script src="./scene.js?v=current109"></script></html>

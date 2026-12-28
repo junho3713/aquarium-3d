@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {PerspectiveCamera} from 'three'
 import {waterQuality} from '../src/window-light.js'
+import {renderRatio,loadGraphics} from '../src/graphics.js'
 import {macroFocus} from '../src/macro-focus.js'
 
 const code=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
@@ -22,7 +23,7 @@ test('adaptive buffer changes leave the pinch zoom and camera alone on a phone',
   between('function resizeBuffer()', "addEventListener('resize',resize)"),
   between('let frames=0,measure=',"document.addEventListener('visibilitychange'"),
   'sampleLoad'
- ].join('\n'),{waterPass,waterGrids,waterQuality,bubbleScale,renderer,
+ ].join('\n'),{waterPass,waterGrids,waterQuality,bubbleScale,renderer,renderRatio,graphics:loadGraphics({}),
   innerWidth:390,innerHeight:844,devicePixelRatio:3,min:Math.min,max:Math.max,
   clamp:(lo,hi,x)=>Math.min(hi,Math.max(lo,x)),resize:()=>assert.fail('zoom reset')})
  for(let i=0;i<120;i++)sample(.04)

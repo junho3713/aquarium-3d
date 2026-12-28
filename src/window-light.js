@@ -12,7 +12,9 @@ export function waterMesh(T){
   get low(){return low??=plane(152)}
  }
 }
-export function waterQuality(level,height=Infinity){
+export function waterQuality(level,height=Infinity,mode='standard'){
+ if(mode==='low')return 'low'
+ if(mode==='high'&&level>=.96)return 'full'
  if(height<=750||level<.73)return 'low'
  return height<980||level<.96?'medium':'full'
 }
@@ -20,7 +22,7 @@ export function waterQuality(level,height=Infinity){
 // A small patch of the tank in light space, following the walking camera.
 // R stores coverage, G stores height times coverage. Filtering both keeps
 // the height test valid even along a thin, partially covered flipper.
-const half=15,resolution=512,texel=2*half/resolution
+const half=15,baseResolution=512
 export const waterShadow=`
  uniform vec3 sun;
  uniform vec3 lightPatch;
@@ -39,7 +41,7 @@ export const waterShadow=`
 
 export function windowLight(){
  const patch=new Vector3(),sun=new Vector3(-.53,.71,-.46).normalize()
- const target=new WebGLRenderTarget(resolution,resolution,{
+ const target=new WebGLRenderTarget(baseResolution,baseResolution,{
   generateMipmaps:true,minFilter:LinearMipmapLinearFilter
  })
  const uniforms={sun:{value:sun},lightPatch:{value:patch},silhouettes:{value:target.texture}}
@@ -76,11 +78,15 @@ export function windowLight(){
   sun.set(-.53+1.25*gallery+.12*mood.x+.08*mood.y,
    .71+.01*gallery-.28*mood.x+.38*mood.y,-.46+.05*gallery+.2*mood.x-.17*mood.y).normalize()
  }
- function render(renderer,eye,mood){
+ function render(renderer,eye,mood,resolution=baseResolution){
+  // Even without the shadow pass, aim updates the sun and clears the
+  // previous silhouette mask for the caustics and the glass.
   aim(eye,mood)
+  if(!resolution)return
+  if(target.width!==resolution)target.setSize(resolution,resolution)
   const dx=sun.x/sun.y,dz=sun.z/sun.y
   // Anchor the coarser mip levels to the same world grid when walking.
-  const snap=texel*8
+  const snap=2*half/resolution*8
   patch.set(Math.round((eye.x-eye.y*dx)/snap)*snap,Math.round((eye.z-eye.y*dz)/snap)*snap,0)
   for(const {source,proxy} of casters){
    const p=source.position
