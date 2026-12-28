@@ -2,7 +2,8 @@ import {flow} from './habitat-motion.js'
 import {Vector3} from 'three'
 
 const {cos,sin,atan2,hypot,PI,exp,abs,min,max,tan}=Math
-const phase=(time,i)=>time*.185+i*2*PI/3+.36
+export const rayRate=.185
+export const rayPhase=(time,i)=>time*rayRate+i*2*PI/3+.36
 
 // The motion and the balcony lens share the same metre-scale path.
 // A gradual descent towards the sand on the near pass exposes the
@@ -11,7 +12,7 @@ export function rayPath(time,i,p,body){
  // Keep the approach visible from the balcony while the three rays
  // ease into their turns and open and close the gaps independently.
  const t=flow(time*.145,20+i,.103)/.145
- const a=phase(t,i),b=a*1.69+i
+ const a=rayPhase(t,i),b=a*1.69+i
  const near=.5+.5*cos(a)
  // Reserve the swept wing envelope at both ends. The largest disc is
  // 3.82 m wide and the first rear coral starts at d=29.80 m.
@@ -24,7 +25,7 @@ export function rayPath(time,i,p,body){
  const lift=sin(PI*u)**2,rate=sin(2*PI*u)
  p.set(4.23*r*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3+.243*lift,-25.35+2.36*r*cos(a))
  if(body){
-  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*.185)*rate)/hypot(dx,dz)
+  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*rayRate)*rate)/hypot(dx,dz)
   body.rotation.set(.117*sin(a+.46)+.183*lift*rate,yaw,slope,'YZX')
   // In a clockwise turn the whip follows the inside of the path.
   body.userData.spine.set(.04*cos(b),.057,.05*sin(a),-.39-.127*sin(a)**2)
@@ -37,7 +38,7 @@ export function rayPath(time,i,p,body){
 export function closestRay(t){
  let best=-2,which=0
  for(let i=0;i<3;i++){
-  const alignment=cos(phase(t,i)+.23)
+  const alignment=cos(rayPhase(t,i)+.23)
   if(alignment>best){which=i;best=alignment}
  }
  return which

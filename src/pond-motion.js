@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {flow,drift,forage} from './habitat-motion.js'
+import {flow,drift,swim} from './habitat-motion.js'
 import {pulse,wrap} from './brook-kit.js'
 
 const {sin,cos,atan2,hypot,floor}=Math
@@ -27,10 +27,15 @@ function excursion(visit,j){
  // A long pass to the reeds, a pair of foraging stops or short
  // inspections near the bridge. Rotate roles after each meal.
  const role=wrap(row+visit+(j>=5?2:0),5)
- const trips=[1,2,3,2,3][role]
+ const trips=row<2?[1,2,1,2,2][role]:[1,2,3,2,3][role]
  const depth=4.089-.818*row
  const shift=1.2*sin(visit*2.18+row*4.26+1.07)
  const times=Array.from({length:2*trips},()=>1+.94*pick())
+ // Reserve one trip for the window. The two longer outer arcs need
+ // extra time in both directions. The other stops vary independently.
+ const visitLeg=trips===1?0:2*floor(.999*pick()*trips)
+ times[visitLeg]+=row<2?2.94:1.42
+ times[visitLeg+1]+=row<2?2.94:1.42
  const total=times.reduce((a,b)=>a+b,0)
  let elapsed=0
  let from=x0+.48,begin=2
@@ -42,10 +47,10 @@ function excursion(visit,j){
   let to
   if(far){
    const next=2+Math.round((knots-4)*(elapsed+times[leg+1])/total)
-   const reach=Math.min(5.69,.96*Math.min(end-begin,next-end)+.63)
-   to=trips===1?5.04+.61*pick():2.54+(.3+.7*pick())*(reach-2.54)
+   const reach=Math.min(4.31,.96*Math.min(end-begin,next-end)+.63)
+   to=leg===visitLeg?5.27+.25*pick():2.54+(.3+.7*pick())*(reach-2.54)
   }else to=end===knots-2?x0+.49:.51+pick()*.98
-  const pace=.29*(pick()-.5),lift=(row===0?1.24:1.035)+.277*pick()
+  const pace=(row<2?.107:.29)*(pick()-.5),lift=(row===0?1.24:1.035)+.277*pick()
   for(let i=begin+1;i<=end&&i<knots-2;i++){
    const f=(i-begin)/(end-begin)
    const a=Math.PI*(f+pace*sin(Math.PI*f))
@@ -97,22 +102,29 @@ export function koiPose(t,o,j){
  const heading=sample(route.points,u,p,v)
  p.x*=side
  const explore=1-meal
- const bow=.295*explore,curve=1.07*p.x+visit*2.399
+ const bow=.088*explore,curve=1.07*p.x+visit*2.399
  p.z+=bow*sin(curve)
  p.y+=.038*explore*sin(t*.62+j*1.18)+.024*sin(4.7*t+1.81*j)*meal
+ // Bend the five paths into nested arcs outside the feeding area.
+ // The correction fades out after matching the incoming tangent.
+ const bend=2.12,run=Math.abs(p.x)-bend,span=5.46-bend
+ let turn=0
+ if(run>0){
+  const f=run/span,radius=-p.z-.63
+  turn=1.556*f*(1+.58*f*(1-f))
+  const tangent=1-(radius+.32)*1.556/span
+  p.x=side*(bend+(radius+.32)*sin(turn)+run*tangent*(1-f)**4)
+  p.z=-.63-radius*cos(turn)
+ }
  const pitch=atan2(v.y,hypot(v.x,v.z,.275))+.427*meal
- o.rotation.set(.076*sin(t*.92+j),atan2(sin(heading)-bow*1.07*cos(curve)*side*cos(heading),side*cos(heading)),pitch,'YZX')
+ const yaw=atan2(sin(heading)-bow*1.07*cos(curve)*side*cos(heading),side*cos(heading))
+ o.rotation.set(.076*sin(t*.92+j),yaw-side*turn,pitch,'YZX')
 }
 
 // Goldfish forage in the lower water between the bank and the window.
-// Separate pockets keep their pauses independent of the surface meal.
+// Each pair visits the glass half a lap apart, below the feeding koi.
 export function goldfishPose(t,o,j){
- const seed=j*2.39,side=j%2
- const u=flow(t,seed,.7),a=.437*u+seed+.323*sin(.611*u+seed)
- const x=(floor(j/2)-2)*1.781+.274*side+.132*drift(.125*t,j)
- const p=o.position
- const yaw=forage(p,a,seed,.489,.337,.335)
- p.set(x+p.x,.68+.07*side+.058*sin(.921*u+seed),
-  -1.405-1.579*side+p.z+.141*drift(.155*u,seed))
- o.rotation.set(.068*sin(a),yaw,.161*cos(.921*u+seed),'YZX')
+ const pair=floor(j/2),seed=pair*2.39,side=j%2
+ const u=flow(t,seed,.7),x=(pair-2)*1.728+.116*drift(.125*t,pair)
+ swim(o,u,seed+side,x,.682+.037*side,-1.81,.54,1.412,.293+.034*sin(seed),seed+side*Math.PI,.053,.081)
 }

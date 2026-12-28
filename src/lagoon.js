@@ -1,5 +1,6 @@
-import {swim,shoalTime} from './habitat-motion.js'
-const {PI,cos,sin,hypot,min,max,abs,round}=Math
+import {shoalTime} from './habitat-motion.js'
+import {rayPhase,rayRate} from './ray-camera.js'
+const {PI,cos,sin,hypot,min,max,abs,round,atan2}=Math
 const tau=2*PI
 const bed=(x,d)=>.316+.021*sin(2.93*d-x*.807)+.019*cos(d*.83+x*2.79)
 const rocks=[[.424,.361,.286],[.348,.379,.356],[.438,.329,.307],[.413,.401,.323]]
@@ -343,14 +344,23 @@ export function lagoon({k,material,animal,school,motion,discs}){
  const scad=[]
  const habitat=k.flush(null,false,material(reef,surge,{},
   {discs:{value:discs},scad:{value:scad}},'uniform vec4 discs[3]; uniform vec3 scad[8];'))
- // Two staggered lines of yellowtail scad occupy the upper, outer
- // pass behind the rays. Each traces a separate continuously banked arc.
+ // Three small groups cross the window between the rays. Keep the
+ // timing of the gaps, while letting each group fan out and coast.
  for(let i=0;i<8;i++){
-  const row=i%2,h=2.586+.531*row,rx=4.01-row*.313
-  const o=animal(school[3],k.roll(.363,.483),0,h,30.538)
+  const group=Math.floor(i/3),row=i%3
+  const h=3.29+.104*row,rx=5.11-.22*row,rz=4.45-.127*row
+  const o=animal(school[3],k.roll(.363,.483),0,h,25.93)
   scad.push(o.position)
-  motion.push(t=>swim(o,shoalTime(t*.68,18+row,7-i,i),row,0,h,-30.538,rx,.403,.163,
-   PI*(i-row)/4+.29*row,.162,.181))
+  motion.push(time=>{
+   const t=time+.29*(shoalTime(time,18+group,2-row,i)-time)
+   const a=rayPhase(t,group+.3)+.146*(row-1),s=sin(a),c=cos(a)
+   const b=.263*t+2.2*i,r=.973+.027*cos(b),dr=-.027*.263*sin(b)
+   const vx=rx*(dr*s+rayRate*r*c),vz=rz*(dr*c-rayRate*r*s)
+   // Descend at the pane, then climb clear of the flexing tails.
+   const near=.5+.5*c,vy=.082*.414*cos(.414*t+i)+1.6*near**3*rayRate*s
+   o.position.set(rx*r*s,h+.082*sin(.414*t+i)-.8*near**4,-25.93+rz*r*c)
+   o.rotation.set(.093*s+.054*sin(b),atan2(-vz,vx),atan2(vy,hypot(vx,vz)),'YZX')
+  })
  }
  return habitat
 }
@@ -498,9 +508,8 @@ const reef=`
   col*=vec3(.871,.978,1.)*(.773+.286*smoothstep(.26,.95,L.y));
  }
  if(id!=2.){
-  // The scad only cross the back shelf. Their position vectors are
-  // shared with their meshes instead of copied in a second update.
-  if(L.z< -29.36&&abs(L.x)<4.71){
+  // Follow the scad over the sand and over the rear shelf.
+  if(abs(L.x)<5.81){
    float shadow=0.;
    for(int i=0;i<8;i++){
     float depthGap=scad[i].y-L.y;

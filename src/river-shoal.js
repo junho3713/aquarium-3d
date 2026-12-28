@@ -85,9 +85,8 @@ const silver=`
  col=mix(col,vec3(.123,.218,.139),.126+.09*smoothstep(4.,12.,d));
 `
 
-// Two shoals can hold near the roots or cross their own part of the
-// clearing. A front moves through the group, with small changes in
-// vertical spacing and a pause as the fish inspect the river bed.
+// The two schools leave opposite root beds at different times. Fan the
+// ranks out along the bottom, under the arapaima and behind the discus.
 const stations=[
  -1.32,-.812,-.11,.58,1.11,
  -1.69,-1.12,-.553,.01,.49,1.034,1.54,
@@ -100,20 +99,21 @@ function trajectory(i){
  const station=stations[j]
  const lead=bank>0?25:17
  return (time,out,pose)=>{
-  const t=shoalTime(time,lead,station*.53+row*.25,lead+row)
-  const beat=t*.339+lead+.387*sin(.45*t+lead)
-  const a=beat-.139*sin(2*beat+.51)+.063*sin(seed+.49*t)
-  const yaw=forage(out,a,lead,bank*.721,.36,.237)
-  const sweep=bank*out.x+.157*drift(t*.109,lead)
-  const ripple=.1*sin(t*.86+seed)
+  const t=shoalTime(time,lead,station*.53,lead)
+  const beat=t*(bank>0?.196:.167)+(bank>0?2.33:.37)
+  const a=beat-.163*sin(2*beat)+.061*sin(.44*t+lead)
+  // Use the long axis of each feeding run for depth. The short axis
+  // chooses a different side of the clearing to turn through each time.
+  const yaw=forage(out,a,lead,1.47,.042,.864)
   const wave=.46*t+seed
-  const x=bank*(2.89+station+sweep+.054*sin(wave)+.138*sin(.45*t+row*1.47))
-  const y=.601+.255*row+.011*cos(.69*t+seed)+.071*sin(.61*t+1.56*station)
-  const z=-4.53+out.z+.106*cos(seed)+ripple+.046*sin(wave)
-  // Face the swimming stroke. Lateral drift can briefly exceed it
-  // during a hold, so differentiating total position flips the nose.
+  const x=bank*(2.89+station+out.z+.082*sin(wave)+.118*sin(.45*t+row*1.47))
+  const z=-2.89+out.x-.346*(row-1)+.079*sin(.429*t+station)+.017*sin(wave)
+  // The ranks spread vertically in the cover of the roots, then tuck
+  // below the giants again as they cross the clearing.
+  const lift=(.14+.128*row)*T.MathUtils.smoothstep(-z,3.93,4.75)
+  const y=.59+.027*row+.021*cos(.69*t+seed)+.058*sin(.61*t+seed*1.6)+lift
   if(pose){
-   pose.set(.101*sin(time*1.4+seed),yaw+.061*sin(4.69*time+seed),.129*cos(.61*t+1.75*station),'YZX')
+   pose.set(.101*sin(time*1.4+seed),-PI*.5-bank*yaw+.142*sin(wave)+.046*sin(4.69*time+seed),.108*cos(.61*t+seed*1.6),'YZX')
   }
   return out.set(x,y,z)
  }

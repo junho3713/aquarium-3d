@@ -77,8 +77,9 @@ test('both eyes are exposed and each fin grows from inside the shell at either r
 })
 
 test('the school faces upstream and stays separated during darts and slow corrections',()=>{
- const out=V(),previous=V()
+ const out=V(),previous=V(),velocity=V(),last=all.map(()=>V())
  let speed=0
+ const nearest=all.map(()=>-Infinity),deepest=all.map(()=>Infinity)
  // Validate all 26 rendered poses, including the members transformed by
  // each draw's station palette, across twelve complete movement cycles.
  for(let tick=0;tick<=24*16*12;tick++){
@@ -86,13 +87,21 @@ test('the school faces upstream and stays separated during darts and slow correc
   frame(t)
   assert.strictEqual(ayuPose(t,out),out)
   assert.ok(out.distanceTo(hero.o.position)<1e-9)
-  assert.ok(out.x>.4&&out.x<1.65&&out.z< -2.5&&out.z> -2.94)
+  assert.ok(out.x>.4&&out.x<1.65&&out.z< -.97&&out.z> -2.94)
   if(tick)speed=Math.max(speed,previous.distanceTo(out)*24)
   previous.copy(out)
   for(let i=0;i<all.length;i++){
    const {position:p,forward,length,o,relative}=all[i]
-   assert.ok(p.x> -6.83&&p.x<6.83&&p.y>.93&&p.y<1.353&&p.z> -4.16&&p.z< -2.5)
-   assert.ok(forward.x<-.945)
+   nearest[i]=Math.max(nearest[i],p.z)
+   deepest[i]=Math.min(deepest[i],p.z)
+   assert.ok(p.x> -6.83&&p.x<6.83&&p.y>.93&&p.y<1.353&&p.z> -4.16&&p.z< -.78)
+   assert.ok(forward.x<-.76)
+   if(tick){
+    velocity.subVectors(p,last[i]).multiplyScalar(24)
+    velocity.x-=.493
+    assert.ok(velocity.angleTo(forward)<.075)
+   }
+   last[i].copy(p)
    assert.ok(V().setFromMatrixPosition(relative).length()+.56<o.geometry.boundingSphere.radius)
    for(let j=0;j<i;j++){
     const other=all[j]
@@ -101,6 +110,9 @@ test('the school faces upstream and stays separated during darts and slow correc
   }
  }
  assert.ok(speed>.55&&speed<.78)
+ for(const [i,z] of nearest.entries()){
+  assert.ok(z> -2&&z-deepest[i]>1.2,`ayu ${i} only reached ${z}`)
+ }
 })
 
 test('dart timing changes tail frequency without a teleport or an instantaneous reversal',()=>{

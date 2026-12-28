@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {lagoon} from '../src/lagoon.js'
+import {rayPath} from '../src/ray-camera.js'
 
 function grid(n,m,fn){
  const g=new T.PlaneGeometry(1,1,n,m)
@@ -80,15 +81,49 @@ test('soft shadows follow the original ray poses and all eight scad without new 
  assert.equal(fish.length,8)
  assert.equal(uniforms.scad.value.length,fish.length)
  const last=fish.map(()=>new T.Vector3())
- for(let tick=0;tick<=1200;tick++){
+ const front=fish.map(()=>0),back=fish.map(()=>0)
+ const facing=new T.Vector3(),delta=new T.Vector3()
+ for(let tick=0;tick<=3600;tick++){
   for(const step of motion)step(tick/30)
   fish.forEach((o,i)=>{
    assert.equal(uniforms.scad.value[i],o.position)
-   assert.ok(o.position.y>2.41&&o.position.y<3.29)
-   assert.ok(o.position.z< -30.13&&o.position.z> -30.95)
-   assert.ok(Math.abs(o.position.x)<4.02)
-   if(tick)assert.ok(last[i].distanceTo(o.position)<.041)
+   const {x,y,z}=o.position
+   assert.ok(y>2.4&&y<3.6&&Math.abs(x)<5.12)
+   assert.ok(z< -21.46&&z> -30.4)
+   if(z> -22.11)front[i]++
+   if(z< -29.8)back[i]++
+   if(tick){
+    delta.subVectors(o.position,last[i])
+    assert.ok(delta.length()<.041)
+    facing.set(1,0,0).applyQuaternion(o.quaternion)
+    assert.ok(facing.dot(delta.normalize())>.999)
+   }
+   for(let j=0;j<i;j++)assert.ok(o.position.distanceTo(fish[j].position)>.49)
    last[i].copy(o.position)
   })
+ }
+ assert.ok(front.every(n=>n>180)&&back.every(n=>n>180))
+})
+
+test('scad clear the swept wingtips and trailing whips as they cross the lagoon',()=>{
+ const ray=new T.Object3D(),point=new T.Vector3()
+ ray.userData.spine=new T.Vector4()
+ for(let tick=0;tick<5400;tick++){
+  const t=tick/6
+  for(const step of motion)step(t)
+  for(let i=0;i<3;i++){
+   rayPath(t,i,ray.position,ray)
+   const {w,z}=ray.userData.spine
+   for(let j=-2;j<=12;j++){
+    const u=j/12,x=j<0?-.48:-.648-2.842*u
+    const flex=T.MathUtils.smoothstep(-x,.9,3.6)
+    const lift=.758*Math.sin(t*1.19-2.7+x*.72+ray.position.x*.11)
+    if(j<0)point.set(x,.09+lift,j===-2?-1.79:1.79)
+    else point.set(x,-.046+.063*Math.sin(5.6*u)+.063*u+.13*z*x*x,
+     .15*u*Math.sin(5.77*u)+.15*w*x*x+.24*flex*Math.cos(1.2*t+x))
+    point.multiplyScalar(.86+.104*i).applyQuaternion(ray.quaternion).add(ray.position)
+    for(const o of fish)assert.ok(point.distanceTo(o.position)>.32)
+   }
+  }
  }
 })

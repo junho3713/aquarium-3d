@@ -11,9 +11,12 @@ const {sin,cos,PI,exp}=Math,tau=2*PI
 // and the exact same orientation feed the swimmer, wake, and camera.
 export function floatingOtter(time,second=false,out=new Float64Array(5)){
  const seed=second?5:1,t=currentTime(time,seed,.75)+(second?10.91:0)
- out[0]=second?-1.54+.324*sin(.19*t):.17+.382*sin(.285*t-.7)+.11*cos(.59*t)
+ // The companion drifts alongside the adult on the near leg. Bow
+ // inwards only once the current carries it back into the open cove.
+ const away=second?.5-.5*cos(.163*t+.28*sin(.317*t)):0
+ out[0]=second?-2.11+.37*away**3+.068*sin(.19*t):.17+.382*sin(.285*t-.7)+.11*cos(.59*t)
  out[1]=waterline+.009*sin(1.883*t)+.004*sin(3.81*t+1.16)
- out[2]=second?-3.44+.362*cos(.22*t):-1.11-.155*cos(.38*t)-.112*sin(.17*t)
+ out[2]=second?-1.12-2.54*away+.087*sin(.32*t):-1.11-.155*cos(.38*t)-.112*sin(.17*t)
  out[3]=second?.375+.35*cos(.191*t):-.107+.194*sin(.31*t)
  out[3]+=.16*drift(time*.126,seed)
  out[4]=-.026+.026*cos(1.883*t+.57)

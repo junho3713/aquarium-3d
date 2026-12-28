@@ -1,6 +1,7 @@
 import {flow,shoalTime} from './habitat-motion.js'
 import {section} from './anatomy.js'
 import {colony,portrait,pulse,wrap} from './brook-kit.js'
+import {Vector3} from 'three'
 
 const {sin,cos,PI}=Math
 // Transverse sections from the lips to the peduncle. A sculpin's head
@@ -136,22 +137,29 @@ function swim(bottom){
 }
 export function amagoPose(t,out,i=0){
  const a=flow(t,i+22)+i*1.42
- return out.set([-3.62,-5.19,-2.23,-.66,2.21,3.72,5.41][i]+.143*sin(.68*a)+.038*sin(1.69*a),
- .926+.067*cos(.93*a)+.031*sin(i*5.8),-2.46+.137*sin(.65*a))
+ // Hold station below the ayu. At the outer rocks turn earlier to
+ // leave room for the shoulders of the submerged bank.
+ const reach=i===1||i===6?.213:.718
+ return out.set([-3.62,-5.12,-1.856,-.94,1.91,3.344,5.736][i]+.143*sin(.68*a)+.038*sin(1.69*a),
+ .792+.024*cos(.93*a)+.009*sin(i*5.8),-2.46+.075*sin(.65*a)+reach*(1+cos(.181*a+2.14*i)))
 }
 // One chub on either side breaks formation to inspect the gravel.
 // The nearby shrimp use this same phase for their escape response.
+const feedingTime=(t,side)=>wrap(t+(side>0?6.5:0),13)
 export function forage(t,side){
- return pulse(1.7,3.58,3.9,6.18,wrap(t+(side>0?6.5:0),13))
+ return pulse(1.7,3.58,3.9,6.18,feedingTime(t,side))
 }
-const spacing=[0,.292,.665,1.439,1.918,2.567]
+const spacing=[0,.427,.861,1.439,1.918,2.567]
 export function chubPose(t,out,i=0){
  const lane=i%6,s=i<6?1:-1
  const u=shoalTime(t,7+s,lane,i),a=u+lane*.646
  const dive=lane===2?forage(t,s):0
- const x=2.03+spacing[lane]+.461*sin(u*.51)+.067*cos(1.9*a)
- const y=1.411+.058*sin(a*2.2)+.048*cos(lane*3)
- const z=-1.56-.119*sin(.76*a)-.153*(lane%3)
+ // Pass in front of the ayu before dropping to the shrimp bed.
+ const seek=lane===2?pulse(.47,2.28,5.86,7.56,feedingTime(t,s)):0
+ const x=1.904+spacing[lane]+.371*sin(u*.51)+.054*cos(1.9*a)
+ const y=1.503+.016*sin(a*2.2)+.012*cos(lane*3)
+ const laneZ=-1.56-.092*sin(.76*a)-.153*(lane%3)+.437*(1+cos(.204*a+s*1.29))
+ const z=laneZ*(1-seek)-.97*seek
  return out.set(s*(x*(1-dive)+2.71*dive),y*(1-dive)+.656*dive,z*(1-dive)-.729*dive)
 }
 export function sculpinPose(t,out,i=0){
@@ -161,21 +169,30 @@ export function sculpinPose(t,out,i=0){
   .429+.031*sin(PI*lunge),-.463-.078*lunge)
 }
 export function brookFish(context,targets){
+ // Face the local current even on a downstream glide. Sample either
+ // side of a stroke so a chub turns into its dive without a pivot.
+ const before=new Vector3(),after=new Vector3()
+ function heading(pose,t,i,side){
+  pose(t-.21,before,i)
+  pose(t+.21,after,i)
+  const dx=.62*.42+side*(after.x-before.x)
+  return (side<0?PI:0)-side*Math.atan2(after.z-before.z,dx)
+ }
  function add(id,lengths,pose,lens,point,still,motion){
   const info=colony(context,id,lengths,k=>fishForm(k,id),motion,skin(id),swim(id==='sculpin'))
   portrait(context,targets,info,lens,point,{track:pose,still})
  }
- add('amago',[.386,.327,.35,.307,.344,.363,.314],amagoPose,[3.34,.254,.522],[-3.62,.924,-2.46],[3.34,.53,.85],
+ add('amago',[.386,.327,.35,.307,.344,.363,.314],amagoPose,[1.99,.27,.53],[-3.62,.792,-1.74],[2.61,.65,1.24],
   (t,o,i)=>{
    amagoPose(t,o.position,i)
-   o.rotation.set(.057*sin(1.1*t+i),i<4?PI+.197*sin(.71*t+i):.185*sin(t*.62+i),.051*cos(.94*t+i),'YZX')
+   o.rotation.set(.057*sin(1.1*t+i),heading(amagoPose,t,i,i<4?-1:1),.051*cos(.94*t+i),'YZX')
   })
- add('chub',Array.from({length:12},(_,i)=>.191+.018*cos(i*2.48)),chubPose,[2.48,.382,.704],[2.32,1.414,-1.69],[2.48,.83,1.96],
+ add('chub',Array.from({length:12},(_,i)=>.191+.018*cos(i*2.48)),chubPose,[1.96,.382,.704],[1.904,1.503,-1.12],[1.94,.83,2.12],
   (t,o,i)=>{
    chubPose(t,o.position,i)
    const s=i<6?1:-1
    const pitch=i%6===2?3.14*(forage(t-.18,s)-forage(t+.18,s)):0
-   o.rotation.set(.121*sin(2*t+i),i<6?.33*sin(.76*t+i*.49):PI-.33*sin(.76*t+i*.49),pitch+.073*cos(2.2*t+i),'YZX')
+   o.rotation.set(.121*sin(2*t+i),heading(chubPose,t,i,s),pitch+.073*cos(2.2*t+i),'YZX')
   })
  add('sculpin',[.192,.16,.167,.176],sculpinPose,[1.21,.132,.284],[-1.54,.432,-.5],[1.21,.198,.478],
   (t,o,i)=>{

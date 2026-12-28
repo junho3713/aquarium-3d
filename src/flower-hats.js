@@ -291,7 +291,7 @@ function grass(k,group,material){
 // current carries the middle layers without interchanging neighbours.
 const drift=[
  [0,1.52,1.2,.15,.04],
- [-.662,1.389,.274,.141,.065],[.074,1.102,-.261,.123,.079],
+ [-.662,1.389,.274,.141,.065],[.074,1.331,-.261,.123,.079],
  [.584,1.456,.412,.126,.108],[-.431,1.712,-.51,.145,.138],
  [.875,1.992,-.527,.121,.123],[-.518,2.251,.898,.146,.161],
  [.194,2.076,.039,.124,.102],[-.987,2.536,-.269,.118,.133],
@@ -322,8 +322,12 @@ export function buildFlowerHats({group,k,material,residents,motion}){
    // Rapid contraction followed by a longer glide and slow refill.
    const lift=size*(.076*sin(beat-.471)-.013*cos(2*beat))*(1-.91*landing)
    const amplitude=rest?.024-.017*landing:i?.036:.043
-   o.position.set(x*c-z*s+amplitude*sin(.354*t+seed),y+amp*h+lift,
-    x*s+z*c+.023*cos(.318*t+.77*seed))
+   // A slow radial current takes the inner swimmers out toward the
+   // cylindrical wall, leaving the two resting bells on their grass.
+   const radius=Math.hypot(x,z)
+   const reach=rest||!i?1:1+Math.max(0,(i<5?.714:.96)/radius-1)*(.5+.5*sin(.092*t+seed))
+   o.position.set(reach*(x*c-z*s)+amplitude*sin(.354*t+seed),y+amp*h+lift,
+    reach*(x*s+z*c)+.023*cos(.318*t+.77*seed))
    const tilt=rest?.114:i?.294+.704*noise(i+51):.347
    // The low pair pivot gently around their footholds, without spinning
    // through the grass each time they touch down.

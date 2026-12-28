@@ -173,7 +173,10 @@ function swim({spine,axes,pose,center},slot,time){
   }else{
    // Raise the snout first. The body follows in a shallower arc, then
    // flattens out after the jaw closes and the mantle of water returns.
-   const cruise=lift+.183*sin(2*angle-.933*u+.89*sin(depthWave))+.077*cos(angle*5-u*2.4)
+   const rest=lift+.183*sin(2*angle-.933*u+.89*sin(depthWave))+.077*cos(angle*5-u*2.4)
+   // The lower channel is shared by the feeding shoals. Ease out of a
+   // dive before the belly reaches them without changing the surface gulp.
+   const cruise=rest+.215*(1-ease(1.06,1.47,rest))
    const offset=elapsed-2.773*u
    const heave=exp(-offset*offset/9.81)
    y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave

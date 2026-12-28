@@ -597,12 +597,13 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
    }
   })
  }
- // An elevated oval leaves room under the shoal for the raised claws.
+ // This window faces the opposite way to the kelp forest. The near
+ // crossing is at negative Z and stays above the raised claws.
  const silver=silverSkin(material,school[2][1].uniforms.pattern)
  for(let i=0;i<8;i++){
   const row=i%3,o=animal(school[2],k.roll(.38,.594),16.21,2.75,9.77)
   o.material=silver
-  motion.push(t=>swim(o,shoalTime(t,27,7-i,i),row,16.21,2.58+.345*row,-9.86,
-   3.32-.192*row,1.26-.241*row,.251,.81*i,.205,.114))
+  motion.push(t=>swim(o,shoalTime(t,27,7-i,i),row,16.21,2.58+.345*row,-10.386,
+   3.32-.192*row,2.891-.246*row,.239,PI*i/4,.205,.114))
  }
 }

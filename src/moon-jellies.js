@@ -132,16 +132,16 @@ const pulse=`
 // Columns are depth along pane, height, distance into tank, scale and tilt.
 const drifters=[
  [7.88,1.34,8.72,.582,-.531],[8.36,2.63,9.47,.678,.22],
- [9.57,2.98,8.77,.526,.074],[9.27,1.76,10.21,.73,-1.02],
- [10.18,1.18,8.68,.663,.125],[10.93,2.27,9.25,.82,-.425],
- [11.72,1.39,10.26,.564,.291],[11.51,3.15,8.91,.497,-.978],
- [12.94,1.81,8.67,.866,-1.112],[12.59,2.78,9.89,.696,-.382],
- [13.35,1.063,9.85,.491,-.231],[14.15,2.551,8.73,.758,.127],
- [14.76,1.69,9.66,.621,-.705],[15.63,3.125,10.29,.46,-.063],
- [15.73,1.17,8.86,.727,-.51],[16.46,2.303,9.294,.568,.38],
- [17.08,1.23,10.18,.521,-.211],[17.48,2.88,8.669,.831,-.792],
- [18.22,1.744,8.71,.621,-.12],[18.493,2.26,10.273,.55,-.923],
- [18.828,1.14,9.54,.488,.271]
+ [9.57,2.98,8.77,.526,.074],[9.2,1.8,10.21,.73,-1.02],
+ [10.25,1.14,8.68,.663,.125],[10.91,2.24,9.25,.82,-.425],
+ [11.72,1.39,10.26,.564,.291],[11.51,3.14,8.91,.497,-.978],
+ [12.94,1.81,8.67,.866,-1.112],[12.58,2.97,9.89,.696,-.382],
+ [13.95,.99,9.85,.491,-.231],[14.27,2.71,8.73,.758,.127],
+ [14.71,1.64,9.66,.621,-.705],[15.63,3.13,10.29,.46,-.063],
+ [15.83,1.14,8.86,.727,-.51],[16.41,2.28,9.294,.568,.38],
+ [16.98,1.22,10.18,.521,-.211],[17.48,2.94,8.669,.831,-.792],
+ [18.02,1.54,8.71,.621,-.12],[18.64,2.49,10.273,.55,-.923],
+ [19.04,1.09,9.54,.488,.271]
 ]
 
 export function moonJellies({k,material,mesh,residents,motion}){
@@ -159,14 +159,18 @@ export function moonJellies({k,material,mesh,residents,motion}){
   residents.push({o,model:'moon-jelly',length:.674*size,featuredMoon:i===8})
   const seed=i*2.39996,rate=.239+.058*cos(3.91*i)
   const speed=1.67+.54/size
+  // Rear bells ride a slower cross-current through the gaps in the
+  // foreground. Their smaller local eddies keep neighbouring skirts clear.
+  const reach=x>9?x-8.84:0,eddy=reach?.55:1
+  const h=reach?.157:(y<1.24||y>2.93)?.165:.286
   const update=t=>{
    const a=rate*flow(t,seed)+seed,cycle=t*speed+size*23.4
    const lean=tilt+.28*sin(.769*a)+.086*sin(.659*t+seed)
    const roll=.386*cos(.838*a+seed)
    const jet=.031*size*sin(cycle)
-   const h=(y<1.24||y>2.93)?.165:.286
-   o.position.set(-x+.126*cos(a)-jet*sin(lean),y+h*sin(a)+jet*cos(lean),
-    -(7.82+(d-7.88)*.797)+.193*sin(.853*a+seed)+jet*sin(roll))
+   const tide=reach*(.5+.5*cos(.146*t+seed+.31*sin(a)))
+   o.position.set(-x+tide+eddy*.126*cos(a)-jet*sin(lean),y+h*sin(a)+jet*cos(lean),
+    -(7.82+(d-7.88)*.797)+eddy*.193*sin(.853*a+seed)+jet*sin(roll))
    o.rotation.set(roll,seed+.616*sin(.458*a),lean,'ZXY')
   }
   update(0)

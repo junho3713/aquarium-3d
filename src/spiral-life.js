@@ -23,7 +23,7 @@ const present=[
 const past=[
  [.535,-.136,1.647,.619,.252,.101,1,0],
  [.316,-1.164,2.148,1.233,.308,.202,1,11.83],
- [.369,1.202,1.663,1.122,.098,.13,-1,5.37],
+ [.369,1.247,1.663,1.122,.098,.13,-1,5.37],
  [.259,.541,2.493,1.172,.627,.186,-1,2.461]
 ]
 
@@ -60,8 +60,13 @@ export function spiralTank(i,targets,clocks){
     const jet=sin(beat)+.29*sin(2*beat)
     const glide=.931*sin(a)-.045*dir*jet
     const lift=(ancient?.132:.113)*(j?1:.68)
+    // Leave the display animal in its close-up. Other shells ride a
+    // slower surge toward the pane between their short jet impulses.
+    const surge=j?.5-.5*cos(.081*time+.23*a+phase):0
+    const near=ancient?.89:j===5?.78:.5
+    const approach=surge*(cz-near)
     o.position.set(cx+width*glide,cy+lift*(.93*sin(1.36*a+.28)+.07*jet),
-     -cz+reach*(.82*cos(a)+.18*sin(.61*a)))
+     -cz+approach+reach*(.82*cos(a)+.18*sin(.61*a))*(1-.61*surge))
     const yaw=-.249-.271*sin(.718*a)-.147*cos(1.78*a)
     const pitch=.057*cos(.87*a)-.069+.028*cos(beat)
     const lean=.062*sin(1.27*a+.82)+.016*sin(beat)

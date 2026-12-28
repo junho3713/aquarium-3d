@@ -72,14 +72,15 @@ test('the dugong clears the glass and returns smoothly after grazing and surfaci
   const speed=prev.distanceTo(o.position)/dt
   assert.ok(speed>.14&&speed<.67&&rot.angleTo(o.quaternion)<.41*dt)
   assert.ok(Math.abs(u.curvature.value)<1.15&&Math.abs(o.rotation.z)<.67)
-  assert.ok(Math.abs(body.x)<5.85&&body.z< -2&&body.z> -6.8)
+  assert.ok(Math.abs(body.x)<5.85&&body.z< -1.32&&body.z> -6.8)
   assert.ok(nose.y<=bay.water+.03201)
   if(mouth.w===1){
    assert.ok(mouth.y>.23&&mouth.y<.27)
+   close(body.z,-2.14)
    graze+=dt
   }
   if(u.breath.value>.95){
-   assert.ok(nose.y>bay.water&&age>24&&age<27)
+   assert.ok(nose.y>bay.water&&age>24&&age<27&&body.z> -1.5)
    breath+=dt
   }
  }

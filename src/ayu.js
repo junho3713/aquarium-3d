@@ -260,22 +260,22 @@ const skin=`
  col=mix(col,vec3(.061,.277,.276),.148*smoothstep(1.67,6.25,d));
 `
 
-// The large individual holds a patch in the foreground. Behind it, five
-// separate bands share the current but react to the surge at different times.
+// The large individual and five smaller bands share the current but
+// react to the surge at different times. Each station starts midstream.
 // Each band has one true length and one pick ID, with five individual poses.
 const featured=[1.19,1.163,-2.672]
 const bands=[
  [.25,featured],
- [.173,[-5.26,1.092,-3.586],[-6.091,1.23,-3.119],[-5.648,1.241,-3.794],
-  [-4.965,1.24,-3.151],[-4.347,1.045,-3.764]],
- [.207,[-2.773,1.251,-3.42],[-3.657,1.118,-3.234],[-3.22,1.048,-3.81],
-  [-2.415,1.08,-3.659],[-1.94,1.19,-3.05]],
- [.159,[-.783,1.09,-3.288],[-1.585,1.161,-3.864],[-1.144,1.252,-3.538],
-  [-.453,1.207,-3.765],[-.022,1.071,-3.496]],
- [.194,[1.476,1.041,-3.78],[.51,1.252,-3.292],[1.047,1.237,-3.929],
-  [1.864,1.246,-3.306],[2.309,1.136,-3.758]],
- [.18,[4.692,1.182,-3.174],[3.179,1.055,-3.531],[3.841,1.241,-3.936],
-  [5.579,1.119,-3.679],[6.173,1.247,-3.212]]
+ [.173,[-5.27,1.162,-3.586],[-6.22,1.23,-3.119],[-5.752,1.205,-3.794],
+  [-4.805,1.187,-3.151],[-4.34,1.163,-3.764]],
+ [.207,[-2.892,1.181,-3.42],[-3.85,1.188,-3.234],[-3.388,1.189,-3.81],
+  [-2.415,1.161,-3.659],[-1.923,1.19,-3.05]],
+ [.159,[-.481,1.127,-3.288],[-1.456,1.161,-3.864],[-.984,1.147,-3.538],
+  [-.023,1.127,-3.765],[.44,1.157,-3.496]],
+ [.194,[2.955,1.184,-3.18],[1.995,1.192,-3.292],[2.473,1.169,-3.929],
+  [3.431,1.176,-3.306],[3.901,1.151,-3.557]],
+ [.18,[5.299,1.182,-3.174],[4.36,1.165,-3.531],[4.829,1.163,-3.936],
+  [5.766,1.179,-3.679],[6.227,1.237,-3.212]]
 ]
 
 function ease(a,b,t){
@@ -307,21 +307,28 @@ function track(a,out,at,seed,velocity){
  const u=unit((s-start)/rise),v=unit((s-start-rise-.06)/release)
  const glide=coast(v),dash=drive*(advance(u)-glide)
  const surge=at===featured?.402:.219
+ // The current brings the middle of each band towards the window at
+ // different times. Leave space above the framing rocks and behind
+ // the two diving chubs. Include the cross-current in the heading.
+ const side=abs(at[0])
+ const near=side>5.55?1.94:abs(side-2.74)<.82?1.75:1.08+.18*sin(seed)
+ const reach=(-near-at[2])*.5,eddy=.123*a+.817*at[0]+.24*sin(seed)
+ const sway=at===featured?.104:.052
  const x=.391*a-.68,x2=.689*a+seed,y=.673*a+seed,y2=1.02*a+1.2
  const z=.462*a,z2=.98*a+.66+seed
  out.set(
-  at[0]+.182*sin(x)+.104*cos(x2)-surge*dash,
-  at[1]+.039*sin(y)+.021*sin(y2)+.035*dash,
-  at[2]+.061*sin(z)+.038*sin(z2)-.069*dash
+  at[0]+.182*sin(x)+sway*cos(x2)-surge*dash,
+  at[1]+.024*sin(y)+.012*sin(y2)+.021*dash,
+  at[2]+reach*(1+cos(eddy))+.061*sin(z)+.038*sin(z2)-.069*dash
  )
  if(!velocity)return 0
  // Analytic derivatives of the same path used by the tracking lens.
  const p=u*(1-u),q=v*(1-v)
  const speed=drive*(30*p*p/rise-q*q*(66-168*q)/release)
  velocity.set(
-  .182*.391*cos(x)-.104*.689*sin(x2)-surge*speed,
-  .039*.673*cos(y)+.021*1.02*cos(y2)+.035*speed,
-  .061*.462*cos(z)+.038*.98*cos(z2)-.069*speed
+  .182*.391*cos(x)-sway*.689*sin(x2)-surge*speed,
+  .024*.673*cos(y)+.012*1.02*cos(y2)+.021*speed,
+  -.123*reach*sin(eddy)+.061*.462*cos(z)+.038*.98*cos(z2)-.069*speed
  )
  // A power stroke leads the dart. Its added phase gently unwinds in
  // the longer glide, preserving continuous tail motion across surges.

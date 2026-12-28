@@ -684,7 +684,7 @@ test('river closeups and rings match real poses through the breath and the retur
   assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1)))<1e-7)
   assert.ok(small[7].o.position.distanceTo(new T.Vector3(...shoalCenter(time)))<1e-7)
   assert.ok(discs[0].o.position.distanceTo(new T.Vector3(...discusCenter(time)))<1e-7)
-  for(const {o} of small)assert.ok(o.position.z< -3.87&&o.position.z> -5.21&&o.position.y>.49&&o.position.y<1.2)
+  for(const {o} of small)assert.ok(o.position.z< -.84&&o.position.z> -5.21&&o.position.y>.49&&o.position.y<1.2)
   if(i%6===0)for(const batch of batches){
    const first=river.findIndex(r=>r.o===batch)
    // GPU IDs count from the first fish. Every transformed instance
@@ -812,6 +812,33 @@ test('Amazon schools separate at the bends and clear the front glass, roots and 
   }
  }
  eye.position=previous
+})
+
+test('both river shoals, otters, jellies and shells spend time near their own viewing panes',()=>{
+ const previous=eye.position
+ try{
+  for(const [model,view,limit] of [
+   ['piranha','amazon',2],['sea-otter','otters',1.4],
+   ...bloomAnimals.map(id=>[id,id,.86]),...spiralAnimals.map(id=>[id,id,.95])
+  ]){
+   const [x,d]=stops[view]
+   eye.position=point(x,1.58,d)
+   const group=residents.filter(r=>r.model===model)
+   assert.ok(group.length,model)
+   const near=group.map(()=>0),far=group.map(()=>0)
+   for(let tick=0;tick<600;tick++){
+    frame(tick*.25)
+    for(const [i,{o}] of group.entries()){
+     const p=o.position
+     const depth=model==='flower-hat'?bloom.r-Math.hypot(p.x,p.z):-p.z
+     if(depth<limit)near[i]++
+     if(depth>3.6)far[i]++
+    }
+   }
+   near.forEach((count,i)=>assert.ok(count>=12,model+' '+i+' stays behind the display'))
+   if(model==='piranha')far.forEach(count=>assert.ok(count>40,'return to roots'))
+  }
+ }finally{eye.position=previous}
 })
 
 test('otters and ripples share position, direction and individual meal timing',()=>{

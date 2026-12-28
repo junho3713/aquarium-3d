@@ -104,9 +104,9 @@ export function streamTank(targets,night){
    aim(t,out){return out.set(-4.2,1.569,-4.65).add(context.group.position)}
   })
   targets.set('ayu',{
-   info,tracking:[3.52,.294,.519],still:[3.54,1.101,1.52],
+   info,tracking:[2.65,.294,.519],still:[2.71,1.101,1.76],
    aim(t,out,fixed){
-    if(fixed)out.set(1.04,1.16,-2.706)
+    if(fixed)out.set(1.04,1.16,-1.88)
     else ayuPose(t,out)
     return out.add(context.group.position)
    }

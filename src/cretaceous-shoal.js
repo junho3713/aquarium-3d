@@ -69,37 +69,38 @@ export function silverSchool({k,material,group}){
   norm.xz=sway*norm.xz;
   p*=size;
   p.y*=.86+.27*hue;
-  // Arc length rather than phase keeps spacing through the hairpins.
-  float halfRun=8.71;
-  float radius=.892;
-  float leg=2.*halfRun+3.141593*radius;
-  float drift=.317*sin(.42*t+2.71*lane)+.112*sin(.5*t+rank*1.55+lane);
+  // Follow the perimeter above the cliffs. The two short sides are
+  // beyond the reptiles' turning arcs. Measure all runs in metres.
+  float halfRun=9.57,radius=2.21,sideRun=8.76;
+  float corner=1.5707963*radius;
+  float leg=2.*halfRun+2.*corner+sideRun;
+  float drift=.317*sin(.42*t+2.71*lane)+.07*sin(.5*t+rank*1.55+lane);
   // Two schools gather speed in sequence, front to back.
   float lead=t+.255*rank-4.31*step(3.,lane);
   float surge=.789*sin(.452*lead+.71*sin(.257*lead))+.126*sin(1.247*lead);
-  float path=mod(1.194*t+surge+rank*.953+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
+  float path=mod(1.194*t+surge+rank*1.085+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
   float signX=1.-2.*step(leg,path);
   float along=mod(path,leg);
-  float arc=max(0.,along-2.*halfRun)/radius;
-  float height=6.07+.236*(lane-2.5)+.274*sin(.54*t+.41*rank+.83*lane)+.08*sin(.74*t+id);
+  float endRun=max(0.,along-2.*halfRun);
+  float across=clamp(endRun-corner,0.,sideRun);
+  float arc=(endRun-across)/radius;
+  float height=6.28+.456*(mod(lane,3.)-1.)+.18*sin(.54*t+.38*rank+.25*lane)+.032*sin(.74*t+id);
   vec2 tangent=signX*vec2(cos(arc),-sin(arc));
-  // Roll into the end turn, keeping the dorsal surface facing up
-  // on both straight runs (vertical component = tangent.x squared).
   // A swell passes through the 48 fish in rank order. Raise both
   // lanes together and let their silver sides roll into the light.
   float swell=clamp((mod(t,58.)-32.-rank*.46-lane*.077)/7.,0.,1.);
   float wave=sin(3.141593*swell);
   height+=.39*wave*wave;
-  float roll=.57*wave*wave*sin(6.283185*swell);
-  mat2 bank=mat2(tangent.x,-tangent.y,tangent.y,tangent.x)
-           *mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
+  float roll=.57*wave*wave*sin(6.283185*swell)+.23*sin(2.*arc);
+  mat2 bank=mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
   p.yz=bank*p.yz;
   norm.yz=bank*norm.yz;
   mat2 turn=mat2(tangent,vec2(-tangent.y,tangent.x));
-  p.xy=turn*p.xy+signX*vec2(min(along-halfRun,halfRun)+radius*sin(arc),radius*cos(arc));
-  norm.xy=turn*norm.xy;
+  p.xz=turn*p.xz+signX*vec2(min(along-halfRun,halfRun)+radius*sin(arc),
+                             .5*sideRun-across+radius*cos(arc));
+  norm.xz=turn*norm.xz;
   p.y+=height;
-  p.z+=-12.87-.215*lane+.067*sin(.52*t+.63*rank+.72*lane);
+  p.z+=-6.96+.032*sin(.52*t+.63*rank+.72*lane);
  `,{},{},'flat varying float hue;','flat varying float hue;')
  const template=k.flush(null,false,shader)
  template.removeFromParent()
