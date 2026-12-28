@@ -11,7 +11,9 @@ const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
 export const riverPeriod=36,gulpAt=5.6
 const lengths=[2.84,.99,.88]
 // Lane, breath or patrol offset and cruising height.
-const passes=[[0,0,1.318],[1,0,2.18],[2,0,1.581],[0,riverPeriod*.34,1.583],[1,9.8,2.18],[2,12.6,1.581]]
+// Leave room above the giants' backs for the crossing near the surface.
+const passes=[[0,0,1.318],[1,0],[2,0],[0,riverPeriod*.34,1.382],[1,9.8],[2,12.6]]
+const silverSlots=[1,2,4,5]
 export const riverBreaths=passes.flatMap(([lane,advance],slot)=>lane===0?[{slot,advance}]:[])
 export const riverShadows=passes.map(([lane])=>[.38,.135,.115][lane])
 
@@ -23,7 +25,7 @@ function rig(){
 // between crossings set the turning bank, independently of the breath.
 // Integer landmarks make the same path available to the tracking camera,
 // a saved photo or an animal reappearing after the room was culled.
-function channel(spacing,jitter,radius,seed,silver){
+function channel(spacing,jitter,radius,seed){
  const mark=i=>spacing*i+jitter*sin(2.524*i+seed+.54*sin(i*.811+seed))
  const cache=Array.from({length:4},()=>({}))
  function leg(i){
@@ -35,7 +37,6 @@ function channel(spacing,jitter,radius,seed,silver){
    s.run=(s.end-s.start-PI*radius)*.5
    s.dir=i%2?-1:1
    s.bow=.13*sin(i*2.17+seed)
-   s.turn=sin(i*1.95+seed)>.21?-1:1
   }
   return s
  }
@@ -47,25 +48,66 @@ function channel(spacing,jitter,radius,seed,silver){
   const a=min(PI,max(0,(u-s.run)/radius))
   const reach=min(s.run,u,v),x=reach+radius*sin(a)
   const arc=radius*cos(a)
-  // Silver arowanas can approach a root from either side. Both
-  // approaches meet level in the clearing, so they can cross there.
   // Only long excursions have space for the giants to cross back
   // through their wake. Keep the central passing lanes clear.
   const cross=s.run>4.01?ease(1.86,s.run,reach):0
-  const z=silver?s.turn*arc*ease(0,s.run,reach):s.dir*arc*(1-2*cross)
+  const z=s.dir*arc*(1-2*cross)
   const bow=s.bow*sin(PI*reach/s.run)**2
-  return out.set((silver?3.092:0)+s.dir*x,0,(silver?-4.59:-2.262)+z+bow)
+  return out.set(s.dir*x,0,-2.262+z+bow)
+ }
+}
+// Each pair exchanges places at the glass. Use the upper water to
+// cross the big fish and descend again beside the roots. The short
+// crossing falls between air gulps, the longer one can move in time.
+function silverRoute(slot){
+ const left=slot>3,first=slot===1||slot===4,seed=slot*1.91
+ const points=Array.from({length:32},()=>vector())
+ function bank(i,outer){
+  return outer?5.38+.59*cos(i*.71+seed):.574+.259*sin(i*1.79+seed)
+ }
+ function knot(i){
+  const p=points[i&31]
+  if(p.key===i)return p
+  p.key=i
+  const visit=floor(i/24),k=i-24*visit
+  const choice=sin(visit*2.13+seed)
+  const turn=left?6+Math.round(.5+.5*choice):12+Math.round(2.5*choice)
+  const start=k<turn?0:turn,end=k<turn?turn:24
+  const front=(k<turn)===first
+  const f=(k-start)/(end-start),edge=min(k-start,end-k)
+  const phase=visit*2.187+seed+start*.37
+  const inward=(slot===1||slot===5)===(k<turn)
+  const x0=bank(i-k+start,inward)
+  const x1=bank(i-k+end,!inward)
+  const along=f+.035*sin(tau*f)*cos(phase)
+  const enter=(1-f)*ease(0,2,k-start),leave=f*ease(0,2,end-k)
+  const lead=left?enter-leave:k<turn?enter:-leave
+  const x=x0+(x1-x0)*(.74*along+.26*ease(0,1,along))+(inward?-1:1)*(left?.94:1.27)*lead
+  const fast=k<3||k>21||left
+  const weight=ease(0,fast?1.35:2.31,edge)
+  const wave=sin(phase+f*8.4)
+  const depth=front?.36+(.092+.118*wave)*ease(0,3,edge):4.56+.31*wave
+  const level=front?2.139+.061*cos(phase+f*6):1.734+.17*wave
+  const lower=fast?ease(1,3,edge):ease(2,4,edge)
+  return p.set(x,2.275+(level-2.275)*lower,-(2.36+(depth-2.36)*weight))
+ }
+ return (time,out)=>{
+  const u=(time+(left?-11.78:1.03))*24/riverPeriod,i=floor(u),f=u-i,g=1-f
+  return out.copy(knot(i-1)).multiplyScalar(g*g*g/6)
+   .addScaledVector(knot(i),(4-6*f*f+3*f*f*f)/6)
+   .addScaledVector(knot(i+1),(4-6*g*g+3*g*g*g)/6)
+   .addScaledVector(knot(i+2),f*f*f/6)
  }
 }
 const journeys=passes.map(([lane],slot)=>lane
- ?channel(4.549,.824,.387,2.137*slot,true)
- :channel(9.871,1.504,.782,slot*1.393-.9,false))
+ ?silverRoute(slot)
+ :channel(9.871,1.504,.782,slot*1.393-.9))
 
 // The banks narrow and the fish pitch to breathe. Re-space the guide
 // after those changes, before enforcing bone lengths. A corrected joint
 // must never become the target for the next joint's direction.
 const rigid=3
-const trace=vector(),guide=Array.from({length:segments*2+1},vector)
+const trace=vector(),previous=vector(),guide=Array.from({length:segments*6+1},vector)
 const span=new Float64Array(guide.length),targets=vectors()
 function fitSpine(spine,step,last){
  let k=1
@@ -90,7 +132,7 @@ function swim({spine,axes,pose,center},slot,time){
  time+=advance
  const length=lengths[index],silver=index!==0
  const sample=journeys[slot]
- const period=silver?20.3+slot*1.374:riverPeriod
+ const period=riverPeriod
  const clock=(time-gulpAt)/period
  const cycle=clock-floor(clock+.5),angle=tau*cycle
  const elapsed=cycle*period
@@ -98,30 +140,36 @@ function swim({spine,axes,pose,center},slot,time){
  const coast=(flow(time,slot+1,.61)-time)*weight
  // A glide can last several seconds at a root. The two giants have
  // similar cruising speeds but reach the banks at different times.
- const pace=silver?.408+.017*index:.478
  const roam=sin(.257*time+slot)*1.43+.47*sin(.511*time+.19*slot)
- const offset=silver?slot*.56:slot===3?4.02:0
- const at=pace*(time-gulpAt+.64*coast+roam)+offset
+ const offset=slot===3?4.02:0
+ const at=silver?time-advance:.478*(time-gulpAt+.64*coast+roam)+offset
  const depthWave=.273*time+slot*3.13
  const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
  const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
  pose.set(wave,gulp,silver?1:0,length)
  const step=length/segments
- let last=0
+ let last=0,arc=0
  for(let j=0;j<guide.length;j++){
-  const u=j/segments,q=at-length*u
+  const q=at-(silver?.109*j:length*j/segments)
   const p=sample(q,guide[j])
-  sample(q+.09,trace).sub(p).normalize()
+  // Silver routes are timed. Measure actual travel along the curve
+  // so a slower glide does not squeeze the last vertebrae together.
+  if(silver){
+   if(j)arc+=p.distanceTo(previous)
+   previous.copy(p)
+  }
+  const u=silver?arc/length:j/segments
+  sample(q+(silver?.025:.09),trace).sub(p).normalize()
   const stride=(silver?.087:.074)*(1-.47*trace.z**2)
   const beat=sin(wave-u*7.54)+.113*sin(wave*1.6-u*8.)
   const tail=min(u,1)
   const bend=length*stride*(.032-.121*tail+1.089*tail*tail)*beat
   const across=p.x-bend*trace.z
   const x=across*(silver&&slot>3?-1:1)
-  const z=p.z+bend*trace.x+.047*sin(.98*x+depthWave)
+  const z=p.z+bend*trace.x+(silver?.018:.047)*sin(.98*x+depthWave)
   let y
   if(silver){
-   y=lift+.089*sin(angle*3-.48*u+.57*sin(depthWave))+.028*sin(wave*.44-u*3.)
+   y=p.y+.009*sin(wave*.44-u*3.)
   }else{
    // Raise the snout first. The body follows in a shallower arc, then
    // flattens out after the jaw closes and the mantle of water returns.
@@ -149,6 +197,20 @@ const cursor=rig()
 export function riverCenter(time,index=0){
  swim(cursor,index,time)
  return cursor.center.toArray()
+}
+
+// Follow a single fish. Prefer one about to pass the window, without
+// switching subjects mid-shot as a second fish draws nearer.
+export function silverFocus(time,preferred){
+ if(silverSlots.includes(preferred))return preferred
+ let best=Infinity,chosen
+ for(const slot of silverSlots){
+  swim(cursor,slot,time+1.65)
+  const {x,z}=cursor.center
+  const score=-z+.21*Math.abs(x)
+  if(score<best){chosen=slot;best=score}
+ }
+ return chosen
 }
 
 // Camera target at the centre of the moving upper lip. The fourth
@@ -616,7 +678,7 @@ export function buildRiverFish({k,group,material,residents,motion,points}){
    o.geometry.boundingSphere=new T.Sphere(vector(),.634)
   }
   o.scale.setScalar(length)
-  residents.push({o,model,length})
+  residents.push({o,model,length,riverSlot:slot})
   const update=time=>{
    swim(state,slot,time)
    o.position.copy(state.center)

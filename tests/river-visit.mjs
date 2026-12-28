@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D,Quaternion,Vector3} from 'three'
 import {koiPose,goldfishPose,mealPeriod} from '../src/pond-motion.js'
-import {riverCenter,riverPass,gulpAt,riverPeriod,riverBreaths} from '../src/pirarucu.js'
+import {riverCenter,riverPass,gulpAt,riverPeriod,riverBreaths,silverFocus} from '../src/pirarucu.js'
 import {backgroundRooms,galleryPaint} from '../src/gallery-paint.js'
 
 test('koi hold at the food, disperse to the banks and turn without snapping',()=>{
@@ -84,6 +84,29 @@ test('arowanas make separate passes under both banks of the flooded forest',()=>
    far=Math.max(far,x)
   }
   assert.ok(near>0&&near<1&&far>4)
+ }
+})
+
+test('each silver arowana lingers at the front pane and returns to the roots',()=>{
+ // The tank faces local +Z. Checking X alone only measures lateral travel.
+ for(const slot of [1,2,4,5])for(let cycle=0;cycle<12;cycle++){
+  let front=0,back=0
+  for(let tick=0;tick<riverPeriod*10;tick++){
+   const depth=-riverCenter(cycle*riverPeriod+tick/10,slot)[2]
+   if(depth<.8)front++
+   if(depth>4)back++
+  }
+  assert.ok(front>=40&&back>=40,'slot '+slot+' missed a bank')
+ }
+})
+
+test('the silver close-up keeps its subject, and a fresh selection gets a near pass',()=>{
+ for(let t=0;t<riverPeriod*6;t+=.5){
+  const slot=silverFocus(t)
+  assert.equal(silverFocus(t+8,slot),slot)
+  let nearest=Infinity
+  for(let i=0;i<=24;i++)nearest=Math.min(nearest,-riverCenter(t+i/4,slot)[2])
+  assert.ok(nearest<.8)
  }
 })
 

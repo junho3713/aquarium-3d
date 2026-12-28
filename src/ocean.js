@@ -106,7 +106,7 @@ import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
-import {riverPass,riverCenter,gulpAt,riverPeriod} from './pirarucu.js'
+import {riverPass,riverCenter,gulpAt,riverPeriod,silverFocus} from './pirarucu.js'
 import {shoalCenter,discusCenter} from './river-shoal.js'
 import {floatingOtter,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
@@ -3039,6 +3039,10 @@ function habitatZoom(){
  }
  const factor=annexStops[wing.view]?.[4]
  if(!factor)return baseZoom()
+ if(wing.view==='arowana'&&wing.focusRange){
+  const fit=wing.focusRange*Math.tan(camera.fov*PI/360)*min(1.52,1.29*camera.aspect)
+  return max(baseZoom(),min(factor,fit))
+ }
  if(wing.view==='king-family'){
   // Keep both outer tails in frame as the chick turns. Portrait
   // displays get a wider vertical field, so fit the ledge horizontally.
@@ -3989,13 +3993,17 @@ const riverFocus=new Float64Array(3)
 function watchRiver(){
  const time=t+annex.riverClock.offset
  const target=wing.view==='piranha'?shoalCenter(time,riverFocus):
-  wing.view==='discus'?discusCenter(time,riverFocus):riverCenter(time,wing.view==='arowana'?1:0)
+  wing.view==='discus'?discusCenter(time,riverFocus):riverCenter(time,wing.view==='arowana'?wing.riverSlot:0)
  if(wing.view==='pirarucu'){
   const lip=riverPass(time)
   const lead=camera.aspect<.82?.471:.293
   for(let i=0;i<3;i++)target[i]=lerp(target[i],lip[i],lead)
  }
  const dx=wing.x+17.8-target[2],dd=extension+18.95+target[0]-wing.d
+ if(wing.view==='arowana'){
+  wing.focusRange=Math.hypot(dx,dd,target[1]-eye-wing.lift)
+  if(!wing.freeLens)zoomGoal=habitatZoom()
+ }
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
@@ -4184,7 +4192,8 @@ function updateArea(){
  if(wing?.view==='penguin-swim'&&!reduced)best=annex.residents.find(f=>f.featuredSwimmer)
  if(wing?.view==='otter-close')best=annex.residents.find(f=>f.featuredOtter)
  if(dive==='vents')best=null
- if(riverViews.has(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&(!f.batch||f.featured))
+ if(riverViews.has(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&(!f.batch||f.featured)&&
+  (wing.view!=='arowana'||f.riverSlot===wing.riverSlot))
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(annex.targets.has(wing?.view))best=annex.targets.get(wing.view).info
  if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
@@ -4440,6 +4449,7 @@ function captureView(){
  }
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(riverViews.has(view.subject))view.riverTime=t+annex.riverClock.offset
+ if(view.subject==='arowana')view.riverSlot=wing.riverSlot
  if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
  const leap=annex.targets.get(view.subject)?.leap
  if(leap)view.leapTime=t+leap.offset
@@ -4495,7 +4505,7 @@ function revisit(view){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
-  lookAtAnimal(id,true,id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
+  lookAtAnimal(id,true,id==='arowana'?view:id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
   if(id==='remora'&&Number.isFinite(view.rideTime))escorts.clock.offset=view.rideTime%hitchPeriod-t
   if(watch?.sub){
    watch.sub.restore(view.framing)
@@ -5136,8 +5146,16 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    yaw=tarYaw;pitch=tarPitch
   }
   // Switching lenses inside the forest must not restart an excursion.
-  // Only a direct breathing highlight needs a cue, at the next surfacing.
+  // A direct highlight can cue a breath or an approach to the pane.
   if(riverViews.has(id)){
+   if(id==='arowana'){
+    const clock=annex.riverClock
+    if(previousRoom!==7&&!fromPhoto&&!preferred){
+     const cue=paused||reduced?15.4:11.5
+     clock.offset=cue+riverPeriod*Math.ceil((t+clock.offset-cue)/riverPeriod)-t
+     wing.riverSlot=4
+    }else wing.riverSlot=silverFocus(t+clock.offset,preferred?.riverSlot)
+   }
    if(id==='pirarucu'&&previousRoom!==7&&!fromPhoto){
     const clock=annex.riverClock
     const cue=gulpAt-((reduced||paused)?.08:2.48)
