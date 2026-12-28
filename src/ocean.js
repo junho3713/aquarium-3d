@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {loadGraphics,saveGraphics,renderRatio} from './graphics.js'
+import {loadGraphics,saveGraphics,renderRatio,graphicsTrial} from './graphics.js'
 import {swimTime} from './swim-rhythm.js'
 import {Overlook,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
@@ -163,7 +163,9 @@ vec2 wave(vec2 p){
 }
 `
 // Focus parallel light through a moving wave field. Overlapping projected triangles accumulate light.
-let graphics=loadGraphics()
+const savedGraphics=loadGraphics(globalThis,null)
+let trial=savedGraphics?null:graphicsTrial(navigator)
+let graphics=savedGraphics??trial.mode
 const light=new T.WebGLRenderTarget(graphics.caustics,graphics.caustics,{wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
 const pass=new T.Scene(),flat=new T.Camera()
 const lens=new T.ShaderMaterial({uniforms:{t:uT,randomMap:uniforms.randomMap},vertexShader:noise+`
@@ -3852,20 +3854,45 @@ lightMode.onchange=()=>{
  lightMode.blur();hints()
 }
 const graphicsMode=$('graphicsMode')
-graphicsMode.value=graphics.id
+const autoOption=graphicsMode.querySelector('option[value="auto"]')
+function showGraphics(){
+ graphicsMode.value=trial?'auto':graphics.id
+ autoOption.textContent=trial?'자동':'자동 설정'
+ graphicsMode.title=trial?'그래픽 품질 · 재생 중 자동 측정':'그래픽 품질'
+}
+function applyGraphics(next,resetScale=false){
+ // Measure a fresh trial at its native budget. Manual changes retain
+ // any downscaling already needed while moving through a busy room.
+ const redraw=next!==graphics||resetScale&&level!==1
+ if(resetScale)level=1
+ graphics=next
+ measure=frames=late=spare=0
+ warmup=6
+ if(redraw){
+  light.setSize(graphics.caustics,graphics.caustics)
+  lightTime=-Infinity
+  resizeBuffer()
+  dirty=true
+ }
+ showGraphics()
+}
+function measureGraphics(elapsed){
+ if(warmup>0){warmup--;return}
+ const result=trial.sample(elapsed)
+ if(result){
+  trial=null
+  applyGraphics(saveGraphics(result.id))
+ }else if(trial.mode!==graphics)applyGraphics(trial.mode)
+}
+showGraphics()
 let pointerChoice=false
 graphicsMode.onpointerdown=()=>{pointerChoice=true}
 graphicsMode.onkeydown=()=>{pointerChoice=false}
 graphicsMode.onchange=()=>{
- graphics=saveGraphics(graphicsMode.value)
- light.setSize(graphics.caustics,graphics.caustics)
- lightTime=-Infinity
- // Keep the adaptive factor when switching under load. Clear only its
- // measurements, so a slow frame from reallocation cannot lower it.
- measure=frames=late=spare=0
- warmup=6
- resizeBuffer()
- dirty=true
+ const id=graphicsMode.value
+ trial=id==='auto'?graphicsTrial(navigator):null
+ if(trial)applyGraphics(trial.mode,true)
+ else applyGraphics(saveGraphics(id))
  if(pointerChoice)graphicsMode.blur()
  hints()
 }
@@ -4755,7 +4782,10 @@ function frame(now){
    tarPitch=shore?-.18:section(wing)===3?(cos(heading-branchYaw)<-.4?-.245:-.028):section(wing)>=4?-.116:-.17
   }else if(auto){s+=dt*(1.08+.35*gateSpeed(s));offset*=exp(-dt*2.1)}
  }
- if(advance)sampleLoad(elapsed,!!(fingers.size||contact!=null||abs(vz)+abs(vx)+abs(glide)>.01||entering||trip))
+ if(advance&&!firstPaint){
+  if(trial)measureGraphics(elapsed)
+  else sampleLoad(elapsed,!!(fingers.size||contact!=null||abs(vz)+abs(vx)+abs(glide)>.01||entering||trip))
+ }
  let key=k=>Number(keys.has(k))
  let f=stickZ+key('ArrowUp')+key('KeyW')-key('ArrowDown')-key('KeyS'),r=stickX+key('ArrowRight')+key('KeyD')-key('ArrowLeft')-key('KeyA')
  if(upper.deck&&(f||r)){
