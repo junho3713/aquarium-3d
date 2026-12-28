@@ -5116,6 +5116,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
      clock.offset=meal*clock.period+(paused?clock.peak:0)-t
     }
    }
+   if(id==='dipper'&&!reduced)wing.lift=.86
    if(target.meadow){
     if(reduced)wing.d=annexStops.meadow[1]
     if(id==='graze'&&!reduced)wing.lift=-.646

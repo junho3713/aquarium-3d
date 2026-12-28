@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {brookLife} from '../src/brook-life.js'
+import {birdPose} from '../src/brook-birds.js'
+import {Object3D,Vector3} from 'three'
+
+test('a passing visitor and a splash change course locally, once per visible time',()=>{
+ const pool=brookLife(88)
+ const fish=pool.swimmer('ayu',[-.65,1.16,-2.82],.201,0)
+ const far=pool.swimmer('ayu',[3,1.16,-3.14],.204,1)
+ const shy=pool.swimmer('amago',[.2,.81,-1.44],.32)
+ const clocks=[{offset:3.71,period:23},{offset:0,period:29}]
+ pool.update(0,0,1.56,clocks)
+ assert.equal(fish.mode,'escape')
+ assert.notEqual(far.mode,'escape')
+ pool.update(.067,0,1.56,clocks)
+ pool.update(.138,.406,1.56,clocks)
+ assert.equal(shy.mode,'escape')
+ assert.equal(shy.goal.z,-3.17)
+ const p=fish.p.clone()
+ pool.update(.138,-2,1.43,clocks)
+ assert.ok(p.equals(fish.p))
+ pool.update(106,-2,1.41,clocks)
+ assert.ok(fish.p.distanceTo(p)<.13)
+})
+
+test('chubs take turns approaching live prey, then make room for the shoal',()=>{
+ const pool=brookLife(997)
+ const fish=Array.from({length:6},(_,i)=>pool.swimmer('chub',[-1.85-.421*i,1.483,-1.28],.19,1))
+ const prawn=pool.bottomDweller('river-shrimp',-2.71,.41,-.631,0)
+ const guests=new Set()
+ let dart=0
+ for(let i=0;i<20*121;i++){
+  const t=i/20
+  pool.update(t,.4,1.47)
+  dart=Math.max(dart,prawn.p.y)
+  for(const a of fish){
+   if(a.p.y<.83)guests.add(a)
+   assert.ok(a.p.y>.62&&a.p.y<1.56&&a.p.z<-.39)
+   for(const b of fish)if(a!==b)assert.ok(a.p.distanceTo(b.p)>.183)
+  }
+ }
+ assert.ok(guests.size>1)
+ assert.ok(dart>.48)
+})
+
+test('the dipper clears its granite perch on both legs of the dive',()=>{
+ const bird=new Object3D()
+ const perch=new Vector3(4.248,1.934,-4.59)
+ for(let tick=0;tick<1041;tick++){
+  birdPose(tick/100,bird,false)
+  const p=bird.position
+  if(p.y<perch.y+.071)assert.ok(Math.hypot(p.x-perch.x,p.z-perch.z)>.591)
+ }
+ birdPose(.1,bird,false)
+ const seat=bird.position.clone()
+ birdPose(2.973,bird,false)
+ assert.ok(bird.position.equals(seat))
+})
+
+test('a resting salamander pauses and takes independent steps toward its visitors',()=>{
+ const pool=brookLife(904)
+ const a=pool.salamander(-2.1,-1.23,-.67,1)
+ const b=pool.salamander(2.56,-1.23,Math.PI+.56,.815)
+ let strides=0,stops=0
+ for(let i=0;i<600;i++){
+  pool.update(i/20,0,1.1)
+  if(a.drive>.55&&b.drive<.03)strides++
+  if(a.drive<.001&&b.drive<.001)stops++
+  assert.ok(a.at>=-.22&&a.at<=.363)
+ }
+ assert.ok(a.attention>0&&b.attention<0)
+ assert.ok(strides>0&&stops>0)
+})

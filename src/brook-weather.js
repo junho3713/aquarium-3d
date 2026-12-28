@@ -8,7 +8,7 @@ export const shower=t=>pulse(22,27,37,42,wrap(t,86))
 // is needed when jumping between the gallery, a photo and a tour.
 export const strikes=[
  [0,3.71,-.683,-2.78],[0,4.15,-.329,-2.697],
- [1,4.63,3.882,-4.421],[1,8.89,3.612,-4.355]
+ [1,4.63,3.482,-3.837],[1,8.89,3.37,-3.788]
 ]
 export function brookWeather({k,material,motion},clocks){
  const {grid,flush,add}=k

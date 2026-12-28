@@ -102,87 +102,100 @@ def pack(mesh, tree, half=True, crease=None):
     return base64.b64encode(out).decode('ascii')
 
 
-# The shoulder drops into the hollow behind the ear, then the mandible
-# turns back under the cheek. More control loops around orbit and chin.
+# Sections ascend from the vent to the crown. The front and rear radii
+# are independent so the throat can tuck under the projecting cheek.
+# y, centre x, nape, breast, half breadth
 fisher = [
-    (-.377, -.059, .012, .014, .009), (-.307, -.052, .055, .069, .059),
-    (-.21, -.032, .108, .109, .101), (-.12, -.024, .148, .137, .133),
-    (-.032, -.011, .159, .151, .158), (.041, .033, .154, .156, .194),
-    (.091, .069, .176, .146, .191), (.129, .093, .207, .146, .184),
-    (.17, .122, .193, .145, .174), (.213, .151, .156, .137, .136),
-    (.251, .158, .116, .105, .097), (.278, .162, .079, .071, .064),
-    (.301, .163, .043, .051, .041), (.312, .163, .021, .035, .022),
-    (.325, .161, .004, .008, .004)]
+    (-.227,-.086,.009,.016,.026),(-.203,-.065,.073,.082,.066),
+    (-.164,-.061,.104,.139,.101),(-.108,-.044,.139,.164,.125),
+    (-.044,-.029,.173,.198,.142),(.061,-.007,.197,.208,.155),
+    (.127,.006,.207,.201,.156),(.176,.005,.184,.19,.142),
+    (.217,.004,.154,.157,.127),(.243,.013,.139,.126,.119),
+    (.259,.033,.151,.108,.126),(.281,.056,.167,.144,.139),
+    (.302,.076,.177,.18,.143),(.332,.082,.166,.177,.14),
+    (.355,.082,.16,.153,.139),(.387,.083,.143,.137,.13),
+    (.414,.08,.127,.105,.11),(.438,.071,.101,.075,.069),
+    (.446,.055,.063,.04,.032),(.445,.042,.012,.012,.008)]
 dipper = [
-    (-.386, -.004, .009, .013, .008), (-.303, -.002, .082, .086, .074),
-    (-.217, -.013, .131, .131, .118), (-.155, -.016, .157, .147, .133),
-    (-.067, -.015, .173, .172, .157), (.018, .002, .166, .179, .173),
-    (.079, .026, .164, .165, .189), (.123, .052, .192, .153, .199),
-    (.177, .094, .191, .148, .188), (.213, .123, .165, .142, .151),
-    (.259, .157, .117, .111, .108), (.294, .162, .076, .084, .068),
-    (.317, .16, .044, .052, .043), (.334, .155, .022, .032, .017),
-    (.342, .154, .005, .008, .004)]
+    (-.211,.007,.015,.021,.026),(-.204,-.002,.079,.083,.084),
+    (-.167,.003,.162,.182,.139),(-.119,.013,.253,.249,.162),
+    (-.052,.023,.308,.305,.18),(.014,.028,.337,.345,.187),
+    (.092,.027,.323,.353,.18),(.144,.037,.289,.329,.161),
+    (.187,.079,.161,.267,.129),(.211,.151,.088,.192,.113),
+    (.235,.223,.108,.159,.119),(.25,.258,.108,.145,.115),
+    (.267,.282,.108,.131,.113),(.287,.279,.102,.118,.108),
+    (.317,.277,.086,.094,.081),(.34,.278,.057,.059,.051),
+    (.35,.28,.013,.013,.01)]
 
 
 def torso(name, rows, eye):
     def point(row, a):
-        x, y, up, width, down = row
-        h = sin(a)
-        y += h * (up if h > 0 else down)
-        orbit = ((x-eye[0])/.044)**2 + ((y-eye[1])/.029)**2
-        # Hollow under the eyebrow, full malar plume, forward breast.
-        width += .011*exp(-((x-.197)/.071)**2-((y-.129)/.038)**2) - .017*exp(-orbit)
-        x -= .044*max(0,h)**3*exp(-((x-.108)/.065)**2)
-        x += .031*max(0,-h)**2*exp(-((x-.147)/.076)**2)
+        y, x, rear, front, width = row
+        h = -sin(a)
+        x += h * (front if h > 0 else rear)
+        orbit = ((x-eye[0])/.035)**2 + ((y-eye[1])/.023)**2
+        width += .007*exp(-((x-eye[0]+.02)/.054)**2-((y-eye[1]+.038)/.037)**2)
+        width -= .012*exp(-orbit)
         return x, y, width * cos(a)
     obj = object_from_rings(name, [[point(row,j*PI/8) for j in range(16)] for row in rows])
     result = evaluated(obj)
     tree = bvh([result])
-    # A small patch of depth samples for fitting the movable eyelids.
     patch = [round(50000*height(tree, eye[0]+.009*(i-7), eye[1]+.009*(j-7)))
              for j in range(15) for i in range(15)]
     return result, tree, patch
 
 
+# Wing coordinates run from the tips of the primaries up the folded
+# wrist, and transversely towards the spine. The fisher folds almost
+# vertically, the dipper much closer to the horizontal.
+def on_wing(fisher, x, y):
+    if fisher:
+        return .039+.475*x-.88*y, .172+.88*x+.475*y
+    return .127+x, .069+.146*x+y
+
+
 def shoulder(name, tree):
-    # An oval, cambered mantle cups the ribcage and supports the coverts.
-    rows = [(-.329,-.047,.009),(-.267,-.025,.061),(-.196,-.009,.094),
-            (-.129,.002,.107),(-.045,.019,.112),(.023,.032,.091),
-            (.077,.041,.064),(.109,.045,.026),(.113,.048,.008)]
+    rows = [(-.436,-.018,.009),(-.345,-.003,.047),(-.259,.007,.078),
+            (-.166,.007,.104),(-.085,.012,.107),(-.013,.012,.083),
+            (.054,.009,.062),(.078,.005,.026),(.086,.005,.007)]
     rings = []
-    for x,y,r in rows:
-        base = height(tree,x,y)
-        rings.append([(x,y+r*sin(i*PI/4),base-.017+.055*cos(i*PI/4)*min(1,r/.08))
-                      for i in range(8)])
+    for t,w,r in rows:
+        ring = []
+        for i in range(8):
+            x,y = on_wing(name=='fisher', t, w+r*sin(i*PI/4))
+            base = height(tree,x,y)
+            ring.append((x,y,max(.047,base)-.021+.05*cos(i*PI/4)*min(1,r/.08)))
+        rings.append(ring)
     return evaluated(object_from_rings(name + ' mantle', rings))
 
 
 def feathers(name, body, pad, fisher):
-    # Slender primaries, broader secondaries and two staggered rows of
-    # coverts. Project each vane onto the mantle and fold the inner edge.
+    # Seat each feather in the flesh at its base. Rounded tips overlap
+    # in fans; the long outermost vanes run just beyond the folded wing.
     pts, normals, faces, crease = [], [], [], []
-    for row, count in enumerate([9, 7, 6, 4]):
+    for row, count in enumerate([8, 6, 5, 4]):
         for j in range(count):
             u = j / (count-1)
-            y0 = -.003 + .096*u
-            x0 = [.037,.052,.073,.093][row] - .018*u
-            xt = [-.399,-.292,-.209,-.119][row] + [.142,.095,.072,.063][row]*u*u
-            yt = [-.092,-.071,-.064,-.049][row]+.157*u
-            yt += (.004 if fisher else .044)*(1-u)*(1-.25*row)
-            xt += .011*cos(j*3.2+row)
-            yt += .006*sin(5.68*j+.39*row)
-            width = [.019,.024,.027,.029][row]
+            y0 = -.042+.105*u
+            x0 = [-.129,-.053,.014,.05][row]-.016*u
+            xt = [-.47,-.332,-.232,-.127][row]+[.152,.083,.052,.049][row]*u*u
+            yt = [-.039,-.068,-.076,-.073][row]+[.127,.173,.181,.163][row]*u
+            xt += .009*cos(j*2.31+row)
+            yt += .006*sin(4.31*j+.39*row)
+            width = [.017,.024,.031,.035][row]
             rings = []
-            for t,r in [(0,.07),(.19,.61),(.45,.91),(.72,1.),(.89,.824),(.973,.449),(1.,.035)]:
+            for t,r in [(0,.055),(.35,.88),(.68,1.),(.9,.867),(.975,.455),(1.,.024)]:
                 ring = []
                 for k in range(6):
                     c = cos(k*PI/3)
                     across = c*width*r
-                    x = x0+(xt-x0)*t-.38*across
-                    y = y0+(yt-y0)*t-.018*sin(PI*t)+across
-                    turn = max(.15, min(1., 1.14+2.3*(x+.15)))
-                    z = max(height(body,x,y),height(pad,x,y),(.112-.026*u)*turn)
-                    z += .0036*row+.0048*r*sin(k*PI/3)+.089*across-.032*(1-t)**5
+                    axial = x0+(xt-x0)*t-.19*across
+                    lateral = y0+(yt-y0)*t+(.008-.006*row)*sin(PI*t)+across
+                    x,y = on_wing(fisher, axial, lateral)
+                    base = max(height(body,x,y),height(pad,x,y))
+                    edge = (.09-.024*u)*max(.32,1+2.*(axial+.22))
+                    z = max(base+.0035,edge)+.0024*row+.0038*r*sin(k*PI/3)
+                    z += .088*across-.031*(1-t)**4
                     ring.append((x,y,z))
                     crease.append(c)
                 rings.append(ring)
@@ -194,7 +207,7 @@ def feathers(name, body, pad, fisher):
     return (pts,normals,faces), crease
 
 
-for id, profile, eye in [('fisher',fisher,(.217,.191)),('dipper',dipper,(.241,.182))]:
+for id, profile, eye in [('fisher',fisher,(.162,.342)),('dipper',dipper,(.316,.275))]:
     body, tree, patch = torso(id, profile, eye)
     pad = shoulder(id, tree)
     vanes, uv = feathers(id, tree, bvh([pad]), id=='fisher')

@@ -125,11 +125,17 @@ function skin(id){
  else if(part==3.)col*=.662+.419*dust+.135*sin(244.*L.y+116.*L.x);
  `
 }
-function swim(bottom){
+function swim(bottom,live){
  return `
  float tail=1.-smoothstep(-.56,.288,p.x);
  float phase=age*(${bottom?'5.8':'14.7'}+.85*sin(individual))+.79*sin(age*2.17)+7.05*p.x;
  float strokeSize=${bottom?'.036':'.088'};
+ ${live?`
+ vec3 pulse=brookStroke[int(individual)];
+ phase=pulse.x+7.05*p.x;
+ strokeSize*=.29+.91*pulse.y;
+ p.z+=pulse.z*tail*tail;
+ norm.x+=norm.z*2.36*pulse.z*tail;`:''}
  p.z+=strokeSize*tail*tail*sin(phase);
  norm.x-=norm.z*7.05*strokeSize*tail*tail*cos(phase);
  p.x+=.011*tail*sin(phase*2.);
@@ -186,8 +192,26 @@ export function brookFish(context,targets){
   return (side<0?PI:0)-side*Math.atan2(after.z-before.z,dx)
  }
  function add(id,lengths,pose,lens,point,still,motion){
-  const info=colony(context,id,lengths,k=>fishForm(k,id),motion,skin(id),swim(id==='sculpin'))
-  portrait(context,targets,info,lens,point,{track:pose,still})
+  const {brook}=context
+  const agents=lengths.map((length,i)=>{
+   const p=pose(0,new Vector3(),i)
+   if(id==='sculpin')return brook?.bottomDweller(id,p.x,.429,-.486,i%2?PI-.27:-.32)
+   if(id==='amago'&&Math.abs(p.x)>3.36)p.z=Math.min(-2.437,p.z)
+   if(id==='chub')p.set((i<6?1:-1)*(1.94+.446*(i%6)),1.483,-1.42+.224*(i%3))
+   return brook?.swimmer(id,p.toArray(),length,id==='amago'?null:6+Math.floor(i/6))
+  })
+  const stroke=brook?lengths.map(()=>new Vector3()):null
+  const animate=brook?(t,o,i)=>{
+   const a=agents[i]
+   if(id==='sculpin')stroke[i].set(5.8*t+6*i,a.effort,0)
+   else stroke[i].set(a.phase,Math.min(1,a.v.length()*1.65+Math.abs(a.bank)),a.bank*.53)
+   if(id==='sculpin')brook.groundPose(agents[i],o)
+   else brook.pose(agents[i],o)
+  }:motion
+  const rig=brook?{...context,skinVertex:`uniform vec3 brookStroke[${lengths.length}];`}:context
+  const info=colony(rig,id,lengths,k=>fishForm(k,id),animate,skin(id),swim(id==='sculpin',!!brook))
+  if(brook)info.o.material.uniforms.brookStroke={value:stroke}
+  portrait(context,targets,info,lens,point,{track:brook?(t,out)=>out.copy(info.o.position):pose,still})
  }
  add('amago',[.386,.327,.35,.307,.344,.363,.314],amagoPose,[1.99,.27,.53],[-3.62,.792,-1.96],[2.61,.76,1.37],
   (t,o,i)=>{

@@ -54,8 +54,8 @@ function shingle(rand){
  return map
 }
 
-// Static penumbrae and contact occlusion in the xz plane. The salamanders
-// keep their feet planted, so the gravel and resting shadows can share a map.
+// Bake contact occlusion at the two resting poses. The live gallery
+// separates this layer from the gravel so each shadow can travel.
 function contacts(){
  const w=1024,h=512,data=new Uint8Array(w*h).fill(255)
  function shadow(x,d,rx,rz,strength){
@@ -285,6 +285,10 @@ function rocks(k,rand,shadow){
 const axes='varying vec3 streamAxis,streamKey;'
 const lighting=marineGLSL+axes+`
  uniform sampler2D shingleMap,contactMap;
+ #ifdef BROOK_WALK
+ uniform sampler2D footMap;
+ uniform vec4 prints[2];
+ #endif
 `
 const streamSkin=`
  vec2 q=L.xz+L.y*vec2(.52,-.83);
@@ -305,7 +309,15 @@ const streamSkin=`
   float bars=fb(sand*vec2(.94,2.93)+.87*cloud);
   vec4 pebbles=mix(fines,grains,.323+.677*smoothstep(.307,.667,bars));
   float contact=texture(contactMap,L.xz/vec2(16.5,-8.55)+vec2(.5,0.)).r;
-  ae*=.208+.792*contact;
+  #ifdef BROOK_WALK
+ if(L.y<.476&&L.z> -2.56&&abs(L.x)<4.02){
+  vec4 pose=L.x<0.?prints[0]:prints[1];
+  vec2 pivot=L.x<0.?vec2(-2.10,-1.23):vec2(2.56,-1.23);
+  vec2 q=pivot+mat2(pose.z,pose.w,-pose.w,pose.z)*(L.xz-pose.xy);
+  contact*=texture(footMap,q/vec2(16.5,-8.55)+vec2(.5,0.)).r;
+ }
+ #endif
+ ae*=.208+.792*contact;
   col=(pebbles.rgb*(.62+.418*grit)+.131*grit)*(.749+.288*cloud+.184*grain);
   relief=.0126*pebbles.a+.0031*valueOf(grit)+.00135*grain;
  }else col=B;
@@ -356,14 +368,22 @@ const streamSkin=`
  col=mix(col,river,immersion);
 `
 
-export function streamBed({k,material}){
+export function streamBed({k,material,brook}){
  // Changing the density of the gravel must not reseed plants or fish.
  let seed=3189
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const contact=contacts()
+ const opts={},walking={}
+ if(brook){
+  const pixels=contact.map.image.data
+  opts.defines={BROOK_WALK:1}
+  walking.footMap={value:texture(pixels.slice(),1024,512,T.RedFormat)}
+  pixels.fill(255)
+  walking.prints={value:basking.map(([x,z])=>new T.Vector4(x,z,1,0))}
+ }
  terrain(k)
  rocks(k,rand,contact.shadow)
- const uniforms={shingleMap:{value:shingle(rand)},contactMap:{value:contact.map}}
+ const uniforms={shingleMap:{value:shingle(rand)},contactMap:{value:contact.map},...walking}
  const vertex='streamAxis=normal;streamKey=mat3(modelMatrix)*vec3(-.48,.86,.21);'
- return k.flush(null,false,material(streamSkin,vertex,{},uniforms,lighting,axes))
+ return k.flush(null,false,material(streamSkin,vertex,opts,uniforms,lighting,axes))
 }

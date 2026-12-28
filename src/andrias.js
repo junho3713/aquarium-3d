@@ -93,7 +93,7 @@ function skin(q,a,row=section(profile,q/end)){
 const eyeQ=25.94,eyeArc=.891,nostrilQ=29.32,nostrilArc=.601
 
 export function andrias({k,material},geometry,night={value:0}){
- const surfaceMaterial=variant=>material(pattern,motion,{}, {variant:{value:variant},night},detail,'uniform float variant; uniform float night;')
+ const surfaceMaterial=variant=>material(pattern,motion,{}, {variant:{value:variant},night,steps:{value:new T.Vector3()}},detail,'uniform float variant; uniform float night; uniform vec3 steps;')
  if(geometry){
   const small=new T.Mesh(geometry,surfaceMaterial(1))
   return small
@@ -259,8 +259,18 @@ export function andrias({k,material},geometry,night={value:0}){
 }
 
 const motion=`
- // The jaw stays closed. Floor contact on all four feet and the belly
- // remains fixed while the soft floor of the mouth pumps gently.
+ // Diagonal pairs alternate. Tie the phase to actual distance travelled
+ // so the animal can stop without paddling its feet against the floor.
+ float pace=steps.y,look=steps.z;
+ if(U.x==2.||U.x==3.){
+  float foot=sign(p.z)*sign(p.x);
+  float anchor=1.-smoothstep(.013,.082,p.y);
+  p.x+=anchor*.035*pace*foot*sin(steps.x);
+  p.y+=anchor*.022*pace*max(0.,foot*cos(steps.x));
+ }
+ float gaze=smoothstep(.09,.451,p.x);
+ p.z+=gaze*look*.052+pace*.019*sin(steps.x-5.8*p.x);
+ p.y+=gaze*abs(look)*.016;
  float age=t*(1.+variant*.114)+3.65*variant;
  float breathA=.5+.5*sin(3.06*age+.356*sin(.86*age));
  if(U.x==1.||U.x==6.){
@@ -277,7 +287,7 @@ const motion=`
  float wave=1.32*age+.48*sin(age*.45)-3.68*u;
  float amplitude=.0156+.0069*sin(.648*t);
  float stir=night*smoothstep(.24,.91,sin(.416*age));
- amplitude+=.059*stir;
+ amplitude+=.052*stir+.087*pace;
  wave+=1.66*stir*sin(2.21*age);
  float lift=smoothstep(.206,.448,p.x);
  p.y+=.019*stir*lift;

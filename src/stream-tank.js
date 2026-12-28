@@ -6,9 +6,10 @@ import {andrias} from './andrias.js'
 import {streamBed,basking} from './stream-bed.js'
 import {streamFerns} from './ferns.js'
 import {streamMaple} from './maple.js'
-import {ayuSchool,ayuPose,jumpingAyu} from './ayu.js'
+import {ayuSchool,jumpingAyu} from './ayu.js'
 import {leapContacts,leapPeriod} from './ayu-leap.js'
 import {cascade,creekSurface,fireflies} from './stream-water.js'
+import {brookLife} from './brook-life.js'
 import {brookBed} from './brook-bed.js'
 import {brookFish} from './brook-fish.js'
 import {brookBirds} from './brook-birds.js'
@@ -45,7 +46,7 @@ function grove({k,material}){
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
 }
 
-function amphibians(context,targets,night){
+function amphibians(context,targets,night,ground){
  const {residents,group}=context
  let geometry
  for(const [i,[x,z,yaw,size]] of basking.entries()){
@@ -55,6 +56,14 @@ function amphibians(context,targets,night){
   o.scale.setScalar(size)
   o.position.set(x,.41,z)
   o.rotation.y=yaw
+  const g=context.brook.salamander(x,z,yaw,size)
+  context.motion.push(()=>{
+   o.position.set(x+g.at*Math.cos(yaw),.41,z-g.at*Math.sin(yaw))
+   o.rotation.y=g.heading
+   o.material.uniforms.steps.value.set(g.phase,g.drive,g.attention)
+   const a=g.heading-yaw
+   ground.material.uniforms.prints.value[i].set(o.position.x,o.position.z,Math.cos(a),Math.sin(a))
+  })
   const info={o,model:'andrias',featured:i===0,length:size*1.43}
   residents.push(info)
   if(i)continue
@@ -63,17 +72,19 @@ function amphibians(context,targets,night){
    ['andrias',-.066,.099,0,.952,1.849],
    ['salamander-face',.401,.092,.027,.278,.494]
   ]){
-   const p=new T.Vector3(px,py,pz).applyQuaternion(o.quaternion).add(o.position)
-   p.x+=stream.x;p.z-=stream.glass
+   const p=new T.Vector3(px,py,pz)
    const lens=id==='andrias'?[2.284,h,w]:[1.69,h,w]
-   targets.set(id,{info,tracking:lens,still:lens,aim:(t,out)=>out.copy(p)})
+   targets.set(id,{info,tracking:lens,still:lens,aim:(t,out)=>out.copy(p).applyQuaternion(o.quaternion).add(o.position).add(group.position)})
   }
  }
 }
 
-export function streamTank(targets,night){
+export function streamTank(targets,night,seed=0,eye,extension=0){
  return context=>{
   context.group.position.set(stream.x,0,-stream.glass)
+  const life=context.brook=brookLife(14401+seed)
+  context.motion.push(t=>life.update(t,eye?eye.x-stream.x:0,
+   eye?eye.z+extension+stream.glass:4,birdClocks))
   grove(context)
   const ground=streamBed(context)
   const ripple=new T.Vector4(0,0,0,0)
@@ -85,7 +96,7 @@ export function streamTank(targets,night){
   const moves=[],leap={offset:0,period:leapPeriod,peak:(leapContacts[0].time+leapContacts[1].time)*.5}
   cascade(context,moves)
   fireflies(context)
-  amphibians(context,targets,night)
+  amphibians(context,targets,night,ground)
   const info=ayuSchool(context)
   const pair=jumpingAyu({...context,motion:moves})
   brookFish(context,targets)
@@ -107,7 +118,7 @@ export function streamTank(targets,night){
    info,tracking:[2.65,.294,.519],still:[2.71,1.101,1.97],
    aim(t,out,fixed){
     if(fixed)out.set(1.04,1.16,-1.88)
-    else ayuPose(t,out)
+    else out.copy(info.o.position)
     return out.add(context.group.position)
    }
   })

@@ -76,7 +76,12 @@ function perches({k,material,motion}){
     col*=1.-.73*occlusion;
    }
    vec2 shadow=L.xz-vec2(4.248,-4.59);
-   col*=1.-.51*exp(-dot(shadow,shadow)*146.);
+   float slab=1.-smoothstep(.13,.37,length(shadow)+.094*(patches-.5));
+   vec3 granite=mix(vec3(.234,.218,.198),vec3(.676,.659,.581),
+    smoothstep(.201,.817,.24*patches+.19*pores+.34*buds+.23*sand));
+   granite*=.78+.43*sand+.12*sin(174.*face.y+55.*patches);
+   col=mix(col,granite,slab*(1.-.43*lichen));
+   col*=1.-.61*exp(-dot(shadow,shadow)*146.);
   }else if(U.x<3.5){
    float spine=abs(B.y-.5);
    float vein=1.-smoothstep(.008,.047,spine);

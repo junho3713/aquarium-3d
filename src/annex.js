@@ -486,6 +486,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  deck(2,'jelly-hall','보름달물해파리',tropical,[V(-11.25,0,-17.2),V(-7.9,4.3,-7.1)],upperReef)
  deck(2,'reef-hall','열대어 수조',tropical,[V(7.9,0,-17.2),V(11.25,4.3,-7.1)],upperReef)
  let visibleRooms=0
+ const localEye=V()
  function habitat(room,build,seed,bounds,key=String(room),label=''){
   const group=new T.Group(),moves=[]
   scene.add(group)
@@ -548,7 +549,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
- const brook=habitat(12,streamTank(targets,clocks.night),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
+ const brook=habitat(12,streamTank(targets,clocks.night,behaviorSeed,localEye,extension),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  const pelagic={marineHide:mosa[1].uniforms.dermis,'island-turtle':turtle,'reef-pup':blacktip}
  const displayFor=a=>habitat(a.room,eastTank(a,targets,pelagic),1737+a.room,
   [V(-a.span/2,0,-a.depth),V(a.span/2,a.height,.03)])
@@ -573,7 +574,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  // already facing into the tropical gallery.
  root.updateMatrixWorld()
  const inverse=root.matrixWorld.clone().invert(),normal=new T.Matrix3().getNormalMatrix(inverse)
- const localEye=V(),localView=new T.Frustum()
+ const localView=new T.Frustum()
  const opening=new T.Box3(V(-radius-.05,-.08,-extension-5.72),V(radius+.05,3.06,-extension-4.28))
  const outerArch=new T.Box3(V(-radius-.06,-.09,-extension-4.56),V(radius+.06,3.12,-extension-4.27))
  const iceDoor=new T.Box3(V(25.1,-.08,-extension-32.18),V(28.54,3.63,-extension-28.68))

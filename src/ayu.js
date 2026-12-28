@@ -352,7 +352,13 @@ export function ayuPose(t,out=new Vector3()){
  return out
 }
 
-function steer(t,o,at,seed,gait,velocity){
+function steer(t,o,at,seed,gait,velocity,life,agent){
+ if(agent){
+  life.pose(agent,o)
+  o.updateMatrix()
+  gait.set(agent.phase,Math.min(1,agent.v.length()*1.65),agent.bank,seed===0?.97:.37+.32*sin(seed))
+  return
+ }
  const a=t-(at===featured?0:at[0]*.252+.091*sin(seed*2.17))
  const kicks=track(a,o.position,at,seed,velocity)
  // Stay oriented relative to the downstream current, even in a glide.
@@ -377,7 +383,7 @@ export function jumpingAyu(context){
 
 // A shared low resolution mesh repeats the five bodies. Their uniforms
 // are local to the first fish so its centre remains useful for picking.
-export function ayuSchool({k,material,motion,residents}){
+export function ayuSchool({k,material,motion,residents,brook}){
  let hero,small
  const other=new Object3D(),inverse=new Matrix4()
  const velocity=new Vector3()
@@ -401,13 +407,14 @@ export function ayuSchool({k,material,motion,residents}){
   if(!i)hero=info
   residents.push(info)
   o.scale.setScalar(length)
+  const agents=places.map(p=>brook?.swimmer('ayu',p,length,i))
   function pose(t){
-   steer(t,o,places[0],i*11.23,current[0],velocity)
+   steer(t,o,places[0],i*11.23,current[0],velocity,brook,agents[0])
    if(i){
     inverse.copy(o.matrix).invert()
     other.scale.setScalar(length)
     for(let j=1;j<places.length;j++){
-     steer(t,other,places[j],i*11.23+2.39996*j,current[j],velocity)
+     steer(t,other,places[j],i*11.23+2.39996*j,current[j],velocity,brook,agents[j])
      station[j].multiplyMatrices(inverse,other.matrix)
     }
    }

@@ -1,5 +1,4 @@
-import {colony,portrait,pulse,wrap,tau,seatOnRocks} from './brook-kit.js'
-import {forage} from './brook-fish.js'
+import {colony,portrait,tau,seatOnRocks} from './brook-kit.js'
 
 const {sin,cos,PI}=Math
 const ink=[.034,.022,.013],amber=[.783,.417,.161]
@@ -36,8 +35,7 @@ const hardSkin=`
  }
 `
 const crabWalk=`
- float phase=mod(brookTime+individual*3.21,18.);
- float activity=smoothstep(1.,1.5,phase)-smoothstep(4.65,5.,phase)+smoothstep(10.,10.5,phase)-smoothstep(14.5,15.,phase);
+ float activity=stride[int(individual)];
  if(part>=3.){
   float wave=age*11.+floor((part-3.)*.5)*3.14+sign(p.z)*1.5;
   float stepSize=activity*(1.-smoothstep(.0,.166,p.y));
@@ -76,23 +74,25 @@ const stones=[[-.278,-1.62],[.446,-1.353],[4.067,-1.12],[-4.771,-1.091],[5.71,-.
 const banks=[[-.986,-.79],[1.184,-.934],[3.523,-1.61],[-3.549,-1.1],[1.423,-1.68]]
 const sites=[[-2.729,-.784],[2.688,-.576],[-1.132,-1.552],[1.7,-1.944],[-3.236,-1.781]]
 export function brookBed(context,targets,ground){
- const crabs=colony(context,'river-crab',[.135,.115,.109,.138,.12],crab,(t,o,i)=>{
-  const [x,z]=banks[i]
-  o.position.set(x,.41,z+.223*pulse(1,5,10,15,wrap(t+3.21*i,18)))
-  o.rotation.y=-1.04+.25*sin(i+t*.67)
+ const {brook}=context
+ const beach=banks.map(([x,z])=>brook.bottomDweller('river-crab',x,.41,z,-1.04))
+ const stride={value:new Float32Array(banks.length)}
+ const walking={...context,skinVertex:'uniform float stride[5];'}
+ const crabs=colony(walking,'river-crab',[.135,.115,.109,.138,.12],crab,(t,o,i)=>{
+  brook.groundPose(beach[i],o)
+  stride.value[i]=beach[i].effort
  },hardSkin,crabWalk)
+ crabs.o.material.uniforms.stride=stride
  portrait(context,targets,crabs,[1.406,.158,.244],[-.99,.437,-.681],{
-  track:(t,out)=>out.set(-.986,.436,-.79+.223*pulse(1,5,10,15,wrap(t,18)))
+  track:(t,out)=>{out.copy(crabs.o.position);out.y+=.026}
  })
 
- const prawns=colony(context,'river-shrimp',Array.from({length:20},(_,i)=>.074+.011*cos(i*4.65)),shrimp,(t,o,i)=>{
-  const [x,z]=sites[Math.floor(i/4)],a=t+.348*i
-  const px=x+.144*((i+1)%4-1.5),pz=z+.081*sin(i*2.25)
-  const pass=forage(t-.039*(i%4),x)
-  const dart=i<8?pulse(.78,.977,.99,1.28,pass)*pulse(1.4,2.5,3.52,4.29,wrap(t+(x>0?6.5:0),13)):
-   .45*pulse(3.2,3.38,3.51,4.41,wrap(a,8.13))
-  o.position.set(px-.066*dart+.009*sin(a),.41+.101*dart,pz+.023*dart)
-  o.rotation.set(0,-.12+.28*sin(a*.53),.21*dart,'YZX')
+ const group=Array.from({length:20},(_,i)=>{
+  const [x,z]=sites[Math.floor(i/4)]
+  return brook.bottomDweller('river-shrimp',x+.144*((i+1)%4-1.5),.41,z+.081*sin(i*2.25),-.12)
+ })
+ const prawns=colony(context,'river-shrimp',group.map((_,i)=>.074+.011*cos(i*4.65)),shrimp,(t,o,i)=>{
+  brook.groundPose(group[i],o)
  },`
  if(part!=2.){
   float lines=pow(.5+.5*cos(L.x*104.+3.*L.y),6.);
@@ -105,7 +105,7 @@ export function brookBed(context,targets,ground){
  p.y+=.029*sin(age*5.)*smoothstep(.18,.52,-p.x);
  `)
  portrait(context,targets,prawns,[1.67,.313,.592],[-2.762,.537,-.784],{
-  track:(t,out)=>out.set(-2.762,.452+.088*forage(t,-1),-.784)
+  track:(t,out)=>{out.copy(prawns.o.position);out.y+=.026}
  })
  const places=Array.from({length:15},(_,i)=>{
   const [x,z]=stones[Math.floor(i/3)],a=tau*(i%3)/3
@@ -113,13 +113,12 @@ export function brookBed(context,targets,ground){
   return [u,.41,v]
  })
  seatOnRocks(ground,places)
+ const grazers=places.map(([x,y,z])=>brook.bottomDweller('river-snail',x,y-.001,z,-.38))
  const snails=colony(context,'river-snail',places.map((_,i)=>.056+.01*cos(i)),snail,(t,o,i)=>{
-  const [x,y,z]=places[i]
-  o.position.set(x+.006*sin(.178*t+i),y-.001,z)
-  o.rotation.y=-.38+.35*sin(.1*t+i*5)
+  brook.groundPose(grazers[i],o)
  },hardSkin+`
  if(part==1.)col*=.82+.22*cos(164.*(L.x-.424*L.y)+mottling);
  `,'if(part==3.)p.y+=.019*sin(age*2.8);')
  const [x,y,z]=places[0]
- portrait(context,targets,snails,[2.32,.152,.242],[x,y+.015,z])
+ portrait(context,targets,snails,[2.32,.152,.242],[x,y+.015,z],{track:(t,out)=>{out.copy(snails.o.position);out.y+=.016}})
 }

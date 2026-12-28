@@ -1,5 +1,26 @@
 import {BufferAttribute,BufferGeometry} from 'three'
 
+// The Blender vanes have six rings of six vertices. Keep the folded
+// coordinates as the rest pose, and store the corresponding open fan
+// in two unused tint channels, so the same feathers unfold in flight.
+const tips=[
+ [.183,.801],[.109,.863],[.032,.883],[-.061,.879],[-.146,.851],[-.22,.794],[-.281,.726],[-.318,.641],
+ [-.34,.555],[-.346,.471],[-.349,.389],[-.357,.31],[-.353,.225],[-.336,.142],
+ [.009,.633],[-.103,.569],[-.152,.466],[-.199,.349],[-.209,.228],
+ [.063,.526],[.012,.43],[-.068,.328],[-.088,.209]
+]
+const station=[0,.35,.68,.9,.975,1],span=[.025,.79,1,.95,.6,.014]
+function vane(i,crease,shade){
+ const j=Math.floor(i/36),r=Math.floor(i%36/6),t=station[r]
+ const [x,z]=tips[j],primary=j<8
+ const a=primary?.122-.019*j:.081,b=primary?.484-.014*j:.089+.641*(z-.086)
+ const dx=x-a,dz=z-b
+ const width=(j>=14?.094:.058)*span[r]*crease/Math.hypot(dx,dz)
+ // Recover vane thickness and row at the vertex, before interpolation.
+ const layer=j>=14?1:0,face=i%6
+ return [shade+2*(face+layer*6),a+t*dx+width*dz,b+t*dz-width*dx]
+}
+
 // Positions and local occlusion are baked in Blender. Read the indices
 // without allocating a Vector3 per vertex or adding a new draw call.
 export function form(k,encoded,part=0,side=1){
@@ -30,7 +51,11 @@ export function form(k,encoded,part=0,side=1){
   }
   g.normalizeNormals()
  }
- k.add(g,(_x,_y,_z,i)=>[bytes[8+i*8]/255,0,0],part,(_x,_y,_z,i)=>view.getInt8(9+i*8)/127)
+ const ridge=i=>view.getInt8(9+i*8)/127
+ k.add(g,(_x,_y,_z,i)=>{
+  const shade=bytes[8+i*8]/255
+  return part===4?vane(i,ridge(i),shade):[shade,0,0]
+ },part,(_x,_y,_z,i)=>ridge(i))
 }
 
 // Fit the eye and the eyelid to the cheek's depth at every lid vertex.
