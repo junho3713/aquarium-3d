@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D,Quaternion,Vector3} from 'three'
-import {koiPose} from '../src/pond-motion.js'
-import {riverCenter} from '../src/pirarucu.js'
+import {koiPose,goldfishPose,mealPeriod} from '../src/pond-motion.js'
+import {riverCenter,riverPass,gulpAt,riverPeriod,riverBreaths} from '../src/pirarucu.js'
 import {backgroundRooms,galleryPaint} from '../src/gallery-paint.js'
 
 test('koi hold at the food, disperse to the banks and turn without snapping',()=>{
@@ -10,8 +10,8 @@ test('koi hold at the food, disperse to the banks and turn without snapping',()=
  const prev=new Quaternion()
  for(let pass=0;pass<4;pass++){
   const start=fish.map(()=>new Vector3()),range=fish.map(()=>0)
-  for(let frame=0;frame<23*30;frame++){
-   const t=4.51+pass*23+frame/30
+  for(let frame=0;frame<mealPeriod*30;frame++){
+   const t=4.51+pass*mealPeriod+frame/30
    for(const [i,o] of fish.entries()){
     prev.copy(o.quaternion)
     koiPose(t,o,i)
@@ -24,6 +24,54 @@ test('koi hold at the food, disperse to the banks and turn without snapping',()=
    }
   }
   assert.ok(range.every(d=>d>1.2))
+ }
+})
+
+test('the carp choose new feeding excursions and seeking restores each one',()=>{
+ const o=new Object3D(),p=new Object3D()
+ for(let j=0;j<10;j++){
+  for(let visit=0;visit<6;visit++){
+   let change=0
+   for(let i=12;i<mealPeriod;i++){
+    const t=visit*mealPeriod+i
+    koiPose(t,o,j)
+    koiPose(t+mealPeriod,p,j)
+    change=Math.max(change,o.position.distanceTo(p.position))
+    koiPose(t,p,j)
+    assert.ok(o.position.equals(p.position)&&o.quaternion.equals(p.quaternion))
+   }
+   assert.ok(change>1.1)
+  }
+ }
+})
+
+test('goldfish glide through changes of direction without a sudden pivot',()=>{
+ const o=new Object3D(),prev=new Quaternion()
+ for(let j=0;j<10;j++){
+  for(let frame=0;frame<90*30;frame++){
+   prev.copy(o.quaternion)
+   goldfishPose(frame/30,o,j)
+   if(frame)assert.ok(prev.angleTo(o.quaternion)<.11)
+  }
+ }
+})
+
+test('breathing no longer restarts the same trip along the glass',()=>{
+ for(const {slot,advance} of riverBreaths){
+  const places=[]
+  for(let i=0;i<11;i++){
+   const lip=riverPass(gulpAt-advance+riverPeriod*i,slot)
+   assert.equal(lip[3],1)
+   places.push(lip[0])
+  }
+  assert.ok(Math.max(...places)-Math.min(...places)>6)
+  const left=[],right=[]
+  for(let pass=0;pass<6;pass++){
+   const xs=Array.from({length:riverPeriod*2},(_,i)=>riverCenter(pass*riverPeriod+i*.5,slot)[0])
+   left.push(Math.min(...xs))
+   right.push(Math.max(...xs))
+  }
+  for(const edge of [left,right])assert.ok(Math.max(...edge)-Math.min(...edge)>1.6)
  }
 })
 

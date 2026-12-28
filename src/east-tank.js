@@ -1,4 +1,4 @@
-import {koiPose,goldfishPose} from './pond-motion.js'
+import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift,swim} from './habitat-motion.js'
 import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
@@ -144,7 +144,11 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
   if(id==='hermit'||id==='softshell')still[2]+=.322
   portrait(context,targets,info,[1-center[2],h,w],center,{clock:acting,still,track(t,out){
-   if(event)return out.set(...center)
+   if(id==='koi'){
+    koiPose(t,pose,0)
+    return out.set(...center).lerp(pose.position,1-feeding(t))
+   }
+   if(id==='archer')return out.set(...center)
    eastPose(id,t,pose)
    out.copy(pose.position)
    if(id==='archelon')out.y-=.148
@@ -290,7 +294,7 @@ function petals({k,material,motion},clock,ring){
  `,{},{phase:cycle},'','uniform float phase;'))
  o.frustumCulled=false
  motion.push(t=>{
-  const p=cycle.value=wrap(t+clock.offset,23)
+  const p=cycle.value=wrap(t+clock.offset,mealPeriod)
   const ripple=wrap(p-2.807,1.315)
   ring.value.set(0,-2.604,.773*ripple,pulse(2.65,3.51,8.7,10.6,p)*pulse(0,.13,.44,1.312,ripple))
  })
@@ -298,7 +302,7 @@ function petals({k,material,motion},clock,ring){
 export function eastTank(area,targets,pelagic){
  return context=>{
   const i=area.index,level={value:levels[i]},ring={value:new Vector4()}
-  const clock={offset:0,period:i===0?16:23,peak:i===0?3.938:6.07}
+  const clock={offset:0,period:i===0?16:mealPeriod,peak:i===0?3.938:6.07}
   context.group.position.set(area.x,0,-54.02)
   context.level=level
   context.skinDecl=skinDecl

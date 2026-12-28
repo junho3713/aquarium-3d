@@ -1,3 +1,4 @@
+import {mealPeriod} from './pond-motion.js'
 import {body,eye,eyeLight,ink,crease,shade} from './east-sculpt.js'
 import {section} from './anatomy.js'
 const {sin,cos,PI,sqrt}=Math
@@ -255,7 +256,7 @@ export function fish(id){
    float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
    float t1=age*${long?'5.872':'4.39'}+9.13*p.x-.86*cos(.91*age);
    ${id==='koi'?`
-    float meal=mod(brookTime,23.);
+    float meal=mod(brookTime,${mealPeriod}.);
     effort*=1.-(smoothstep(2.3,4.51,meal)-smoothstep(9.8,12.6,meal));
    `:''}
    float reach=max(.0,.174-p.x);

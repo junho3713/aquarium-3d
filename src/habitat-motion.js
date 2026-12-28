@@ -24,6 +24,27 @@ export function shoalTime(t,school,rank,seed){
  return flow(t-delay,school,.8)+delay+.2*(flow(t,seed)-t)
 }
 
+// Pick the next refuge and which side to pass it on. Adjacent legs
+// share the same endpoint and depth tangent even when the fish changes
+// from circling a root to crossing its wake. The returned yaw follows
+// the stroke, so a slow drift cannot flip a hovering fish around.
+function refuge(i,seed){
+ return sin(2.19*i+seed+1.54*sin(i*1.38+seed*3.11))
+}
+function approach(i,seed){
+ return sin(i*2.54+seed*1.79+.85*cos(i+seed))<0?-1:1
+}
+export function forage(out,phase,seed,width,spread,depth){
+ const k=Math.floor(phase/Math.PI),f=phase-k*Math.PI
+ const a=width*(k%2?1:-1)*(1+spread*refuge(k,seed))
+ const b=-width*(k%2?1:-1)*(1+spread*refuge(k+1,seed))
+ const side=approach(k,seed),cross=side===approach(k+1,seed)
+ const s=sin(f),c=cos(f)
+ out.x=a+(b-a)*.5*(1-c)
+ out.z=depth*side*s*(cross?c:1)
+ return atan2(-depth*side*(cross?c*c-s*s:c),.5*(b-a)*s)
+}
+
 // Left/right turns use a little more time than the long crossing. The
 // depth of the S-bend, preferred height and reach vary over successive
 // passes, inside the original free-water envelope. Positive X is forward.

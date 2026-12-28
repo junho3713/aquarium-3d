@@ -1,4 +1,4 @@
-import {flow,drift} from './habitat-motion.js'
+import {flow} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 
@@ -19,70 +19,105 @@ function rig(){
  return {spine:vectors(),axes:vectors(),pose:new T.Vector4(),center:vector()}
 }
 
-// Curves run from the glass to the roots. Sample by distance, so the
-// vertebrae follow the nose through the bends even during a long glide.
-function trail(waypoints){
- const curve=new T.CatmullRomCurve3(waypoints.map(([x,z])=>new T.Vector3(x,0,-z)),true)
- curve.arcLengthDivisions=1024
- const count=640,knots=curve.getSpacedPoints(count),length=curve.getLength()
- // A head spans more than one sample. Round sharp corners across
- // that span before the shoulders and the tail reach them.
- const gap=Math.round(.26*count/length)
- const points=knots.map((p,i)=>p.clone().multiplyScalar(.5)
-  .addScaledVector(knots[(i+gap)%count],.25)
-  .addScaledVector(knots[(i+count-gap)%count],.25))
- return {length,sample(distance,out){
-  const at=distance/length
-  const k=(at-floor(at))*count,i=floor(k)
-  return out.lerpVectors(points[i],points[i+1],k-i)
- }}
+// Every crossing of the clearing leads to a new excursion. Distances
+// between crossings set the turning bank, independently of the breath.
+// Integer landmarks make the same path available to the tracking camera,
+// a saved photo or an animal reappearing after the room was culled.
+function channel(spacing,jitter,radius,seed,silver){
+ const mark=i=>spacing*i+jitter*sin(2.524*i+seed+.54*sin(i*.811+seed))
+ const cache=Array.from({length:4},()=>({}))
+ function leg(i){
+  const s=cache[i&3]
+  if(s.i!==i){
+   s.i=i
+   s.start=mark(i)
+   s.end=mark(i+1)
+   s.run=(s.end-s.start-PI*radius)*.5
+   s.dir=i%2?-1:1
+   s.bow=.13*sin(i*2.17+seed)
+   s.turn=sin(i*1.95+seed)>.21?-1:1
+  }
+  return s
+ }
+ return function sample(distance,out){
+  let i=floor(distance/spacing),s=leg(i)
+  if(distance<s.start)s=leg(i-1)
+  else if(distance>=s.end)s=leg(i+1)
+  const u=distance-s.start,v=s.end-distance
+  const a=min(PI,max(0,(u-s.run)/radius))
+  const reach=min(s.run,u,v),x=reach+radius*sin(a)
+  const arc=radius*cos(a)
+  // Silver arowanas can approach a root from either side. Both
+  // approaches meet level in the clearing, so they can cross there.
+  // Only long excursions have space for the giants to cross back
+  // through their wake. Keep the central passing lanes clear.
+  const cross=s.run>4.01?ease(1.86,s.run,reach):0
+  const z=silver?s.turn*arc*ease(0,s.run,reach):s.dir*arc*(1-2*cross)
+  const bow=s.bow*sin(PI*reach/s.run)**2
+  return out.set((silver?3.092:0)+s.dir*x,0,(silver?-4.59:-2.262)+z+bow)
+ }
 }
-const banks=[
- trail([[0,1.52],[2.34,1.735],[4.58,1.53],[5.68,1.92],[5.72,2.77],
-  [4.66,3.17],[1.41,3.08],[-1.28,3.17],[-3.83,2.97],[-4.94,2.37],[-4.21,1.52],[-2.39,1.638]]),
- trail([[0,1.54],[1.72,1.62],[3.75,1.82],[4.43,2.64],[3.47,3.07],
-  [1.49,3.13],[-.82,3.094],[-3.39,3.08],[-5.37,2.78],[-5.49,1.92],[-4.35,1.58],[-2.42,1.703]])
-]
-// Shorter, crossing passes under the branches. The upper and lower
-// fish choose different refuges and are independent of the air gulps.
-const shallows=[
- trail([[2.93,4.59],[4.41,4.09],[5.81,4.31],[5.76,4.88],[4.64,4.97],
-  [2.13,4.22],[.98,4.14],[.52,4.68],[1.33,5.01]]),
- trail([[2.75,4.73],[4.13,4.17],[4.97,4.41],[4.86,4.92],[3.99,5.02],
-  [2.31,4.43],[1.69,4.12],[.73,4.32],[.84,4.95],[1.97,5.02]])
-]
-const trace=vector()
+const journeys=passes.map(([lane],slot)=>lane
+ ?channel(4.549,.824,.387,2.137*slot,true)
+ :channel(9.871,1.504,.782,slot*1.393-.9,false))
+
+// The banks narrow and the fish pitch to breathe. Re-space the guide
+// after those changes, before enforcing bone lengths. A corrected joint
+// must never become the target for the next joint's direction.
+const rigid=3
+const trace=vector(),guide=Array.from({length:segments*2+1},vector)
+const span=new Float64Array(guide.length),targets=vectors()
+function fitSpine(spine,step,last){
+ let k=1
+ targets[0].copy(guide[0])
+ for(let i=1;i<=segments;i++){
+  const d=i*step
+  while(k<last&&span[k]<d)k++
+  targets[i].lerpVectors(guide[k-1],guide[k],(d-span[k-1])/(span[k]-span[k-1]))
+ }
+ spine[0].copy(targets[0])
+ for(let i=rigid;i<=segments;i++){
+  const prev=i===rigid?0:i-1
+  // Estimate direction over several samples. At the operculum, widen
+  // the window gently so the shoulders share the turn with the skull.
+  const start=max(0,i-4),end=min(segments,i+3)
+  spine[i].subVectors(targets[end],targets[start]).setLength(step*(i-prev)).add(spine[prev])
+ }
+ for(let i=1;i<rigid;i++)spine[i].lerpVectors(spine[0],spine[rigid],i/rigid)
+}
 function swim({spine,axes,pose,center},slot,time){
  const [index,advance,lift]=passes[slot]
  time+=advance
  const length=lengths[index],silver=index!==0
- const path=silver?shallows[index-1]:banks[slot===0?0:1]
+ const sample=journeys[slot]
  const period=silver?20.3+slot*1.374:riverPeriod
  const clock=(time-gulpAt)/period
  const cycle=clock-floor(clock+.5),angle=tau*cycle
  const elapsed=cycle*period
  const weight=silver?1:ease(.84,5.1,Math.abs(elapsed))
  const coast=(flow(time,slot+1,.61)-time)*weight
- const wait=silver?1.11*sin(2*angle+slot)+.25*sin(3*angle+slot):0
- const at=path.length*(cycle+(coast-wait)/period-(silver?0:.039)*sin(angle))
- const left=drift(time*.042,slot+1),right=drift(time*.041,slot+27)
+ // A glide can last several seconds at a root. The two giants have
+ // similar cruising speeds but reach the banks at different times.
+ const pace=silver?.408+.017*index:.478
+ const roam=sin(.257*time+slot)*1.43+.47*sin(.511*time+.19*slot)
+ const offset=silver?slot*.56:slot===3?4.02:0
+ const at=pace*(time-gulpAt+.64*coast+roam)+offset
  const depthWave=.273*time+slot*3.13
  const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
  const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
  pose.set(wave,gulp,silver?1:0,length)
  const step=length/segments
- const rigid=3
- for(let j=0;j<=segments;j++){
-  if(j>0&&j<rigid)continue
+ let last=0
+ for(let j=0;j<guide.length;j++){
   const u=j/segments,q=at-length*u
-  const p=path.sample(q,spine[j])
-  path.sample(q+.09,trace).sub(p).normalize()
+  const p=sample(q,guide[j])
+  sample(q+.09,trace).sub(p).normalize()
   const stride=(silver?.087:.074)*(1-.47*trace.z**2)
   const beat=sin(wave-u*7.54)+.113*sin(wave*1.6-u*8.)
-  const bend=length*stride*(.032-.121*u+1.089*u*u)*beat
+  const tail=min(u,1)
+  const bend=length*stride*(.032-.121*tail+1.089*tail*tail)*beat
   const across=p.x-bend*trace.z
-  const cut=(silver?.094:.069)*(1+(across<0?left:right))
-  const x=across*(1-cut*ease(0,4.8,Math.abs(across)))*(silver&&slot>3?-1:1)
+  const x=across*(silver&&slot>3?-1:1)
   const z=p.z+bend*trace.x+.047*sin(.98*x+depthWave)
   let y
   if(silver){
@@ -96,11 +131,11 @@ function swim({spine,axes,pose,center},slot,time){
    y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave
   }
   p.set(x,y,z)
-  if(!j)continue
-  const prev=spine[j===rigid?0:j-1]
-  p.sub(prev).setLength(j===rigid?step*rigid:step).add(prev)
-  if(j===rigid)for(let i=1;i<rigid;i++)spine[i].lerpVectors(spine[0],p,i/rigid)
+  if(j>0)span[j]=span[j-1]+p.distanceTo(guide[j-1])
+  last=j
+  if(span[j]>=length)break
  }
+ fitSpine(spine,step,last)
  center.copy(spine[segments/2])
  for(let i=0;i<=segments;i++){
   // Keep the whole cranium rigid, even during the breathing pass.

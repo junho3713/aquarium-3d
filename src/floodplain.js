@@ -119,15 +119,22 @@ export function floodplain({group,k,material,motion,residents}){
  const lip=new Float64Array(4)
  const breaths=riverBreaths.map(({slot,advance})=>{
   const at=gulpAt-advance
-  return {slot,at,start:riverPass(at,slot)}
+  return {slot,at,visit:null,start:new Float64Array(4)}
  })
  motion.push(time=>{
   // The two breaths are separated by over twelve seconds. Reuse one
   // ripple field and stop sampling the jaw once the rings have faded.
-  for(const {slot,at,start} of breaths){
+  for(const breath of breaths){
+   const {slot,at,start}=breath
    const cycle=(time-at)/riverPeriod
-   const elapsed=(cycle-Math.floor(cycle+.5))*riverPeriod
+   const visit=Math.floor(cycle+.5)
+   const elapsed=(cycle-visit)*riverPeriod
    if(elapsed<-.71||elapsed>2.83)continue
+   // Each breath can now surface beside a different bank.
+   if(breath.visit!==visit){
+    riverPass(at+visit*riverPeriod,slot,start)
+    breath.visit=visit
+   }
    riverPass(time,slot,lip)
    const lock=T.MathUtils.smoothstep(elapsed,.09,.331)
    disturbance.set(lip[0]+lock*(start[0]-lip[0]),lip[2]+lock*(start[2]-lip[2]),lip[3],elapsed+.114)

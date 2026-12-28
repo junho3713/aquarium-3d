@@ -1,10 +1,10 @@
-import {drift,shoalTime} from './habitat-motion.js'
+import {drift,shoalTime,forage} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {greenDiscus} from './river-discus.js'
 export {discusCenter} from './river-discus.js'
 
-const {PI,cos,sin,atan2,floor}=Math
+const {PI,cos,sin,floor}=Math
 
 // Pygocentrus nattereri. A steep forehead and projecting lower jaw,
 // broad red breast and a tiny adipose fin ahead of the forked tail.
@@ -102,17 +102,17 @@ function trajectory(i){
  return (time,out,pose)=>{
   const t=shoalTime(time,lead,station*.53+row*.25,lead+row)
   const beat=t*.339+lead+.387*sin(.45*t+lead)
-  const a=beat-.238*sin(2*beat+1.26)+.072*sin(seed+.49*t)
-  const sweep=.837*sin(a)+.262*drift(t*.109,lead)
+  const a=beat-.139*sin(2*beat+.51)+.063*sin(seed+.49*t)
+  const yaw=forage(out,a,lead,bank*.721,.36,.237)
+  const sweep=bank*out.x+.157*drift(t*.109,lead)
   const ripple=.1*sin(t*.86+seed)
   const wave=.46*t+seed
   const x=bank*(2.89+station+sweep+.054*sin(wave)+.138*sin(.45*t+row*1.47))
-  const y=.608+.23*row+.013*cos(.69*t+seed)+.079*sin(.61*t+1.75*station)
-  const z=-4.53+.243*sin(2*a+.18)+.106*cos(seed)+ripple+.046*sin(wave)
+  const y=.601+.255*row+.011*cos(.69*t+seed)+.071*sin(.61*t+1.56*station)
+  const z=-4.53+out.z+.106*cos(seed)+ripple+.046*sin(wave)
   // Face the swimming stroke. Lateral drift can briefly exceed it
   // during a hold, so differentiating total position flips the nose.
   if(pose){
-   const yaw=atan2(-.486*cos(2*a+.18),bank*.837*cos(a))
    pose.set(.101*sin(time*1.4+seed),yaw+.061*sin(4.69*time+seed),.129*cos(.61*t+1.75*station),'YZX')
   }
   return out.set(x,y,z)

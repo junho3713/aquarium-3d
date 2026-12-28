@@ -106,7 +106,7 @@ import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
-import {riverPass,riverCenter,gulpAt} from './pirarucu.js'
+import {riverPass,riverCenter,gulpAt,riverPeriod} from './pirarucu.js'
 import {shoalCenter,discusCenter} from './river-shoal.js'
 import {floatingOtter,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
@@ -2414,6 +2414,13 @@ roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
 const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks}))
 world.add(annex.root)
+// Open on a different stretch of water each visit. Only the dedicated
+// feeding and breathing shots are cued to the start of an event.
+const riverStart=Math.random()*32*riverPeriod
+const pondClock=annex.targets.get('koi').leap
+const pondStart=Math.floor(32*Math.random())*pondClock.period+14+21*Math.random()
+annex.riverClock.offset=riverStart
+pondClock.offset=pondStart
 // Normal viewing shares one scene between the tunnel and all galleries.
 // The renderer otherwise updates every hidden school, including its
 // per-fish tracking transforms, even on a narrow view through one pane.
@@ -4247,7 +4254,8 @@ function walk(state){
 }
 function reset(){
  wing=null
- annex.riverClock.offset=0
+ annex.riverClock.offset=riverStart
+ pondClock.offset=pondStart
  annex.diveClock.offset=0
  windowAim=null
  dive=null;portal.textContent='심해로 ↓'
@@ -4434,7 +4442,7 @@ function captureView(){
  if(riverViews.has(view.subject))view.riverTime=t+annex.riverClock.offset
  if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
  const leap=annex.targets.get(view.subject)?.leap
- if(leap)view.leapTime=(t+leap.offset)%leap.period
+ if(leap)view.leapTime=t+leap.offset
  if(view.subject==='remora')view.rideTime=(t+escorts.clock.offset)%hitchPeriod
  if(watch?.sub){
   view.framing=watch.sub.snapshot()
@@ -4482,7 +4490,7 @@ function revisit(view){
   if(riverViews.has(id)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
    annex.riverClock.offset=view.riverTime-t
   const leap=annex.targets.get(id)?.leap
-  if(leap)leap.offset=(Number.isFinite(view.leapTime)?view.leapTime%leap.period:leap.peak)-t
+  if(leap)leap.offset=(Number.isFinite(view.leapTime)&&abs(view.leapTime)<1e9?view.leapTime:leap.peak)-t
   if(annex.targets.get(id)?.meadow){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
@@ -5022,7 +5030,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   const clock=annex.diveClock
   clock.offset=diveCue(t+clock.offset,wing&&section(wing)===4,paused||reduced)-t
  }
- const wasRiver=wing&&section(wing)===7
+ const previousRoom=wing&&section(wing)
  windowAim=null;watch=null;wing=null
  dive=Object.hasOwn(deepViews,id)?id:null
  portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
@@ -5088,7 +5096,14 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
   if(annex.targets.has(id)){
    const target=annex.targets.get(id)
-   if(target.leap&&!fromPhoto)target.leap.offset=(paused?target.leap.peak:0)-t
+   if(target.leap&&!fromPhoto){
+    const clock=target.leap
+    if(id!=='koi')clock.offset=(paused?clock.peak:0)-t
+    else if(previousRoom!==19){
+     const meal=Math.ceil((t+clock.offset)/clock.period)
+     clock.offset=meal*clock.period+(paused?clock.peak:0)-t
+    }
+   }
    if(target.meadow){
     if(reduced)wing.d=annexStops.meadow[1]
     if(id==='graze'&&!reduced)wing.lift=-.646
@@ -5120,11 +5135,14 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    watchOtter()
    yaw=tarYaw;pitch=tarPitch
   }
-  // Cue only this tank. The animals in the tunnel continue their own routes.
-  if(id==='amazon'&&!wasRiver)annex.riverClock.offset=gulpAt+1.24-t
+  // Switching lenses inside the forest must not restart an excursion.
+  // Only a direct breathing highlight needs a cue, at the next surfacing.
   if(riverViews.has(id)){
-   const cue=id==='pirarucu'?gulpAt-((reduced||paused)?.08:2.48):id==='arowana'?.62:id==='discus'?1.3:32.87
-   if(!fromPhoto)annex.riverClock.offset=cue-t
+   if(id==='pirarucu'&&previousRoom!==7&&!fromPhoto){
+    const clock=annex.riverClock
+    const cue=gulpAt-((reduced||paused)?.08:2.48)
+    clock.offset=cue+riverPeriod*Math.ceil((t+clock.offset-cue)/riverPeriod)-t
+   }
    watchRiver()
    yaw=tarYaw;pitch=tarPitch
   }

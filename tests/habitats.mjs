@@ -17,6 +17,7 @@ import {birdPose} from '../src/brook-birds.js'
 import {shower,strikes} from '../src/brook-weather.js'
 import {east} from '../src/east-route.js'
 import {eastPose,feeding,tide,lengths} from '../src/east-tank.js'
+import {mealPeriod} from '../src/pond-motion.js'
 import {mudflat,sandbar} from '../src/intertidal.js'
 import {gardenBed} from '../src/pond-garden.js'
 import {bedHeight} from '../src/east-land.js'
@@ -269,7 +270,7 @@ test('the pond garden shares one terrain draw, with clear water under the footbr
 test('the banks leave room for the full koi and goldfish circuits and the turtle tracks',()=>{
  const o=new T.Object3D()
  for(const id of ['koi','goldfish','softshell']){
-  for(let j=0;j<(id==='softshell'?2:10);j++)for(let frame=0;frame<720;frame++){
+  for(let j=0;j<(id==='softshell'?2:10);j++)for(let frame=0;frame<3*mealPeriod*10;frame++){
    eastPose(id,frame/10,o,j)
    const {x,y,z}=o.position
    const bed=bedHeight(x,z)
@@ -395,7 +396,7 @@ test('the archer surfaces with the moving tide and carp approach food without co
   const mouth=new T.Vector3(.49,.042,0).multiplyScalar(.491).applyQuaternion(fish.quaternion).add(fish.position)
   assert.ok(Math.abs(mouth.y-tide(t))<.025)
  }
- for(let frame=0;frame<23*60*3;frame++){
+ for(let frame=0;frame<mealPeriod*60*3;frame++){
   const t=frame/60
   carp.forEach((o,j)=>{
    eastPose('koi',t,o,j)
@@ -706,15 +707,39 @@ test('river closeups and rings match real poses through the breath and the retur
  eye.position=previous
 })
 
-test('both arapaima and four arowanas clear the banks and each other through the full lap cycle',()=>{
+test('the six large river fish keep a continuous spine through early turns and long glides',()=>{
+ const previous=eye.position
+ eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
+ const fish=residents.filter(r=>r.room===7&&!r.batch).map(({o})=>({
+  spine:o.material.uniforms.riverSpine.value,
+  axes:o.material.uniforms.riverAxis.value,
+  last:Array.from({length:25},()=>new T.Vector3())
+ }))
+ const segment=new T.Vector3(),prev=new T.Vector3()
+ try{
+  for(let tick=0;tick<60*96;tick++){
+   frame(tick/60)
+   for(const {spine,axes,last} of fish)for(let i=0;i<spine.length;i++){
+    if(tick)assert.ok(axes[i].dot(last[i])>.99,'joint flipped between frames')
+    last[i].copy(axes[i])
+    if(!i)continue
+    segment.subVectors(spine[i],spine[i-1])
+    assert.ok(Math.abs(segment.length()*24-1)<1e-6)
+    if(i>=2)assert.ok(prev.dot(segment)*24*24>.93,'two bones folded together')
+    prev.copy(segment)
+   }
+  }
+ }finally{eye.position=previous}
+})
+
+test('both arapaima and four arowanas clear the banks and each other on different excursions',()=>{
  const previous=eye.position
  eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
  const fish=residents.filter(r=>r.room===7&&!r.batch).map(({o,length})=>({
   o,length,spine:o.material.uniforms.riverSpine.value,
   joints:Array.from({length:25},()=>new T.Vector3())
  }))
- // The tracks repeat together every 612 seconds. Use a body envelope
- // around each turning spine and include lateral fin and tail motion.
+ // Sample over ten minutes, including lateral fin and tail motion.
  for(let tick=0;tick<612*4;tick++){
   frame(tick/4)
   for(const [i,a] of fish.entries()){

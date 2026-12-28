@@ -1,8 +1,8 @@
-import {flow,drift} from './habitat-motion.js'
+import {flow,drift,forage} from './habitat-motion.js'
 import {Vector3} from 'three'
 import {anatomy,section} from './anatomy.js'
 
-const {PI,sin,cos,floor,atan2}=Math
+const {PI,sin,cos,floor}=Math
 const tau=2*PI
 
 // Green discus (Symphysodon tarzoo). A laterally compressed body with
@@ -174,15 +174,15 @@ function track(time,out,band,i,pose){
  const [x0,y0,dir]=families[band], [s,h]=slots[i]
  const seed=2.4*i+4.81*band,t=flow(time,seed,.81)
  const a=.436*t+seed+.312*sin(.681*t+seed)
- const reach=.321+.114*drift(.116*t,seed)
+ const aim=forage(out,a,seed,dir*.286,.47,.178)
  const current=.159*drift(.136*time,24+band)
  if(pose){
-  const yaw=atan2(-.28*cos(2*a),dir*.353*cos(a))+.054*sin(2.71*time+seed)
+  const yaw=aim+.054*sin(2.71*time+seed)
   pose.set(.087*sin(t*1.64+seed),yaw,.112*cos(.448*time+band)+.051*sin(a),'YZX')
  }
- return out.set(x0+dir*(s+current+reach*sin(a)),
+ return out.set(x0+dir*(s+current)+out.x,
   y0+h+.046*sin(.448*time+band)+.014*sin(.381*t+seed)-.008*cos(2*a),
-  -.538+.172*sin(2*a)+.046*cos(.59*t+seed))
+  -.538+out.z+.046*cos(.59*t+seed))
 }
 const focus=new Vector3()
 export function discusCenter(time,out){
