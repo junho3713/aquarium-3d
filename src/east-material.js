@@ -1,6 +1,9 @@
+import {pigment} from './cretaceous-pigment.js'
+
 // Coordinates in rest space preserve individual markings when a fin bends.
 // Reserve a gutter inside a tile at every mip level used by the close views.
 export const skinDecl=`
+${pigment}
 uniform sampler2D eastDetail;
 varying vec3 restAxis;
 vec3 hideSample(vec2 cell,vec2 uv){
@@ -40,8 +43,8 @@ const maps={
  mudskipper:['hideSample(vec2(0.,1.),vec2(.083+2.47*L.x+.34*L.z,.53-L.y*3.51+.76*L.z))',.00089,'part==0.||part==5.'],
  'lagoon-ray':['hideSample(vec2(2.),vec2(.219+L.x*2.44+.369*L.z,.684+2.28*L.z-.602*L.x)+vec2(.045*mottling,.117*individual))',.00068,'part==0.&&U.y>.0'],
  fiddler:['hideSample(vec2(0.,2.),vec2(L.x+.371*L.z,L.y-.813*L.z)*2.7+individual*.13)',.00171,'part<9.&&part!=1.'],
- elasmo:[reptile,.00032,'part<3.'],
- archelon:[reptile,.00075,'part<4.'],
+ elasmo:[reptile,.00094,'part<3.'],
+ archelon:[reptile,.00129,'part<4.'],
  softshell:['pebbles(L*8.56+.18)',.00061,'part<4.'],
  koi:['scales(vec2(1.),vec2((.069*L.y-L.x)*5.36+.27*individual,.5-.58*U.y))',.00118,'part==0.&&L.x<.264'],
  goldfish:['scales(vec2(2.,1.),vec2((.106*L.y-L.x)*5.74+.29*individual,.501-.831*U.y))',.00115,'part==0.&&L.x<.27'],

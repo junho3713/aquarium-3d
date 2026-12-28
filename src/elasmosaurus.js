@@ -13,14 +13,14 @@ const spine=[
  [-.237,.011,.089,.134,.091],[-.176,.013,.092,.136,.096],
  [-.122,.014,.087,.125,.094],[-.074,.012,.078,.11,.082],
  [-.026,.009,.062,.083,.063],[.027,.009,.046,.057,.05],
- [.084,.014,.036,.041,.04],[.151,.021,.032,.035,.034],
- [.224,.029,.028,.031,.029],[.308,.038,.025,.026,.025],
+ [.084,.014,.041,.044,.045],[.151,.021,.035,.037,.038],
+ [.224,.029,.031,.033,.032],[.308,.038,.027,.029,.028],
  [.386,.048,.022,.023,.023],[.454,.057,.02,.021,.021],
  [.511,.063,.018,.018,.018],[.545,.066,.017,.017,.017],
  [.561,.066,.018,.018,.018],[.574,.066,.022,.022,.02],
  [.585,.065,.025,.024,.021],[.594,.065,.024,.023,.02],
  [.603,.065,.018,.021,.016],[.612,.064,.014,.019,.014],
- [.623,.063,.011,.016,.012],[.636,.063,.01,.015,.01],
+ [.623,.063,.014,.018,.014],[.636,.063,.013,.017,.012],
  [.648,.062,.01,.016,.01],[.658,.062,.009,.014,.01],
  [.665,.062,.007,.011,.009],[.67,.062,.004,.006,.005],
  [.672,.062,.0001,.0001,.0001]
@@ -46,12 +46,19 @@ function shape(k){
   const jaw=.0024*bell((x-.596)/.018)*bell((y-.056)/.004)
   const brow=.0026*bell((x-.602)/.009)*bell((y-.077)/.003)
   const orbit=.0021*bell((x-.604)/.006)*bell((y-.07)/.005)
-  return w*(1+.162*h*h-throat)+.009*deltoid*bell((y+.024)/.029)+jaw+brow-orbit
+  return w*(1+.162*h*h-throat)+.015*deltoid*bell((y+.022)/.028)+jaw+1.6*brow-orbit
+   +.0012*cos(451*x+2*h)*bell((x-.012)/.084)*bell((h+.21)/.58)
  })
  for(const s of [-1,1]){
-  paddle(k,s,arm,mantle,1,5)
-  paddle(k,s,leg,mantle,2,5)
-  eye(k,s,.604,.07,cheek,.00458,mantle,[.483,.348,.171],.817)
+  const hydrofoil=(rows,sweep)=>rows.map(([a,b,z,y,h,r])=>{
+   const aft=sweep*(z-.06)
+   return [a-aft,b-aft-.019*bell((z-.23)/.069),z,y+.041*(z-.19),h*(1+.27*bell((z-.1)/.05)),r]
+  })
+  paddle(k,s,hydrofoil(arm,.19),mantle,1,5)
+  paddle(k,s,hydrofoil(leg,.134),mantle,2,5)
+  eye(k,s,.604,.07,cheek,.00514,mantle,[.71,.498,.201],.836)
+  crease(k,s,cheek,[[.579,.076,.05],[.595,.081,.9],[.603,.079,1],
+   [.611,.075,.75],[.622,.073,.04]],.00196,shade(mantle,1.26),8)
   const seam=[[.571,.06,.03],[.584,.058,.716],[.604,.057,1],[.623,.058,1],
    [.636,.059,1],[.651,.058,.974],[.665,.059,.824],[.672,.062,.1]]
   crease(k,s,cheek,seam,.00176,ink)
@@ -73,12 +80,13 @@ function shape(k){
 export const elasmo={
  shape,
  motion:`
-  float beat=1.322*age+.39*cos(.491*age);
+  float coast=.5+.5*sin(.419*age+1.13*cos(.204*age));
+  float beat=1.251*age+.619*cos(.491*age)-.553*sin(.814*age);
   if(part==1.||part==2.){
    float aft=part-1.;
    float phase=beat-1.16*aft-.79*U.y+.11*sign(p.z);
    float rootX=mix(-.078,-.366,aft),rootY=-.022,rootZ=mix(.095,.082,aft);
-   float rate=(.357+.074*sin(.587*age))*sin(phase);
+   float rate=(.241+.216*coast)*sin(phase)-.061;
    float sweep=.194*cos(phase-.27);
    float chord=p.x-rootX+.106*U.y*U.y;
    float twist=.35*cos(phase)*smoothstep(.12,.71,U.y);
@@ -86,12 +94,19 @@ export const elasmo={
    norm.x-=norm.y*twist;
    ${scull}
   }
-  // A slow wave through the cervical series, with a rigid skull.
-  float u=smoothstep(.0,.557,L.x);
-  float a=.602*age-1.72*u;
-  float b=.733*age-1.91*u;
-  float yaw=.23*u*sin(a);
-  float dip=.145*u*cos(b);
+  // The middle of the neck bows independently of the skull. Vanishing
+  // end slopes keep the jaw, eyes and small teeth together as it looks up.
+  float f=clamp(L.x/.557,0.,1.);
+  float q=3.14159265*f;
+  float arc=sin(q)*sin(2.*q);
+  float height=.029+.014*cos(.437*age);
+  float depth=.023*sin(.589*age-.41);
+  float slope=5.6402*(cos(q)*sin(2.*q)+2.*sin(q)*cos(2.*q));
+  p.yz+=vec2(-height,depth)*arc;
+  norm.x+=slope*(height*norm.y-depth*norm.z);
+  float u=smoothstep(0.,.557,L.x);
+  float yaw=.205*u*sin(.482*age-1.78*u);
+  float dip=u*(.067+.113*cos(.536*age-1.88*u));
   mat2 turn=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
   mat2 tilt=mat2(cos(dip),sin(dip),-sin(dip),cos(dip));
   p.xz=turn*p.xz;
@@ -103,20 +118,24 @@ export const elasmo={
  skin:`
   if(part<3.){
    float h=part==0.?U.y:-.42*restAxis.y*sign(L.z);
-   float stripe=h+.237*(mottling-.5)+.147*(tone-.5);
+   vec2 st=mix(L.xy,L.xz,part==0.?abs(restAxis.y)*.62:1.);
+   vec3 paint=swatch(vec4(420.,357.,177.,75.),st*vec2(6.87,-12.)+.21*mottling);
+   float silver=smoothstep(.319,.653,.73*paint.g+.27*tone);
+   float stripe=h+.492*(mottling-.5)+.273*(tone-.5)+.24*(dust-.5)-.19*silver;
    float color=smoothstep(-.581,-.191,stripe);
    float sideMark=1.-smoothstep(.015,.147,abs(stripe+.145));
    float bars=sin(51.*L.x+12.*L.z+2.*mottling+7.4*L.y);
    float network=smoothstep(.52,.693,.6*mottling+.36*tone+.142*bars);
    float speckle=smoothstep(.616,.896,.65*dust+.35*tone);
-   vec3 dark=mix(vec3(.054,.123,.231),vec3(.177,.344,.449),mottling+.177*bars);
+   vec3 dark=mix(vec3(.054,.123,.231),vec3(.177,.344,.449),mottling+.252*bars);
+   dark=mix(dark,paint,.496)+silver*vec3(.207,.19,.141);
    dark+=vec3(.162,.193,.203)*network+vec3(.126,.176,.157)*speckle;
    col=mix(vec3(.828,.841,.768)*(.862+.247*tone),dark,color);
    if(part==0.){
     float throat=smoothstep(.037,.364,L.x);
-    float collar=1.-smoothstep(.026,.041,abs(L.x-.194+.018*h+.012*(mottling-.5)));
-    col=mix(col,vec3(.793,.831,.774)*(.741+.354*tone),.75*collar*color);
-    col+=vec3(.237,.21,.157)*sideMark*(.5+throat);
+    float patches=smoothstep(.28,.55,network+.15*bars+.24*silver);
+    col+=vec3(.263,.232,.17)*sideMark*(.41+.71*patches);
+    col+=.139*patches*exp(-abs(h+.24)*2.54);
     float mask=length((L.xy-vec2(.599,.07))*vec2(33.,112.));
     col*=1.-.489*exp(-mask*mask);
     float shadow=exp(-pow(abs(L.x+.078)*15.,2.))+exp(-pow(abs(L.x+.369)*17.,2.));
@@ -127,7 +146,8 @@ export const elasmo={
     col+=vec3(.13,.107,.081)*smoothstep(.723,1.,U.y);
    }
    col*=.892+.202*tone+.092*dust;
-   wet=.299;
+   col+=canopy(norm,rd,caustic(P,1.79))*.67;
+   wet=.271;
   }
   if(part==7.||part==9.)wet=.07;
   ${eyeLight}

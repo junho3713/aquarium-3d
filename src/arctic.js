@@ -23,11 +23,17 @@ export function arctic(options){
    const a=turn*phase
    const u=a-.114*sin(2*a)+.039*sin(t*.57+i*PI)
    const near=.5-.5*cos(a),reach=2.11+.102*sin(t*.279+i)
-   const x=28.77+5.179*sin(u),d=41.35+1.041*cos(u)-reach*near**16
-   const y=1.221+.435*cos(2*u+.88)+.12*sin(t*(i?.847:.637)+i)
+   // A shorter bank on one flank leaves the other turn wide. The
+   // cubic keeps the centre crossing and its tangent on the feeding cue.
+   const s=sin(u),c=cos(u),bank=.093*t+2.78*i+.38*sin(t*.147)
+   const cut=.692*(1+sin(bank)),dc=.692*cos(bank)*(.093+.38*.147*cos(t*.147))
+   const x=28.77+5.179*s-cut*s**3,d=41.35+1.041*c+.35*near-(reach+.35)*near**16
+   const dive=2*u+.88+.91*sin(bank),rise=t*(i?.847:.637)+i
+   const y=1.221+.435*cos(dive)+.12*sin(rise)
    const du=rate*(1-.228*cos(2*a))+.02223*cos(t*.57+i*PI)
-   const surge=near**15*(8*rate*reach*sin(a)+near*.102*.279*cos(t*.279+i))
-   arc.set(5.179*cos(u)*du,-.87*sin(2*u+.88)*du+.12*(i?.847:.637)*cos(t*(i?.847:.637)+i),1.041*sin(u)*du+surge)
+   const surge=near**15*(8*rate*(reach+.35)*sin(a)+near*.102*.279*cos(t*.279+i))-.175*rate*sin(a)
+   arc.set((5.179-3*cut*s*s)*c*du-dc*s**3,
+    -.435*sin(dive)*(2*du+.91*dc/.692)+.12*(i?.847:.637)*cos(rise),1.041*s*du+surge)
    const bend=.878/(1+11.3*cos(u)**2)
    // A slow roll in the open reach with both flippers close to the body.
    const roll=i?0:turn*ease((phase-.358)/.29)

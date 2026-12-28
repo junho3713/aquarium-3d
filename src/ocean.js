@@ -510,6 +510,7 @@ const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
  if(mask&firstMask)renderer.initTexture(tex)
  else uploadLater(tex)
 })
+uniforms.cretaceousPlate={value:roomPaint.texture('./assets/cretaceous-plate.jpg',1<<16)}
 const lookAhead=walkAhead(roomPaint,idleFrame)
 const pendingRooms=backgroundRooms(roomPaint,idleFrame,()=>{dirty=true})
 function skin(url,w,h,mask=tunnel){

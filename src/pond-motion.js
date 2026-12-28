@@ -1,5 +1,6 @@
 import {Vector3} from 'three'
-import {flow,drift,swim} from './habitat-motion.js'
+import {flow,drift} from './habitat-motion.js'
+import {crossing} from './east-motion.js'
 import {pulse,wrap} from './brook-kit.js'
 
 const {sin,cos,atan2,hypot,floor}=Math
@@ -102,12 +103,12 @@ export function koiPose(t,o,j){
  const heading=sample(route.points,u,p,v)
  p.x*=side
  const explore=1-meal
- const bow=.088*explore,curve=1.07*p.x+visit*2.399
+ const bow=.093*explore,curve=1.07*p.x+visit*2.399
  p.z+=bow*sin(curve)
  p.y+=.038*explore*sin(t*.62+j*1.18)+.024*sin(4.7*t+1.81*j)*meal
- // Bend the five paths into nested arcs outside the feeding area.
- // The correction fades out after matching the incoming tangent.
- const bend=2.12,run=Math.abs(p.x)-bend,span=5.46-bend
+ // Each bank chooses a different bend after each meal. The shifted
+ // arcs remain nested and match the tangent out of the feeding area.
+ const bend=2.12+.437*sin(visit*2.355+side*2.64),run=Math.abs(p.x)-bend,span=5.46-bend
  let turn=0
  if(run>0){
   const f=run/span,radius=-p.z-.63
@@ -125,6 +126,14 @@ export function koiPose(t,o,j){
 // Each pair visits the glass half a lap apart, below the feeding koi.
 export function goldfishPose(t,o,j){
  const pair=floor(j/2),seed=pair*2.39,side=j%2
- const u=flow(t,seed,.7),x=(pair-2)*1.728+.116*drift(.125*t,pair)
- swim(o,u,seed+side,x,.682+.037*side,-1.81,.54,1.412,.293+.034*sin(seed),seed+side*Math.PI,.053,.081)
+ const current=flow(t,seed,.45),look=.491*current+seed+.27*side
+ // Ease almost to a halt while inspecting the bed, then catch up.
+ const u=current-1.04*sin(look)-.255*sin(2*look)
+ const x=(pair-2)*1.728+.146*drift(.102*t,pair)
+ // In the pond the long direction runs towards the viewer.
+ crossing(o,u,seed+side,seed,1.665,.682+.037*side,x,1.11,.54,.28+.031*sin(seed),seed+side*Math.PI,.053,.081)
+ const p=o.position
+ p.set(p.z,p.y,-p.x)
+ o.rotation.y+=Math.PI*.5
+ o.rotation.z-=.13*(.5+.5*cos(look))**4
 }

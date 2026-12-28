@@ -54,6 +54,15 @@ export function frontSeal(t,out){
   const [v,m,b,c]=terms[i]
   out[i]=v+u*(m+u*(b+u*c))
  }
+ // The two headlands vary independently between breaths. Hold the
+ // offsets steady through the turns, clearing the feeding lane at 20.4 s.
+ const cycle=Math.floor(t/breathPeriod)
+ const east=pulse(phase,10.52,14.2,16.82,19.17)
+ const west=pulse(phase,21.68,24.43,27.2,30.4)
+ out[1]+=.46*east*sin(cycle*2.36+.81*sin(1.34*cycle))
+  -.688*west*sin(cycle*1.851+.79*sin(2.19*cycle))
+ out[2]+=.156*(east+west)*sin(2.13*cycle+phase*.69)
+ out[3]-=.134*(east+west)*(1+sin(1.72*cycle+.53))
  const [,slope,b,c]=terms[4]
  const rate=(slope+u*(2*b+u*3*c))/dt
  out[8]=-.91*Math.tanh(.867*rate)

@@ -108,3 +108,19 @@ test('the whole school turns smoothly, clear of the glass, meadow and close-up s
  assert.ok(extreme.min.x<-.65&&extreme.max.x>.65)
  assert.ok(extreme.min.z<-.84&&extreme.max.z>-.61)
 })
+
+test('rabbitfish alternate arcs around the grass with crossings through the middle',()=>{
+ const p=hero.info.o.position,passes=[]
+ let left=false
+ for(let t=0;t<310;t+=.05){
+  hero.pose(t)
+  if(p.x<-.2)left=true
+  if(left&&p.x>=0){
+   passes.push(p.z)
+   left=false
+  }
+ }
+ assert.ok(passes.length>10)
+ assert.ok(passes.some(z=>z>-.61)&&passes.some(z=>z<-.84))
+ assert.ok(passes.some(z=>Math.abs(z+.73)<.073))
+})

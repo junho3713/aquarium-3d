@@ -1,4 +1,4 @@
-import {flow} from './habitat-motion.js'
+import {flow,drift} from './habitat-motion.js'
 import * as T from 'three'
 import {suspensions} from './bloom-gallery.js'
 import {spiral,spiralAnimals} from './spiral-route.js'
@@ -58,11 +58,13 @@ export function spiralTank(i,targets,clocks){
     // same clock as the shell-first motion rather than an arbitrary bob.
     const beat=t*(ancient?1.63:2*PI/3.2),a=flow(t,phase,.91)*(.125+.011*j)+phase
     const jet=sin(beat)+.29*sin(2*beat)
-    const glide=.931*sin(a)-.045*dir*jet
+    const tide=drift(.043*t,phase)
+    const reachSide=.758+.173*tide
+    const glide=reachSide*sin(a+.48*tide)-.045*dir*jet
     const lift=(ancient?.132:.113)*(j?1:.68)
     // Leave the display animal in its close-up. Other shells ride a
     // slower surge toward the pane between their short jet impulses.
-    const surge=j?.5-.5*cos(.081*time+.23*a+phase):0
+    const surge=j?.5-.5*cos(.081*time+.23*a+phase+.78*drift(.038*t,phase+1.5)):0
     const near=ancient?.89:j===5?.78:.5
     const approach=surge*(cz-near)
     o.position.set(cx+width*glide,cy+lift*(.93*sin(1.36*a+.28)+.07*jet),

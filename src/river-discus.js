@@ -173,7 +173,8 @@ const slots=[
 function track(time,out,band,i,pose){
  const [x0,y0,dir]=families[band], [s,h]=slots[i]
  const seed=2.4*i+4.81*band,t=flow(time,seed,.81)
- const a=.436*t+seed+.312*sin(.681*t+seed)
+ const beat=.416*t+seed+.296*sin(.647*t+seed)
+ const a=beat-.262*sin(1.473*beat+band)
  const aim=forage(out,a,seed,dir*.286,.47,.178)
  const current=.159*drift(.136*time,24+band)
  if(pose){

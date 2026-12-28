@@ -353,12 +353,15 @@ export function lagoon({k,material,animal,school,motion,discs}){
   scad.push(o.position)
   motion.push(time=>{
    const t=time+.29*(shoalTime(time,18+group,2-row,i)-time)
-   const a=rayPhase(t,group+.3)+.146*(row-1),s=sin(a),c=cos(a)
+   const a=rayPhase(t,group+.325)+.166*(row-1),s=sin(a),c=cos(a)
    const b=.263*t+2.2*i,r=.973+.027*cos(b),dr=-.027*.263*sin(b)
-   const vx=rx*(dr*s+rayRate*r*c),vz=rz*(dr*c-rayRate*r*s)
+   const bank=.102*t+group*2.3,span=rx-.53*(1+cos(bank))
+   const vx=span*(dr*s+rayRate*r*c)+.53*.102*sin(bank)*r*s
+   const vz=rz*(dr*c-rayRate*r*s)
    // Descend at the pane, then climb clear of the flexing tails.
-   const near=.5+.5*c,vy=.082*.414*cos(.414*t+i)+1.6*near**3*rayRate*s
-   o.position.set(rx*r*s,h+.082*sin(.414*t+i)-.8*near**4,-25.93+rz*r*c)
+   const near=.5+.5*c,dip=.54+.23*sin(bank)
+   const vy=.082*.414*cos(.414*t+i)+4*dip*near**7*rayRate*s-.23*.102*cos(bank)*near**8
+   o.position.set(span*r*s,h+.082*sin(.414*t+i)-dip*near**8,-25.93+rz*r*c)
    o.rotation.set(.093*s+.054*sin(b),atan2(-vz,vx),atan2(vy,hypot(vx,vz)),'YZX')
   })
  }

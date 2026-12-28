@@ -6,19 +6,24 @@ const olive=[.269,.283,.228],umber=[.307,.285,.219],horn=[.536,.435,.296]
 // Arched ribs support a flexible hide. Their ends break up the margin,
 // and the skirt rolls back underneath into a shallow plastron.
 function shell(k){
- const rings=64
+ const rings=92
  const cover=k.surface(rings,112,(u,a)=>{
   const top=u<=.5
   const r=sin(PI*u),z=r*sin(a),x=r*cos(a)
   const rib=9.5*PI*(x-.128*z*z+.021*sin(7*z))
   const lobes=r**9*(.014*cos(rib)+.009*sin(6*a)+.025*bell((x+.837)/.051))
   const taper=1+.199*x-.098*x*x-.119*bell((x-.764)/.144)
-  const crown=pow(abs(cos(PI*u)),top?1.525:1.29)
-  const spine=bell(z/.065)
-  const lift=(.122+.024*spine+.0065*cos(rib)*abs(z))*(1+.134*x)
-  const rim=.009*sin(4*a+.24)*r**5+.0047*lobes
-  const y=.008+.012*x+rim+crown*(top?lift:-.082)-.023*ramp((-x-.737)*4)
-  return k.V(-.079+.368*x*(1+lobes),y,.319*z*taper*(1+lobes))
+  const crown=pow(abs(cos(PI*u)),top?1.688:1.29)
+  // Long shallow keels follow the narrowing carapace. A second roll
+  // just underneath the rim gives the silhouette a thick, worn skirt.
+  const lateral=abs(z)/(.958-.27*x*x+.083*x)
+  const spine=.021*bell(z/.061)
+  const ribs=.019*bell((lateral-.396)/.055)+.014*bell((lateral-.76)/.047)
+  const lift=(.126+spine+ribs+.0089*cos(rib)*abs(z))*(1+.147*x)
+  const rim=.006*sin(4*a+.24)*r**5+.0047*lobes
+  const skirt=.0094*bell((u-.443)/.034)-.003*bell((u-.491)/.032)
+  const y=.008+.012*x+rim+crown*(top?lift:-.082)-.023*ramp((-x-.737)*4)+skirt
+  return k.V(-.079+.368*x*(1+lobes+.011*bell((u-.454)/.018)),y,.319*z*taper*(1+lobes))
  },umber,3)
  channel(cover,i=>cos(PI*(i%(rings+1))/rings))
 }
@@ -54,7 +59,7 @@ function build(k){
   const temple=.008*bell((x-.361)/.024)*bell((y-.033)/.029)
   const orbit=.006*bell((x-.426)/.015)*bell((y-.058)/.013)
   const keel=.0048*bell((x-.422)/.025)*bell((y-.074)/.007)
-  const fold=.004*cos(239*(x-.36*y))*bell((x-.277)/.044)
+  const fold=.0053*cos(289*(x-.36*y)+sin(81*y))*bell((x-.277)/.052)
   return w*(1+.182*h*h)+temple+keel+fold-orbit
  },{sides:56})
  k.sweep([[-.287,-.025,0,.049,.092],[-.383,-.041,0,.033,.061],
@@ -63,10 +68,12 @@ function build(k){
  // the hook. The sides roll into the horny sheath ahead of the nares.
  k.sweep([[.451,.036,0,.027,.049],[.473,.034,0,.025,.044],
   [.49,.03,0,.021,.037],[.504,.024,0,.019,.028],
-  [.516,.012,0,.014,.019],[.521,-.004,0,.009,.012],
+  [.518,.012,0,.015,.021],[.525,-.004,0,.011,.014],
   [.52,-.017,0,.006,.007],[.513,-.031,0,.0003,.0003]],horn,5,32,5)
  for(const s of [-1,1]){
-  eye(k,s,.426,.058,side,.0107,olive,[.319,.241,.12],.847)
+  eye(k,s,.426,.058,side,.0121,olive,[.48,.346,.129],.836)
+  crease(k,s,side,[[.394,.064,.04],[.41,.075,.71],[.421,.077,1],
+   [.437,.072,.94],[.454,.064,.05]],.00428,shade(olive,1.31),6)
   const seam=[[.354,.013,.04],[.383,.008,.81],[.415,.007,1],[.435,.014,1],
    [.45,.019,.991],[.467,.014,.83],[.481,.01,.763],[.497,.005,.06]]
   crease(k,s,side,seam,.00231,ink)
@@ -80,7 +87,8 @@ function build(k){
    crease(k,s,side,[[x+.012,.047,.09],[x,.023,.91],[x-.006,.002,1],
     [x-.011,-.024,.7],[x-.025,-.047,.03]],.0036,shade(olive,.79),6)
   }
-  paddle(k,s,wing.map(([a,b,z,y,h,r])=>[a,b-.041*bell((z-.443)/.151),z*.953,y*.706,h*1.122,r]),olive,1,5)
+  paddle(k,s,wing.map(([a,b,z,y,h,r])=>[a,b-.041*bell((z-.443)/.151),z*.953,y*.71,
+   h*(1.09+.52*bell((z-.24)/.073)),r]),olive,1,5)
   paddle(k,s,rudder,olive,2,5)
  }
 }
@@ -90,15 +98,20 @@ export const archelon={
  motion:`
   if(part==1.||part==2.){
    float rear=part-1.;
-   float cycle=1.228*age+.21*sin(.53*age)-1.22*rear+.082*sign(p.z);
-   float phase=cycle-1.056*U.y;
+   float cycle=1.08*age+.56*sin(.53*age)-1.22*rear+.082*sign(p.z);
+   cycle+=.345*sin(cycle-.52);
+   // The curled tip spans almost no lateral distance. Use its
+   // physical span so all the terminal rings rotate as a unit.
+   float spanFraction=smoothstep(.13,mix(.698,.291,rear),abs(L.z));
+   float phase=cycle-.669*spanFraction;
    float rootX=mix(.17,-.277,rear),rootZ=mix(.176,.117,rear),rootY=-.025;
    float rate=mix(.41,.207,rear)*sin(phase)*(.872+.128*sin(.946*age));
    float sweep=mix(.231,.106,rear)*cos(phase-.35);
-   float twist=mix(.41,.155,rear)*cos(phase)*smoothstep(.063,.528,U.y);
-   float centre=rootX+.156*U.y-.43*U.y*U.y;
-   p.y+=twist*(p.x-centre);
-   norm.x-=norm.y*twist;
+   float twist=mix(.232,.117,rear)*cos(phase)*spanFraction;
+   mat2 bladePitch=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
+   vec2 hub=vec2(rootX,rootY);
+   p.xy=hub+bladePitch*(p.xy-hub);
+   norm.xy=bladePitch*norm.xy;
    ${scull}
   }else if(part==4.)p.z+=.02*smoothstep(.31,.49,-L.x)*sin(age*1.52);
   else if(part!=3.){
@@ -116,20 +129,27 @@ export const archelon={
   }
  `,
  skin:`
-  wet=.294;
+  wet=.269;
   if(part==3.){
    float x=(L.x+.079)/.368,z=L.z/.319;
    float ridge=cos(29.845*(x-.128*z*z+.021*sin(7.*z)));
-   float border=1.-smoothstep(.067,.258,abs(U.y)+.048*(mottling-.5));
+   float border=1.-smoothstep(.015,.167,abs(U.y)+.087*(mottling-.5));
    float grain=n(16.*L.xz+vec2(.061,.173)*mottling);
-   float amber=smoothstep(.23,.87,.218*tone+.321*mottling+.318*grain+.078+.021*ridge);
+   vec3 varnish=swatch(vec4(833.,583.,216.,77.),
+    vec2(1.83*x,2.687*abs(z)+.53*x)+.16*mottling);
+   float amber=smoothstep(.241,.716,.194*tone+.243*mottling+.238*grain+.33*varnish.r+.021*ridge);
+   float ochre=smoothstep(.344,.713,varnish.r+.171*(mottling-.51));
    float fleck=smoothstep(.582,.811,.63*dust+.45*mottling);
-   vec3 carapace=mix(vec3(.078,.086,.091),vec3(.466,.303,.182),amber);
+   vec3 carapace=mix(vec3(.076,.095,.102),vec3(.518,.331,.169),amber);
+   carapace=mix(carapace,varnish,.47)+vec3(.162,.078,.023)*ochre;
+   float lateral=abs(z)/(1.0+.199*x-.098*x*x-.119*exp(-pow(abs(x-.764)/.144,2.)));
+   float seam=abs(lateral/(.958-.27*x*x+.083*x)-.396);
+   carapace+=vec3(.17,.16,.123)*exp(-seam*22.)*(.28+.93*ochre);
    carapace+=vec3(.091,.083,.058)*fleck+.006*ridge*abs(z);
    carapace+=vec3(.106,.101,.071)*exp(-abs(z)*22.);
    vec3 chest=mix(vec3(.434,.372,.258),vec3(.808,.746,.589),.61*mottling+.42*tone);
    col=mix(chest,carapace,smoothstep(-.149,.054,U.y));
-   col=mix(col,vec3(.737,.642,.436),border*(.428+.326*tone));
+   col=mix(col,vec3(.727,.588,.372),border*(.138+.311*ochre));
    col*=.871+.111*dust+.153*tone;
    wet=.359;
   }else if(part==5.){
@@ -142,8 +162,16 @@ export const archelon={
    float freckle=smoothstep(.521,.704,.54*mottling+.31*dust+.172*tone);
    col=mix(vec3(.34,.267,.191),dermis*vec3(1.24,1.093,.922),.34);
    float piebald=fb(L.xy*32.+L.z*vec2(44.,13.)+.12*mottling);
-   col*=.76+.46*piebald;
-   col+=vec3(.237,.201,.144)*freckle;
+   vec2 swatchUV=mix(L.xy,L.xz,blade)*vec2(6.,-7.)+.17*mottling;
+   vec3 hide=swatch(vec4(883.,566.,159.,84.),swatchUV);
+   float gold=smoothstep(.433,.653,hide.r+.259*(tone-.5));
+   col=mix(col*.61,hide,.52)+vec3(.19,.086,.018)*gold;
+   col*=.68+.52*piebald;
+   col+=vec3(.19,.174,.099)*freckle;
+   if(part==0.){
+    float pleat=sin(289.*(L.x-.36*L.y)+sin(81.*L.y));
+    col*=1.-.272*exp(-pow(abs(L.x-.277)*16.,2.))*(1.+.781*pleat);
+   }
    col=mix(col,vec3(.849,.678,.409),.79*light*(1.-.42*blade));
    col*=.93+.179*tone+.091*dust;
    if(blade>.5){
@@ -159,6 +187,7 @@ export const archelon={
     col=mix(col,vec3(.514,.362,.201),.764*smoothstep(.442,.481,L.x));
    }
   }else if(part==7.)wet=.05;
+  if(part<6.)col+=.442*canopy(norm,rd,caustic(P,1.83));
   ${eyeLight}
  `
 }

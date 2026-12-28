@@ -90,3 +90,26 @@ test('the dugong clears the glass and returns smoothly after grazing and surfaci
  const sequence=programs.find(({id})=>id==='life').shots.map(({id})=>id)
  assert.equal(sequence[sequence.indexOf('graze')+1],'surface-breath')
 })
+
+test('successive dugong crossings change depth and surfacing spot while the mouth finds the same grass',()=>{
+ const o=new Object3D(),nose=new Vector3(),mouth=new Vector4(),body=new Vector4()
+ o.material={uniforms:{curvature:{},feeding:{},breath:{}}}
+ const pose=t=>dugongPose(t,o,mouth,body,nose)
+ const breath=[],crossing=[]
+ for(let lap=-2;lap<10;lap++){
+  const start=lap*dugongPeriod
+  pose(start+grazeAt)
+  close(mouth.w,1)
+  assert.ok(Math.abs(mouth.z+2.14)<.02)
+  pose(start+breathAt)
+  close(o.material.uniforms.breath.value,1)
+  breath.push(body.x)
+  for(let t=41;t<49;t+=.04){
+   pose(start+t)
+   if(body.x<0){crossing.push(body.z);break}
+  }
+ }
+ assert.equal(crossing.length,12)
+ assert.ok(Math.max(...breath)-Math.min(...breath)>1.04)
+ assert.ok(Math.max(...crossing)-Math.min(...crossing)>2.21)
+})

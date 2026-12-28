@@ -56,21 +56,84 @@ test('the outer flippers and sweeping tail leave room for the silver shoals',()=
  }
 })
 
+test('shortcuts leave room for the paired flukes and the island flippers',()=>{
+ // Sample the moving tips as well as the body. A single sphere around
+ // the whole animal cannot distinguish a side pass from a collision.
+ const probes={
+  beluga:[[.12,0,0,.127],[.158,-.097,.182,.046],[-.458,.008,.123,.057],[-.44,-.098,0,.061]],
+  narwhal:[[.12,0,0,.121],[-.44,.097,0,.062],[.88,0,-.019,.012]],
+  'island-turtle':[[0,0,0,.152],[.19,-.092,.365,.096],[.24,-.093,.52,.102]],
+  'lagoon-ray':[[.1,0,0,.105],[.01,.14,.472,.043]],
+  'reef-pup':[[.04,0,0,.091],[.071,-.082,.178,.046]]
+ }
+ for(const group of [['beluga','narwhal'],['island-turtle','lagoon-ray','reef-pup']]){
+  const bodies=group.flatMap(id=>lengths[id].map((size,j)=>({
+   id,j,o:new Object3D(),parts:probes[id].flatMap(([x,y,z,r])=>(z?[1,-1]:[1]).map(sign=>({
+    local:new Vector3(x,y,z*sign).multiplyScalar(size),p:new Vector3(),radius:r*size
+   })))
+  })))
+  for(let tick=0;tick<26000;tick++){
+   for(const [i,{id,j,o,parts}] of bodies.entries()){
+    eastPose(id,tick/10,o,j)
+    for(const a of parts){
+     a.p.copy(a.local).applyQuaternion(o.quaternion).add(o.position)
+     for(let k=0;k<i;k++)for(const b of bodies[k].parts){
+      if(a.p.distanceToSquared(b.p)<(a.radius+b.radius+.02)**2)assert.fail(id+' and '+bodies[k].id+' at '+tick/10)
+     }
+    }
+   }
+  }
+ }
+})
+
 test('each carp reaches the glass between meals, with space to turn away',()=>{
  const fish=lengths.koi.map(()=>new Object3D()),nose=new Vector3()
+ const approaches=fish.map(()=>[])
  for(let meal=-1;meal<8;meal++){
   const close=fish.map(()=>0)
+  const nearest=fish.map(()=>new Vector3(0,0,-Infinity))
   for(let tick=0;tick<mealPeriod*10;tick++){
    const t=meal*mealPeriod+7.16+tick/10
    for(const [j,o] of fish.entries()){
     eastPose('koi',t,o,j)
     const p=o.position
     if(-p.z<1.2)close[j]++
+    if(p.z>nearest[j].z)nearest[j].copy(p)
     nose.set(.53*lengths.koi[j],0,0).applyQuaternion(o.quaternion)
     assert.ok(-p.z-Math.abs(nose.z)>.13)
     for(let k=0;k<j;k++)assert.ok(p.distanceTo(fish[k].position)>.468)
    }
   }
   assert.ok(close.every(n=>n>=15),meal+' '+close)
+  nearest.forEach((p,j)=>approaches[j].push(p.x))
+ }
+ for(const x of approaches)assert.ok(Math.max(...x)-Math.min(...x)>.65)
+})
+
+test('returning swimmers take the window in both directions and change turning points',()=>{
+ const o=new Object3D(),prev=new Vector3()
+ for(const [id,[near]] of Object.entries(passes)){
+  for(let j=0;j<lengths[id].length;j++){
+   let east=0,west=0,dx=0,slow=Infinity
+   const turns=[]
+   eastPose(id,0,o,j)
+   for(let tick=1;tick<3500;tick++){
+    prev.copy(o.position)
+    eastPose(id,tick/10,o,j)
+    const p=o.position
+    if(dx>0&&p.x<=prev.x)turns.push(prev.x)
+    dx=p.x-prev.x
+    slow=Math.min(slow,p.distanceTo(prev)*10)
+    if(-p.z<near){
+     if(dx>.01)east++
+     if(dx<-.01)west++
+    }
+   }
+   const hunter=id==='archer'&&!j
+   // The hunting fish returns to its branch facing right for every shot.
+   if(!hunter)assert.ok(east>30&&west>30,id+' '+j)
+   assert.ok(Math.max(...turns)-Math.min(...turns)>(hunter?1:.32),id+' '+j)
+   if(id==='goldfish')assert.ok(slow<.06)
+  }
  }
 })

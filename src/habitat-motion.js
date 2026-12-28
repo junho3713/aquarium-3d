@@ -79,15 +79,22 @@ export function reefPose(o,t,i){
   const beat=frequency*u+2.16*i
   const local=u-.946*sin(beat)/frequency
   const look=((1+cos(beat))*.5)**4
-  swim(o,local,i,8.919,1.57+.753*level,rank===1?-9.44:-14.86,.363,1.38,
-   .334+.061*sin(i),2.24*i,.124,.156)
-  o.rotation.z-=look*(.272+.06*sin(t*7+i))
-  o.rotation.y+=.114*look*sin(t*3.45+i)
+  const a=local*(.348+.061*sin(i))+2.24*i
+  const yaw=forage(o.position,a,i,.947,.249,.35)
+  const {x,z}=o.position
+  o.position.set(8.919-z,1.57+.753*level+.127*sin(local*.41+i),(rank===1?-9.44:-14.86)+x)
+  o.rotation.set(.134*sin(a),yaw-Math.PI/2+.114*look*sin(t*3.45+i),
+   .121*cos(local*.41+i)-look*(.272+.06*sin(t*7+i)),'YZX')
   return
  }
  const slot=rank-(rank>1?1:0)-(rank>5?1:0)
  const reverse=level===1
  const u=shoalTime(t,13+level,reverse?slot:4-slot,i)
- swim(o,u,level*2.11+.19*slot,8.742,1.172+.763*level,-12.09,.479,5.34,
-  reverse?-.201:.174+.019*level,slot*Math.PI*.4+.73*level,.151,.144)
+ // Keep the five fish in each narrow layer in order as they shorten
+ // one crossing, then head for the far end of the next feeding station.
+ const rate=reverse?-.201:.174+.019*level,a=rate*u+slot*Math.PI*.4+.73*level
+ const b=.096*u+2.31*level,span=3.64+.74*cos(b),h=u*.419+i
+ const vx=.477*rate*cos(a),vz=-.74*.096*sin(b)*cos(a)-span*rate*sin(a)
+ o.position.set(8.742+.477*sin(a),1.172+.763*level+.087*sin(h),-12.09+span*cos(a))
+ o.rotation.set(.123*sin(a),atan2(-vz,vx),atan2(.087*.419*cos(h),hypot(vx,vz)),'YZX')
 }

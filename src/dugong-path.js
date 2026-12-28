@@ -29,20 +29,45 @@ const keys=[
  [64,-4.273,-2.337,.29,.102,1.53,-.136,-.309,.032]
 ]
 keys.push([dugongPeriod,...keys[0].slice(1)])
+
+// A shorter grazing run leaves the dugong closer to the centre when
+// surfacing. On that route it crosses the meadow a second time before
+// banking around the far patch of grass. Both tracks share the approach
+// to the first bite, including velocity at the join.
+const inside=keys.map(key=>{
+ const [t,x,z,vx,vz,y,vy,pitch,rate]=key
+ switch(t){
+  case 3:return [t,-2.24,z,.219,vz,y,vy,pitch,rate]
+  case 15:return [t,.19,z,.246,vz,y,vy,pitch,rate]
+  case 36:return [t,3.56,-4.852,-.445,-.216,1.985,-.024,-.023,.091]
+  case 42:return [t,.964,-4.454,-.495,.239,2.689,.164,.201,-.015]
+  case 48:return [t,-1.679,-4.865,-.46,-.444,3.198,-.044,-.042,-.061]
+  case 53:return [t,-3.781,-5.811,-.648,-.046,2.418,-.144,-.131,.093]
+  case 57:return [t,-5.518,-4.665,-.161,.467,2.341,.045,.063,-.029]
+  default:return t>=17&&t<=32.4?[t,x-1.18,z,vx,vz,y,vy,pitch,rate]:key
+ }
+})
 const ease=(lo,hi,u)=>{
  const a=max(0,min(1,(u-lo)/(hi-lo)))
  return a*a*(3-2*a)
 }
-function sample(t,out,pitch){
+function sample(time,out,pitch){
+ const lap=Math.floor(time/dugongPeriod),t=time-dugongPeriod*lap
+ // Change the shape of the crossing on each visit, independently of
+ // the feeding and breathing cues. Seeking needs no prior positions.
+ const tide=.21*(1-cos(lap*1.682+.69*sin(2.19*lap)))
+ const route=lap%2?1-tide:tide
  let i=1
  while(t>keys[i][0])i++
  const a=keys[i-1],b=keys[i],dt=b[0]-a[0],u=(t-a[0])/dt
+ const start=j=>a[j]+route*(inside[i-1][j]-a[j])
+ const end=j=>b[j]+route*(inside[i][j]-b[j])
  function point(j,k){
   const mix=u*u*(3-2*u)
-  return a[j]+mix*(b[j]-a[j])+dt*u*(1-u)*((1-u)*a[k]-u*b[k])
+  return start(j)+mix*(end(j)-start(j))+dt*u*(1-u)*((1-u)*start(k)-u*end(k))
  }
  function speed(j,k){
-  return 6*u*(1-u)*(b[j]-a[j])/dt+(1-u)*(1-3*u)*a[k]+u*(3*u-2)*b[k]
+  return 6*u*(1-u)*(end(j)-start(j))/dt+(1-u)*(1-3*u)*start(k)+u*(3*u-2)*end(k)
  }
  const dx=speed(1,3),dz=speed(2,4)
  out.set(point(1,3),point(5,6),point(2,4))
@@ -53,14 +78,14 @@ const probe=new Vector3()
 const wrapped=t=>t-dugongPeriod*Math.floor(t/dugongPeriod)
 export function dugongPose(t,o,graze,body,nose){
  const age=wrapped(t)
- const yaw=sample(age,o.position,probe)
+ const yaw=sample(t,o.position,probe)
  const pitchBase=probe.z
  const feed=ease(1.74,3.24,age)*(1-ease(15,16.9,age))
  const gulp=ease(24.37,25.06,age)*(1-ease(26.12,26.86,age))
  // Average heading over a tail stroke. A beam following the path bends
  // continuously at the shoulder even at the seam of the lap.
- const next=sample(wrapped(t+1.02),probe),futureX=probe.x,futureZ=probe.z
- const prev=sample(wrapped(t-1.02),probe)
+ const next=sample(t+1.02,probe),futureX=probe.x,futureZ=probe.z
+ const prev=sample(t-1.02,probe)
  const distance=hypot(probe.x-futureX,probe.z-futureZ)
  const curve=1.384*tanh(1.93*atan2(sin(prev-next),cos(prev-next))/max(.61,distance))
  const pitch=pitchBase+feed*(.009*cos(4.23*age)+.006*sin(2.07*age))

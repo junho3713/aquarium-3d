@@ -281,16 +281,30 @@ const rows=[
  [1.23,1.132,.169,.759],[-1.634,1.144,.207,-.844],[1.698,.992,.153,1.066],
  [-.367,1.343,.156,-.363],[.861,1.342,.154,.507]
 ]
+// A turn in the grass can lead across the shoal or around it. Choose
+// the farthest blade and the side of the next turn once per leg. Each
+// follower reaches the same bend on its own clock.
+function blade(i){
+ return (i%2?1:-1)*(.625+.124*cos(1.813*i+1.29*sin(1.16*i)))
+}
+function approach(i){
+ return sin(2.037*i+.93*cos(1.421*i))>0?1:-1
+}
 function cruise(o,i){
  const [station,y,length,delay]=rows[i],seed=i*2.39996
  const before=new Vector3(),after=new Vector3(),v=new Vector3()
  function at(t,out){
-  t=flow(t,12,.64)+.072*(flow(t,seed)-t)
-  const a=.276*t+.045*sin(.463*t)+delay+.028*sin(.524*t+seed)
-  const u=sin(a),drift=sin(.39*t+seed*.53)
-  return out.set(station*(1+.042*sin(.349*t))+.75*u*(.81+.19*u*u)+.015*drift,
-    y+.021*sin(.614*t)+.017*sin(.78*t+seed),
-    -.73+(.165+.019*cos(seed))*tanh(2.2*cos(a))+.009*drift+.046*sin(seed))
+  t=flow(t,12,.41)+.052*(flow(t,seed)-t)
+  const a=.276*t+.045*sin(.463*t)+delay+.028*sin(.524*t+seed)+PI/2
+  const leg=Math.floor(a/PI),f=a-leg*PI,u=-cos(f)
+  const start=blade(leg),finish=blade(leg+1)
+  const x=start+(finish-start)*.5*(1+u*(.9+.1*u*u))
+  const sign=approach(leg),cross=sign===approach(leg+1)
+  const z=sign*tanh(2.24*sin(f))*(cross?-u:1)
+  const drift=sin(.39*t+seed*.53)
+  return out.set(station*(1+.023*sin(.26*t))+x+.012*drift,
+    y+.021*sin(.614*t)+.017*sin(.78*t+seed)+.033*sin(.207*t),
+    -.73+(.179+.009*cos(seed))*z+.009*drift+.032*sin(seed))
  }
  return t=>{
   at(t,o.position)
@@ -304,7 +318,7 @@ function cruise(o,i){
   const turn=1.09*tanh(2.*length*cross/(hypot(before.x,before.z)*hypot(after.x,after.z)*span))
   const effort=min(1,v.length()/(length*.304))
   const cycle=t*(8.63+.91*sin(seed))+.64*sin(1.58*t+seed)+seed
-  const yaw=atan2(-v.z,v.x)+.028*sin(cycle)
+  const yaw=atan2(-v.z,v.x)+.019*sin(cycle)
   o.rotation.set(.043*sin(1.29*t+seed)+.108*turn,yaw,.746*atan2(v.y,span),'YZX')
   o.material.uniforms.shoal.value.set(cycle,turn,seed,effort)
  }

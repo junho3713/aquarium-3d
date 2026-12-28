@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {floatingOtter} from '../src/otter-cove.js'
-import {ayuSchool} from '../src/ayu.js'
-import {brookFish,forage} from '../src/brook-fish.js'
+import {ayuSchool,ayuPose} from '../src/ayu.js'
+import {brookFish,amagoPose,chubPose,forage} from '../src/brook-fish.js'
 
 test('the companion otter drifts alongside the adult and back into the cove',()=>{
  const adult=new Float64Array(5),mate=new Float64Array(5)
+ const resting=[]
  for(let lap=-1;lap<=5;lap++){
   let near=0,far=0
   for(let i=0;i<48*24;i++){
@@ -19,8 +20,28 @@ test('the companion otter drifts alongside the adult and back into the cove',()=
    assert.ok(Math.hypot(adult[0]-mate[0],adult[2]-mate[2])>1.68)
    if(mate[2]> -1.5)near++
    if(mate[2]< -3.2)far++
+   if(mate[2]< -3.4)resting.push(mate[0])
   }
   assert.ok(near>4*24&&far>4*24)
+ }
+ assert.ok(Math.max(...resting)-Math.min(...resting)>1.3)
+})
+
+test('the current changes the turning points of all three schools between visits',()=>{
+ const p=new T.Vector3()
+ for(const [pose,rate] of [[ayuPose,.123],[amagoPose,.181],[chubPose,.204]]){
+  const period=2*Math.PI/rate,turns=[]
+  for(let i=0;i<8;i++){
+   let near=-Infinity,far=Infinity
+   for(let s=0;s<period;s+=1/12){
+    pose(i*period+s,p)
+    near=Math.max(near,p.z)
+    far=Math.min(far,p.z)
+   }
+   assert.ok(near> -1.55)
+   turns.push(far)
+  }
+  assert.ok(Math.max(...turns)-Math.min(...turns)>.42,pose.name)
  }
 })
 

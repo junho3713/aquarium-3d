@@ -1,4 +1,4 @@
-import {drift,shoalTime,forage} from './habitat-motion.js'
+import {shoalTime} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {greenDiscus} from './river-discus.js'
@@ -93,6 +93,25 @@ const stations=[
  -1.45,-.78,-.3,.32,.881,1.36
 ]
 const pack=stations.length
+// Each bend has an independent position and a shared tangent on both
+// sides. Some return runs turn in midwater. Others reach the roots,
+// pause to feed, then double back past the previous crossing.
+function refuge(i,seed){
+ const pick=sin(i*2.13+seed+1.25*cos(i*.713+seed))
+ return i%2?1.455+.06*pick:pick<-.51?-.62+.28*pick:-1.46-.08*pick
+}
+function crossRun(out,angle,seed,bank){
+ const i=floor(angle/PI),f=angle-i*PI
+ const s=sin(f),c=cos(f),mix=.5-.5*c
+ const a=refuge(i,seed),b=refuge(i+1,seed)
+ const start=.353*sin(2.4*i+seed),end=.353*sin(2.4*(i+1)+seed)
+ const left=sin(i*2.267+seed)>0?.71:-.71
+ const right=sin((i+1)*2.267+seed)>0?-.71:.71
+ const curve=left+(right-left)*mix
+ out.x=a+(b-a)*mix
+ out.z=start+(end-start)*mix+curve*s
+ return Math.atan2(-.5*(b-a)*s,bank*(.5*s*(end-start+(right-left)*s)+curve*c))
+}
 function trajectory(i){
  const j=i%pack,bank=i<pack?1:-1
  const row=j<5?0:j<12?1:2,seed=i*2.39996
@@ -101,10 +120,11 @@ function trajectory(i){
  return (time,out,pose)=>{
   const t=shoalTime(time,lead,station*.53,lead)
   const beat=t*(bank>0?.196:.167)+(bank>0?2.33:.37)
-  const a=beat-.163*sin(2*beat)+.061*sin(.44*t+lead)
+  const stroke=beat+.43*sin(.829*beat+lead)
+  const a=stroke-.218*sin(2*stroke)+.043*sin(.44*t+lead)
   // Use the long axis of each feeding run for depth. The short axis
   // chooses a different side of the clearing to turn through each time.
-  const yaw=forage(out,a,lead,1.47,.042,.864)
+  const yaw=crossRun(out,a,lead,bank)
   const wave=.46*t+seed
   const x=bank*(2.89+station+out.z+.082*sin(wave)+.118*sin(.45*t+row*1.47))
   const z=-2.89+out.x-.346*(row-1)+.079*sin(.429*t+station)+.017*sin(wave)
@@ -113,7 +133,7 @@ function trajectory(i){
   const lift=(.14+.128*row)*T.MathUtils.smoothstep(-z,3.93,4.75)
   const y=.59+.027*row+.021*cos(.69*t+seed)+.058*sin(.61*t+seed*1.6)+lift
   if(pose){
-   pose.set(.101*sin(time*1.4+seed),-PI*.5-bank*yaw+.142*sin(wave)+.046*sin(4.69*time+seed),.108*cos(.61*t+seed*1.6),'YZX')
+   pose.set(.101*sin(time*1.4+seed),yaw+.142*sin(wave)+.046*sin(4.69*time+seed),.108*cos(.61*t+seed*1.6),'YZX')
   }
   return out.set(x,y,z)
  }

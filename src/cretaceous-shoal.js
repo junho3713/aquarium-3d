@@ -74,33 +74,49 @@ export function silverSchool({k,material,group}){
   float halfRun=9.57,radius=2.21,sideRun=8.76;
   float corner=1.5707963*radius;
   float leg=2.*halfRun+2.*corner+sideRun;
-  float drift=.317*sin(.42*t+2.71*lane)+.07*sin(.5*t+rank*1.55+lane);
+  float drift=.514*sin(.35*t+2.71*lane)+.108*sin(.5*t+rank*1.31+lane);
   // Two schools gather speed in sequence, front to back.
   float lead=t+.255*rank-4.31*step(3.,lane);
   float surge=.789*sin(.452*lead+.71*sin(.257*lead))+.126*sin(1.247*lead);
-  float path=mod(1.194*t+surge+rank*1.085+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
+  float path=mod(1.194*t+surge+rank*1.169+lane*.692+step(3.,lane)*(leg+5.42)+drift,2.*leg);
   float signX=1.-2.*step(leg,path);
   float along=mod(path,leg);
   float endRun=max(0.,along-2.*halfRun);
   float across=clamp(endRun-corner,0.,sideRun);
   float arc=(endRun-across)/radius;
-  float height=6.28+.456*(mod(lane,3.)-1.)+.18*sin(.54*t+.38*rank+.25*lane)+.032*sin(.74*t+id);
+  // Sample the moving wave at each actual position. Adjacent swimmers
+  // rise together when catching up and fan out after a bend. Integer
+  // wavelengths close the seam where the run wraps back to zero.
+  float curl=path*(12.*3.141593/leg)-.526*t;
+  float heave=.21*sin(curl)+.08*cos(.75*curl+.179*t);
+  float height=6.43+.528*(mod(lane,3.)-1.)+heave+.042*sin(.674*t+2.37*id);
+  // Each group follows a different rising current between the cliffs.
+  // Pass the change of depth down the ranks, keeping the glass side clear.
+  float tide=t-4.31*step(3.,lane);
+  float up=.183*tide,driftUp=.317*tide+step(3.,lane);
+  height+=.314+.357*sin(up)+.226*sin(driftUp);
+  float pitch=.055*cos(up)+.06*cos(driftUp)+.108*cos(curl)-.034*sin(.75*curl+.179*t);
   vec2 tangent=signX*vec2(cos(arc),-sin(arc));
   // A swell passes through the 48 fish in rank order. Raise both
   // lanes together and let their silver sides roll into the light.
-  float swell=clamp((mod(t,58.)-32.-rank*.46-lane*.077)/7.,0.,1.);
+  float swell=clamp((mod(t,58.)-32.-rank*.19-lane*.077)/7.,0.,1.);
   float wave=sin(3.141593*swell);
   height+=.39*wave*wave;
   float roll=.57*wave*wave*sin(6.283185*swell)+.23*sin(2.*arc);
   mat2 bank=mat2(cos(roll),sin(roll),-sin(roll),cos(roll));
   p.yz=bank*p.yz;
   norm.yz=bank*norm.yz;
+  mat2 incline=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch));
+  p.xy=incline*p.xy;
+  norm.xy=incline*norm.xy;
   mat2 turn=mat2(tangent,vec2(-tangent.y,tangent.x));
   p.xz=turn*p.xz+signX*vec2(min(along-halfRun,halfRun)+radius*sin(arc),
                              .5*sideRun-across+radius*cos(arc));
   norm.xz=turn*norm.xz;
   p.y+=height;
   p.z+=-6.96+.032*sin(.52*t+.63*rank+.72*lane);
+  p.x+=.227*sin(.166*lead+1.84);
+  p.z+=.32*sin(.234*lead)*smoothstep(2.,12.,-p.z);
  `,{},{},'flat varying float hue;','flat varying float hue;')
  const template=k.flush(null,false,shader)
  template.removeFromParent()

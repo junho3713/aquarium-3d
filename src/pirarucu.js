@@ -79,6 +79,9 @@ function silverRoute(slot){
   const inward=(slot===1||slot===5)===(k<turn)
   const x0=bank(i-k+start,inward)
   const x1=bank(i-k+end,!inward)
+  // A short inspection of the bank interrupts selected crossings.
+  // All offsets disappear at each exchange, preserving the breathing gap.
+  const probe=.5+.5*sin(1.61*phase+cos(phase))
   const along=f+.035*sin(tau*f)*cos(phase)
   const enter=(1-f)*ease(0,2,k-start),leave=f*ease(0,2,end-k)
   const lead=left?enter-leave:k<turn?enter:-leave
@@ -86,8 +89,9 @@ function silverRoute(slot){
   const fast=k<3||k>21||left
   const weight=ease(0,fast?1.35:2.31,edge)
   const wave=sin(phase+f*8.4)
-  const depth=front?.36+(.092+.118*wave)*ease(0,3,edge):4.56+.31*wave
-  const level=front?2.139+.061*cos(phase+f*6):1.734+.17*wave
+  const inspect=probe*ease(7,12,end-start)*sin(PI*f)**4
+  const depth=front?.36+(.092+.118*wave)*ease(0,3,edge)+.221*inspect:4.56+.31*wave+.133*inspect
+  const level=front?2.139+.061*cos(phase+f*6)+.067*inspect:1.734+.17*wave+.134*inspect
   const lower=fast?ease(1,3,edge):ease(2,4,edge)
   return p.set(x,2.275+(level-2.275)*lower,-(2.36+(depth-2.36)*weight))
  }

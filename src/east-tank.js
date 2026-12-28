@@ -1,13 +1,14 @@
 import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
 export {feeding,koiInterest} from './pond-motion.js'
-import {flow,drift,swim} from './habitat-motion.js'
+import {flow,drift} from './habitat-motion.js'
+import {crossing} from './east-motion.js'
 import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
 import {colony,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
-const {sin,cos,PI,atan2,hypot}=Math
+const {sin,cos,PI,atan2}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
 const levels=[1.663,2.133,8.71,2.622,1.821]
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
@@ -20,44 +21,32 @@ export const lengths={
  goldfish:Array.from({length:10},(_,i)=>.219+.058*cos(i*1.396)),
  softshell:[.641,.49]
 }
-// Centre, horizontal and depth radii, angular speed, phase and lift.
+// Centre, horizontal and depth radii, angular speed, phase and vertical
+// radius. Leave a gap between the fins on the three island crossings.
 const routes={
- 'mosa-pass':[-.42,4.125,-6.48,6.57,3.35,.128,.12,.94],
- elasmo:[.41,6.786,-6.56,6.35,3,.15,3.822,.918],
- archelon:[-.59,1.864,-5.39,5.723,2.42,.189,-.568,.89],
- beluga:[-.511,1.796,-2.3,2.447,1.2,.242,.37,.642],
- narwhal:[-.211,.899,-3.16,2.88,1.39,.192,3.702,.47],
- 'island-turtle':[-.486,1.217,-2.11,2.624,1.41,.229,-.288],
- 'lagoon-ray':[0,.642,-2.08,2.766,1.39,.279,.091,.61],
- 'reef-pup':[.464,1.764,-2.32,2.728,1.8,.367,.238]
-}
-// The long bodies need a wide continuous turn. Keep their depth tangent
-// nonzero at either end so neither the tusk nor the tail swings at the pane.
-function coast(o,t,seed,x,y,z,w,d,f,phase,rise,bank){
- const a=f*t+phase,s=sin(a),c=cos(a),h=.184*t+seed
- const reach=w*(.954+.046*cos(h)),lift=1.43*h+seed
- const vx=f*c*reach-.046*.184*w*s*sin(h)
- const vz=-d*s*f
- const vy=rise*(.68*f*cos(a+seed)+.32*1.43*.184*cos(lift))
- o.position.set(x+s*reach,y+rise*(.68*sin(a+seed)+.32*sin(lift)),z+d*c)
- o.rotation.set(bank*(.78*s+.22*sin(h)),atan2(-vz,vx),atan2(vy,hypot(vx,vz,.12)),'YZX')
+ 'mosa-pass':[-.42,4.125,-6.48,6.57,3.35,.128,.12,.4418],
+ elasmo:[.41,6.786,-6.56,6.35,3,.15,3.822,.43146],
+ archelon:[-.59,1.864,-5.39,5.723,2.42,.189,-.568,.2047],
+ beluga:[-.511,1.858,-2.3,2.447,1.2,.242,.37,.136],
+ narwhal:[-.211,.84,-3.16,2.88,1.39,.192,3.702,.0456],
+ 'island-turtle':[-.486,1.232,-2.24,2.624,1.286,.229,-.288,.078],
+ 'lagoon-ray':[0,.625,-2.08,2.766,1.14,.279,.091,.059],
+ 'reef-pup':[.464,1.764,-2.32,2.728,1.476,.367,.238,.097]
 }
 const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
 const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
 export function eastPose(id,t,o,j=0){
  if(id==='koi')return koiPose(t,o,j)
  if(id==='goldfish')return goldfishPose(t,o,j)
- const seed=id.charCodeAt(0)*.41+id.length*1.91+j*1.73
+ const school=id.charCodeAt(0)*.41+id.length*1.91,seed=school+j*1.73
  const p=o.position
  if(routes[id]){
-  const [cx,y,z,w,d,f,start,lift=1]=routes[id]
+  const [cx,y,z,w,d,f,start,rise]=routes[id]
   const child=id==='beluga'&&j===1
-  const u=flow(t,seed,w>4?.5:.68),phase=start+j*tau/lengths[id].length
-  // Longer rises in the tall Cretaceous tank. Use the same pose
-  // for the lens and the animal even when returning mid-dive.
-  const rise=(id==='archelon'?.23:w>4?.47:id==='beluga'?.279:.187)*lift
-  const move=w>4||id==='beluga'||id==='narwhal'?coast:swim
-  move(o,u,seed,cx,y+(child?.162:0),z,w,d,f,phase,rise,id==='archelon'?.037:.096)
+  // Stagger the pairs so a shortcut clears the other swimmer's flukes.
+  const u=flow(t,seed,w>4?.46:.31),phase=start+j*(id==='reef-pup'?1.538:2.215)
+  const bank=id==='archelon'?.037:id==='lagoon-ray'||id==='island-turtle'?.054:.096
+  crossing(o,u,seed,school,cx,y+(child?.162:0),z,w,d,f,phase,rise,bank,w>4||id==='narwhal')
   if(id==='beluga'){
    const pass=wrap(f*u+phase,tau)
    const crest=.164+.054*drift(t*.069,seed)
@@ -76,12 +65,15 @@ export function eastPose(id,t,o,j=0){
    const aim=archerAim(t)
    // Complete the surface circuit in the interval between two shots.
    // At both ends the fish is already facing the insect on its branch.
+   const hunt=Math.floor((t-6.17)/16)
    const angle=tau*ease(0,16+2.04-6.17,wrap(t-6.17,16))
-   p.set(-1.428+.101*sin(.829*t)+.68*sin(angle),tide(t)-.315+.096*aim,-2.346+.854*(1-cos(angle)))
+   const reach=.71+.09*sin(hunt*2.068),look=.173+.36*cos(2.539*hunt),depth=.812+.047*sin(1.7*hunt)
+   p.set(-1.428+.101*sin(.829*t)+reach*sin(angle)+look*(1-cos(angle)),
+    tide(t)-.315+.096*aim,-2.346+depth*(1-cos(angle)))
    pitch=.061+.868*aim
-   yaw=atan2(-.854*sin(angle),.68*cos(angle))+.083*sin(t*.91)*(1-aim)
+   yaw=atan2(-depth*sin(angle),reach*cos(angle)+look*sin(angle))+.083*sin(t*.91)*(1-aim)
   }else{
-   return swim(o,a-j*5.13,seed,0,.756,-1.953,1.543,1.618,.341,j*1.571,.096)
+   return crossing(o,flow(t,seed,.293),seed,school,0,.756,-1.953,1.543,1.327,.298,j*1.039,.096)
   }
  }else if(id==='fiddler'){
   p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))

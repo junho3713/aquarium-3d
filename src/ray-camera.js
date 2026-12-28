@@ -12,21 +12,26 @@ export function rayPath(time,i,p,body){
  // Keep the approach visible from the balcony while the three rays
  // ease into their turns and open and close the gaps independently.
  const t=flow(time*.145,20+i,.103)/.145
- const a=rayPhase(t,i),b=a*1.69+i
- const near=.5+.5*cos(a)
+ const a=rayPhase(t,i),b=a*1.47+i
+ const s=sin(a),c=cos(a),near=.5+.5*c
  // Reserve the swept wing envelope at both ends. The largest disc is
  // 3.82 m wide and the first rear coral starts at d=29.80 m.
- const sweep=.83*a+1.7*i,r=.932+.068*cos(sweep),dr=-.068*.83*sin(sweep)
- const dx=4.23*(r*cos(a)+dr*sin(a)),dz=2.36*(dr*cos(a)-r*sin(a))
+ // Short turns on one bank, longer approaches on the next. Keep the
+ // full wing corridor through the centre and include the shrinking or
+ // widening turn in the tangent used by both the animal and its lens.
+ const sweep=.433*a+1.7*i+.44*sin(.91*a)
+ const cut=.143*(1+cos(sweep)),dc=-.143*sin(sweep)*(.433+.44*.91*cos(.91*a))
+ const shelf=.631*a+2.8*i,r=.881+.112*cos(shelf),dr=-.112*.631*sin(shelf)
+ const dx=4.23*((1-3*cut*s*s)*c-dc*s**3),dz=2.23*(dr*c-r*s)
  const yaw=atan2(-dz,dx)
  // A rising current runs down the line of rays. The tangent includes
  // the climb, so that the nose leads both the ascent and the descent.
  const u=max(0,min(1,((t+66-1.38*i)%69)/11))
  const lift=sin(PI*u)**2,rate=sin(2*PI*u)
- p.set(4.23*r*sin(a),1.87+.148*i+.239*sin(b)-.273*near**3+.243*lift,-25.35+2.36*r*cos(a))
+ p.set(4.23*(s-cut*s**3),1.905+.063*i+.183*sin(b)-.21*near**3+.174*lift,-25.35+2.23*r*c)
  if(body){
-  const slope=(.239*1.69*cos(b)+.4095*near**2*sin(a)+.243*PI/(11*rayRate)*rate)/hypot(dx,dz)
-  body.rotation.set(.117*sin(a+.46)+.183*lift*rate,yaw,slope,'YZX')
+  const slope=(.183*1.47*cos(b)+.315*near**2*s+.174*PI/(11*rayRate)*rate)/hypot(dx,dz)
+  body.rotation.set(.077*sin(a+.46)+.13*lift*rate,yaw,Math.atan(slope),'YZX')
   // In a clockwise turn the whip follows the inside of the path.
   body.userData.spine.set(.04*cos(b),.057,.05*sin(a),-.39-.127*sin(a)**2)
  }

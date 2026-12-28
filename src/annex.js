@@ -1,4 +1,4 @@
-import {drift,flow,reefPose} from './habitat-motion.js'
+import {reefPose} from './habitat-motion.js'
 import * as T from 'three'
 import {sign} from './placards.js'
 import {buildKelp} from './kelp.js'
@@ -10,7 +10,7 @@ import {arctic} from './arctic.js'
 import {riverShell,riverHall,riverGlass} from './river-gallery.js'
 import {otterShell,otterHall,otterGlass,otterDoor,otterHalf} from './otter-gallery.js'
 import {otterCove} from './otter-cove.js'
-import {tropicalCorals} from './tropical-corals.js'
+import {tropicalCorals,islandPose} from './tropical-corals.js'
 import {floodplain} from './floodplain.js'
 import {galleries,exterior} from './galleries.js'
 import {kit} from './landscapes.js'
@@ -398,16 +398,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  }
  const reefFish=[clown,school[0],school[1],school[4],school[5]]
  for(let i=0;i<16;i++){
-  const group=i%4,phase=Math.floor(i/4)*PI/2+2.41*group,r=2.141-.143*(group%2)
   const o=animal(reefFish[i%5],roll(.273,.468),0,0,0)
-  motion.push(t=>{
-   const u=flow(t,i+1)
-   const rate=group%2?-.273:.203,a=u*rate+phase
-   const reach=r+.107*drift(.21*u,i)
-   const lift=.184*sin(phase+u*.58)
-   o.position.set(reach*cos(a),1.398+.487*group+lift,-centre-reach*sin(a))
-   o.rotation.set(.113*sin(u*.64+phase),a+(rate>0?PI/2:-PI/2),.19*cos(phase+u*.58),'YZX')
-  })
+  motion.push(t=>islandPose(o,t,i,centre))
  }
  const islandLife=residents.slice(islandStart).map(info=>info.o)
  const eastFish=[],eastMoves=[],moonMoves=[]

@@ -2,7 +2,7 @@ import {Matrix4,Mesh,Object3D,Sphere,Vector3,Vector4} from 'three'
 import {section,anatomy} from './anatomy.js'
 import {leapSchool} from './ayu-leap.js'
 
-const {PI,cos,sin,abs,sqrt,max,exp,hypot,atan2,floor}=Math
+const {PI,cos,sin,abs,sqrt,min,max,exp,hypot,atan2,floor}=Math
 const tau=PI*2
 
 // Plecoglossus altivelis. The olive mantle slopes smoothly to the chin.
@@ -311,24 +311,36 @@ function track(a,out,at,seed,velocity){
  // different times. Leave space above the framing rocks and behind
  // the two diving chubs. Include the cross-current in the heading.
  const side=abs(at[0])
- const near=side>5.55?1.94:abs(side-2.74)<.82?1.75:1.08+.18*sin(seed)
- const reach=(-near-at[2])*.5,eddy=.123*a+.817*at[0]+.24*sin(seed)
+ const edge=side>5.2,divers=abs(side-2.74)<.82
+ const near=edge?1.838:divers?1.75:1.08+.18*sin(seed)
+ // A changing eddy sometimes turns a band back early. The shoulders
+ // of the shoal swing across the flow while the outer fish stay inside
+ // the rocks. Preserve the close-up subject's own space at the centre.
+ const shift=.081*a+.412*at[0],tide=.056*a+.251*at[0]+.43*sin(seed)
+ const spread=min(.211,max(0,5.36-side)*.13,max(0,abs(at[0]-featured[0])-.83)*.14)
+ const swing=.123*a+.817*at[0]+.24*sin(seed)+.4*sin(tide)
+ const front=.5+.5*cos(swing)
+ const cut=(edge||divers)?.073:.221
+ const bank=at[2]+.337*(1+sin(shift))
+ const shallows=-near-cut*(1-cos(tide))
  const sway=at===featured?.104:.052
  const x=.391*a-.68,x2=.689*a+seed,y=.673*a+seed,y2=1.02*a+1.2
  const z=.462*a,z2=.98*a+.66+seed
  out.set(
-  at[0]+.182*sin(x)+sway*cos(x2)-surge*dash,
+  at[0]+spread*cos(shift)+.182*sin(x)+sway*cos(x2)-surge*dash,
   at[1]+.024*sin(y)+.012*sin(y2)+.021*dash,
-  at[2]+reach*(1+cos(eddy))+.061*sin(z)+.038*sin(z2)-.069*dash
+  bank+(shallows-bank)*front+.061*sin(z)+.038*sin(z2)-.069*dash
  )
  if(!velocity)return 0
  // Analytic derivatives of the same path used by the tracking lens.
  const p=u*(1-u),q=v*(1-v)
  const speed=drive*(30*p*p/rise-q*q*(66-168*q)/release)
+ const across=-.5*sin(swing)*(.123+.4*.056*cos(tide))
+ const water=.337*.081*cos(shift)*(1-front)-cut*.056*sin(tide)*front
  velocity.set(
-  .182*.391*cos(x)-sway*.689*sin(x2)-surge*speed,
+  -.081*spread*sin(shift)+.182*.391*cos(x)-sway*.689*sin(x2)-surge*speed,
   .024*.673*cos(y)+.012*1.02*cos(y2)+.021*speed,
-  -.123*reach*sin(eddy)+.061*.462*cos(z)+.038*.98*cos(z2)-.069*speed
+  (shallows-bank)*across+water+.061*.462*cos(z)+.038*.98*cos(z2)-.069*speed
  )
  // A power stroke leads the dart. Its added phase gently unwinds in
  // the longer glide, preserving continuous tail motion across surges.
@@ -380,7 +392,9 @@ export function ayuSchool({k,material,motion,residents}){
   }else{
    for(let j=0;j<places.length;j++)model(k,!i,j)
    o=k.flush(null,false,mat)
-   o.geometry.boundingSphere=new Sphere(new Vector3(),i?14.6:.596)
+   // Reserve room for followers still in the bend when the leading
+   // fish has already broken towards the bank.
+   o.geometry.boundingSphere=new Sphere(new Vector3(),i?18.5:.596)
    if(i)small=o
   }
   const info={o,model:'ayu',length,featured:i===0}

@@ -1,48 +1,46 @@
+import {pigment} from './cretaceous-pigment.js'
 import {sculpt} from './brook-kit.js'
 import {section} from './anatomy.js'
-import {channel,eye,eyeLight,ink,shade} from './east-sculpt.js'
+import {channel,eye,eyeLight,ink,shade,crease} from './east-sculpt.js'
 import {paddle,scull,bell,ramp} from './east-form.js'
 
 const {PI,sin,cos,abs,sqrt,max,min}=Math
 const gray=[.172,.213,.204],enamel=[.822,.758,.597],gum=[.198,.103,.092]
 
-// A second reconstruction for the short viewing distance in the
-// Cretaceous gallery. Keep the tunnel's attack rig and mesh separate.
-// Each section includes two additional longitudinal coordinates in
-// the tail, for the shorter upper fin and the bent lower lobe.
+// The crescent is asymmetrical. The lower lobe continues the bend
+// of the spine while the skin pulls taut over a shorter upper blade.
 const spine=[
- [-.412,-.025,.079,.0001,.097,-.427,-.526],
- [-.404,-.023,.079,.0033,.101,-.418,-.519],
- [-.396,-.021,.075,.0063,.101,-.399,-.501],
- [-.384,-.018,.061,.01,.096,-.369,-.469],
- [-.365,-.013,.044,.0133,.084,-.343,-.426],
- [-.341,-.005,.031,.016,.051,-.329,-.372],
- [-.307,.001,.029,.018,.031,-.307,-.323],[-.283,.002,.029,.021,.03],
+ [-.461,-.034,.054,.0001,.104,-.511,-.516],
+ [-.452,-.027,.06,.0034,.104,-.501,-.511],
+ [-.432,-.018,.064,.007,.101,-.47,-.502],
+ [-.406,-.008,.061,.012,.091,-.43,-.474],
+ [-.379,.002,.046,.015,.072,-.38,-.417],
+ [-.342,.005,.031,.018,.043,-.343,-.364],
+ [-.307,.004,.026,.02,.031],[-.283,.002,.029,.021,.03],
  [-.248,.003,.034,.026,.034],[-.195,.004,.043,.035,.044],
  [-.147,.005,.051,.043,.05],[-.105,.006,.058,.049,.056],
  [-.044,.007,.067,.056,.064],[.025,.009,.074,.066,.077],
- [.091,.01,.072,.073,.082],[.15,.009,.073,.075,.085],
- [.206,.007,.07,.074,.081],[.247,.004,.064,.068,.072],
- [.286,-.001,.06,.06,.061],[.309,-.005,.061,.057,.054],
- [.327,-.009,.063,.057,.047]
+ [.091,.01,.067,.072,.075],[.15,.009,.069,.076,.077],
+ [.206,.007,.069,.076,.076],[.247,.004,.068,.074,.066],
+ [.286,.001,.067,.072,.058],[.309,-.002,.071,.071,.053],
+ [.327,-.005,.074,.069,.052]
 ].map(([x,y,r,w,b,a=x,c=x])=>[x,y,r,w,b,a,c])
-// A low, long premaxilla, high temporal region and deep lower ramus.
 const upper=[
- [.327,-.009,.063,.057],[.342,-.007,.064,.057],
- [.359,-.005,.063,.054],[.377,-.004,.058,.05],
- [.391,-.003,.052,.045],[.408,-.001,.046,.041],
- [.427,.0005,.039,.037],[.446,.001,.033,.032],
- [.464,.001,.026,.025],[.479,0,.023,.022],
- [.492,-.001,.019,.018],[.5,-.002,.014,.012],
- [.505,-.003,.009,.007],[.507,-.004,.0001,.0001]
+ [.327,-.005,.074,.069],[.342,-.003,.074,.068],
+ [.359,.002,.069,.064],[.377,.003,.063,.059],
+ [.391,.002,.059,.055],[.408,-.001,.053,.05],
+ [.427,-.004,.049,.046],[.446,-.006,.045,.041],
+ [.464,-.006,.04,.036],[.479,-.006,.035,.03],
+ [.492,-.005,.029,.023],[.5,-.005,.021,.016],
+ [.505,-.006,.012,.009],[.507,-.006,.0001,.0001]
 ]
 const lower=[
- [.327,-.009,.047,.057],[.341,-.011,.047,.056],
- [.361,-.012,.043,.052],[.382,-.012,.037,.046],
- [.402,-.009,.032,.04],[.428,-.006,.027,.033],
- [.451,-.005,.023,.028],[.474,-.006,.019,.023],
- [.49,-.007,.016,.018],[.5,-.008,.012,.011],
- [.503,-.009,.007,.007],[.504,-.009,.0001,.0001]
+ [.327,-.005,.052,.069],[.341,-.005,.052,.067],
+ [.361,-.002,.053,.064],[.382,-.002,.048,.057],
+ [.402,-.005,.04,.049],[.428,-.009,.031,.043],
+ [.451,-.012,.025,.036],[.474,-.012,.022,.028],
+ [.49,-.011,.017,.022],[.5,-.012,.011,.013],
+ [.502,-.012,.007,.007],[.503,-.012,.0001,.0001]
 ]
 const fore=[
  [.246,.158,.041,-.02,.026,.004],[.251,.167,.068,-.031,.025,.009],
@@ -66,10 +64,11 @@ function breadth(x,y,h,w){
  const ridge=.0026*bell((x-.432)/.037)*bell((y-.02)/.007)
  const keel=bell((x+.199)/.11)*bell((abs(h)-.84)/.27)
  return w*(1+.29*ramp((x-.242)*13)*h*h-.17*keel)
-  +.009*shoulder*bell((y+.027)/.024)+muscle+brow-orbit+ridge
+  +.014*shoulder*bell((y+.022)/.028)+muscle+1.64*brow-orbit+ridge
+  +.0026*bell((x-.293)/.046)*cos(332*x+9*h+sin(h*4))*bell((h+.28)/.61)
 }
 function torso(k){
- const rings=120
+ const rings=156
  const stations=Array.from({length:rings+1},(_,j)=>section(spine,j/rings))
  const g=k.surface(rings,56,(u,a)=>{
   const [x,mid,r,w,b,hi,lo]=stations[Math.round(u*rings)],h=sin(a)
@@ -80,8 +79,8 @@ function torso(k){
  for(const s of [-1,1]){
   // The forelimb hangs below the ribcage. Smaller pelvic paddles
   // sweep further back and stay closer to the tail.
-  paddle(k,s,fore.map(([a,b,z,y,h,r])=>[a+.16*(z-.04),b+.16*(z-.04),z,y-.46*(z-.04),h,r]),gray,1,5)
-  paddle(k,s,hind.map(([a,b,z,y,h,r])=>[a-.038,b-.038,z*.854,y-.281*(z-.03),h,r]),gray,2,5)
+  paddle(k,s,fore.map(([a,b,z,y,h,r])=>[a-.52*(z-.04),b-.52*(z-.04),z,y+.071*(z-.04),h*(1+.43*bell((z-.071)/.031)),r]),gray,1,5)
+  paddle(k,s,hind.map(([a,b,z,y,h,r])=>[a-.037-.44*(z-.03),b-.037-.44*(z-.03),z*.88,y+.06*(z-.03),h*1.124,r]),gray,2,5)
  }
  return g
 }
@@ -110,7 +109,8 @@ function jaw(k,trunk,ventral){
  // Align the two split arcs of the jaw with the last unsplit ring.
  const a=trunk.attributes.normal,b=outer.attributes.normal
  for(let j=0;j<=m;j++){
-  const root=120+121*(ventral?2*m-j:j),idx=(n+1)*j
+  const rings=a.count/(2*m+1)-1
+  const root=rings+(rings+1)*(ventral?2*m-j:j),idx=(n+1)*j
   const blend=k.V().fromBufferAttribute(a,root).addScaledVector(k.V().fromBufferAttribute(b,idx),sign).normalize()
   a.setXYZ(root,...blend)
   b.setXYZ(idx,...blend.multiplyScalar(sign))
@@ -132,19 +132,27 @@ function jaw(k,trunk,ventral){
    const inner=i>=15,t=inner?(i-15)/5:i/14
    const x=inner?.366+.044*t:.352+.142*t+(ventral?-.0045:0)
    const [,y]=slice(x),w=cheek(x,y)
-   const h=(.0078+.0091*sin(t*2.69))*(inner?.57:ventral?.734:1)*(.906+.119*cos(4.19*i+s))
-   const z=w*(inner?.451:ventral?.714:.837)
+   const h=(.0061+.0081*sin(t*2.69)+.0031*cos(1.78*i))*(inner?.57:ventral?.734:1)*(.906+.119*cos(4.19*i+s))
+   const z=w*(inner?.451:ventral?.749:.849)
    k.surface(7,9,(u,a)=>{
-    const r=h*(.233+.027*sin(i*3.83+s))*(1.008-u)**.68
+    const r=h*(.273+.052*sin(i*3.83+s))*(1.008-u)**.68
     return k.V(x+r*cos(a)-h*(.039*u+.278*u*u),y-sign*h*(u-(inner?.44:.235)),
      s*(z+r*sin(a)-.171*h*u*u))
    },enamel,ventral?11:10)
   }
   if(!ventral){
-   eye(k,s,.389,.019,cheek,.00779,gray,[.662,.463,.238],.789)
+   eye(k,s,.389,.019,cheek,.00635,gray,[.734,.429,.122],.789)
+   // A heavy orbital shelf and folds running into the jaw hinge.
+   crease(k,s,cheek,[[.349,.023,.04],[.369,.033,.82],[.383,.034,1],
+    [.395,.03,.93],[.412,.025,.22]],.00367,shade(gray,1.37),4)
+   for(let j=0;j<3;j++){
+    const x=.333+j*.0092
+    crease(k,s,cheek,[[x+.022,.039-.004*j,.02],[x+.007,.026-.003*j,.61],
+     [x,.014,.68],[x+.009,.004,.07]],.00079,shade(gray,1.16),6)
+   }
    // Angled nostrils and sensory pits embedded in the rostrum.
    k.surface(8,20,(u,a)=>{
-    const x=.428+.0084*cos(a)*u,y=.022+.00293*sin(a)*u-.21*(x-.428)
+    const x=.441+.0064*cos(a)*u,y=.022+.00251*sin(a)*u-.27*(x-.441)
     return k.V(x,y,s*(cheek(x,y)+.00033+.0011*bell((u-.8)/.14)))
    },(x,y,z,i)=>shade(ink,.417+4.26*ramp((i%9-4)/3)),12)
    for(let j=0;j<10;j++){
@@ -157,6 +165,16 @@ function jaw(k,trunk,ventral){
     return [x,y+(low-y)*v,s*(cheek(x,y)-u*(.003*v+.007*sin(PI*v)))]
    }),gum,13)
    channel(hinge,i=>Math.floor(i/12)/8)
+   // Recess the dark oral lining behind the interlocking crowns.
+   // Both margins meet the jaw plates, the middle follows the gape.
+   const lining=k.add(k.grid(46,12,(u,v)=>{
+    const x=.337+.156*u-.012*sin(PI*v)*u**5
+    const [,roof,r,w]=slice(x)
+    const floor=roof-.005-.003*bell((x-.461)/.026)
+    const z=.838-.63*ramp(u*1.81)-.13*sin(PI*v)
+    return [x,roof+(floor-roof)*v+(.5-v)*r*.69,s*w*z]
+   }),[.081,.039,.032],13)
+   channel(lining,i=>Math.floor(i/47)/12)
   }
  }
 }
@@ -168,20 +186,20 @@ const motion=`
   float rear=part-1.;
   float phase=.683*beat+.233*sign(p.z)-rear*1.367-.816*U.y;
   float rootX=mix(.204,-.144,rear),rootY=-.027,rootZ=mix(.061,.044,rear);
-  float rate=.173*sin(phase)+.082*sin(.51*t);
-  float sweep=.169*cos(phase-.35);
+  float rate=.118*sin(phase)+.052*sin(.51*t);
+  float sweep=.102*cos(phase-.35);
   ${scull}
  }else if(part==5.||part==7.||part==9.||part==11.||part==13.){
   float cycle=.427*t+1.07+.231*sin(.317*t);
-  float angle=(-.007+.291*smoothstep(.369,.978,sin(cycle))+.005*sin(.917*t))*smoothstep(.327,.348,L.x);
+  float angle=(.017+.052*smoothstep(.348,.98,sin(cycle))+.009*sin(.917*t))*smoothstep(.327,.348,L.x);
   if(part==13.)angle*=U.y;
   mat2 jaw=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
-  vec2 hinge=vec2(.327,-.009);
+  vec2 hinge=vec2(.327,-.005);
   p.xy=hinge+jaw*(p.xy-hinge);
   norm.xy=jaw*norm.xy;
  }
  float u=max(.0,.287-p.x),phase=beat-6.43*u;
- float flex=.182+.038*cos(.623*t);
+ float flex=.174+.046*cos(.623*t);
  float drift=flex*u*u*sin(phase);
  p.z+=drift;
  p.x+=drift*drift*.913;
@@ -204,36 +222,52 @@ const paint=`
  float dust=mix(n(415.*flank),n(427.*deck),dorsal);
  float smudge=mix(n(34.*flank),n(44.*deck),dorsal);
  float speck=mix(n(166.*flank),n(172.*deck),dorsal);
- float relief=.0038*tone+.0013*speck+.00076*dust;
+ vec2 grainUV=mix(flank,deck,dorsal*.72);
+ if(blade>.5)grainUV=vec2(1.79*(L.x+.38*abs(L.z)),1.49*(abs(L.z)-.54*L.y));
+ vec2 swatchUV=grainUV*vec2(5.02,-13.2)+.47+warp*21.;
+ vec3 inkPatch=swatch(vec4(690.,77.,277.,106.),swatchUV);
+ float fleck=smoothstep(.33,.62,inkPatch.g*.89+.11*smudge);
+ float relief=.0057*tone+.002*speck+.001*dust+.0021*inkPatch.g;
  vec3 scales=microNormal(P,norm,relief);
  if(part<=5.){
   norm=normalize(mix(norm,scales,.81));
-  float band=46.*L.x+9.*L.z+14.*L.y+sin(37.*L.x)+1.46*smudge;
-  float bars=smoothstep(.25,.94,cos(band))*(1.-smoothstep(.221,.347,L.x))*(1.-fluke);
-  float lip=smoothstep(.319,.451,L.x);
-  float edge=h+.32-.18*lip+.158*(smudge-.5)+.17*(tone-.5);
-  float belly=(1.-smoothstep(-.191,.074,edge))*(1.-.86*fluke);
-  float contrast=.342*tone+.172*speck+.291*smudge+.17*sat(.48+h);
-  vec3 color=mix(vec3(.093,.121,.174),vec3(.415,.477,.511),contrast);
-  color*=1.-.234*bars*smoothstep(-.53,.87,h);
-  float salt=smoothstep(.56,.73,.32*tone+.46*speck+.22*smudge);
-  color+=vec3(.353,.31,.251)*salt*exp(-abs(edge-.11)*4.9);
+  float band=115.*L.x+12.*L.z-19.*L.y+2.27*sin(46.*L.x)+4.46*smudge+2.1*speck;
+  float bars=smoothstep(.06,.84,cos(band))*(1.-smoothstep(.244,.369,L.x))*(1.-fluke);
+  float lip=smoothstep(.28,.361,L.x);
+  float edge=h+.19-.22*lip+.5*(smudge-.5)+.34*(tone-.5)+.62*(speck-.5)-.34*fleck;
+  float belly=(1.-smoothstep(-.251,.102,edge))*(1.-.871*fluke);
+  float contrast=.352*tone+.241*speck+.291*smudge+.2*sat(.48+h);
+  vec3 color=mix(vec3(.037,.081,.103),vec3(.325,.439,.489),contrast*.927);
+  color*=1.-.463*bars*smoothstep(-.49,.617,h);
+  color=mix(color,inkPatch,.41);
+  color+=vec3(.469,.397,.285)*fleck*(.2+.84*blade+.75*lip+.32*exp(-abs(edge-.11)*4.9));
   float scar=L.y-.029+.28*(L.x-.155)+.0027*smudge;
   color+=.134*exp(-abs(scar)*529.)*exp(-pow(abs(L.x-.151)*51.,2.));
-  vec3 chin=vec3(.738,.691,.582)*(.861+.143*tone+.112*smudge);
+  vec3 chin=vec3(.79,.769,.68)*(.607+.26*tone+.247*smudge+.168*speck);
   col=mix(color,chin,belly*(1.-.623*blade));
-  col*=.817+.179*dust+.114*speck;
+  col*=.62+.31*dust+.227*speck+.137*smudge;
   vec2 orbit=(L.xy-vec2(.389,.019))*vec2(48.,82.);
-  col*=1.-.307*exp(-dot(orbit,orbit));
+  col*=1.-.597*exp(-dot(orbit,orbit));
+  // Soft rings of compressed skin where the paddles leave the girdle.
+  vec2 girdle=(L.xy-vec2(L.x>0.?.204:-.151,-.023))*vec2(14.5,22.);
+  float g=length(girdle);
+  float wrinkles=cos(39.*g+2.4*smudge+3.1*speck);
+  col*=1.+(.083*wrinkles-.17)*exp(-pow(abs(g-.921)*2.94,2.))*(1.-blade);
   float joint=exp(-pow(abs(L.x-.205)*19.,2.))+exp(-pow(abs(L.x+.14)*23.,2.));
   col*=1.-.26*joint*exp(-pow(abs(h+.446)*4.,2.));
-  if(blade>.5)col*=.72+.36*smoothstep(.038,.511,U.y);
+  if(blade>.5){
+   float shoulder=1.-smoothstep(.13,.42,U.y);
+   vec3 mottled=mix(vec3(.099,.147,.193),vec3(.662,.731,.716),smoothstep(.14,.648,inkPatch.g));
+   col=mix(col,mottled,.46)*(1.-.155*shoulder);
+   col+=vec3(.107,.121,.11)*shoulder*(.41+.52*speck);
+  }
  }else if(part==10.||part==11.){
   float light=smoothstep(.07,.953,sin(.427*t+1.07+.231*sin(.317*t)));
-  col*=mix(.427,.861,light)*(.684+.232*speck+.19*dust);
-  wet=.123;
+  col*=mix(.76,.98,light)*(.611+.264*speck+.18*dust);
+  wet=.057;
  }else if(part==8.||part==9.||part==13.){
-  col*=.452+.761*smoothstep(.341,.468,L.x)+.24*speck;
+  col*=.18+.56*smoothstep(.341,.468,L.x)+.18*speck;
+  if(part==13.)col+=vec3(.119,.064,.058)*(.46+.61*speck)*smoothstep(.26,.52,abs(U.y-.5));
   wet=.081;
  }else if(part==12.)wet=.069;
  vec3 shineDir=reflect(rd,norm);
@@ -241,10 +275,11 @@ const paint=`
  float edge=pow(sat(1.+dot(rd,norm)),3.);
  float caustics=caustic(P,1.79);
  float down=sat(-norm.y);
- col*=vec3(.641,.687,.739)+(.631+.339*caustics)*sat(dot(sun,norm))+.112*down;
+ col*=vec3(.62,.694,.76)+(.73+.665*caustics)*sat(dot(sun,norm))+.112*down;
  col+=vec3(.612,.799,.887)*wet*(.472*edge+.217*smoothstep(.32,.94,shineDir.y)
      +.59*pow(sat(dot(shineDir,sun)),32.));
- col=mix(col*vec3(.899,1.,1.038),vec3(.072,.299,.392),.242*smoothstep(1.,8.,d));
+ col+=canopy(norm,rd,caustics)*(.29+wet*1.09);
+ col=mix(col*vec3(.958,1.,1.038),vec3(.072,.299,.392),.242*smoothstep(1.,8.,d));
 `
 
 export function galleryMosasaur({k,material},atlas){
@@ -254,7 +289,7 @@ export function galleryMosasaur({k,material},atlas){
  jaw(tools,neck,true)
  const axis='varying float paddleAxis;'
  const shader=material(paint,'paddleAxis=norm.y;'+motion,{},{marineHide:atlas},
-  'uniform sampler2D marineHide;'+axis,axis)
+  pigment+'uniform sampler2D marineHide;'+axis,axis)
  const model=k.flush(null,false,shader)
  model.removeFromParent()
  model.geometry.userData.species='cretaceous-mosasaur'

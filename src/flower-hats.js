@@ -1,4 +1,4 @@
-import {flow} from './habitat-motion.js'
+import {flow,drift as eddy} from './habitat-motion.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,Sphere,Vector3,Vector4} from 'three'
 
@@ -291,7 +291,7 @@ function grass(k,group,material){
 // current carries the middle layers without interchanging neighbours.
 const drift=[
  [0,1.52,1.2,.15,.04],
- [-.662,1.389,.274,.141,.065],[.074,1.331,-.261,.123,.079],
+ [-.662,1.389,.274,.141,.065],[.074,1.36,-.261,.123,.053],
  [.584,1.456,.412,.126,.108],[-.431,1.712,-.51,.145,.138],
  [.875,1.992,-.527,.121,.123],[-.518,2.251,.898,.146,.161],
  [.194,2.076,.039,.124,.102],[-.987,2.536,-.269,.118,.133],
@@ -317,7 +317,9 @@ export function buildFlowerHats({group,k,material,residents,motion}){
    t=flow(t,seed,.61)
    const beat=rate*t+seed+.323*sin(.417*t+seed)
    const landing=rest?ease(-.56,.271,cos(.108*t+seed)):0
-   const a=rest||!i?0:.054*t+.083*sin(.199*t)+.026*sin(.174*t+seed)
+   // The cylinder's current slackens and briefly runs back through
+   // the colony. Anchored bells and the portrait stay at their posts.
+   const a=rest||!i?0:.028*t+.527*sin(.087*t)+.273*eddy(.038*t,29)+.059*sin(.173*t+seed)
    const c=cos(a),s=sin(a),h=rest?1-landing:sin(.241*t+seed)
    // Rapid contraction followed by a longer glide and slow refill.
    const lift=size*(.076*sin(beat-.471)-.013*cos(2*beat))*(1-.91*landing)

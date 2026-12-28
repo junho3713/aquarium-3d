@@ -1,4 +1,4 @@
-import {flow} from './habitat-motion.js'
+import {flow,drift as eddy} from './habitat-motion.js'
 const {sin,cos,abs,PI,sqrt}=Math
 const tau=2*PI
 // A lobate ctenophore (Bolinopsis form), in units of one body length.
@@ -275,7 +275,7 @@ export function buildCombJellies({k,group,material,residents,motion}){
   const seed=i*2.399963,speed=.199+.049*cos(seed)
   const update=t=>{
    const a=flow(t*.78,seed,.31)*speed+seed,b=.674*a+seed
-   const current=z>.86?(z-.556)*(.5-.5*cos(.073*t+.141*a+seed)):0
+   const current=z>.86?(z-.556)*(.5-.5*cos(.057*t+.111*a+seed+.4*eddy(.021*t,seed))):0
    if(i===0)combFocus(t,o.position)
    else o.position.set(x+.124*sin(a)+.031*sin(1.91*b),
     y+.109*cos(1.165*a)+.026*sin(1.77*b),

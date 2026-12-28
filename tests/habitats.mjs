@@ -324,6 +324,11 @@ test('the Cretaceous and Arctic closeups keep their anatomy in six indexed batch
     assert.ok(parts.get(4).max.x>parts.get(5).max.x)
     assert.ok(parts.get(10).min.y<parts.get(11).max.y)
     assert.ok(parts.get(0).min.y<-.12)
+    // The lining must reach the forward crowns on both sides of the
+    // gape so the aquarium cannot show through the back of the mouth.
+    const lining=parts.get(13)
+    assert.ok(lining.max.x>.49&&lining.min.z<-.04&&lining.max.z>.04)
+    assert.ok(parts.get(4).max.y>.068&&parts.get(1).min.x<.036)
    }
    if(id==='elasmo')assert.ok(eyes.min.x>.58&&parts.get(1).max.z>.36)
    if(id==='archelon')assert.ok(parts.get(5).min.y<-.02&&parts.get(3).max.y>.14)
@@ -812,6 +817,34 @@ test('Amazon schools separate at the bends and clear the front glass, roots and 
   }
  }
  eye.position=previous
+})
+
+test('piranhas interrupt return runs and approach the glass from different sides',()=>{
+ const previous=eye.position
+ eye.position=point(stops.amazon[0],1.58,stops.amazon[1])
+ const schools=residents.filter(r=>r.model==='piranha')
+ const records=schools.map(()=>({away:[],front:[],pose:new T.Quaternion()}))
+ try{
+  for(let tick=0;tick<3600;tick++){
+   frame(tick/10)
+   for(const [i,{o}] of schools.entries()){
+    const p=o.position,r=records[i]
+    if(tick)assert.ok(r.pose.angleTo(o.quaternion)<.2)
+    if(tick>1){
+     if(r.z>r.last&&p.z<=r.z&&r.z> -2.1)r.front.push(r.x)
+     if(r.z<r.last&&p.z>=r.z&&r.z< -3)r.away.push(r.z)
+    }
+    r.pose.copy(o.quaternion)
+    r.last=r.z
+    r.z=p.z
+    r.x=p.x
+   }
+  }
+  for(const {away,front} of records){
+   assert.ok(Math.max(...front)-Math.min(...front)>.38)
+   assert.ok(Math.max(...away)-Math.min(...away)>.42)
+  }
+ }finally{eye.position=previous}
 })
 
 test('both river shoals, otters, jellies and shells spend time near their own viewing panes',()=>{

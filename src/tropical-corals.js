@@ -1,8 +1,31 @@
 import * as T from 'three'
 import {tankRadius} from './annex-route.js'
+import {flow,forage} from './habitat-motion.js'
 
 const {PI,cos,sin,hypot,min,max,abs,pow,sqrt}=Math,tau=2*PI
 const stone=0,bed=1,staghorn=2,fan=3,scroll=4,brain=5,sponge=6,button=7
+
+// The lower residents browse a particular shelf and double back through
+// its wake. Wrap their short foraging tracks onto the cylindrical pane,
+// transforming the tangent too. The upper four roam over all the shelves.
+export function islandPose(o,time,i,centre){
+ const group=i%4,home=Math.floor(i/4)*PI/2+2.41*group,t=flow(time,i+1,.83)
+ const pulse=t*.58+home
+ let angle,radius,yaw
+ if(group===3){
+  angle=home-.247*t
+  radius=2.106+.228*cos(pulse)
+  yaw=angle+Math.atan2(-.247*radius,-.228*.58*sin(pulse))
+ }else{
+  const r=group?2.108:2.231,a=.372*t+2.39*i
+  const turn=forage(o.position,a-.217*sin(2*a),i+5,.442*r,.39,group?.224:.117)
+  angle=home+o.position.x/r
+  radius=r-o.position.z
+  yaw=angle+Math.atan2(radius/r*cos(turn),sin(turn))
+ }
+ o.position.set(radius*cos(angle),1.398+.487*group+.126*sin(pulse),-centre-radius*sin(angle))
+ o.rotation.set(.113*sin(t*.64+home),yaw,.19*cos(pulse),'YZX')
+}
 
 // The two shallow habitats share a single indexed buffer. Ring indices
 // wrap at the seam, so branch highlights don't break at texture seams.

@@ -19,12 +19,20 @@ const samples=64,knots=path.getSpacedPoints(samples)
 // getSpacedPoints includes both ends. Wrap one more point at either end.
 knots.unshift(knots[samples-1])
 knots.push(knots[2])
-function sample(u,out){
+function sample(u,out,t,bird){
  const v=u*samples,i=Math.floor(v),s=v-i,q=1-s
- return out.copy(knots[i]).multiplyScalar(q*q*q/6)
+ out.copy(knots[i]).multiplyScalar(q*q*q/6)
    .addScaledVector(knots[i+1],(4-6*s*s+3*s*s*s)/6)
    .addScaledVector(knots[i+2],(4-6*q*q+3*q*q*q)/6)
    .addScaledVector(knots[i+3],s*s*s/6)
+ // Vary how far the bird explores each headland without moving the
+ // centre of the lane into the diver. Apply the same bend to the beak
+ // and tail samples so the swimming lens follows the actual approach.
+ const side=(out.z+18.95)/8.5
+ const bank=.217*t+1.73*bird+.72*sin(.33*t+bird)
+ out.z-=.698*(1+sin(bank))*side**3
+ out.y+=(1.01-out.y)*.39+.163*sin(.61*t+bird*2.31)
+ return out
 }
 const ahead=new Vector3(),next=new Vector3()
 export function swimmerAt(t,i,pt,delta){
@@ -36,13 +44,13 @@ export function swimmerAt(t,i,pt,delta){
  if(i)t=flow(t,i,.23)
  const p=t*.058+i/7+.007*sin(t*1.24+i)+.009*sin(t*.36+i*2.37)
  const u=p-Math.floor(p)
- sample(u,pt)
+ sample(u,pt,t,i)
  // Average over a beak-to-tail span, even across the join. Avoid the
  // tiny, discontinuous finite differences of the default spline tangent.
- sample((u+.991)%1,delta)
- sample((u+.009)%1,next)
+ sample((u+.991)%1,delta,t-.009/.058,i)
+ sample((u+.009)%1,next,t+.009/.058,i)
  delta.subVectors(next,delta).normalize()
- sample((u+.027)%1,ahead).sub(next).normalize()
+ sample((u+.027)%1,ahead,t+.027/.058,i).sub(next).normalize()
  return .121*sin(3*t+i)+.59*(ahead.x*delta.z-ahead.z*delta.x)
 }
 
