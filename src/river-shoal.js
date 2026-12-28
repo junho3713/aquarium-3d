@@ -1,10 +1,10 @@
-import {flow} from './habitat-motion.js'
+import {drift,shoalTime} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 import {greenDiscus} from './river-discus.js'
 export {discusCenter} from './river-discus.js'
 
-const {PI,cos,sin,atan2,hypot,floor}=Math
+const {PI,cos,sin,atan2,floor}=Math
 
 // Pygocentrus nattereri. A steep forehead and projecting lower jaw,
 // broad red breast and a tiny adipose fin ahead of the forked tail.
@@ -85,46 +85,44 @@ const silver=`
  col=mix(col,vec3(.123,.218,.139),.126+.09*smoothstep(4.,12.,d));
 `
 
-// Elongated shoal sampled in arc length, height and distance from the
-// centre of a bend. The same loose arrangement flows around each turn.
-const school=[
- [-1.364,.754,.38],[1.626,.647,.381],[-1.562,1.037,.388],[-.866,.637,.497],
- [1.284,1.08,.455],[-.646,1.058,.482],[.687,.599,.429],[0,.842,.46],
- [.88,.973,.531],[.45,.806,.357],[1.145,.696,.488],[-.35,.661,.356],
- [-.925,.881,.438],[1.603,.914,.517],[.261,.66,.519],[.303,1.023,.52],
- [.598,1.095,.374],[-.155,1.092,.376]
+// Two shoals can hold near the roots or cross their own part of the
+// clearing. A front moves through the group, with small changes in
+// vertical spacing and a pause as the fish inspect the river bed.
+const stations=[
+ -1.32,-.812,-.11,.58,1.11,
+ -1.69,-1.12,-.553,.01,.49,1.034,1.54,
+ -1.45,-.78,-.3,.32,.881,1.36
 ]
+const pack=stations.length
 function trajectory(i){
- const [station,depth,r]=school[i%school.length],phase=i*2.39996
- const span=3.777,half=2*span+PI*.43
- const offset=i<school.length?0:6.44
- return (time,out)=>{
-  // The packs on opposite passes take turns surging. Keep each
-  // tight formation together through the narrow return bend.
-  time=flow(time,offset+17,.79)
-  const now=.524*time+.143*sin(.928*time)+.022*sin(.791*time+phase)
-  const compression=1.+.047*sin(.467*time+station)
-  const at=now+station*compression+.048*sin(.423*time+3.7*depth)+offset
-  const lap=floor((at+span)/half)
-  const s=at-half*lap,dir=lap%2===0?1:-1
-  const theta=Math.max(0,s-span)/.43
-  const radius=r+.013*cos(1.136*time+phase)+.023*cos(.68*time+station*1.74)
-  const y=depth+.012*sin(.81*time+phase)+.058*sin(.74*time+1.12*at)
-  return out.set(dir*(Math.min(s,span)+radius*sin(theta)),y,-4.532+dir*radius*cos(theta))
+ const j=i%pack,bank=i<pack?1:-1
+ const row=j<5?0:j<12?1:2,seed=i*2.39996
+ const station=stations[j]
+ const lead=bank>0?25:17
+ return (time,out,pose)=>{
+  const t=shoalTime(time,lead,station*.53+row*.25,lead+row)
+  const beat=t*.339+lead+.387*sin(.45*t+lead)
+  const a=beat-.238*sin(2*beat+1.26)+.072*sin(seed+.49*t)
+  const sweep=.837*sin(a)+.262*drift(t*.109,lead)
+  const ripple=.1*sin(t*.86+seed)
+  const wave=.46*t+seed
+  const x=bank*(2.89+station+sweep+.054*sin(wave)+.138*sin(.45*t+row*1.47))
+  const y=.608+.23*row+.013*cos(.69*t+seed)+.079*sin(.61*t+1.75*station)
+  const z=-4.53+.243*sin(2*a+.18)+.106*cos(seed)+ripple+.046*sin(wave)
+  // Face the swimming stroke. Lateral drift can briefly exceed it
+  // during a hold, so differentiating total position flips the nose.
+  if(pose){
+   const yaw=atan2(-.486*cos(2*a+.18),bank*.837*cos(a))
+   pose.set(.101*sin(time*1.4+seed),yaw+.061*sin(4.69*time+seed),.129*cos(.61*t+1.75*station),'YZX')
+  }
+  return out.set(x,y,z)
  }
 }
 const leader=trajectory(7),tmp=new T.Vector3()
 export function shoalCenter(time,out){return leader(time,tmp).toArray(out)}
 function swim(o,i){
- const path=trajectory(i),phase=i*2.39996
- const dir=new T.Vector3(),before=new T.Vector3()
- return time=>{
-  path(time,o.position)
-  path(time-.184,before)
-  path(time+.184,dir).sub(before)
-  const yaw=atan2(-dir.z,dir.x)+.061*sin(4.69*time+phase)
-  o.rotation.set(.101*sin(time*1.4+phase),yaw,.575*atan2(dir.y,hypot(dir.x,dir.z)),'YZX')
- }
+ const path=trajectory(i)
+ return time=>path(time,o.position,o.rotation)
 }
 
 // Keep a transform for each animal so the visitor's nearby label and
@@ -179,7 +177,7 @@ function shoalBatch({k,group,material,motion,residents},model,skin,deform,shape,
 
 export function buildShoal(context){
  const band=shoalBatch(context,'piranha',silver,motionShader,redbelly,7)
- band(school.map((_,i)=>.251+.023*sin(5.23*i+.61)),swim)
- band(school.map((_,i)=>.207+.018*sin(3.83*i+.72)),swim,school.length)
+ band(Array.from({length:pack},(_,i)=>.251+.023*sin(5.23*i+.61)),swim)
+ band(Array.from({length:pack},(_,i)=>.207+.018*sin(3.83*i+.72)),swim,pack)
  greenDiscus(context,shoalBatch)
 }

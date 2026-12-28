@@ -9,7 +9,7 @@ export function neighbours(room,x,d){
   case 3:return (x<16?1<<2:0)|(x>14?1<<4:0)
   case 4:return (d>21?1<<5:0)|(x<26?1<<3:0)
   case 5:return (d<34?1<<4:0)|(x<27?1<<9:0)
-  case 7:return (d>21?1<<8:0)|(x> -15?1<<2:0)
+  case 7:return (d>16?1<<8:0)|(1<<2)|(Math.abs(d-18.95)<3.4?(1<<3)|(1<<4):0)
   case 8:return (d<32?1<<7:0)|(x> -17?1<<9:0)
   case 9:return (x< -4?1<<8:0)|(x>13?1<<5:0)|(d>33?1<<10:0)
   case 10:return (d<47?1<<9:0)|(x<3?1<<12:0)|(x>6?1<<11:0)
@@ -17,7 +17,7 @@ export function neighbours(room,x,d){
   case 12:return x> -12?1<<10:0
   default:{
    let mask=x<43?1<<11:0
-   for(const area of east)if(x>area.west-6&&x<area.east+6)mask|=1<<area.room
+   for(const area of east)if(x>area.west-10&&x<area.east+10)mask|=1<<area.room
    return mask
   }
  }

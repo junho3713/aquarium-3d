@@ -1,8 +1,8 @@
-import {flow} from './habitat-motion.js'
+import {flow,drift} from './habitat-motion.js'
 import {Vector3} from 'three'
 import {anatomy,section} from './anatomy.js'
 
-const {PI,sin,cos,floor,atan2,hypot}=Math
+const {PI,sin,cos,floor,atan2}=Math
 const tau=2*PI
 
 // Green discus (Symphysodon tarzoo). A laterally compressed body with
@@ -162,33 +162,28 @@ const skin=`
  col=mix(col,vec3(.072,.187,.116),.041+.207*smoothstep(3.,10.,d));
 `
 
-// Small families cruise near the window, in front of the long arapaima
-// circuit. Each slot is an arc-length offset; the turn never compresses
-// a school onto the centreline. A lower central group leaves the
-// breathing pass and both of the deeper shoals visible from the hall.
-const families=[
- // Centre, straight half-span, height bias, drift, direction, count.
- [0,1.23,0,.203,1,8],[-3.66,1.398,.57,.172,-1,6],[3.66,1.398,.384,.191,1,6]
-]
+// Small, independent territories along the front roots. Each fish can
+// hold under a leaf, dip to the gravel and turn out on a different arc.
+// The two lobes cross in plan without reversing the tangent.
+const families=[[0,0,1,8],[-3.46,.57,-1,6],[3.46,.384,1,6]]
 const slots=[
- // Station, height and lateral offset.
- [0,1.01,0],[-.333,.823,-.017],[.349,.709,.016],
- [.738,.918,-.021],[-.772,.927,.021],[.053,.619,-.015],
- [.368,.958,-.008],[-.661,.685,-.011]
+ [0,1.146],[-.75,.883],[.73,.647],[1.039,1.163],[-1.053,1.163],
+ [-.533,.622],[.56,.903],[-.327,1.394]
 ]
-function track(time,out,band,i){
- const [x0,span,y0,speed,heading]=families[band]
- const [s,h,spread]=slots[i],phase=2.4*i+1.81*band
- const turn=.212,half=2*span+PI*turn
- const t=flow(time,23+band,.92)-1.3
- const at=s+speed*t+.094*sin(1.071*t+band)+.048*sin(.81*t+s+.2*phase)+.73*band
- const lap=floor((at+span)/half),dir=lap%2?-1:1
- const u=at-half*lap,angle=Math.max(0,u-span)/turn
- const r=turn+spread+.012*sin(phase+.491*t)+.012*sin(t*.819+1.9*s)
- const rise=.047*sin(.762*t+1.27*s+band)+.023*sin(.911*t+phase)
- return out.set(x0+heading*dir*(Math.min(span,u)+r*sin(angle)),y0+h+rise,-.555+dir*r*cos(angle))
+function track(time,out,band,i,pose){
+ const [x0,y0,dir]=families[band], [s,h]=slots[i]
+ const seed=2.4*i+4.81*band,t=flow(time,seed,.81)
+ const a=.436*t+seed+.312*sin(.681*t+seed)
+ const reach=.321+.114*drift(.116*t,seed)
+ const current=.159*drift(.136*time,24+band)
+ if(pose){
+  const yaw=atan2(-.28*cos(2*a),dir*.353*cos(a))+.054*sin(2.71*time+seed)
+  pose.set(.087*sin(t*1.64+seed),yaw,.112*cos(.448*time+band)+.051*sin(a),'YZX')
+ }
+ return out.set(x0+dir*(s+current+reach*sin(a)),
+  y0+h+.046*sin(.448*time+band)+.014*sin(.381*t+seed)-.008*cos(2*a),
+  -.538+.172*sin(2*a)+.046*cos(.59*t+seed))
 }
-
 const focus=new Vector3()
 export function discusCenter(time,out){
  return track(time,focus,0,0).toArray(out)
@@ -196,23 +191,15 @@ export function discusCenter(time,out){
 
 function steer(band){
  return (o,index)=>{
-  const i=index%8,phase=2.4*index
-  const before=new Vector3(),after=new Vector3()
-  return time=>{
-   track(time,o.position,band,i)
-   track(time-.231,before,band,i)
-   track(time+.231,after,band,i).sub(before)
-   const yaw=atan2(-after.z,after.x)+.074*sin(2.71*time+phase)
-   const pitch=.488*atan2(after.y,.041+hypot(after.x,after.z))
-   o.rotation.set(.087*sin(time*1.64+phase),yaw,pitch,'YZX')
-  }
+  const i=index%8
+  return time=>track(time,o.position,band,i,o.rotation)
  }
 }
 
 export function greenDiscus(context,shoalBatch){
  const school=shoalBatch(context,'discus',skin,flex,discus)
  for(let b=0;b<families.length;b++){
-  const sizes=Array.from({length:families[b][5]},(_,i)=>
+  const sizes=Array.from({length:families[b][3]},(_,i)=>
    b===0&&i===0?.186:.153+.022*cos(1.97*i+2.71*b))
   school(sizes,steer(b),8*b)
  }

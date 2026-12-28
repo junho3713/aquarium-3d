@@ -49,7 +49,7 @@ export function galleryPaint(uniforms,loader,prepareTexture){
     if(preferred===url)throw error
     original=await loader.loadAsync(url)
    }
-   tex.image=original.image
+   tex.image=original.image??original
    tex.needsUpdate=true
    prepareTexture?.(tex,mask)
   })
@@ -83,6 +83,30 @@ export function galleryPaint(uniforms,loader,prepareTexture){
   texture,register,load,
   warm(mask=galleryMask,meter){load(mask,meter)?.catch(()=>{})},
   needs(mask){return !!(missing&mask)}
+ }
+}
+
+// A side window entering the lens must never freeze the active camera.
+// Request a single missing room per idle callback, hide only that exhibit
+// until ready, then repaint even if the visitor has paused playback.
+export function backgroundRooms(paint,schedule,refresh){
+ let queued=0
+ return function pending(mask){
+  let missing=0
+  for(let bits=mask;bits;bits&=bits-1){
+   const bit=bits&-bits
+   if(!paint.needs(bit))continue
+   missing|=bit
+   if(queued&bit)continue
+   queued|=bit
+   schedule(()=>{
+    const task=paint.load(bit)
+    // Explicit visits still use the normal retry UI after a failure.
+    if(task)task.then(refresh,()=>{})
+    else refresh()
+   })
+  }
+  return missing
  }
 }
 

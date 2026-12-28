@@ -445,6 +445,15 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const window=flush(null,false,material(acrylic,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  window.renderOrder=4
 
+ // The shell, doors and panes can share a view across many galleries.
+ // Prepare their materials separately from the much heavier live tanks.
+ const architecture=new T.Group(),prepared=new Set()
+ for(const child of scene.children)if(child!==tropical)child.traverse(o=>{
+  if(!o.material||prepared.has(o.material))return
+  prepared.add(o.material)
+  architecture.add(o.clone(false))
+ })
+
  // Keep each large habitat in a separate group. Narrow doorways let us
  // skip both animation and rendering for animals behind opaque walls.
  for(const info of residents)info.room=2
@@ -641,7 +650,16 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    // The diagonals through the two ends of a spiral passage cannot
    // reach either side exit of the jelly hall from behind its far end.
    const westDoor=!beyond&&view.intersectsBox(toCove),eastDoor=!beyond&&view.intersectsBox(toFjord)
-   const westPass=p.x<=sp.right||view.intersectsBox(bayDoors[0])
+   // From a recessed east window the nearest side wall can hide the
+   // entire aisle, even when the frustum reaches the far doors. Check
+   // the line from the eye to the opposite edge of the exit at that wall.
+   let westOpen=true
+   if(atBay&&p.x>eastStart&&depth>bay.axis+bay.half+.16){
+    const room=eastWing.find(a=>p.x<a.east)
+    if(room)westOpen=(depth-bay.axis-bay.half-.16)*(p.x-eastGate)<=
+     (depth-bay.axis+bay.half+.16)*(p.x-room.west+.24)
+   }
+   const westPass=p.x<=sp.right||westOpen&&view.intersectsBox(bayDoors[0])
    const eastPass=p.x>=bay.left||view.intersectsBox(bayDoors[1])
    const brookPass=p.x>=sp.left||view.intersectsBox(bayDoors[2])
    const fromSides=(!atBay||westPass)&&(!atBrook||brookPass)
@@ -671,7 +689,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    for(const object of streamRoom)object.visible=seesBrook
    brook(frustum,time,seesBrook&&bayPane(reflect(p.x),depth)&&(p.x<=stream.right||view.intersectsBox(bayDoors[3])))
    const inEast=atBay&&p.x>eastGate-.26
-   const atLink=atBay&&(!inEast||p.x<eastStart+.31||view.intersectsBox(bayDoors[4]))||spiralView&&eastReach&&view.intersectsBox(bayDoors[0])
+   const atLink=atBay&&(!inEast||p.x<eastStart+.31||westOpen&&view.intersectsBox(bayDoors[4]))||spiralView&&eastReach&&view.intersectsBox(bayDoors[0])
    const eastVisible=inEast||atLink&&view.intersectsBox(bayDoors[4])
    for(const object of eastRooms)object.visible=eastVisible
    for(let i=0;i<displays.length;i++){
@@ -734,5 +752,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
    (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
- return {root,hull,exhibits,decks,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
+ return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
 }

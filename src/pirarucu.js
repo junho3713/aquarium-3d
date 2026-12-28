@@ -1,4 +1,4 @@
-import {flow} from './habitat-motion.js'
+import {flow,drift} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
 
@@ -9,21 +9,9 @@ const vectors=()=>Array.from({length:segments+1},vector)
 const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
 
 export const riverPeriod=36,gulpAt=5.6
-const fish=[
- // Length, straight half-span, turning radius, near pass, period, phase.
- [2.84,4.978,.903,-1.398,riverPeriod,0],
- [.99,4.81,.479,-4.039,34,.136],
- [.88,4.81,.479,-4.039,34,.636]
-]
-
-// Keep the original three passes for the close-up cameras. A second
-// arapaima rounds the near bend after the first has cleared it. Each
-// pair of silver fish shares a depth band, a quarter lap apart.
-const passes=[
- // Lane, time advance, inset on both sides, cruising height offset.
- [0,0],[1,0],[2,0],
- [0,riverPeriod*.34,.087,.265],[1,fish[1][4]/4],[2,fish[2][4]/4]
-]
+const lengths=[2.84,.99,.88]
+// Lane, breath or patrol offset and cruising height.
+const passes=[[0,0,1.318],[1,0,2.18],[2,0,1.581],[0,riverPeriod*.34,1.583],[1,9.8,2.18],[2,12.6,1.581]]
 export const riverBreaths=passes.flatMap(([lane,advance],slot)=>lane===0?[{slot,advance}]:[])
 export const riverShadows=passes.map(([lane])=>[.38,.135,.115][lane])
 
@@ -31,26 +19,54 @@ function rig(){
  return {spine:vectors(),axes:vectors(),pose:new T.Vector4(),center:vector()}
 }
 
-// Follow a continuous track with tangent, semicircular turns. Each joint
-// samples the path behind the head and keeps its rest distance from the
-// preceding vertebra, so even a hard turn preserves length and girth.
+// Curves run from the glass to the roots. Sample by distance, so the
+// vertebrae follow the nose through the bends even during a long glide.
+function trail(waypoints){
+ const curve=new T.CatmullRomCurve3(waypoints.map(([x,z])=>new T.Vector3(x,0,-z)),true)
+ curve.arcLengthDivisions=1024
+ const count=640,knots=curve.getSpacedPoints(count),length=curve.getLength()
+ // A head spans more than one sample. Round sharp corners across
+ // that span before the shoulders and the tail reach them.
+ const gap=Math.round(.26*count/length)
+ const points=knots.map((p,i)=>p.clone().multiplyScalar(.5)
+  .addScaledVector(knots[(i+gap)%count],.25)
+  .addScaledVector(knots[(i+count-gap)%count],.25))
+ return {length,sample(distance,out){
+  const at=distance/length
+  const k=(at-floor(at))*count,i=floor(k)
+  return out.lerpVectors(points[i],points[i+1],k-i)
+ }}
+}
+const banks=[
+ trail([[0,1.52],[2.34,1.735],[4.58,1.53],[5.68,1.92],[5.72,2.77],
+  [4.66,3.17],[1.41,3.08],[-1.28,3.17],[-3.83,2.97],[-4.94,2.37],[-4.21,1.52],[-2.39,1.638]]),
+ trail([[0,1.54],[1.72,1.62],[3.75,1.82],[4.43,2.64],[3.47,3.07],
+  [1.49,3.13],[-.82,3.094],[-3.39,3.08],[-5.37,2.78],[-5.49,1.92],[-4.35,1.58],[-2.42,1.703]])
+]
+// Shorter, crossing passes under the branches. The upper and lower
+// fish choose different refuges and are independent of the air gulps.
+const shallows=[
+ trail([[2.93,4.59],[4.41,4.09],[5.81,4.31],[5.76,4.88],[4.64,4.97],
+  [2.13,4.22],[.98,4.14],[.52,4.68],[1.33,5.01]]),
+ trail([[2.75,4.73],[4.13,4.17],[4.97,4.41],[4.86,4.92],[3.99,5.02],
+  [2.31,4.43],[1.69,4.12],[.73,4.32],[.84,4.95],[1.97,5.02]])
+]
+const trace=vector()
 function swim({spine,axes,pose,center},slot,time){
- const [index,advance,inset=0,lift=0]=passes[slot]
+ const [index,advance,lift]=passes[slot]
  time+=advance
- const [length,span,radius,near,period,shift]=fish[index]
- // Keep the inner lap away from the discus at the glass and the
- // arowanas on the far side without changing the timing of the turn.
- const r=radius-inset
- const silver=index!==0
- const clock=(time-gulpAt)/period+shift
+ const length=lengths[index],silver=index!==0
+ const path=silver?shallows[index-1]:banks[slot===0?0:1]
+ const period=silver?20.3+slot*1.374:riverPeriod
+ const clock=(time-gulpAt)/period
  const cycle=clock-floor(clock+.5),angle=tau*cycle
  const elapsed=cycle*period
- const half=2*span+PI*r
- // Bring the speed variation gently back to zero before the head
- // reaches the air, so the lips and the expanding surface ring agree.
  const weight=silver?1:ease(.84,5.1,Math.abs(elapsed))
- const coast=(flow(time,slot+1,.63)-time)*weight
- const at=2*half*(cycle+coast/period-(silver?0:.039)*sin(angle))
+ const coast=(flow(time,slot+1,.61)-time)*weight
+ const wait=silver?1.11*sin(2*angle+slot)+.25*sin(3*angle+slot):0
+ const at=path.length*(cycle+(coast-wait)/period-(silver?0:.039)*sin(angle))
+ const left=drift(time*.042,slot+1),right=drift(time*.041,slot+27)
+ const depthWave=.273*time+slot*3.13
  const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
  const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
  pose.set(wave,gulp,silver?1:0,length)
@@ -59,27 +75,27 @@ function swim({spine,axes,pose,center},slot,time){
  for(let j=0;j<=segments;j++){
   if(j>0&&j<rigid)continue
   const u=j/segments,q=at-length*u
-  const lap=floor((q+span)/half)
-  const s=q-lap*half
-  const dir=lap%2===0?1:-1
-  const a=max(0,s-span)/r
-  const stride=(silver?.102:.079)*(1-.41*sin(a)**2)
+  const p=path.sample(q,spine[j])
+  path.sample(q+.09,trace).sub(p).normalize()
+  const stride=(silver?.087:.074)*(1-.47*trace.z**2)
   const beat=sin(wave-u*7.54)+.113*sin(wave*1.6-u*8.)
   const bend=length*stride*(.032-.121*u+1.089*u*u)*beat
-  const x=dir*(min(s,span)+(r+bend)*sin(a))
-  const z=near-radius+dir*(r+bend)*cos(a)
+  const across=p.x-bend*trace.z
+  const cut=(silver?.094:.069)*(1+(across<0?left:right))
+  const x=across*(1-cut*ease(0,4.8,Math.abs(across)))*(silver&&slot>3?-1:1)
+  const z=p.z+bend*trace.x+.047*sin(.98*x+depthWave)
   let y
   if(silver){
-   y=(index===1?2.051:1.645)+.094*sin(angle*3-.48*u)+.028*sin(wave*.44-u*3.)
+   y=lift+.089*sin(angle*3-.48*u+.57*sin(depthWave))+.028*sin(wave*.44-u*3.)
   }else{
    // Raise the snout first. The body follows in a shallower arc, then
    // flattens out after the jaw closes and the mantle of water returns.
-   const cruise=1.318+lift+.149*sin(2*angle-.933*u)+.077*cos(angle*5-u*2.4)
+   const cruise=lift+.183*sin(2*angle-.933*u+.89*sin(depthWave))+.077*cos(angle*5-u*2.4)
    const offset=elapsed-2.773*u
    const heave=exp(-offset*offset/9.81)
    y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave
   }
-  const p=spine[j].set(x,y,z)
+  p.set(x,y,z)
   if(!j)continue
   const prev=spine[j===rigid?0:j-1]
   p.sub(prev).setLength(j===rigid?step*rigid:step).add(prev)
@@ -545,7 +561,7 @@ const colour=`
 export function buildRiverFish({k,group,material,residents,motion,points}){
  const geometry={}
  passes.forEach(([lane],slot)=>{
-  const length=fish[lane][0],silver=lane!==0,model=silver?'arowana':'pirarucu'
+  const length=lengths[lane],silver=lane!==0,model=silver?'arowana':'pirarucu'
   const state=rig()
   const uniforms={
    riverSpine:{value:state.spine},riverAxis:{value:state.axes},

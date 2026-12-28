@@ -1,11 +1,13 @@
-import {flow,drift,swim,shoalTime} from './habitat-motion.js'
+import {koiPose,goldfishPose} from './pond-motion.js'
+export {feeding,koiInterest} from './pond-motion.js'
+import {flow,drift,swim} from './habitat-motion.js'
 import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
 import {colony,instanceColony,portrait,wrap,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
-const {sin,cos,PI,atan2}=Math
+const {sin,cos,PI}=Math
 export const tide=t=>1.663-.218*cos(t*tau/64)
 const levels=[1.663,2.133,8.71,2.622,1.821]
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
@@ -34,15 +36,9 @@ const routes={
 }
 const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
 const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
-export const feeding=t=>pulse(1.15,4.51,9.8,14.6,wrap(t,23))
-// The food is present at the same time for the whole pond. Neighbours
-// notice it in waves and linger for different lengths of time. The delay
-// changes only between meals, when every fish is back on its own route.
-export function koiInterest(t,j){
- const beat=wrap(t,23),turn=j*tau/10+Math.floor(t/23)*2.39
- return pulse(.24+.87*(1+sin(turn)),4.51,9.8,13.8+1.58*(1+cos(turn)),beat)
-}
 export function eastPose(id,t,o,j=0){
+ if(id==='koi')return koiPose(t,o,j)
+ if(id==='goldfish')return goldfishPose(t,o,j)
  const seed=id.charCodeAt(0)*.41+id.length*1.91+j*1.73
  const p=o.position
  if(routes[id]){
@@ -93,27 +89,6 @@ export function eastPose(id,t,o,j=0){
   p.set((j?2.854:-2.18)+.213*sin(a*.658),0,-1.214-.378*j+.086*cos(a))
   p.y=bedHeight(p.x,p.z)+lengths.softshell[j]*.166
   yaw=-.467+.228*cos(.64*a)
- }else if(id==='koi'){
-  const l=koiInterest(t,j),depart=wrap(t,23)>8.4
-  // Slow to a hover at the feeding rings, then fan out. Keep the
-  // angular ordering of the two concentric rows around the food.
-  const u=.148*flow(t,9,.36)-.424*sin(tau*(t-7)/23)+tau*j/10-.183
-   +.071*drift(t*.214,seed)*(1-l)
-  const b=u+.042*sin(a*.6)
-  const r=j%2===0?1.203:1.831
-  const x=4.673*sin(u),z=-2.728+1.837*cos(u)
-  const dx=r*sin(b),dz=-2.604+r*.673*cos(b)
-  p.set(x+l*(dx-x),1.067+.104*(1-l)*sin(a*.861)+l*(.551+.038*cos(4.62*a)),z+l*(dz-z))
-  const heading=atan2(1.837*sin(u),4.673*cos(u))
-  const delta=atan2(.673*cos(b),-sin(b))-heading
-  // Turn away from the food before pushing back out to the banks.
-  const look=depart?pulse(.26,4.5,8.4,10.56+.45*sin(j),wrap(t,23)):l
-  yaw=heading+look*atan2(sin(delta),cos(delta))
-  pitch=.048*cos(a)+(.467+.084*sin(a*2.2))*look-.164*(l-look)
- }else{
-  const row=j%2,rank=4-Math.floor(j/2)
-  return swim(o,shoalTime(t,6+row,rank,seed),6+row,0,.658+.214*row,-2.283,
-   4.156-.31*row,.927,.273+.044*row,j*tau/10+.37,.051)
  }
  o.rotation.set(0,yaw,pitch,'YZX')
 }

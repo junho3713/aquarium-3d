@@ -89,7 +89,7 @@ import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
 import {annexStages,annexYaw,reserveAnnex} from './annex.js'
 import {arrival,pending} from './arrival.js'
-import {galleryPaint,galleryGate,skins,tunnel,abyss} from './gallery-paint.js'
+import {galleryPaint,galleryGate,backgroundRooms,skins,tunnel,abyss} from './gallery-paint.js'
 import {neighbours,walkAhead,uploadQueue} from './walk-ahead.js'
 import {frameStep} from './frame-pace.js'
 import {programs,composeShot} from './discovery.js'
@@ -494,7 +494,9 @@ const atlasURL='./assets/reef.png'
 const sharkURL='./assets/sharks.png'
 const molaURL='./assets/mola.png'
 const deepURL='./assets/oceanic.png'
-const loader=new T.TextureLoader()
+// Decode the large gallery atlases off the render thread where available.
+// These textures all use flipY=false, the native bitmap orientation.
+const loader=typeof createImageBitmap==='function'?new T.ImageBitmapLoader():new T.TextureLoader()
 // Give the current view priority. Pace speculative work between paints
 // so turning towards a door doesn't upload every new atlas at once.
 function idleFrame(run){
@@ -509,6 +511,7 @@ const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
  else uploadLater(tex)
 })
 const lookAhead=walkAhead(roomPaint,idleFrame)
+const pendingRooms=backgroundRooms(roomPaint,idleFrame,()=>{dirty=true})
 function skin(url,w,h,mask=tunnel){
  return {tex:roomPaint.texture(url,mask),w,h}
 }
@@ -2422,9 +2425,19 @@ function syncVisible(node){
 }
 // WebGLRenderer.compileAsync traverses hidden descendants too. Use the
 // actual tank roots so distant rooms can wait until they come into view.
-roomPaint.register(tunnel,()=>renderer.compileAsync(annex.hull,camera,world))
+const galleryRooms=annex.exhibits.reduce((mask,[room])=>mask|(1<<room),0)
+async function prepareGallery(group){
+ await renderer.compileAsync(group,camera,world)
+ // Three defers reflection until the first draw. Resolve the linked
+ // uniforms now so a pan doesn't block on a sequence of GL queries.
+ group.traverse(obj=>{
+  if(obj.material)renderer.properties.get(obj.material).currentProgram?.getUniforms()
+ })
+}
+roomPaint.register(galleryRooms|tunnel,()=>prepareGallery(annex.hull))
+roomPaint.register(galleryRooms,()=>prepareGallery(annex.architecture))
 for(const [room,group] of annex.exhibits){
- roomPaint.register(1<<room,()=>renderer.compileAsync(group,camera,world))
+ roomPaint.register(1<<room,()=>prepareGallery(group))
 }
 roomPaint.warm(firstMask)
 let wing=null
@@ -3341,7 +3354,15 @@ function draw(){
  scene.visible=annex.prepare(camera,frustum,t)
  const prime=firstPaint&&!dataSaver&&!scene.visible&&wing?.view==='gallery'
  const visible=annex.visibleRooms|(scene.visible||prime?tunnel:0)
- if(roomPaint.needs(visible)&&roomGate.wait(visible,firstPaint))return
+ // A turn can see several more rooms through a distant doorway. Only
+ // the destination itself needs the blocking loader after first paint.
+ if(roomPaint.needs(visible)){
+  const required=firstPaint?visible:visible&(wing?1<<section(wing):tunnel)
+  if(roomPaint.needs(required)&&roomGate.wait(required,firstPaint))return
+  const pending=pendingRooms(visible&~required)
+  if(pending&tunnel)scene.visible=false
+  for(const [room,group] of annex.exhibits)if(pending&(1<<room))group.visible=false
+ }
  if(prime)primeDoorway()
  if(scene.visible)animateTunnel()
  else skylight.aim(camera.position,lighting.value)
