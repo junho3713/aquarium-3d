@@ -66,7 +66,7 @@ function snail({oval,line,surface,V}){
  const horn=[.223,.214,.11]
  oval(0,.094,0,.345,.092,.152,horn)
  for(const s of [-1,1])line([[.25,.094,s*.064],[.374,.174,s*.101,.64],[.48,.209,s*.157,.06]],.024,horn,3,5,2)
- surface(84,10,(u,a)=>{
+ surface(64,10,(u,a)=>{
   const turn=5.12*tau*u,rad=.122*(1-u)+.009
   const r=rad*(1+cos(a))
   return V(.103-.676*u+sin(turn)*r,.304+.451*u+.97*cos(turn)*r+.64*rad*sin(a),cos(turn)*r-.97*rad*sin(a))

@@ -139,16 +139,18 @@ function trajectory(i){
  }
 }
 const leader=trajectory(7),tmp=new T.Vector3()
-export function shoalCenter(time,out){return leader(time,tmp).toArray(out)}
-function swim(o,i){
+export function shoalCenter(time,out,life){
+ return (life?life.shoal('piranha',7,time,tmp,null,leader):leader(time,tmp)).toArray(out)
+}
+function swim(o,i,life){
  const path=trajectory(i)
- return time=>path(time,o.position,o.rotation)
+ return time=>life?life.shoal('piranha',i,time,o.position,o.rotation,path):path(time,o.position,o.rotation)
 }
 
 // Keep a transform for each animal so the visitor's nearby label and
 // individual ID picks refer to the exact same pose. IDs for the annex
 // follow resident insertion order, unlike the offshore dynamic batches.
-function shoalBatch({k,group,material,motion,residents},model,skin,deform,shape,lead=0){
+function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,shape,lead=0){
  const key=k.V(-.53,.81,-.31),direction=key.clone()
  const varying='varying float variation;'
  const shader=material(skin,`
@@ -171,8 +173,9 @@ function shoalBatch({k,group,material,motion,residents},model,skin,deform,shape,
    const o=i?new T.Object3D():batch
    group.add(o)
    o.scale.setScalar(length)
-   residents.push({o,model,length,batch,featured:first+i===lead})
-   return {o,swim:move(o,i+first)}
+   const entry={o,model,length,batch,featured:first+i===lead}
+   residents.push(entry)
+   return {o,swim:move(o,i+first,life,entry)}
   })
   function update(time){
    // The first animal is also the anchor of its group. A single bounded

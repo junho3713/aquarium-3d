@@ -97,7 +97,7 @@ function motes(k,material){
  k.flush(null,false,sprite).renderOrder=2
 }
 
-export function floodplain({group,k,material,motion,residents}){
+export function floodplain({group,k,material,motion,residents,life}){
  group.position.set(-17.8,0,-18.95)
  group.rotation.y=Math.PI/2
  const {grid,add,V}=k
@@ -107,8 +107,8 @@ export function floodplain({group,k,material,motion,residents}){
  floodedBranches(k)
  k.flush(null,false,material(detailSkin(wall),'',{},{},distant))
  const points=buildForest({k,material})
- buildRiverFish({group,k,material,motion,residents,points})
- buildShoal({group,k,material,motion,residents})
+ buildRiverFish({group,k,material,motion,residents,points,life})
+ buildShoal({group,k,material,motion,residents,life})
  const disturbance=new T.Vector4()
  const skin=material(surface,chop,{transparent:true,depthWrite:false,forceSinglePass:true},
   {disturbance:{value:disturbance}},distant+waveBody+'varying vec3 riverRay;',waveBody+'varying vec3 riverRay;')

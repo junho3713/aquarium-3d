@@ -45,7 +45,7 @@ function galleries(){
  }
 }
 
-const {root,prepare,residents,targets,diveClock,decks}=galleries()
+const {root,prepare,residents,targets,diveClock,decks,riverLife,pondLife}=galleries()
 
 test('upper lens selects the same habitat from each gallery and close-up',()=>{
  assert.deepEqual([...decks.keys()].sort((a,b)=>a-b),[2,3,4,5,7,8,9,10,11,12,13,14,16,17,19])
@@ -685,10 +685,10 @@ test('river closeups and rings match real poses through the breath and the retur
     assert.ok(p.distanceTo(shadows[slot*3+j])<1e-7)
    }
   }
-  assert.ok(hero.position.distanceTo(new T.Vector3(...riverCenter(time)))<1e-7)
-  assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1)))<1e-7)
-  assert.ok(small[7].o.position.distanceTo(new T.Vector3(...shoalCenter(time)))<1e-7)
-  assert.ok(discs[0].o.position.distanceTo(new T.Vector3(...discusCenter(time)))<1e-7)
+  assert.ok(hero.position.distanceTo(new T.Vector3(...riverCenter(time,0,riverLife)))<1e-7)
+  assert.ok(silver[0].o.position.distanceTo(new T.Vector3(...riverCenter(time,1,riverLife)))<1e-7)
+  assert.ok(small[7].o.position.distanceTo(new T.Vector3(...shoalCenter(time,[],riverLife)))<1e-7)
+  assert.ok(discs[0].o.position.distanceTo(new T.Vector3(...discusCenter(time,[],riverLife)))<1e-7)
   for(const {o} of small)assert.ok(o.position.z< -.84&&o.position.z> -5.21&&o.position.y>.49&&o.position.y<1.2)
   if(i%6===0)for(const batch of batches){
    const first=river.findIndex(r=>r.o===batch)
@@ -817,6 +817,62 @@ test('Amazon schools separate at the bends and clear the front glass, roots and 
   }
  }
  eye.position=previous
+})
+
+test('freshwater residents respond to visitors, keep their own goals and freeze on pause',()=>{
+ const before=eye.position
+ try{
+  for(const [view,life,model] of [['goldfish',pondLife,'goldfish'],['discus',riverLife,'discus']]){
+   const [x,d]=stops[view]
+   const fish=life.byModel[model],seen=new Set(),start=new T.Vector3()
+   const eyeAt=offset=>point(x+(model==='goldfish'?offset:0),1.58,d+(model==='discus'?offset:0))
+   eye.position=eyeAt(0)
+   frame(27)
+   const old=fish.map(a=>a.pos.clone())
+   for(let i=1;i<=900;i++){
+    eye.position=eyeAt(1.82*Math.sin(i*.022))
+    frame(27+i/30)
+    for(const [j,a] of fish.entries()){
+     seen.add(a.action)
+     assert.ok(a.pos.distanceTo(old[j])<.023,'position must be continuous at a goal change')
+     old[j].copy(a.pos)
+     assert.ok(a.pos.z<-.23&&a.pos.y>.5)
+    }
+   }
+   assert.ok(seen.has('hover')&&seen.has('explore')&&seen.has('inspect'))
+   assert.ok(new Set(fish.map(a=>a.action)).size>1)
+   const a=fish[0]
+   start.copy(a.pos)
+   eye.position=eyeAt(2)
+   frame(57)
+   assert.ok(a.pos.equals(start))
+   const time=a.due
+   frame(240,false)
+   assert.equal(a.due,time,'invisible tank must not keep thinking')
+   frame(241)
+   assert.ok(a.due>241&&a.due<249,'no backlog when the visitor returns')
+  }
+ }finally{eye.position=before;frame(0)}
+})
+
+test('AI carp rejoin the feeding patches and retain clearance after changing banks',()=>{
+ const previous=eye.position
+ const [x,d]=stops.koi
+ const fish=pondLife.byModel.koi,plans=new Set()
+ try{
+  for(let i=0;i<mealPeriod*4*12;i++){
+   eye.position=point(x+1.8*Math.sin(i*.013),1.58,d)
+   const t=i/12
+   frame(t)
+   for(const [j,a] of fish.entries()){
+    const p=a.pos
+    if(feeding(t)===1)assert.ok(p.y>1.55&&Math.hypot(p.x,p.z+2.604)<1.85)
+    plans.add(a.plan)
+    for(let k=0;k<j;k++)assert.ok(p.distanceTo(fish[k].pos)>.468)
+   }
+  }
+  assert.ok(plans.size>=4)
+ }finally{eye.position=previous;frame(0)}
 })
 
 test('piranhas interrupt return runs and approach the glass from different sides',()=>{
@@ -1081,6 +1137,54 @@ test('the side windows use distinct bounds, keep the tail grips fixed, and follo
   }
  }
  eye.position=previous
+})
+
+test('the new bird and amphibian surfaces stay attached and use their own material tags',()=>{
+ for(const [id,parts] of [
+  ['kingfisher',[0,2,4,5,6,7,8,9,21]],['dipper',[0,2,4,5,6,7,8,9,21]],
+  ['tree-frog',[0,2,3,4,5,6,7]],['dragonfly',[0,1,2,3,4,5]]
+ ]){
+  const g=targets.get(id).info.o.geometry
+  const {position,normal,tint,uv}=g.attributes
+  const sides=new Map()
+  for(let i=0;i<position.count;i++){
+   const part=uv.getX(i)
+   sides.set(part,(sides.get(part)||0)|(position.getZ(i)>0?1:2))
+   if(part===0||part===8){
+    assert.ok(Number.isFinite(normal.getX(i)+normal.getY(i)+normal.getZ(i)))
+    assert.ok(tint.getX(i)>=0&&tint.getX(i)<=1)
+   }
+  }
+  for(const part of parts)assert.equal(sides.get(part),3,id+' missing bilateral geometry for part '+part)
+  // Triangles must not interpolate across shader or joint boundaries.
+  for(let j=0;j<g.index.count;j+=3){
+   const a=g.index.getX(j),b=g.index.getX(j+1),c=g.index.getX(j+2)
+   assert.ok(Math.max(a,b,c)<position.count)
+   assert.ok(uv.getX(a)===uv.getX(b)&&uv.getX(a)===uv.getX(c))
+  }
+ }
+})
+
+test('airborne brook frogs return to their perches facing the jump',()=>{
+ const before=eye.position
+ const [x,d]=stops['tree-frog']
+ const frog=targets.get('tree-frog').info.o
+ const direction=new T.Vector3()
+ try{
+  eye.position=point(x,1.58,d)
+  for(const t of [3.1,10.28]){
+   frame(t)
+   const a=frog.position.clone()
+   frame(t+.24)
+   const peak=frog.position.y
+   direction.set(1,0,0).applyQuaternion(frog.quaternion)
+   frame(t+.48)
+   const path=frog.position.clone().sub(a)
+   assert.ok(peak>frog.position.y+.12)
+   assert.ok(Math.abs(path.y)<.002)
+   assert.ok(direction.dot(path.normalize())>.99)
+  }
+ }finally{eye.position=before;frame(0)}
 })
 
 test('brook portraits and instance picks stay together, including after culling',()=>{

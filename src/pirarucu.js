@@ -131,7 +131,7 @@ function fitSpine(spine,step,last){
  }
  for(let i=1;i<rigid;i++)spine[i].lerpVectors(spine[0],spine[rigid],i/rigid)
 }
-function swim({spine,axes,pose,center},slot,time){
+function swim({spine,axes,pose,center},slot,time,life){
  const [index,advance,lift]=passes[slot]
  time+=advance
  const length=lengths[index],silver=index!==0
@@ -146,7 +146,12 @@ function swim({spine,axes,pose,center},slot,time){
  // similar cruising speeds but reach the banks at different times.
  const roam=sin(.257*time+slot)*1.43+.47*sin(.511*time+.19*slot)
  const offset=slot===3?4.02:0
- const at=silver?time-advance:.478*(time-gulpAt+.64*coast+roam)+offset
+ // Preserve the two surface appointments and the narrow exchange at
+ // the banks. Change progress along a passage, never stretch a spine.
+ const a=life?.large[slot]
+ const free=silver?1:ease(2.97,6.74,Math.abs(elapsed))
+ const delay=a?free*a.lag:0
+ const at=silver?time-advance+.48*delay:.478*(time-gulpAt+.64*coast+roam+.52*delay)+offset
  const depthWave=.273*time+slot*3.13
  const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
  const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
@@ -185,7 +190,9 @@ function swim({spine,axes,pose,center},slot,time){
    const heave=exp(-offset*offset/9.81)
    y=cruise+(2.402-1.074*u+.139*u*u-cruise)*heave
   }
-  p.set(x,y,z)
+  const open=silver?ease(.89,2.07,Math.abs(z+2.4)):ease(2.2,4.9,Math.abs(x))
+  const look=a?free*open*a.side:0
+  p.set(x+look*(silver?.33:.21),y,z)
   if(j>0)span[j]=span[j-1]+p.distanceTo(guide[j-1])
   last=j
   if(span[j]>=length)break
@@ -201,8 +208,8 @@ function swim({spine,axes,pose,center},slot,time){
 }
 
 const cursor=rig()
-export function riverCenter(time,index=0){
- swim(cursor,index,time)
+export function riverCenter(time,index=0,life){
+ swim(cursor,index,time,life)
  return cursor.center.toArray()
 }
 
@@ -662,7 +669,7 @@ const colour=`
  col=mix(col*vec3(.993,1.,.923),river,.027+(.171+.085*silver)*fog);
 `
 
-export function buildRiverFish({k,group,material,residents,motion,points}){
+export function buildRiverFish({k,group,material,residents,motion,points,life}){
  const geometry={}
  passes.forEach(([lane],slot)=>{
   const length=lengths[lane],silver=lane!==0,model=silver?'arowana':'pirarucu'
@@ -687,7 +694,7 @@ export function buildRiverFish({k,group,material,residents,motion,points}){
   o.scale.setScalar(length)
   residents.push({o,model,length,riverSlot:slot})
   const update=time=>{
-   swim(state,slot,time)
+   swim(state,slot,time,life)
    o.position.copy(state.center)
    if(points)shadow(state,slot,points)
   }

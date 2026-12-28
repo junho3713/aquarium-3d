@@ -186,14 +186,18 @@ function track(time,out,band,i,pose){
   -.538+out.z+.046*cos(.59*t+seed))
 }
 const focus=new Vector3()
-export function discusCenter(time,out){
- return track(time,focus,0,0).toArray(out)
+export function discusCenter(time,out,life){
+ return (life?life.shoal('discus',0,time,focus,null,(t,p)=>track(t,p,0,0)):track(time,focus,0,0)).toArray(out)
 }
 
 function steer(band){
- return (o,index)=>{
+ return (o,index,life,entry)=>{
   const i=index%8
-  return time=>track(time,o.position,band,i,o.rotation)
+  const [x0,y0,dir]=families[band],[x,y]=slots[i]
+  entry.refuge=new Vector3(x0+dir*x,y0+y+(i===7?.058:0),-.538)
+  const slot=i+families.slice(0,band).reduce((n,row)=>n+row[3],0)
+  const swim=(t,p,r)=>track(t,p,band,i,r)
+  return time=>life?life.shoal('discus',slot,time,o.position,o.rotation,swim):swim(time,o.position,o.rotation)
  }
 }
 

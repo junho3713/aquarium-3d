@@ -2413,7 +2413,8 @@ const world=new T.Scene()
 world.add(scene)
 roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
-const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks}))
+const behaviorSeed=Math.floor(Math.random()*0x100000000)
+const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks,behaviorSeed}))
 world.add(annex.root)
 // Open on a different stretch of water each visit. Only the dedicated
 // feeding and breathing shots are cued to the start of an event.
@@ -3993,8 +3994,8 @@ function watchMacro(){
 const riverFocus=new Float64Array(3)
 function watchRiver(){
  const time=t+annex.riverClock.offset
- const target=wing.view==='piranha'?shoalCenter(time,riverFocus):
-  wing.view==='discus'?discusCenter(time,riverFocus):riverCenter(time,wing.view==='arowana'?wing.riverSlot:0)
+ const target=wing.view==='piranha'?shoalCenter(time,riverFocus,annex.riverLife):
+  wing.view==='discus'?discusCenter(time,riverFocus,annex.riverLife):riverCenter(time,wing.view==='arowana'?wing.riverSlot:0,annex.riverLife)
  if(wing.view==='pirarucu'){
   const lip=riverPass(time)
   const lead=camera.aspect<.82?.471:.293

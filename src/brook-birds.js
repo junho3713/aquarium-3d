@@ -1,10 +1,10 @@
 import {Object3D,Matrix4} from 'three'
 import {colony,portrait,wrap,pulse,ease} from './brook-kit.js'
-import {trunk,bell} from './east-form.js'
-import {eye,eyeLight,channel} from './east-sculpt.js'
+import {form,socket} from './brook-form.js'
+import {fisher as fisherForm,dipper as dipperForm} from './brook-forms.js'
+import {eye,eyeLight} from './east-sculpt.js'
 const {sin,PI}=Math
-const dark=[.061,.047,.034],teal=[.018,.386,.476]
-const umber=[.327,.193,.117]
+const dark=[.061,.047,.034]
 
 // Time, x, y, z, pitch, yaw and wing extension. Each bird has its own
 // clock so following a strike doesn't reset other animals or the rain.
@@ -41,58 +41,23 @@ export function birdPose(t,o,isFisher){
   return left[k]+u*u*(3-2*u)*d+u*(1-u)*((1-u)*limit(m)-u*limit(n))
  }
  const rest=1-pulse(isFisher?2:3,isFisher?3:4,isFisher?6:10.4,isFisher?7:11,a)
- o.position.set(value(1),value(2)+(isFisher?.002:.009)*sin(4.1*t)*rest,value(3))
- o.rotation.set(.05*sin(t*3.2),value(5)+.136*rest*sin(2.37*t),value(4)+.047*rest*sin(4.1*t),'YZX')
+ const nod=pulse(1.1,1.37,1.41,1.82,wrap(t,5.73))
+ const shift=.23*sin(1.019*t)+.117*sin(2.06*t)
+ o.position.set(value(1),value(2)+rest*(isFisher?-.009:-.004*nod),value(3))
+ o.rotation.set(.024*sin(t*3.2),value(5)+rest*(shift+(isFisher?-.13:.28)),value(4)+rest*(.027*sin(t*2.7)-.134*nod),'YZX')
  return value(6)
 }
 
-// One shell from rump to forehead. Both the eye sockets and the
-// folded wing follow the same surface instead of floating on top.
-const fisherShell=[
- [-.365,-.068,.018,.017,.019],[-.294,-.05,.068,.068,.069],[-.183,-.035,.124,.113,.102],
- [-.065,-.008,.155,.141,.146],[.033,.034,.19,.142,.181],[.092,.076,.193,.137,.197],
- [.157,.125,.161,.131,.194],[.205,.15,.133,.122,.137],[.248,.159,.106,.096,.082],
- [.284,.166,.067,.066,.05],[.311,.163,.031,.036,.026],[.329,.16,.001,.001,.001]
-]
-const dipperShell=[
- [-.381,-.008,.012,.014,.01],[-.306,-.016,.072,.076,.062],[-.213,-.027,.131,.127,.098],
- [-.094,-.015,.166,.159,.146],[.031,.008,.175,.16,.165],[.123,.043,.181,.147,.171],
- [.176,.086,.166,.129,.164],[.224,.143,.117,.113,.127],[.264,.157,.094,.095,.089],
- [.304,.161,.06,.066,.048],[.33,.157,.026,.029,.022],[.34,.156,.001,.001,.001]
-]
-
-function plumes(k,f,s,flank){
- // Slightly convex vanes. Outer primaries taper further back than
- // the secondaries. The smaller rows overlap their exposed roots.
- for(let row=0;row<3;row++){
-  const count=[9,7,5][row]
-  for(let j=0;j<count;j++){
-   const a=j/(count-1),y0=.003+.094*a,x0=.082-.023*a
-   const tipX=[-.382,-.265,-.155][row]+.115*a*a+.022*a
-   const tipY=[-.104,-.078,-.038][row]+.171*a+(f?0:.038)*(1-a)
-   const shade=.74+.21*a+.045*sin(13*j+row)
-   const base=f?[[.052,.229,.303],[.042,.319,.376],[.066,.336,.341]][row]
-               :[[.145,.132,.143],[.175,.15,.147],[.222,.17,.146]][row]
-   const feather=k.surface(8,6,(u,b)=>{
-    const arc=sin(PI*u),taper=Math.pow(Math.max(.0001,arc),.43)
-    const across=Math.cos(b)*(.019+.006*row)*taper
-    const x=x0+(tipX-x0)*u-.33*across
-    const y=y0+(tipY-y0)*u-.023*arc+across
-    const fall=ease(.16,.401,-x)
-    const z=Math.max(flank(x,y),(.136-.029*a)*(1-.73*fall))
-    const thickness=(.007+.006*row+.004*sin(b)+.18*across)*taper
-    return k.V(x,y,s*(z+thickness-.022*(1-ease(0,.38,u))))
-   },base.map(c=>c*shade),4)
-   channel(feather,i=>Math.cos(2*PI*Math.floor(i/9)/6))
-  }
- }
+function plumes(k,f,s,shape){
+ form(k,shape.shoulder,8,s)
+ form(k,shape.quills,4,s)
  // Flattened fan of rectrices, shorter and cocked in the dipper.
  for(let j=0;j<5;j++){
   const a=(j+.5)/5
-  k.surface(7,6,(u,b)=>{
+  k.surface(6,4,(u,b)=>{
    const spread=Math.pow(Math.max(.0001,sin(PI*u)),.34)
    return k.V(-.239-u*((f?.259:.238)-.031*a*a),
-    -.033+(f?-.068:.06)*u-.013*a*a+.006*spread*sin(b),
+    -.033+(f?-.063:.109)*u-.013*a*a+.006*spread*sin(b),
     s*(a*(.036+.042*u)+.013*spread*Math.cos(b)))
   },f?[.034,.246+.106*a,.341+.126*a]:[.145,.119,.118],7)
  }
@@ -102,16 +67,21 @@ function bird(k,f){
  const {sweep,line,oval}=k
  const feet=f?[.71,.216,.082]:[.197,.164,.146]
  const ex=f?.217:.241,ey=f?.191:.182
- const flank=trunk(k,f?fisherShell:dipperShell,f?teal:umber,(x,y,h,w)=>
-  w-.006*bell((x-ex)/.036)*bell((y-ey)/.024),{steps:4,sides:32})
+ const shape=f?fisherForm:dipperForm
+ const flank=socket(shape.eye,ex,ey)
  const tip=f?.631:.462
- sweep([[.25,.164,0,.033,.054],[.31,.16,0,.033,.037],[.357,.154,0,.028,.03],
-  [tip-.04,f?.126:.141,0,.008,.008],[tip,f?.117:.129,0,.0002,.0002]],dark,2,14,3)
+ const point=f?.117:.129
+ // Upper and lower mandibles pivot separately around the gape. The
+ // catch fits between them as they close at the end of the dive.
+ sweep([[.267,.175,0,.019,.046],[.308,.172,0,.022,.042],[.357,.166,0,.019,.031],
+  [tip-.05,point+.009,0,.006,.011],[tip,point,0,.0004,.0004]],dark,2,12,3)
+ sweep([[.268,.139,0,.01,.038],[.32,.139,0,.013,.036],[.362,.138,0,.013,.027],
+  [tip-.052,point+.001,0,.004,.009],[tip-.004,point-.002,0,.0004,.0004]],dark,9,10,2)
  for(const s of [-1,1]){
-  eye(k,s,ex,ey,flank,f?.021:.016,f?[.045,.095,.101]:[.176,.12,.102],[.135,.083,.053],.94)
-  line([[.291,.151,s*.041,.21],[.324,.151,s*.035],[.36,.147,s*.029],
-   [tip-.04,f?.124:.138,s*.008,.45],[tip,f?.117:.129,0,.03]],.0025,[.015,.014,.012],3)
-  plumes(k,f,s,flank)
+  eye(k,s,ex,ey,flank,f?.024:.0195,f?[.045,.095,.101]:[.176,.12,.102],[.135,.083,.053],.94)
+  oval(.318,.175,.039*s,.016,.004,.003,[.014,.013,.013],3,-.16,8,4)
+  form(k,shape.shell,0,s)
+  plumes(k,f,s,shape)
   line([[-.048,-.098,.058*s,1.49],[-.081,-.173,.071*s],[-.041,-.204,.075*s,.81],[.007,-.224,.075*s,.76]],.011,feet,5,8,3)
   for(let j=-1;j<2;j++){
    const x=j===0?.085:.069,z=.074*s+.025*j
@@ -122,8 +92,8 @@ function bird(k,f){
  // Carry the catch crosswise in the bill through the turn.
  if(f){
   sweep([[.473,.137,-.198,.003],[.462,.133,-.143,.029,.022],[.46,.128,-.047,.038,.026],
-   [.462,.128,.086,.017],[.46,.13,.126,.011],[.461,.131,.193,.044,.005]],[.781,.837,.749],6,8,2)
-  oval(.479,.145,-.144,.005,.007,.007,dark,6)
+   [.462,.128,.086,.017],[.46,.13,.126,.011],[.461,.131,.193,.035,.005]],[.781,.837,.749],6,10,2)
+  oval(.481,.143,-.145,.005,.006,.007,dark,6,0,8,5)
  }else line([[.426,.135,-.072,.39],[.396,.134,-.011],[.411,.108,.048],[.424,.05,.082,.47]],.012,[.531,.316,.159],6,6,3)
 }
 const feathers=`
@@ -132,20 +102,27 @@ const feathers=`
  float fuzz=.018*(mottling-.5)+.007*(dust-.5);
  float cheek=y-.23*x+fuzz;
  float soft=.003+fwidth(cheek);
- float lint=sin(619.*(y-.32*x)+mottling*10.+dust*2.);
- float grain=.788+.283*dust+.13*mottling+.071*lint;
+ float lay=y-.37*x+z*.24-.4*x*x;
+ float lint=sin(531.*lay+mottling*8.1+dust*2.31);
+ float rows=49.*lay+1.01*mottling;
+ float pin=fract(x*27.+.49*floor(rows));
+ float scallop=pow(1.-abs(fract(rows-.49*pin*(1.-pin))-.5)*2.,7.);
+ float grain=.847+.156*dust+.103*mottling+.045*lint+.08*scallop;
+ float daylight=sat(dot(norm,normalize(vec3(-.26,.839,.57))));
+ float rim=pow(sat(dot(shineDir,normalize(vec3(.31,.801,.53)))),9.);
  if(part==0.){
   if(fisher){
    float back=1.-smoothstep(.092-soft,.092+soft,x-.64*y+1.24*(z-.095)+fuzz);
    back*=smoothstep(-.045,.023,y-.234*x+fuzz);
-   col=mix(vec3(.901,.445,.125),vec3(.028,.265,.31),back);
+   col=mix(vec3(.883,.423,.115),vec3(.019,.264,.34),back);
+   col=mix(col,vec3(.973,.672,.346),.78*(1.-smoothstep(-.16,-.046,y+.076*x+fuzz)));
    col+=vec3(.018,.32,.495)*back*(1.-smoothstep(.018,.068,z+fuzz))*smoothstep(.02,.089,y-.47*x);
    float head=smoothstep(.076-soft,.076+soft,cheek);
    vec3 hood=mix(vec3(.021,.103,.132),vec3(.033,.274,.29),smoothstep(.14,.268,y));
-   vec2 bars=vec2(x*41.-z*24.,(y-.21*x+.38*z)*54.);
+   vec2 bars=vec2(x*52.-z*24.,(y-.18*x+.38*z)*51.)+.62*mottling;
    bars.x+=.46*floor(bars.y)+.21*mottling;
    float spot=length((fract(bars)-.5)*vec2(.81,1.3));
-   hood+=vec3(.09,.355,.407)*(1.-smoothstep(.13,.38,spot+3.*fuzz))*smoothstep(.17,.219,y);
+   hood+=vec3(.099,.409,.517)*(1.-smoothstep(.13,.38,spot+3.*fuzz))*smoothstep(.17,.219,y);
    hood*=.59+.41*smoothstep(.012,.034,abs(cheek-.142));
    float earCoverts=length(vec2((x-.115)/.118,(cheek-.112)/.033));
    float side=smoothstep(.06,.097,z)*smoothstep(.085,.113,y);
@@ -157,38 +134,79 @@ const feathers=`
   }else{
    float breast=smoothstep(-.05,.226,x-.41*y);
    col=mix(vec3(.179,.143,.138),vec3(.296,.194,.141),breast);
-   col*=.72+.28*smoothstep(.014,.068,length(vec2(x-.241,y-.183)));
+   col=mix(col,vec3(.363,.234,.158),.66*smoothstep(.03,.203,x-y)*smoothstep(-.137,.017,y));
+   col*=.65+.35*smoothstep(.014,.068,length(vec2(x-.241,y-.183)));
+   col+=vec3(.073,.082,.104)*smoothstep(.061,.156,y-.24*x)*(.46+.54*scallop);
+   col*=.81+.28*sat((y+.21)*4.)+.13*scallop;
    col+=vec3(.062,.045,.039)*smoothstep(.06,.145,y-.26*x);
   }
-  col*=grain;
- }else if(part==4.||part==7.){
+  float shadow=1.-smoothstep(.132,.181,length(vec2(x+.099,1.73*(y-.213*x))));
+  col*=grain*(.82+.28*daylight-.32*shadow*smoothstep(.067,.129,z));
+  col+=vec3(.117,.164,.181)*edgeLight*(.79+.41*lint);
+  col*=.24+.76*B.x;
+ }else if(part==4.||part==7.||part==8.){
+  if(part!=7.){
+   float cover=smoothstep(-.34,.03,x+.275*y+.021*(dust-.5));
+   vec3 mantle=fisher?mix(vec3(.029,.151,.224),vec3(.043,.339,.403),cover)
+                       :mix(vec3(.116,.101,.103),vec3(.226,.166,.137),cover);
+   col=mantle*(.23+.84*B.x)*(.91+.13*scallop);
+  }
   if(part==4.){
-   float shaft=1.-smoothstep(.026,.165,abs(U.y));
-   col*=1.-.31*smoothstep(.51,.988,abs(U.y))+.16*shaft;
+   float shaft=1.-smoothstep(.014,.091,abs(U.y));
+   float barb=sin(371.*(x-.49*y)-14.*abs(U.y)+mottling*3.22+dust);
+   float enamel=.21*smoothstep(.73,.99,U.y);
+   col*=1.-.46*smoothstep(.456,.988,abs(U.y))+.37*shaft+.128*barb;
+   col+=vec3(.17,.239,.237)*enamel;
+   col+=fisher?vec3(.013,.089,.164)*sat(top+.53*edgeLight):vec3(.054,.061,.083)*top;
    if(fisher){
     vec2 flecks=fract(vec2(32.*x+11.*y,46.*(y-.351*x))+.34*mottling)-.5;
     col+=vec3(.154,.373,.402)*(1.-smoothstep(.089,.21,length(flecks)+.03*dust))*smoothstep(-.238,-.111,x);
    }
   }
-  col*=grain+.27*edgeLight+.13*top;
- }else if(part==2.){
-  wet=.23;
-  float line=.15-(x-.324)*(fisher?.103:.16);
-  col=mix(vec3(.048,.039,.033),fisher?vec3(.77,.236,.055):vec3(.14,.124,.108),
-   smoothstep(.001,.006,line-y)*(1.-smoothstep(.459,.543,x)));
-  col+=vec3(.071,.079,.093)*smoothstep(.41,1.,top);
+  col*=grain+.241*edgeLight+.169*top;
+  col+=vec3(.063,.094,.137)*(.245*daylight+.353*rim);
+ }else if(part==2.||part==9.){
+  wet=.29;
+  col=part==2.?vec3(.053,.046,.048):fisher?vec3(.716,.224,.061):vec3(.133,.118,.107);
+  col*=.59+.18*dust+.32*top;
+  col+=vec3(.115,.132,.148)*smoothstep(.27,1.,top);
+ }else if(part==6.&&fisher){
+  float back=smoothstep(.117,.15,y+.005*mottling);
+  col=mix(vec3(.853,.839,.703),vec3(.124,.239,.243),back);
+  float bars=sin(145.*z+9.*mottling);
+  col*=.746+.356*dust+.088*bars;
+  col+=vec3(.19,.271,.293)*rim;
+  if(z>.135&&L.z>0.)col=mix(col,vec3(.364,.273,.168),.6);
+  if(B.r<.1)col=vec3(.023,.016,.013);
+  wet=.84;
  }
+ col*=.89+.278*daylight;
+ col+=vec3(.092,.103,.126)*rim*(.47+.51*dust);
  ${eyeLight}
+ if(part==21.){
+  vec2 uv=(L.xy-(fisher?vec2(.217,.191):vec2(.241,.182)))/(fisher?.024:.0195);
+  float reflection=length((uv-vec2(.223,.334))*vec2(1.,1.143));
+  col+=vec3(1.,.958,.836)*(1.-smoothstep(.062,.207,reflection));
+  col+=vec3(.076,.143,.167)*smoothstep(.035,.61,uv.y)*(1.-smoothstep(.461,.787,U.y));
+  float blink=1.-smoothstep(.011,.073,abs(mod(age,5.67)-2.29));
+  float closure=smoothstep(.84,.96,abs(uv.y)+blink);
+  col=mix(col,fisher?vec3(.034,.131,.149):vec3(.203,.152,.109),closure*(1.-smoothstep(.84,1.29,U.y)));
+ }
 `
 const flight=`
- if(part==4.){
+ if(part==4.||part==8.){
   float side=sign(p.z);
   float reach=smoothstep(-.068,.43,.078-p.x);
-  float beat=brookTime*41.-.68*reach;
-  float lift=flap*(1.17*sin(beat)+.11);
+  float beat=brookTime*41.-.592*reach+.46*sin(brookTime*4.);
+  float lift=flap*(1.16*sin(beat)+.137);
   float spread=side*flap*(1.04+.42*reach+.13*sin(beat+.9));
   vec3 joint=vec3(.078,.052,side*.104);
   p-=joint;
+  // As the wrist unfolds, the outer primaries open into a fan.
+  p.x*=1.+flap*(.36+.47*reach);
+  p.y+=flap*reach*(p.y*.68+.084);
+  p.z+=side*flap*reach*.061;
+  norm.x/=1.+flap*(.36+.47*reach);
   mat2 sweep=mat2(cos(spread),-sin(spread),sin(spread),cos(spread));
   mat2 roll=mat2(cos(lift),side*sin(lift),-side*sin(lift),cos(lift));
   p.xz=sweep*p.xz;
@@ -196,17 +214,28 @@ const flight=`
   p.zy=roll*p.zy;
   norm.zy=roll*norm.zy;
   p+=joint;
+ }else if(part==2.||part==9.||part==3.){
+  float opening=caught*catchSize;
+  float hinge=smoothstep(.27,.448,p.x);
+  float room=fisher?.034:.011;
+  p.y+=(part==9.?-1.:.81)*room*opening*hinge;
  }else if(part==7.){
+  p.z*=1.+flap*.56;
   p.y+=.023*sin(6.*age)*smoothstep(.28,.49,-p.x);
  }else if(part==5.){
-  p.y+=.091*flap;
-  p.x-=.176*flap;
+  float tuck=flap*(1.-smoothstep(-.226,-.115,p.y));
+  p.y+=.103*tuck;
+  p.x-=.226*tuck;
  }else if(part==6.){
   vec3 nearBill=mix(vec3(.308,.152,0.),p,catchSize);
   vec3 swimming=vec3(p.z,p.y-.13,.46-p.x);
   swimming.z+=.05*smoothstep(.02,.18,p.z)*sin(47.*brookTime);
   p=mix((preyFrame*vec4(swimming,1.)).xyz,nearBill,caught);
   norm=mix(mat3(preyFrame)*vec3(norm.z,norm.y,-norm.x),norm,caught);
+ }
+ if(part==0.||part==4.||part==8.){
+  float breath=(.0046*sin(5.19*brookTime)+.0017*sin(8.17*brookTime))*(1.-flap);
+  p.y-=breath*(1.-smoothstep(-.106,.069,p.y));
  }
  // A short glance from the perch. The beak and its catch turn together.
  float turn=glance*(part==6.?caught:smoothstep(.103,.228,p.y+.38*p.x));
@@ -240,11 +269,11 @@ export function brookBirds(context,targets){
     o.updateMatrix()
     preyFrame.value.copy(o.matrix).invert().multiply(prey.matrix)
    }
-  },'bool fisher='+f+';'+feathers,flight,clock,{glance,flap,catchSize,caught,preyFrame})
+  },'bool fisher='+f+';'+feathers,'bool fisher='+f+';'+flight,clock,{glance,flap,catchSize,caught,preyFrame})
   info.o.frustumCulled=false
   clocks.push(clock)
   const view=new Object3D()
-  portrait(context,targets,info,f?[3.79,.484,.612]:[5.021,.478,.61],f?[-.982,2.109,-2.89]:[3.592,1.392,-4.11],{
+  portrait(context,targets,info,f?[3.79,.376,.547]:[5.021,.354,.512],f?[-.982,2.109,-2.89]:[3.592,1.392,-4.11],{
    clock,still:f?[3.75,1.944,2.1]:[4.24,1.89,2.18],
    track(t,out){
     birdPose(t,view,f)

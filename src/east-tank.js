@@ -116,8 +116,14 @@ function windowLife(context,targets,area,clock,pelagic){
   const cast=bottomDwellers.has(id)
   const first=context.shadowCount
   if(cast)context.shadowCount+=lengths[id].length
-  const move=(t,o,j)=>{
+  const life=context.life
+  function swim(t,o,j){
+   if(id==='koi')return koiPose(t,o,j,life?.byModel.koi?.[j])
    eastPose(id,t,o,j)
+   life?.pond(id,o,j)
+  }
+  const move=(t,o,j)=>{
+   swim(t,o,j)
    if(cast){
     const r=lengths[id][j]*(id==='mudskipper'||id==='rockskipper'?.331:.513)
     context.shadows[first+j].set(o.position.x,o.position.z,r,
@@ -149,10 +155,10 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='hermit'||id==='softshell')still[2]+=.322
   portrait(context,targets,info,[1-center[2],h,w],center,{clock:acting,still,track(t,out){
    if(id==='koi'){
-    koiPose(t,pose,0)
+    swim(t,pose,0)
     return out.set(...center).lerp(pose.position,1-feeding(t))
    }
-   eastPose(id,t,pose)
+   swim(t,pose,0)
    if(id==='archer')return out.set(...center).lerp(pose.position,1-pulse(0,2.04,6.17,8.21,wrap(t,16)))
    out.copy(pose.position)
    if(id==='archelon')out.y-=.148

@@ -1,3 +1,4 @@
+import {freshwater} from './freshwater.js'
 import {reefPose} from './habitat-motion.js'
 import * as T from 'three'
 import {sign} from './placards.js'
@@ -225,7 +226,8 @@ export function buildAnnex(context){
  while(!state.done)
  return state.value
 }
-export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
+export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,behaviorSeed=0,clocks={time:{value:0},night:{value:0},picking:{value:0}}}){
+ const riverLife=freshwater(9373+behaviorSeed),pondLife=freshwater(15423+behaviorSeed)
  const root=new T.Group(),scene=new T.Group()
  root.position.copy(origin);root.rotation.y=annexYaw
  scene.position.z=-extension;root.add(scene)
@@ -499,7 +501,17 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    return o
   }
   const start=residents.length
-  build({group,k,material,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock})
+  const life=room===7?riverLife:room===19?pondLife:null
+  build({group,k,material,life,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock})
+  if(life){
+   life.bind(residents.slice(start))
+   const pond=room===19
+   moves.unshift(time=>{
+    const d=-localEye.z-extension
+    if(pond)life.update(time,localEye.x-group.position.x,-group.position.z-d,targets.get('koi').leap.offset)
+    else life.update(time,d+group.position.z,localEye.x-group.position.x)
+   })
+  }
   for(let i=start;i<residents.length;i++)residents[i].room=room
   deck(room,key,label,group,bounds,time=>{
    group.visible=true
@@ -744,5 +756,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
    (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
- return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
+ return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
 }

@@ -19,22 +19,22 @@ const feedingSpots=[[.48,3.78],[1.29,3.23],[.43,2.57],[1.25,1.93],[.56,1.37]]
 // different numbers of turns per fish, leaving the first and last knots
 // identical so seeking through a meal never changes the tangent.
 const knots=26
-function excursion(visit,j){
+function excursion(visit,j,plan){
  const row=j%5
  const [x0,d]=feedingSpots[row]
  const points=[[x0-.045,d,1.624],[x0+.018,d+.112,1.629],[x0+.249,d+.139,1.605]]
- let seed=(j+31)*227+visit*1093
+ let seed=(j+31)*227+visit*1093+plan*157
  const pick=()=>{seed++;return .5+.5*sin(seed*42.19+sin(seed*8.31)*13)}
  // A long pass to the reeds, a pair of foraging stops or short
  // inspections near the bridge. Rotate roles after each meal.
- const role=wrap(row+visit+(j>=5?2:0),5)
+ const role=wrap(row+visit+plan+(j>=5?2:0),5)
  const trips=row<2?[1,2,1,2,2][role]:[1,2,3,2,3][role]
  const depth=4.089-.818*row
  const shift=1.2*sin(visit*2.18+row*4.26+1.07)
  const times=Array.from({length:2*trips},()=>1+.94*pick())
  // Reserve one trip for the window. The two longer outer arcs need
  // extra time in both directions. The other stops vary independently.
- const visitLeg=trips===1?0:2*floor(.999*pick()*trips)
+ const visitLeg=trips===1||plan>=9?0:2*floor(.999*pick()*trips)
  times[visitLeg]+=row<2?2.94:1.42
  times[visitLeg+1]+=row<2?2.94:1.42
  const total=times.reduce((a,b)=>a+b,0)
@@ -90,18 +90,26 @@ function sample(points,u,p,v){
 }
 
 const routes=Array.from({length:10},()=>({}))
-export function koiPose(t,o,j){
+export function koiPose(t,o,j,agent){
+ const plan=agent?.plan??0
+ const free=pulse(13,20,35,41,wrap(t,mealPeriod))
+ if(agent)t+=free*agent.lag
  const side=j<5?1:-1,phase=(t-7.16)*knots/mealPeriod
  const meal=koiInterest(t,j),beat=phase*Math.PI*2/knots
  const u=phase-.83*sin(beat)+.21*sin(j*2.86)+.17*drift(.112*t,j)
  const route=routes[j],visit=floor(u/knots)
- if(route.visit!==visit){
+ if(route.visit!==visit||route.plan!==plan){
+  route.plan=plan
   route.visit=visit
-  route.points=excursion(visit,j)
+  route.points=excursion(visit,j,plan)
  }
  const p=o.position,v=velocity
  const heading=sample(route.points,u,p,v)
  p.x*=side
+ if(agent){
+  p.x+=.19*agent.side*free*(1-Math.abs(p.x)/5.6)
+  p.y+=.069*agent.up*free
+ }
  const explore=1-meal
  const bow=.093*explore,curve=1.07*p.x+visit*2.399
  p.z+=bow*sin(curve)
