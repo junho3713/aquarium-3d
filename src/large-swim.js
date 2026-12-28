@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {Vector3,Vector4,Float32BufferAttribute,Quaternion,Euler} from 'three'
 import {R,halls} from './course.js'
 import {podRoute} from './pod-hunt.js'
@@ -37,9 +38,11 @@ function plane(station){
 }
 
 // The current varies speed along the track without reversing it.
-function bay(home,gap,r,stretch,speed,offset,height){
+function bay(home,gap,r,stretch,speed,offset,height,timed=false){
  const track=circuit(r,stretch),at=plane(home)
  return t=>{
+  // The humpback and its calf share a separate surfacing clock.
+  if(!timed)t=swimTime(t,home,'passage')
   const distance=offset+speed*t+.9*sin(.107*t+home)+.47*sin(.058*t+offset)
   const {along,side,a}=track.sample(distance)
   const radial=R+gap+Math.sign(gap)*(track.half-side)
@@ -52,6 +55,7 @@ function bay(home,gap,r,stretch,speed,offset,height){
 // keeping their angular separation even after hours of play.
 function deepPass(home,blue){
  return t=>{
+  t=swimTime(t,62,'passage')
   const a=home/R+.048*t+.074*sin(.067*t+home)+.029*sin(.108*t)
   const r=26.45-4.87*cos(2*(a-1.19))+(blue?-.48:.61)*sin(.078*t)
   const height=blue?3.27+.49*sin(.112*t+.63)+.29*cos(.071*t):
@@ -65,7 +69,7 @@ export function largeRoutes(){
  const home=252.2,start=-3.4,speed=1.33,gap=13.4
  const radius=11.2,stretch=10,track=circuit(radius,stretch),at=plane(home)
  const hump=(offset,far)=>bay(home,far?17.4:gap,radius,stretch,speed,offset,
-  (t,a)=>far?1.88+.28*cos(2*a):3.45+.41*sin(2*a+.9)+.24*sin(.11*t))
+  (t,a)=>far?1.88+.28*cos(2*a):3.45+.41*sin(2*a+.9)+.24*sin(.11*t),true)
  // Share the adult's distance clock, with less drift in the current.
  // Lead past the long flipper before climbing or diving. The outside
  // normal of the circuit keeps the calf on the same flank through turns.
@@ -116,6 +120,7 @@ export function sharkRoute(home,length,rate,phase,seed,current,white=false){
  const start=(.25-(phase+(white?.51*cos(phase):0))/tau)*track.length
  const direction=-Math.sign(rate)
  return t=>{
+  t=swimTime(t,seed,length<2?'passage':'glide')
   const pulse=.9*sin(.121*t+seed)+.67*sin(.067*t+current+seed)
   const distance=start+direction*(t*speed+pulse)
   const {along,side,a}=track.sample(distance)

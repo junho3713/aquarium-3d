@@ -1,3 +1,4 @@
+import {finDrive} from './swim-rhythm.js'
 import {shoalTime} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
@@ -48,8 +49,8 @@ function redbelly(k){
 const motionShader=`
  float phase=t*(8.91+1.66*variation)+fishLength*411.;
  float tail=smoothstep(-.28,.49,-p.x);
- p.z+=.102*tail*tail*sin(phase+p.x*5.8);
- norm.x-=.34*tail*cos(phase+p.x*5.8)*norm.z;
+ p.z+=power*.102*tail*tail*sin(phase+p.x*5.8);
+ norm.x-=power*.34*tail*cos(phase+p.x*5.8)*norm.z;
 `
 const silver=`
  float part=floor(U.x+.5);
@@ -126,14 +127,18 @@ function trajectory(i){
   // chooses a different side of the clearing to turn through each time.
   const yaw=crossRun(out,a,lead,bank)
   const wave=.46*t+seed
-  const x=bank*(2.89+station+out.z+.082*sin(wave)+.118*sin(.45*t+row*1.47))
-  const z=-2.89+out.x-.346*(row-1)+.079*sin(.429*t+station)+.017*sin(wave)
+  const x=bank*(2.89+station+out.z+.055*sin(wave)+.083*sin(.34*t+row*1.47))
+  const z=-2.89+out.x-.346*(row-1)+.056*sin(.352*t+station)+.012*sin(wave)
   // The ranks spread vertically in the cover of the roots, then tuck
   // below the giants again as they cross the clearing.
   const lift=(.14+.128*row)*T.MathUtils.smoothstep(-z,3.93,4.75)
   const y=.59+.027*row+.021*cos(.69*t+seed)+.058*sin(.61*t+seed*1.6)+lift
   if(pose){
-   pose.set(.101*sin(time*1.4+seed),yaw+.142*sin(wave)+.046*sin(4.69*time+seed),.108*cos(.61*t+seed*1.6),'YZX')
+   // Lead into the root bed with the snout, then level at the turn.
+   const slope=(z+3.93)/.82
+   const ascent=slope<0&&slope> -1?(.14+.128*row)*(-slope)*(1+slope)*3.4:0
+   const pitch=.074*cos(.61*t+seed*1.6)+ascent*sin(yaw)
+   pose.set(.075*sin(.87*t+seed),yaw+.081*sin(wave)+.021*sin(2.7*t+seed),pitch,'YZX')
   }
   return out.set(x,y,z)
  }
@@ -153,20 +158,23 @@ function swim(o,i,life){
 function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,shape,lead=0){
  const key=k.V(-.53,.81,-.31),direction=key.clone()
  const varying='varying float variation;'
- const shader=material(skin,`
+ const shader=()=>material(skin,`
    objectKey=pickKey+float(gl_InstanceID);
    float fishLength=length(modelMatrix[0].xyz)*length(instanceMatrix[0].xyz);
    variation=fract(fishLength*158.58);
+   float power=finDrive[gl_InstanceID];
+   p.z*=1.+.024*sin(4.21*t+13.*variation)*exp(-pow(abs(28.*(p.x-.266)),2.));
    ${deform}
    p=(instanceMatrix*vec4(p,1.)).xyz;
    norm=mat3(instanceMatrix)*norm;
- `,{},{riverKey:{value:direction}},'uniform vec3 riverKey;'+varying,varying)
+ `,{},{riverKey:{value:direction},finDrive:{value:new Float32Array(pack)}},
+  'uniform vec3 riverKey;'+varying,varying+'uniform float finDrive['+pack+'];')
  shape(k)
- const sample=k.flush(null,false,shader)
+ const sample=k.flush(null,false,shader())
  sample.removeFromParent()
  motion.push(()=>direction.copy(key).transformDirection(group.matrixWorld))
  return (lengths,move,first=0)=>{
-  const batch=new T.InstancedMesh(sample.geometry,shader,lengths.length)
+  const batch=new T.InstancedMesh(sample.geometry,first?shader():sample.material,lengths.length)
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const inv=new T.Matrix4(),local=new T.Matrix4()
   const school=lengths.map((length,i)=>{
@@ -184,6 +192,7 @@ function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,s
    for(let i=0;i<school.length;i++){
     const {o,swim}=school[i]
     swim(time)
+    batch.material.uniforms.finDrive.value[i]=finDrive(o,time,lengths[i])
     o.updateMatrix()
     if(!i)inv.copy(o.matrix).invert()
     batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))

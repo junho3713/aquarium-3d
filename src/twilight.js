@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {shoalTime} from './habitat-motion.js'
 import {barreleye,barreleyeScan} from './barreleye.js'
 import {vampireSquid} from './vampire-squid.js'
@@ -33,7 +34,8 @@ function portrait(o,id){
 // A current travelling through three offset loops. Derive yaw and pitch
 // from each tangent, so fish never reverse in place at the edge of a frame.
 function cruise(o,i,time){
- const lane=i%3,seed=i*2.39996,phase=.46*time+.59*seed
+ const lane=i%3
+ const seed=i*2.39996,phase=.46*time+.59*seed
  const a=(.205+.014*lane)*time+Math.floor(i/3)*PI/4+1.41*lane+.113*sin(phase)
  const da=.205+.014*lane+.113*.46*cos(phase)
  const w=.801+.11*lane,r=.402+.065*lane
@@ -67,8 +69,11 @@ export function twilight({k,material,mesh,register}){
   const jet=2*PI*time/24
   web(.071*sin(jet+.78)-.043,.052*cos(.324*time)-.067,.106*sin(.263*time),
       -.384-.192*sin(jet-.146),-.109+.123*cos(jet),.22*sin(jet+.64))
-  scout(.122*sin(.64*time),.063*sin(.896*time-.83),.081*cos(.488*time),
-      -.172-.178*sin(.64*time),.034+.083*cos(.896*time-.83),-.116+.082*sin(a))
+  const u=swimTime(time,31,'shelter')
+  scout(.122*sin(.64*u),.063*sin(.896*u-.83),.081*cos(.488*u),
+      -.172-.178*sin(.64*u),.034+.083*cos(.896*u-.83),-.116+.082*sin(.314*u))
+  // Preserve the three interleaved lanes before applying rank delays.
+  time=swimTime(time,33,'glide')
   for(let i=0;i<shoal.length;i++)cruise(shoal[i],i,.65*time+.35*shoalTime(time,33+i%3,7-Math.floor(i/3),i))
  }
 }

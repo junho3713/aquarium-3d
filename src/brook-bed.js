@@ -87,11 +87,12 @@ export function brookBed(context,targets,ground){
   track:(t,out)=>{out.copy(crabs.o.position);out.y+=.026}
  })
 
- const group=Array.from({length:20},(_,i)=>{
+ const sizes=Array.from({length:20},(_,i)=>.074+.011*cos(i*4.65))
+ const group=sizes.map((size,i)=>{
   const [x,z]=sites[Math.floor(i/4)]
-  return brook.bottomDweller('river-shrimp',x+.144*((i+1)%4-1.5),.41,z+.081*sin(i*2.25),-.12)
+  return brook.bottomDweller('river-shrimp',x+.144*((i+1)%4-1.5),.41,z+.081*sin(i*2.25),-.12,size)
  })
- const prawns=colony(context,'river-shrimp',group.map((_,i)=>.074+.011*cos(i*4.65)),shrimp,(t,o,i)=>{
+ const prawns=colony(context,'river-shrimp',sizes,shrimp,(t,o,i)=>{
   brook.groundPose(group[i],o)
  },`
  if(part!=2.){

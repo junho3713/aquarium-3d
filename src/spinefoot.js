@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {flow} from './habitat-motion.js'
 import {BufferGeometry,Float32BufferAttribute,Mesh,Sphere,Vector3,Vector4} from 'three'
 import {section} from './anatomy.js'
@@ -294,6 +295,7 @@ function cruise(o,i){
  const [station,y,length,delay]=rows[i],seed=i*2.39996
  const before=new Vector3(),after=new Vector3(),v=new Vector3()
  function at(t,out){
+  t=swimTime(t,12,'passage')
   t=flow(t,12,.41)+.052*(flow(t,seed)-t)
   const a=.276*t+.045*sin(.463*t)+delay+.028*sin(.524*t+seed)+PI/2
   const leg=Math.floor(a/PI),f=a-leg*PI,u=-cos(f)

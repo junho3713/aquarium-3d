@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
-import {pulse,wrap} from './brook-kit.js'
+import {pulse,wrap,ease} from './brook-kit.js'
 
 const {sin,cos,atan2,hypot,floor}=Math
 export const mealPeriod=42
@@ -97,7 +97,12 @@ export function koiPose(t,o,j,agent){
  if(agent)t+=free*agent.lag
  const side=j<5?1:-1,phase=(t-7.16)*knots/mealPeriod
  const meal=koiInterest(t,j),beat=phase*Math.PI*2/knots
- const u=phase-.83*sin(beat)+.21*sin(j*2.86)+.17*drift(.112*t,j)
+ // Let the head settle at the food patch. The shallow part of the
+ // phase curve is staggered so fish don't all set off on the same beat.
+ const wait=.5+.5*cos(j*2.47+floor(phase/knots+.5)*1.83)
+ const lap=Math.round(phase/knots),local=phase-lap*knots
+ const settle=ease(.62+.53*wait,3.62+.44*wait,Math.abs(local))
+ const u=lap*knots+.21*sin(j*2.86)+settle*(local-.83*sin(beat)+.17*drift(.112*t,j))
  const route=routes[j],visit=floor(u/knots)
  if(route.visit!==visit||route.plan!==plan){
   route.plan=plan
@@ -114,7 +119,7 @@ export function koiPose(t,o,j,agent){
  const explore=1-meal
  const bow=.093*explore,curve=1.07*p.x+visit*2.399
  p.z+=bow*sin(curve)
- p.y+=.038*explore*sin(t*.62+j*1.18)+.024*sin(4.7*t+1.81*j)*meal
+ p.y+=.038*explore*sin(t*.62+j*1.18)+.009*sin(3.45*t+1.81*j)*meal
  // Each bank chooses a different bend after each meal. The shifted
  // arcs remain nested and match the tangent out of the feeding area.
  const bend=2.12+.437*sin(visit*2.355+side*2.64),run=Math.abs(p.x)-bend,span=5.46-bend
@@ -126,7 +131,7 @@ export function koiPose(t,o,j,agent){
   p.x=side*(bend+(radius+.32)*sin(turn)+run*tangent*(1-f)**4)
   p.z=-.63-radius*cos(turn)
  }
- const pitch=atan2(v.y,hypot(v.x,v.z,.275))+.427*meal
+ let pitch=.82*atan2(v.y,hypot(v.x,v.z,.365))+.427*meal
  const yaw=atan2(sin(heading)-bow*1.07*cos(curve)*side*cos(heading),side*cos(heading))
  let facing=yaw-side*turn
  if(agent&&o===agent.o){
@@ -134,10 +139,11 @@ export function koiPose(t,o,j,agent){
   // over a few centimetres. Carry the turn into the outgoing stroke.
   const dt=now-agent.koiTime
   agent.koiTime=now
-  if(dt===0)facing=o.rotation.y
+  if(dt===0){facing=o.rotation.y;pitch=o.rotation.z}
   else if(dt>0&&dt<=.4){
+   pitch=o.rotation.z+(pitch-o.rotation.z)*(1-Math.exp(-dt*3.72))
    const distance=hypot(p.x-previousX,p.z-previousZ)
-   const limit=Math.min(1.82*dt,.47*dt+distance/(agent.length*.58))
+   const limit=Math.min(1.8*dt,.32*dt+distance/(agent.length*.53))
    const ahead=angle(agent.aim,facing)/dt
    const wanted=angle(o.rotation.y,facing)*4.27
    const target=Math.max(-1.82,Math.min(1.82,wanted+1.3*ahead))
@@ -146,7 +152,7 @@ export function koiPose(t,o,j,agent){
    facing=o.rotation.y+Math.max(-limit,Math.min(limit,dt*agent.turn))
   }else agent.aim=facing
  }
- o.rotation.set(.076*sin(t*.92+j),facing,pitch,'YZX')
+ o.rotation.set(.055*(1-.84*meal)*sin(t*.92+j),facing,pitch,'YZX')
 }
 
 // Goldfish forage in the lower water between the bank and the window.

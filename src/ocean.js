@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {swimTime} from './swim-rhythm.js'
 import {Overlook,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
@@ -1323,7 +1324,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // the viewing pane. Ordinary swimming and free look keep all lanes.
  // School lanes stay within 2.4 m of their nominal ring station. A
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
- if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*t))>44)||
+ if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*(lane.clock?lane.clock(t):t)))>44)||
     ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o&&watch.companion!==info)||
     (watch?.family&&watch.family!==model&&!(watch.encounter&&info===playFish))||
     (watch?.openWater&&!watch.family&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
@@ -1412,6 +1413,7 @@ const {whaleShark,dolphin,mosa,squid,jelly,moray}=wildLife({
 const {octopus,anemone,cleaner}=reefLife({grid,paint,material})
 function orbit(s0,x,h,rx,rs,f,ph,drift=.24){
  return t=>{
+  t=swimTime(t,ph,rs>7?'glide':'school')
   const tide=sin(.043*t+ph),a=ph+t*f+.19*sin(.064*t+ph)
   return loc(s0+(rs+.85*tide)*cos(a)+.87*sin(.09*t+ph),x+rx*sin(a)+.22*tide,
    h+drift*sin(2*ph+t*f*2.7)+.062*sin(t*.78+ph))
@@ -1499,6 +1501,7 @@ function reefCircuit(home,side,height,phase,slow=false){
  const rate=(slow?.192:.29)*(1+.13*sin(phase*5))
  const gap=slow?3.94:4.19
  return time=>{
+  time=swimTime(time,phase,slow?'shelter':'graze')
   const beat=rate*time+phase
   const stroke=2*beat+phase*.87
   const a=beat+.369*sin(stroke)+.056*sin(2*stroke)+.06*sin(beat*.79+phase)
@@ -1528,6 +1531,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  if(id===3)count=Math.ceil(count*.26)
  if(id===2)count=Math.ceil(count*.8)
  let common=rnd()*6
+ const clock=t=>swimTime(t,common,id===2||id===3?'glide':'school')
  for(let i=0;i<count;i++){
  let ph=i*2.39996+common,a=sqrt(i/count),dl=range(-.34,.34)
  let z=spread*(.9*cos(ph)*a+dl),y=spread*(.77*sin(ph)*a+.48*dl),ds=spread*(i/count-.5)*5.3
@@ -1545,6 +1549,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
   continue
  }
  swimmer(school[id],size,t=>{
+ t=clock(t)
  let local=t*.47+ph
  let s=s0+ds+speed*t+.41*sin(.43*t+common)+.113*sin(.96*t+ph)
  let curve=t*.215+s*.25
@@ -1557,7 +1562,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
  const depth=max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)
  return skirtTurtles(loc(s,x,passWreck(arc,x,depth)),h+y)
- },.06*sin(ph),'',{home:s0+ds,speed})
+ },.06*sin(ph),'',{home:s0+ds,speed,clock})
  }
  // Keep the random stream for subsequent reefs and routes unchanged.
  for(let i=count;i<slots;i++){rnd();rnd()}
@@ -2544,16 +2549,23 @@ function makeRoom(g,f,out){
    out.add(delta)
  }
 }
-function fieldPoint(g,f,time,out,raw=false){
+// Use the same travel clock for culling, the tracking lens and hunts.
+// The orca pod has its own coordinated bait-ball sequence.
+function schoolTime(g,t){
+ if(g.pod)return t
+ const reef=g.kind==='anthias'||g.kind==='damsel'
+ return swimTime(t,g.phase,reef?(g.showcase?'graze':'school'):'glide')
+}
+function fieldPoint(g,f,now,out,raw=false,time=schoolTime(g,now)){
  if(g.showcase){
   schoolOrbit(g,f,time,out)
-  if(!raw)steer(g,f,time,out)
+  if(!raw)steer(g,f,now,out)
   return
  }
  if(g.s0===jackShelf){
   shelfPoint(g,f,time,out)
   skirtTurtles(out,g.y0+f.y)
-  if(!raw)steer(g,f,time,out)
+  if(!raw)steer(g,f,now,out)
   return
  }
  let a=g.s0+g.speed*time+f.u
@@ -2567,7 +2579,7 @@ function fieldPoint(g,f,time,out,raw=false){
   const radius=f.radius+.052*sin(.59*lead+f.phase)
   if(g.pod){
    bait(time,angle,radius,f.y,f.u,out)
-   if(!raw)steer(g,f,time,out)
+   if(!raw)steer(g,f,now,out)
    return
   }
   a=g.s0+2.18*radius*cos(angle)+.36*sin(bend*.78)
@@ -2603,7 +2615,7 @@ function fieldPoint(g,f,time,out,raw=false){
  }else y+=max(0,floorY(a))*.82
  out.set(R-(R-x)*cos(a/R),y,-(R-x)*sin(a/R))
  skirtTurtles(out,g.y0+f.y)
- if(!raw)steer(g,f,time,out)
+ if(!raw)steer(g,f,now,out)
 }
 function steer(g,f,time,out){
  if(f.chase){
@@ -2679,7 +2691,8 @@ anim.push(time=>{
    // leaving the first lane clear for the full duration of the pass.
    if(watch?.bait?(watch.schoolId?g.showcase!==watch.schoolId:g.s0!==jackShelf):
       portrait?g!==closeHunt?.group:drive&&!g.pod||watch?.openWater&&!g.over&&abs(g.x0)<13)return
-   let arc=(g.s0+g.speed*time)/R
+   const clock=schoolTime(g,time)
+   let arc=(g.s0+g.speed*clock)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.over?13:g.whirl?6:g.span*1.5+4
    if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
@@ -2696,7 +2709,7 @@ anim.push(time=>{
    for(let f of g.members){
      if(closeHunt&&f!==closeHunt.prey)continue
      if(f.chase&&time>f.chase.caught+.29*f.chase.tempo)continue
-     fieldPoint(g,f,time,one,true)
+     fieldPoint(g,f,time,one,true,clock)
      // Keep simulating just outside the window. This margin lets avoidance
      // settle before a swimmer enters the image during a turn.
      if(!f.chase&&!f.eaten&&!inView(one,liveHunts.length?8:5))continue
@@ -2712,7 +2725,7 @@ anim.push(time=>{
      const hunt=f.chase
      const focus=hunt?eased(-2.5,-.8,(time-hunt.hit)/hunt.tempo)*(1-eased(.35,2.7,(time-hunt.hit)/hunt.tempo)):0
      pose.position.copy(one)
-     const roll=g.s0===jackShelf?schoolBank(f,time):.126*sin(g.phase+f.u*.51+time*.69)+.074*sin(f.phase+time*1.72)
+     const roll=g.s0===jackShelf?schoolBank(f,clock):.126*sin(g.phase+f.u*.51+clock*.69)+.074*sin(f.phase+clock*1.72)
      // Free swimmers turn from their safe displacement. Only sample the
      // route twice to initialise a new track or to line up a strike.
      if(hunt||!f.body?.free||time<f.body.time||time-f.body.time>=.16){
@@ -2858,11 +2871,12 @@ function beginHunt(model,time,preferred){
  // Choose a visible-sized, living fish from a nearby school, never a proxy sprite.
  for(const g of schools){
   if(g.pod||g.showcase)continue
-  const arc=(g.s0+g.speed*time)/R
+  const clock=schoolTime(g,time)
+  const arc=(g.s0+g.speed*clock)/R
   if(loc(arc*R,g.x0,g.y0).distanceToSquared(ideal)>21*21)continue
   for(const f of g.members){
    if(f.chase||f.eaten)continue
-   fieldPoint(g,f,time,initial,true)
+   fieldPoint(g,f,time,initial,true,clock)
    const size=big?.68:fast?.23:wide?.34:.46
    const separation=initial.distanceTo(start.point)
    const price=initial.distanceTo(ideal)+(big?15:8)*abs(size-f.len)+max(0,1.38-separation)*3
@@ -3345,7 +3359,7 @@ function draw(){
  intertidal.prepare(camera,t)
  if(watch?.tracking){
   const g=watch.tracking
-  const direction=schoolOrbit(g,g.members[0],t,one).sub(camera.position)
+  const direction=schoolOrbit(g,g.members[0],schoolTime(g,t),one).sub(camera.position)
   yaw=tarYaw=Math.atan2(-direction.x,-direction.z)+s/R-.026
   pitch=tarPitch=Math.atan2(direction.y,Math.hypot(direction.x,direction.z))-.17
  }
@@ -3398,8 +3412,8 @@ const book=new Map([
  ['river-crab',['민물게','양쪽 다리를 번갈아 움직이며 바위 곁을 옆으로 오가요. 집게다리까지 합치면 다리가 몇 개일까요?']],
  ['river-shrimp',['민물새우','긴 더듬이를 흔들며 돌 표면을 훑어요. 작은 물고기가 다가오면 뒤로 휙 튀는 모습을 볼 수 있어요.']],
  ['river-snail',['다슬기','이끼 낀 바위에 발을 붙인 채 천천히 움직여요. 뾰족한 껍데기 아래로 뻗은 더듬이를 살펴보세요.']],
- ['kingfisher',['물총새','푸른 등과 주황색 가슴을 지닌 새가 나뭇가지에서 물속을 살펴요. 잠시 뒤 뛰어들었다가 물고기를 물고 돌아와요.']],
- ['dipper',['물까마귀','바위에서 몸을 까딱이다 물속으로 뛰어들어요. 날개를 저어 내려간 뒤 수서곤충을 물고 올라와요.']],
+ ['kingfisher',['물총새','푸른 등과 주황색 가슴을 지닌 새가 나뭇가지에서 물속을 살펴요. 작은 피라미를 노리고 뛰어들지만 빈 부리로 돌아올 때도 있어요.']],
+ ['dipper',['물까마귀','바위에서 몸을 까딱이다 물속으로 뛰어들어요. 물속에서 날개를 저으며 자갈밭의 민물새우를 쫓아요.']],
  ['tree-frog',['청개구리','풀빛 등에 눈을 지나 옆구리로 이어지는 짙은 줄이 있어요. 뒷다리를 쭉 펴고 잎사귀 쪽으로 뛰어올라요.']],
  ['dragonfly',['잠자리','두 쌍의 날개를 펴고 계곡 위를 맴돌다가 나뭇가지 끝에 내려앉아요.']],
  ['strider',['소금쟁이','수면 위에 가느다란 다리를 펼치고 미끄러져요. 지나간 자리에 동그란 파문이 퍼져요.']],
@@ -3487,6 +3501,10 @@ for(let info of individuals.slice(1)){
   // The main, shadow and ID passes share the same individual's pose.
   if(info.model===moray){
    o.material.uniforms.stroke.value.set(info===resident?cleaning(t).open:0,1,info.den?.phase??0)
+   o.material.uniformsNeedUpdate=true
+  }
+  if(info.annex&&o.userData.drive!=null){
+   o.material.uniforms.stroke.value.set(0,.15+.85*o.userData.drive,0)
    o.material.uniformsNeedUpdate=true
   }
   if(info.body?.kind==='fish'){

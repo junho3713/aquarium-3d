@@ -1,9 +1,13 @@
 import {MathUtils,Vector3} from 'three'
-import {arcState,swimArc} from './swim-arc.js'
+import {arcState,swimArc,climb} from './swim-arc.js'
 import {koiInterest,mealPeriod} from './pond-motion.js'
 
 const {clamp,smoothstep}=MathUtils
 const {abs,exp,sin,cos,atan2,hypot,floor}=Math
+// Quiet interval, minimum and additional time at a station. A fish
+// leaving cover to feed or flee may interrupt this at the next decision.
+const holds={goldfish:[8,4,6],discus:[7,6,9],piranha:[13,3,4],
+ koi:[12,3,3],arowana:[12,4,5],pirarucu:[15,3,3]}
 const tick=.125
 const approach=(a,b,k)=>a+(b-a)*k
 const near=(d,r)=>1-smoothstep(d,.46*r,r)
@@ -16,7 +20,7 @@ function agent({o,model,length},index,seed){
  const pick=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
  const bold=.12+.84*pick()
  return {o,model,length,index,pick,bold,pos:o.position,goal:new Vector3(),place:new Vector3(),
-  action:'explore',due:0,alert:0,attention:0,rest:0,lag:0,rate:1,pace:1,bias:0,drift:0,
+  action:'explore',due:0,alert:0,attention:0,rest:0,restAfter:index%4,lag:0,rate:1,pace:1,bias:0,drift:0,
   side:0,sideSpeed:0,up:0,rise:0,turn:0,pitch:0,speed:0,plan:0,visit:null}
 }
 
@@ -32,20 +36,24 @@ function choose(a,t,eye,gap,surprise,threat,away){
   a.escape=away||Math.sign(p.x-eye)||1
  }else if(t>=a.due){
   const roll=pick()
-  if(notice>.06&&t>=a.attention&&roll<.23+notice*bold){
+  const hold=holds[model]
+  if(hold&&t>=a.restAfter&&alarm<.12&&roll<(model==='discus'?.37:.275)){
+   a.action='hover'
+   a.due=t+hold[1]+hold[2]*pick()
+   a.restAfter=a.due+hold[0]+3*bold
+  }else if(notice>.06&&t>=a.attention&&roll<.23+notice*bold){
    a.action='inspect'
    a.attention=t+6+8*pick()
   }else if(roll<.34)a.action='forage'
-  else if(roll>.78&&a.action!=='hover')a.action='hover'
   else a.action='explore'
-  a.due=t+(a.action==='hover'?.67+1.4*pick():2.1+4*pick())
+  if(a.action!=='hover')a.due=t+2.1+4*pick()
  }else return
 
  const watching=a.action==='inspect',underCover=a.action==='shelter'
  const feed=a.action==='forage',hover=a.action==='hover'
- a.pace=underCover?1.63:hover?.18:feed?.53:watching?.72:.91+.59*pick()
- a.drift=underCover?a.escape:watching?clamp(eye-p.x,-1,1):2*pick()-1
- a.rise=underCover?-.85:feed?-1:watching?.72:1.7*pick()-.85
+ a.pace=underCover?1.63:hover?.16:feed?.53:watching?.72:.91+.59*pick()
+ a.drift=hover?a.side:underCover?a.escape:watching?clamp(eye-p.x,-1,1):2*pick()-1
+ a.rise=hover?a.up:underCover?-.85:feed?-1:watching?.72:1.7*pick()-.85
  if(model!=='goldfish'&&model!=='discus')return
 
  // Goldfish keep adjacent patches of gravel. Discus use a leaf or
@@ -65,7 +73,11 @@ function choose(a,t,eye,gap,surprise,threat,away){
   // Inspect the end pane and the shaded rear gravel on separate visits.
   const towards=edge?Math.sign(home.x):x
   const depth=edge&&!watching&&!underCover?(p.z<home.z?1:-1):z
-  target.set(home.x+w*towards,home.y+h*a.rise,home.z+d*depth)
+  // Prefer another layer after two inspections at the same height.
+  // Keep a broad range of visits without a separate oscillating y track.
+  const level=!watching&&!underCover&&!feed&&Math.abs(p.y-home.y-h*a.rise)<.39*h
+   ?(p.y>home.y?-.88:.91):a.rise
+  target.set(home.x+w*towards,home.y+h*level,home.z+d*depth)
  }
 }
 
@@ -77,11 +89,10 @@ function swimTo(a,dt){
  if(range<.76*a.radius||(a.nearest<1.76*a.radius&&range>a.nearest+.24*a.radius))a.arrived=true
  a.nearest=Math.min(range,a.nearest)
  const speed=a.arrived?0:(gold?.34:.214)*a.pace*smoothstep(range,0,1.41*a.radius)
- const ds=swimArc(a,p,dx,dz,speed,dt)
- const target=clamp((g.y-p.y)*1.2,-.042-.52*ds/dt,.042+.52*ds/dt)
- a.lift=approach(a.lift,target,1-exp(-dt*4.37))
- p.y+=a.lift*dt
- a.pitch=approach(a.pitch,.71*atan2(a.lift,.11+ds/dt),1-exp(-dt*4.9))
+ swimArc(a,p,dx,dz,speed,dt)
+ // Discus can trim their depth under a leaf with their paired fins.
+ const lift=climb(a,dt,(g.y-p.y)*1.04)
+ p.y+=dt*lift
 }
 
 export function freshwater(seed=9373){
@@ -152,7 +163,7 @@ export function freshwater(seed=9373){
    }
    lead.spread=clamp(fear*.126,0,1)
    lead.bias=clamp(.34*lead.drift+sign*(.63*lead.spread-.16)+clamp((eye-lead.pos.x)*.113,-.31,.31)*Math.min(interest,1),-.81,.81)
-   lead.command=fear>2?1.61:lead.pace
+   lead.command=fear>2?1.61:lead.action==='hover'?.06:lead.pace
   }
  }
 
@@ -170,6 +181,7 @@ export function freshwater(seed=9373){
    for(const a of agents){
     a.lag=a.side=a.sideSpeed=a.up=a.pitch=a.speed=a.turn=a.due=a.attention=a.alert=a.rest=0
     a.fan=0
+    a.restAfter=t+a.index%4
     a.action='explore'
     a.rate=1
     a.visit=null
@@ -193,7 +205,7 @@ export function freshwater(seed=9373){
    until+=tick
    if(until<=0)until=tick
   }
-  const ease=1-exp(-dt*2.23),steer=1-exp(-dt*1.54)
+  const ease=1-exp(-dt*2.23),steer=1-exp(-dt*1.09)
   for(const a of agents){
    if(a.home){
     const steps=Math.ceil(dt*30)
@@ -201,11 +213,17 @@ export function freshwater(seed=9373){
     continue
    }
    if(a.model==='piranha'&&a.command==null)continue
-   const limit=a.model==='piranha'?7.5:a.model==='koi'?1.83:.74
-   const desired=(a.command??a.pace)-a.lag*(.51/limit)
-   a.rate=approach(a.rate,clamp(desired,.24,1.54),ease)
-   a.lag=clamp(a.lag+dt*(a.rate-1),-limit,limit)
-   a.sideSpeed=approach(a.sideSpeed,clamp(a.bias-a.side,-.49,.49),ease)
+   const pack=a.model==='piranha'
+   const limit=a.model==='koi'?1.83:.74
+   const desired=a.pace-a.lag*(.51/limit)
+   // A shoal has no feeding appointment. Let it wait at a root
+   // together, without a dash to recover the lost travel time.
+   const rate=pack?clamp(a.command,.055,1.43):clamp(desired,.24,1.46)
+   a.rate=approach(a.rate,rate,ease)
+   a.lag+=dt*(a.rate-1)
+   if(!pack)a.lag=clamp(a.lag,-limit,limit)
+   const sideLimit=pack?.145*a.rate:.49
+   a.sideSpeed=approach(a.sideSpeed,clamp(a.bias-a.side,-sideLimit,sideLimit),ease)
    a.side+=dt*a.sideSpeed
    a.up=approach(a.up,a.rise,steer)
    if(a.spread!=null)a.fan=approach(a.fan??0,a.spread,steer)
@@ -219,7 +237,7 @@ export function freshwater(seed=9373){
  }
  function pose(a,out,rotation){
   out.copy(a.place)
-  if(rotation)rotation.set(.106*a.turn,a.yaw,a.pitch+.043*sin(2.31*last+a.index),'YZX')
+  if(rotation)rotation.set(.106*a.turn,a.yaw,a.pitch+.013*sin(1.82*last+a.index),'YZX')
  }
  function shoal(id,i,t,out,rotation,path){
   if(last==null)return path(t,out,rotation)

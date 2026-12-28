@@ -83,8 +83,13 @@ export function streamTank(targets,night,seed=0,eye,extension=0){
  return context=>{
   context.group.position.set(stream.x,0,-stream.glass)
   const life=context.brook=brookLife(14401+seed)
-  context.motion.push(t=>life.update(t,eye?eye.x-stream.x:0,
-   eye?eye.z+extension+stream.glass:4,birdClocks))
+  // Update the pool, then test bill contact, then upload both batches
+  // from that same frame. No one-frame duplicate at the grab.
+  const flights=[]
+  context.motion.push(t=>{
+   life.update(t,eye?eye.x-stream.x:0,eye?eye.z+extension+stream.glass:4,birdClocks)
+   for(const fly of flights)fly(t)
+  })
   grove(context)
   const ground=streamBed(context)
   const ripple=new T.Vector4(0,0,0,0)
@@ -102,7 +107,7 @@ export function streamTank(targets,night,seed=0,eye,extension=0){
   brookFish(context,targets)
   brookBed(context,targets,ground)
   brookShore(context,targets)
-  const birdClocks=brookBirds(context,targets)
+  const birdClocks=brookBirds({...context,motion:flights},targets)
   brookWeather(context,birdClocks)
   bedShadows(context)
   context.motion.push(t=>{

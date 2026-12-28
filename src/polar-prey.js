@@ -88,20 +88,23 @@ export function polarPrey(context,kind){
    if(bird?id==='penguin'||id==='king-penguin'||id==='adelie':id==='ringed-seal')swimmers.push(animal)
   }
   const phase=age*2*PI/period,scatter=ease(-1.46,-.33,age)*(1-ease(.32,2.8,age))
-  const travel=bird?2.83:3.56,rate=2*PI/period
+  // Ease off before the ends of the lane. Keep the passage through
+  // the hunter's mouth on the original feeding cue.
+  const travel=bird?2.83:3.56
+  const arc=phase+.16*sin(2*phase),rate=2*PI/period*(1+.32*cos(2*phase))
   for(let i=0;i<count-1;i++){
    const side=i%2?1:-1,row=Math.floor(i/2),off=i*2.4
    // Stagger the rows in metres, so the school does not pile up at
    // the ends of the oval where its longitudinal speed approaches zero.
-   const a=phase+.063*side
-   const x=travel*sin(a)+(row-2.5)*length*1.99+.042*sin(off+2.1*t)
-   const y=.196*side+.094*sin(off+t*1.4)+scatter*side*.189
-   const z=.543+.347*cos(a)+.071*sin(off+t*.76)+.118*side+.14*scatter
+   const a=arc+.063*side
+   const x=travel*sin(a)+(row-2.5)*length*1.99+.027*sin(off+1.06*t)
+   const y=.196*side+.066*sin(off+t*.92)+scatter*side*.189
+   const z=.543+.347*cos(a)+.052*sin(off+t*.56)+.118*side+.14*scatter
    p.copy(origin).addScaledVector(ahead,x).addScaledVector(across,z)
    p.y+=y
-   dir.copy(ahead).multiplyScalar(travel*rate*cos(a)+.088*cos(off+2.1*t))
-   dir.addScaledVector(across,-.347*rate*sin(a)+.054*cos(off+t*.76))
-   dir.y=.132*cos(off+t*1.4)
+   dir.copy(ahead).multiplyScalar(travel*rate*cos(a)+.02862*cos(off+1.06*t))
+   dir.addScaledVector(across,-.347*rate*sin(a)+.02912*cos(off+t*.56))
+   dir.y=.06072*cos(off+t*.92)
    // Near either turn the school fans away from the other swimmers.
    for(const {o,length:size} of swimmers){
     const gap=delta.subVectors(p,o.position).lengthSq(),limit=size*.49+.127

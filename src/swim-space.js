@@ -697,15 +697,15 @@ export class SwimSpace {
       // atan2 seam. A small lateral wake must not reverse it every frame.
       const turningBack=abs(angle)>2.72&&abs(b.yawRate)>.38
       const yaw=2.38*Math.tanh((turningBack?Math.sign(b.yawRate)*abs(angle):angle)*4.36)*turn
-      const pitch=.72*Math.tanh(Math.atan2(dir.y,h)/.72)
+      const pitch=.57*Math.tanh(Math.atan2(dir.y,h+.057)/.57)
       b.yawRate+=max(-13*dt,min(13*dt,(yaw-b.yawRate)*response))
-      const climb=1.54*Math.tanh((pitch-b.pitch)*6.53)*smooth(.01,.1,speed)
+      const climb=1.13*Math.tanh((pitch-b.pitch)*4.18)
       b.pitchRate+=max(-11*dt,min(11*dt,(climb-b.pitchRate)*response))
       b.yaw+=dt*b.yawRate
       b.pitch+=dt*b.pitchRate
       const effort=min(1.35,speed/max(.16,b.length*1.85)+.21*abs(b.yawRate))
       const blend=dt===this.dt?this.bendBlend:1-Math.exp(-5*dt)
-      b.roll+=(.55*o.rotation.x-.108*b.yawRate-b.roll)*blend
+      b.roll+=(.55*o.rotation.x*turn-.108*b.yawRate-b.roll)*blend
       // Lose forward speed in a tight turn instead of sliding the centre
       // sideways while the nose is still facing the old direction.
       const forward=intended.dot(b.axis)
@@ -726,7 +726,7 @@ export class SwimSpace {
         if(rise>0)p.y+=min(.92,rise/look)*dt
       }
       // Phase is integrated, so faster strokes never skip a tail beat.
-      b.stroke.y+=((.57+.48*effort)-b.stroke.y)*blend
+      b.stroke.y+=((.13+.44*smooth(.006,.29,effort)+.48*effort)-b.stroke.y)*blend
       b.stroke.x+=dt*(b.stroke.y-1)*6
       b.stroke.z+=(-.135*b.yawRate-b.stroke.z)*blend
     }

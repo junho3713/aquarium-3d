@@ -1,3 +1,4 @@
+import {swimTime,trim} from './swim-rhythm.js'
 import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
@@ -66,6 +67,10 @@ export function eastPose(id,t,o,j=0){
   const child=id==='beluga'&&j===1
   // Stagger the pairs so a shortcut clears the other swimmer's flukes.
   const long=w>5.62
+  // Share the slow part of each pass where adjacent fins can meet.
+  // Independent time offsets here would eventually put paired lanes in phase.
+  t=long?swimTime(t,seed,'glide'):id==='beluga'||id==='narwhal'
+   ?swimTime(t,41,'glide'):swimTime(t,53,'passage')
   const u=flow(t,seed,long?.46:.31),phase=start+j*(id==='reef-pup'?1.538:2.215)
   const bank=id==='archelon'?.037:id==='lagoon-ray'||id==='island-turtle'?.054:.096
   crossing(o,u,seed,school,cx,y+(child?.162:0),z,w,d,f,phase,rise,bank,long||id==='narwhal',long?0:id==='narwhal'?.065:.391)
@@ -77,6 +82,8 @@ export function eastPose(id,t,o,j=0){
   }
   return
  }
+ if(id==='archer'&&j)t=swimTime(t,j>2?seed:school,'graze',o.userData)
+ if(id==='softshell'||id==='hermit'||id==='fiddler')t=swimTime(t,seed,'ambush')
  const a=flow(t,seed,.83)+j*5.13
  let yaw=0,pitch=0
  if(id==='walrus'){
@@ -95,8 +102,10 @@ export function eastPose(id,t,o,j=0){
    pitch=.061+.868*aim
    yaw=atan2(-depth*sin(angle),reach*cos(angle)+look*sin(angle))+.083*sin(t*.91)*(1-aim)
   }else{
-   if(j>2)return bankPass(o,t,seed,j===3?1:-1)
-   return crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
+   if(j>2)bankPass(o,t,seed,j===3?1:-1)
+   else crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
+   trim(o)
+   return
   }
  }else if(id==='fiddler'){
   p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))
@@ -158,7 +167,8 @@ function windowLife(context,targets,area,clock,pelagic){
   else if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
   else{
    const {shape,motion,skin}=species(id)
-   info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting)
+   const tail=event||id==='goldfish'?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
+   info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
   }
   const pose=new Object3D()
   eastPose(id,0,pose)

@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {flow,drift} from './habitat-motion.js'
 import * as T from 'three'
 import {suspensions} from './bloom-gallery.js'
@@ -53,7 +54,7 @@ export function spiralTank(i,targets,clocks){
    last=time
    for(let j=0;j<layout.length;j++){
     const [,cx,cy,cz,width,reach,dir,phase]=layout[j]
-    const {o}=family[j],t=time+phase
+    const {o}=family[j],t=swimTime(time,phase,'glide')+phase
     // A short impulse and a longer glide. The siphon contracts on the
     // same clock as the shell-first motion rather than an arbitrary bob.
     const beat=t*(ancient?1.63:2*PI/3.2),a=flow(t,phase,.91)*(.125+.011*j)+phase
@@ -64,7 +65,7 @@ export function spiralTank(i,targets,clocks){
     const lift=(ancient?.132:.113)*(j?1:.68)
     // Leave the display animal in its close-up. Other shells ride a
     // slower surge toward the pane between their short jet impulses.
-    const surge=j?.5-.5*cos(.081*time+.23*a+phase+.78*drift(.038*t,phase+1.5)):0
+    const surge=j?.5-.5*cos(.081*(t-phase)+.23*a+phase+.78*drift(.038*t,phase+1.5)):0
     const near=ancient?.664:j===5?.78:.474
     const approach=surge*(cz-near)
     o.position.set(cx+width*glide,cy+lift*(.93*sin(1.36*a+.28)+.07*jet),

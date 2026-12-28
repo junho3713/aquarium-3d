@@ -159,7 +159,7 @@ const swim=`
  // The wave intensifies behind the dorsal fin. Transport the local
  // cross-section and its normal together through the moving curve.
  float q=max(0.,.316-p.x),waveAngle=gait.x+7.48*p.x;
- float amp=.073+.084*effort;
+ float amp=.014+.143*sqrt(effort);
  float deflect=amp*q*q*sin(waveAngle)+gait.z*q*q;
  float slope=amp*q*(-2.*sin(waveAngle)+7.48*q*cos(waveAngle))-2.*gait.z*q;
  mat2 turn=mat2(1.,slope,-slope,1.)*inversesqrt(1.+slope*slope);

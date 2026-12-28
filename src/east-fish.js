@@ -261,12 +261,13 @@ export function fish(id){
    `:''}
    float reach=max(.0,.174-p.x);
    float amp=${long?'.391':'.317'}*reach*reach;
-   amp*=.42+.58*effort;
+   float push=finDrive[gl_InstanceID];
+   amp*=push*(.42+.58*effort);
    p.z+=amp*sin(t1);
-   norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*(.42+.58*effort)*sin(t1));
+   norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*push*(.42+.58*effort)*sin(t1));
    if(part==4.)p.z+=sign(p.z)*.019*sin(5.71*age+4.*p.x)*smoothstep(.0,.17,.238-p.x);
    if(part==2.){
-    float tip=smoothstep(.179,.537,-p.x);
+    float tip=smoothstep(.179,.537,-p.x)*(.24+.76*push);
     p.y+=.021*sin(4.17*age+8.4*p.x+6.24*p.y)*tip;
     p.z+=.026*tip*sin(5.21*age+5.31*p.x+11.17*p.y+sign(L.z)*.216);
    }

@@ -1,3 +1,4 @@
+import {swimTime,trim} from './swim-rhythm.js'
 import * as T from 'three'
 import {tankRadius} from './annex-route.js'
 import {flow,forage} from './habitat-motion.js'
@@ -9,7 +10,8 @@ const stone=0,bed=1,staghorn=2,fan=3,scroll=4,brain=5,sponge=6,button=7
 // its wake. Wrap their short foraging tracks onto the cylindrical pane,
 // transforming the tangent too. The upper four roam over all the shelves.
 export function islandPose(o,time,i,centre){
- const group=i%4,home=Math.floor(i/4)*PI/2+2.41*group,t=flow(time,i+1,.83)
+ const group=i%4,home=Math.floor(i/4)*PI/2+2.41*group,t=flow(swimTime(time,i+1,
+  group===3?'school':group?'graze':'shelter',o.userData),i+1,.83)
  const pulse=t*.58+home
  let angle,radius,yaw
  if(group===3){
@@ -24,7 +26,8 @@ export function islandPose(o,time,i,centre){
   yaw=angle+Math.atan2(radius/r*cos(turn),sin(turn))
  }
  o.position.set(radius*cos(angle),1.398+.487*group+.126*sin(pulse),-centre-radius*sin(angle))
- o.rotation.set(.113*sin(t*.64+home),yaw,.19*cos(pulse),'YZX')
+ o.rotation.set(.113*sin(t*.64+home),yaw,.153*cos(pulse),'YZX')
+ trim(o)
 }
 
 // The two shallow habitats share a single indexed buffer. Ring indices

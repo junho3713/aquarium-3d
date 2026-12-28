@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {flow} from './habitat-motion.js'
 import {blackSmokers} from './marine-detail.js'
 import * as T from 'three'
@@ -441,7 +442,7 @@ export function deepSea({grid,material,t,scale,squid}){
  const drift=twilight({k,material,mesh,register})
  function animate(time){
   drift(time)
-  const hover=flow(time,17,.65),a=hover*.31
+  const hover=flow(swimTime(time,17,'ambush'),17,.65),a=hover*.31
   const cruise=.081*flow(time,5,.54)-.182-.009*cos(1.95*time)
   mantle.position.set(9.6*sin(cruise),3.16+.262*sin(.47*time),-9.6*cos(cruise))
   mantle.rotation.set(.21,-cruise,.055*sin(.34*time),'YZX')

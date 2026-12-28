@@ -1,3 +1,4 @@
+import {swimTime} from './swim-rhythm.js'
 import {flow as currentTime,drift} from './habitat-motion.js'
 import {detailSkin} from './habitat-detail.js'
 import {coastalPines} from './bank-detail.js'
@@ -10,6 +11,7 @@ const {sin,cos,PI,exp}=Math,tau=2*PI
 // Coordinates are relative to the centre of the front window. Drift
 // and the exact same orientation feed the swimmer, wake, and camera.
 export function floatingOtter(time,second=false,out=new Float64Array(5)){
+ time=swimTime(time,8,'passage')
  const seed=second?5:1,lead=currentTime(time,1,.75)
  const t=second?currentTime(time,5,.75)+10.91:lead
  const x=1.047+.913*sin(.194*lead-.7)+.186*drift(.071*lead,11)+.052*cos(.59*lead)

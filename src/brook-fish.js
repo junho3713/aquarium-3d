@@ -133,12 +133,15 @@ function swim(bottom,live){
  ${live?`
  vec3 pulse=brookStroke[int(individual)];
  phase=pulse.x+7.05*p.x;
- strokeSize*=.29+.91*pulse.y;
+ strokeSize*=.092+1.108*sqrt(pulse.y);
+ // Keep the gill cover moving while the tail is quiet.
+ float cover=1.-smoothstep(.009,.047,abs(p.x-.296));
+ p.z+=sign(p.z)*.0017*cover*sin(5.41*age+individual);
  p.z+=pulse.z*tail*tail;
  norm.x+=norm.z*2.36*pulse.z*tail;`:''}
  p.z+=strokeSize*tail*tail*sin(phase);
  norm.x-=norm.z*7.05*strokeSize*tail*tail*cos(phase);
- p.x+=.011*tail*sin(phase*2.);
+ p.x+=.11*strokeSize*tail*sin(phase*2.);
  `
 }
 const stations=[-3.62,-5.12,-1.856,-.94,1.91,3.344,5.736]
@@ -196,6 +199,10 @@ export function brookFish(context,targets){
   const agents=lengths.map((length,i)=>{
    const p=pose(0,new Vector3(),i)
    if(id==='sculpin')return brook?.bottomDweller(id,p.x,.429,-.486,i%2?PI-.27:-.32,length)
+   if(id==='chub'&&length<.12){
+    const x=(i<6?-1:1)*(i%6===1?.325:.974)
+    return brook.swimmer(id,[x,1.312+.127*cos(3.72*i),-2.76+.621*sin(4.83*i)],length)
+   }
    if(id==='amago'&&Math.abs(p.x)>3.36)p.z=Math.min(-2.437,p.z)
    if(id==='chub')p.set((i<6?1:-1)*(1.94+.446*(i%6)),1.483,-1.42+.224*(i%3))
    return brook?.swimmer(id,p.toArray(),length,id==='amago'?null:6+Math.floor(i/6))
@@ -204,6 +211,7 @@ export function brookFish(context,targets){
   const animate=brook?(t,o,i)=>{
    const a=agents[i]
    if(id==='sculpin')stroke[i].set(5.8*t+6*i,a.effort,0)
+   else if(a.grip)stroke[i].set(22*t,.27,0)
    else stroke[i].set(a.phase,Math.min(1,a.v.length()*1.65+Math.abs(a.bank)),a.bank*.53)
    if(id==='sculpin')brook.groundPose(agents[i],o)
    else brook.pose(agents[i],o)
@@ -218,7 +226,7 @@ export function brookFish(context,targets){
    amagoPose(t,o.position,i)
    o.rotation.set(.057*sin(1.1*t+i),heading(amagoPose,t,i,i<4?-1:1),.051*cos(.94*t+i),'YZX')
   })
- add('chub',Array.from({length:12},(_,i)=>.191+.018*cos(i*2.48)),chubPose,[1.96,.382,.704],[1.904,1.503,-1.12],[1.94,.83,2.12],
+ add('chub',Array.from({length:12},(_,i)=>context.brook&&[1,2].includes(i%6)?.086+.009*cos(i*2.48):.191+.018*cos(i*2.48)),chubPose,[1.96,.382,.704],[1.904,1.503,-1.12],[1.94,.83,2.12],
   (t,o,i)=>{
    chubPose(t,o.position,i)
    const s=i<6?1:-1

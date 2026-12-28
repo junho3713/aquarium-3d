@@ -352,7 +352,9 @@ export function lagoon({k,material,animal,school,motion,discs}){
   const o=animal(school[3],k.roll(.363,.483),0,h,25.93)
   scad.push(o.position)
   motion.push(time=>{
-   const t=time+.29*(shoalTime(time,18+group,2-row,i)-time)
+   // Coast as a group without losing the clear interval between rays.
+   const glide=.287*sin(.346*time+group*2.4)
+   const t=time+glide+.21*(shoalTime(time,18+group,2-row,i)-time)
    const a=rayPhase(t,group+.325)+.166*(row-1),s=sin(a),c=cos(a)
    const b=.263*t+2.2*i,r=.973+.027*cos(b),dr=-.027*.263*sin(b)
    const bank=.102*t+group*2.3,span=rx-.53*(1+cos(bank))
@@ -360,8 +362,8 @@ export function lagoon({k,material,animal,school,motion,discs}){
    const vz=rz*(dr*c-rayRate*r*s)
    // Descend at the pane, then climb clear of the flexing tails.
    const near=.5+.5*c,dip=.54+.23*sin(bank)
-   const vy=.082*.414*cos(.414*t+i)+4*dip*near**7*rayRate*s-.23*.102*cos(bank)*near**8
-   o.position.set(span*r*s,h+.082*sin(.414*t+i)-dip*near**8,-25.93+rz*r*c)
+   const vy=.082*.414*cos(.414*t+i)+3*dip*near**5*rayRate*s-.23*.102*cos(bank)*near**6
+   o.position.set(span*r*s,h+.082*sin(.414*t+i)-dip*near**6,-25.93+rz*r*c)
    o.rotation.set(.093*s+.054*sin(b),atan2(-vz,vx),atan2(vy,hypot(vx,vz)),'YZX')
   })
  }

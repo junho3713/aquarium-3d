@@ -1,4 +1,5 @@
-import {Object3D,Matrix4} from 'three'
+import {Object3D} from 'three'
+import {birdHunt} from './brook-hunt.js'
 import {colony,portrait,wrap,pulse,ease} from './brook-kit.js'
 import {form,socket} from './brook-form.js'
 import {fisher as fisherForm,dipper as dipperForm} from './brook-forms.js'
@@ -122,20 +123,11 @@ function bird(k,f){
   plumes(k,f,s,shape)
   feet(k,f,s)
  }
- if(f){
-  sweep([[.416,.278,-.177,.003],[.41,.267,-.127,.022,.017],[.407,.263,-.047,.028,.022],
-   [.413,.265,.08,.013],[.41,.264,.109,.008],[.412,.259,.16,.025,.006]],[.781,.837,.749],6,10,2)
-  oval(.427,.274,-.128,.005,.005,.006,dark,6,0,8,5)
- }else{
-  // Nymph held crossways, with segmented abdomen and trailing legs.
-  const shell=[.372,.259,.121]
-  k.line([[.455,.254,-.046,.4],[.452,.263,-.026,1.16],[.454,.262,.006],
-   [.459,.253,.026,.91],[.465,.226,.034,.27]],.0087,shell,6,7,2)
-  for(let j=0;j<3;j++)for(const s of [-1,1]){
-   const z=-.029+.011*j
-   k.line([[.454,.261,z],[.454+.013*s,.254,z-.003],
-    [.46+.016*s,.239-.004*j,z-.011,.1]],.0019,[.55,.383,.186],6,4,1)
-  }
+ // Small paired commissures at the hinge. The catch is a separate
+ // pool resident, never a baked part of the bird.
+ for(const s of [-1,1]){
+  const x=f?.271:.389,y=f?.299:.261,z=s*(f?.041:.023)
+  oval(x,y,z,.024,.004,.004,[.159,.086,.062],6,f?-.225:0,8,4)
  }
 }
 const feathers=`
@@ -256,13 +248,8 @@ const feathers=`
  }else if(part==5.){
   col*=.866+.293*dust+.087*sin(573.*(x-y)+7.*mottling);
   col+=vec3(.145,.185,.235)*top;
- }else if(part==6.&&fisher){
-  float back=smoothstep(.258,.28,y+.005*mottling);
-  col=mix(vec3(.853,.839,.703),vec3(.124,.239,.243),back);
-  col*=.746+.356*dust+.088*sin(145.*z+9.*mottling);
-  col+=vec3(.19,.271,.293)*rim;
-  if(B.r<.1)col=vec3(.023,.016,.013);
-  wet=.84;
+ }else if(part==6.){
+  col*=.79+.21*top;
  }
  col*=.94+.205*daylight;
  col+=vec3(.09,.099,.121)*rim*(.29+.42*dust);
@@ -281,7 +268,7 @@ const flight=`
  float launch=1.-seat;
  if(part==2.||part==9.||part==3.){
   float hinge=fisher?smoothstep(.246,.406,p.x):smoothstep(.39,.45,p.x);
-  p.y+=(part==9.?-1.:.81)*(fisher?.029:.009)*caught*catchSize*hinge;
+  p.y+=(part==9.?-1.:.81)*(fisher?.032:.026)*grip*hinge;
  }else if(part==7.){
   float tip=fisher?1.-smoothstep(-.392,-.157,p.y):1.-smoothstep(-.476,-.235,p.x);
   p.z*=1.+flap*(fisher?.56:.34);
@@ -291,16 +278,9 @@ const flight=`
   float tuck=launch*(1.-smoothstep(fisher?-.207:-.35,-.137,p.y));
   p.y+=(fisher?.069:.236)*tuck;
   p.x-=(fisher?.106:.246)*tuck;
- }else if(part==6.){
-  vec3 throat=fisher?vec3(.182,.31,0.):vec3(.337,.256,0.);
-  vec3 swimming=vec3(p.z,p.y-.263,.41-p.x);
-  swimming.z+=.05*smoothstep(.02,.18,p.z)*sin(47.*brookTime);
-  p=mix((preyFrame*vec4(swimming,1.)).xyz,mix(throat,p,catchSize),caught);
-  norm=mix(mat3(preyFrame)*vec3(norm.z,norm.y,-norm.x),norm,caught);
  }
- float joined=part==6.?caught:1.;
  float neck=part==0.?(fisher?smoothstep(.182,.296,p.y):smoothstep(.147,.257,p.y+.083*(p.x-.264))):
-   (part==4.||part==5.||part==7.||part==8.?0.:joined);
+   (part==4.||part==5.||part==7.||part==8.?0.:1.);
  vec3 hinge=fisher?vec3(.044,.245,0.):vec3(.242,.207,0.);
  float turn=glance*neck;
  mat2 yaw=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
@@ -312,7 +292,7 @@ const flight=`
  mat2 tip=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
  p.xy=hinge.xy+tip*(p.xy-hinge.xy);
  norm.xy=tip*norm.xy;
- float bend=-(fisher?.733:.276)*launch*joined;
+ float bend=-(fisher?.733:.276)*launch;
  mat2 lean=mat2(cos(bend),sin(bend),-sin(bend),cos(bend));
  p.xy=lean*p.xy;
  norm.xy=lean*norm.xy;
@@ -354,7 +334,7 @@ const flight=`
   p.y-=(.0036*sin(5.19*age)+.0017*sin(8.17*age))*(1.-flap)*(1.-smoothstep(-.106,.069,p.y));
  }
  // Flex the legs above the toes, preserving contact with stone or wood.
- float crouch=seat*(part==5.?smoothstep(-.352,-.156,p.y):joined);
+ float crouch=seat*(part==5.?smoothstep(-.352,-.156,p.y):1.);
  if(!fisher){
   p.y-=crouch*.044*pulseDown;
   if(part==0.)p.y+=launch*.049*(1.-smoothstep(-.163,.074,p.y));
@@ -366,8 +346,8 @@ export function brookBirds(context,targets){
   const id=f?'kingfisher':'dipper'
   const clock={offset:0,period:f?23:29,peak:f?4.24:7.69}
   const seat={value:1},bow={value:0},pulseDown={value:0}
-  const glance={value:0},flap={value:0},catchSize={value:0},caught={value:1},preyFrame={value:new Matrix4()}
-  const prey=new Object3D()
+  const glance={value:0},flap={value:0},grip={value:0}
+  const hunt=clock.hunt=birdHunt(context.brook,f,clock,birdPose)
   const birdContext={...context,skinDecl:(context.skinDecl??"")+"uniform float flap;"}
   const info=colony(birdContext,id,[f?.258:.267],k=>bird(k,f),(t,o)=>{
    flap.value=birdPose(t,o,f)
@@ -377,30 +357,17 @@ export function brookBirds(context,targets){
    pulseDown.value=down
    bow.value=seat.value*(.046*sin(2.8*t)-.209*down-.057*sin(1.633*t))
    glance.value=seat.value*((f?.718:.037)+.174*sin(1.013*t)+.111*Math.tanh(3*sin(t*1.75)+sin(3.11*t)))
-   catchSize.value=f?1-ease(8.6,9,a):1-ease(12.4,12.67,a)
-   // Join the world-space approach to the moving bill just at contact.
-   // Fade in the next visitor to the pool before the clock loops.
-   const time=a>clock.period-3?a-clock.period:a
-   const hit=f?3.91:7.08
-   caught.value=ease(hit-.104,hit,time)
-   if(caught.value<1){
-    catchSize.value=1
-    prey.scale.setScalar(o.scale.x*ease(-3,-1.6,time))
-    if(f)prey.position.set(-.38+.174*(hit-time),1.443+.021*sin(time*3.3),-2.708+.04*sin(time))
-    else prey.position.set(2.929+.018*sin(3.2*time),.749+.022*sin(2.76*time),-3.393)
-    prey.updateMatrix()
-    o.updateMatrix()
-    preyFrame.value.copy(o.matrix).invert().multiply(prey.matrix)
-   }
-  },'bool fisher='+f+';'+feathers,'bool fisher='+f+';'+flight,clock,{seat,bow,pulseDown,glance,flap,catchSize,caught,preyFrame})
+   const held=hunt.track(t,o,seat.value,bow.value,glance.value,down)
+   const strike=f?3.91:7.08
+   const open=hunt.target?pulse(strike-.19,strike-.046,strike+.02,strike+.146,a):0
+   grip.value=held+(1.32-held)*open
+  },'bool fisher='+f+';'+feathers,'bool fisher='+f+';'+flight,clock,{seat,bow,pulseDown,glance,flap,grip})
   info.o.frustumCulled=false
   clocks.push(clock)
-  const view=new Object3D()
   portrait(context,targets,info,f?[3.79,.376,.547]:[5.021,.298,.424],f?[-.982,2.109,-2.89]:[3.592,1.392,-4.11],{
    clock,still:f?[3.75,1.944,2.1]:[4.24,1.89,2.18],
    track(t,out){
-    birdPose(t,view,f)
-    return out.copy(view.position)
+    return out.copy(info.o.position)
    }
   })
  }

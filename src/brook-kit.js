@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {finDrive} from './swim-rhythm.js'
 import {anatomy} from './anatomy.js'
 export const tau=2*Math.PI
 export const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
@@ -76,7 +77,8 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   heightInRoom=rootHeight+(mat3(modelMatrix)*p).y;
   norm=mat3(instanceMatrix)*norm;
  `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},colonyVaryings+'uniform float habitatLevel;'+(context.skinDecl??''),colonyVaryings+'uniform float rootHeight;'+(context.skinVertex??'')+
-   Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+';').join(''))
+   Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+
+    (u.value instanceof Float32Array?'['+u.value.length+']':'')+';').join(''))
  shape(sculpt(k))
  const template=k.flush(null,false,shader)
  template.removeFromParent()
@@ -105,6 +107,7 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
   for(let i=0;i<items.length;i++){
    const {o,length}=items[i]
    move(at,o,i,length)
+   if(shader.uniforms.finDrive)shader.uniforms.finDrive.value[i]=finDrive(o,at,length)
    o.updateMatrix()
    if(!i)inv.copy(o.matrix).invert()
    batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))

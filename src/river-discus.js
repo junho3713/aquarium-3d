@@ -71,7 +71,7 @@ const flex=`
  float phase=t*(6.03+1.37*variation)+fishLength*397.;
  float weight=smoothstep(-.153,.5,-p.x);
  float bend=phase+4.83*p.x+.36*sin(t*.853+phase*.21);
- float flexion=.093*weight*weight*sin(bend);
+ float flexion=power*.093*weight*weight*sin(bend);
  if(U.x>3.5&&U.x<4.5){
   float beat=1.847*phase+sign(p.z)*.47;
   p.z+=sign(p.z)*B.y*(.047*sin(beat)-.019);
@@ -82,7 +82,7 @@ const flex=`
   norm.z+=.069*sin(phase*.89+5.*p.y);
  }
  p.z+=flexion;
- norm.x+=weight*norm.z*(.32*sin(bend)-.34*cos(bend));
+ norm.x+=power*weight*norm.z*(.32*sin(bend)-.34*cos(bend));
 `
 
 const skin=`

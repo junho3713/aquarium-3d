@@ -43,7 +43,9 @@ export function clownfishMotion(center,side,index){
   // steering. Only update() advances the shared response to passing animals.
   const route=time=>{
    const base=phase+rate*time+.18*sin(time*.226+phase)
-   const a=base-.12*sin(base)
+   // Spend the slow part of a visit low in the tentacles. Keep
+   // enough sideways drift to establish a bearing when already hidden.
+   const a=base-sin(base)*(.12+.133*(1+cos(base))*(1-hidden[j]))
    const ca=cos(a),step=.5-.5*ca,roam=1-hidden[j],activity=step*roam
    // Collapse the same arc into a 6 mm sway. Keeping the two horizontal
    // components in quadrature preserves a heading even at minimum speed.

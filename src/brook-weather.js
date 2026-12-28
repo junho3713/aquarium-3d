@@ -34,6 +34,7 @@ export function brookWeather({k,material,motion},clocks){
   for(let j=0;j<35;j++)patch(x,z,6,random(),i)
  }
  const surface={value:0},impacts={value:new Vector4()}
+ const splashes={value:strikes.map(([i,at,x,z])=>clocks[i].splashes?.get(at)??new Vector3(x,level,z))}
  const feet={value:Array.from({length:8},()=>new Vector3())}
  motion.push(t=>{
   surface.value=shower(t)
@@ -81,6 +82,7 @@ export function brookWeather({k,material,motion},clocks){
    radius=.083;
    amount=.603;
   }else{
+   p=splashPoint[idx];
    life=impactAge[idx];
    radius=.514;
    amount=.963;
@@ -100,7 +102,7 @@ export function brookWeather({k,material,motion},clocks){
   U.y=amount;
   if(amount<.003)p=position;
  `,{transparent:true,depthWrite:false,forceSinglePass:true},
- {rain:surface,impactAge:impacts,striderFeet:feet},'','uniform float rain;uniform vec4 impactAge;uniform vec3 striderFeet[8];'))
+ {rain:surface,impactAge:impacts,striderFeet:feet,splashPoint:splashes},'','uniform float rain;uniform vec4 impactAge;uniform vec3 striderFeet[8];uniform vec3 splashPoint[4];'))
  obj.renderOrder=3
  obj.frustumCulled=false
 }
@@ -123,7 +125,7 @@ export function bedShadows({k,material,motion,residents}){
  motion.push(()=>{
   for(const [i,{o}] of animals.entries()){
    const s=Math.sin(o.rotation.y),c=Math.cos(o.rotation.y)
-   const opacity=.71/(1+24*Math.max(0,o.position.y-.424))
+   const opacity=(o.scale.x<.001?0:.71)/(1+24*Math.max(0,o.position.y-.424))
    for(let j=i*4;j<i*4+4;j++){
     const x=rest[3*j],z=rest[3*j+2]
     position.setXYZ(j,x*c+z*s+o.position.x,.411,z*c-x*s+o.position.z)

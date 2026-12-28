@@ -1,3 +1,4 @@
+import {swimTime,trim} from './swim-rhythm.js'
 import {flow,shoalTime,forage} from './habitat-motion.js'
 import {farCanopy} from './marine-detail.js'
 const {cos,sin,min,max,PI}=Math
@@ -225,7 +226,7 @@ export function buildKelp({k,material,animal,school,turtle,motion}){
  // and in front of the nearest blades, even at full extension.
  const green=animal(turtle,1.64,center,2.35,26.34)
  motion.push(t=>{
-  const u=flow(t,17,.81)
+  const u=flow(swimTime(t,17,'glide'),17,.81)
   traverse(green,u,17,.227*u+1.57,2.246,.741,2.35,.452)
  })
  for(let i=0;i<17;i++){
@@ -235,10 +236,12 @@ export function buildKelp({k,material,animal,school,turtle,motion}){
   const schoolId=upper?8:4,rank=Math.floor(j/3)
   const y=upper?3.71+.311*row:.674+.242*row
   motion.push(t=>{
+   t=swimTime(t,schoolId,upper?'school':'graze',fish.userData)
    const clock=shoalTime(t,schoolId,rank,i)
    const u=t+.41*(clock-t)-rank*1.68-row*.39
    traverse(fish,u,schoolId,(upper?.346:.318)*u+(upper?3.29:5.08),
     2.52-.132*row,1.066-.084*row,y,upper?.176:.082)
+   trim(fish)
   })
  }
 }

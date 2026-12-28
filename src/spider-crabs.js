@@ -1,3 +1,4 @@
+import {swimTime,trim} from './swim-rhythm.js'
 import {shoalTime} from './habitat-motion.js'
 import * as T from 'three'
 import {anatomy,section} from './anatomy.js'
@@ -604,6 +605,7 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
   const row=i%3,o=animal(school[2],k.roll(.38,.594),16.21,2.75,9.77)
   o.material=silver
   motion.push(time=>{
+   time=swimTime(time,27,'school',o.userData)
    const t=shoalTime(time,27,7-i,i),a=.239*t+PI*i/4,s=sin(a),c=cos(a)
    // The school narrows on approach to the rocks, then bows towards
    // either the visitors or the trench wall before the next crossing.
@@ -613,7 +615,8 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
    const vx=span*c*.239-.771*.136*sin(b)*s
    const vz=(-depth+1.62*sin(k)*c)*s*.239+.81*.191*cos(k)*s*s
    o.position.set(16.21+x,2.58+.345*row+.205*sin(h),-10.386+z)
-   o.rotation.set(.114*s,atan2(-vz,vx),atan2(.205*.38*cos(h),Math.hypot(vx,vz)),'YZX')
+   o.rotation.set(.114*s,atan2(-vz,vx),atan2(.205*.38*cos(h),Math.hypot(vx,vz,.12)),'YZX')
+   trim(o)
   })
  }
 }
