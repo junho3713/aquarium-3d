@@ -98,3 +98,27 @@ test('a goal behind a trout produces a forward arc, and a resting sculpin keeps 
  assert.ok(width>.35&&trout.p.x<-.35&&trout.p.y>1.18)
  assert.ok(rest>120)
 })
+
+test('a shorter chub formation reaches both front corners while ayu round the rear banks',()=>{
+ for(const fps of [10,20,60]){
+  const pool=brookLife(22),seen=new Set()
+  for(const side of [-1,1]){
+   const band=side>0?0:1
+   for(let i=0;i<6;i++){
+    pool.swimmer('chub',[side*(1.94+.446*i),1.483,-1.42+.224*(i%3)],.19,band)
+   }
+   pool.swimmer('ayu',[side*5.27,1.162,-3.586],.173,band+2)
+   pool.swimmer('ayu',[side*6.22,1.23,-3.119],.173,band+2)
+  }
+  for(let i=0;i<=100*fps;i++){
+   pool.update(i/fps)
+   for(const {kind,p} of pool.fish){
+    assert.ok(Math.abs(p.x)<7.85&&p.z<-.37&&p.z> -4.4)
+    if(Math.abs(p.x)<6.7)continue
+    if(kind==='chub'&&p.z> -1.24)seen.add('front'+Math.sign(p.x))
+    if(kind==='ayu'&&p.z< -3.53)seen.add('rear'+Math.sign(p.x))
+   }
+  }
+  assert.equal(seen.size,4,'unvisited corner at '+fps+' Hz')
+ }
+})

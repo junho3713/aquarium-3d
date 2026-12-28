@@ -25,8 +25,9 @@ export function brookLife(seed=4281){
   const p=new Vector3(...home)
   const band=group==null?null:schools[group]??(schools[group]={
    x:p.x,y:p.y,z:p.z,near:p.z> -2,next:0,bold:random(),pace:1,leader:p,kind,
-   shore:abs(p.x)>4||kind==='chub'?Math.sign(p.x):0,visit:between(1,11)
+   outer:abs(p.x),shore:abs(p.x)>4||kind==='chub'?Math.sign(p.x):0,visit:between(1,11)
   })
+  if(band)band.outer=max(band.outer,abs(p.x))
   const a={...arcState(.84*size,kind==='chub'?shallows:channel),kind,size,band,home:p.clone(),p,goal:p.clone(),v:new Vector3(),wish:new Vector3(),
    ready:0,mode:'cruise',brave:random(),yaw:kind==='ayu'||p.x<0?PI:0,pitch:0,bank:0,
    phase:between(0,6.28),pace:1,alarm:0,offset:band?p.x-band.leader.x:0}
@@ -141,7 +142,7 @@ export function brookLife(seed=4281){
      if(abs(band.x)>6.28){
       // Stagger the followers along the bank. The outer fish rounds
       // the corner first instead of packing the entire shoal into it.
-      const trail=clamp(5.18-abs(home.x),0,2.32)
+      const trail=min(2.32,band.outer-abs(home.x))
       goal.x=band.x-Math.sign(band.x)*(trail+between(-.18,.18))
       goal.z=band.z+(kind==='chub'?-1:1)*(.46*trail+between(-.13,.32))
      }
@@ -291,7 +292,7 @@ export function brookLife(seed=4281){
   if(until<=0){
    const near=abs(gap)<3.13,shock=previousEye!=null&&abs(visitor-previousEye)>.202
    previousEye=visitor
-   until=.115
+   until+=.115
    for(const b of schools)if(b)chooseSchool(b,visitor,near,shock)
    forage(0);forage(1)
    for(const a of fish)decide(a,visitor,near,shock,clocks)

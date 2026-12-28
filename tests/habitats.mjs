@@ -1286,16 +1286,25 @@ test('autonomous fish turn with forward travel, change depth and use both ends o
    ['stream','ayu',6.38,.29],['amazon','discus',6.14,.21],['koi','goldfish',5.93,.17]
   ]){
    const [x,d]=stops[view]
-   const tracked=residents.filter(r=>r.model===id&&r.length!==.248)
+   const tracked=residents.filter(r=>r.model===id&&(id!=='ayu'||r.length!==.248))
    const tank=tracked[0].room
-   const school=tracked.map(({o,length})=>({o,length,box:new T.Box3(),last:new T.Vector3(),dist:0,turn:0}))
+   // A single ayu draw includes five distinct swimmers. At a bank the
+   // outer follower can be a metre closer to the glass than the leader.
+   const matrix=new T.Matrix4(),p=new T.Vector3()
+   const school=tracked.flatMap(({o,length,featured})=>{
+    const slots=id==='ayu'?o.material.uniforms.station.value.slice(0,featured?1:5):[null]
+    return slots.map(slot=>({o,length,slot,box:new T.Box3(),last:new T.Vector3(),dist:0,turn:0}))
+   })
    const box=new T.Box3()
    for(let i=0;i<=2400;i++){
     const offset=1.64*Math.sin(i*.012)
     eye.position=point(x+(view==='amazon'?0:offset),1.58,d+(view==='amazon'?offset:0))
     frame(i/20)
     for(const f of school){
-     const p=f.o.position,yaw=f.o.rotation.y
+     if(f.slot)matrix.multiplyMatrices(f.o.matrix,f.slot)
+     else matrix.copy(f.o.matrix)
+     const yaw=Math.atan2(-matrix.elements[2],matrix.elements[0])
+     p.setFromMatrixPosition(matrix)
      box.expandByPoint(p)
      f.box.expandByPoint(p)
      if(i){
