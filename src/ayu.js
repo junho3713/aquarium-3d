@@ -408,15 +408,21 @@ export function ayuSchool({k,material,motion,residents,brook}){
   residents.push(info)
   o.scale.setScalar(length)
   const agents=places.map(p=>brook?.swimmer('ayu',p,length,i))
+  // Only the geometry is shared. Each shoal needs its own culling
+  // volume when stragglers are still at the far end of the channel.
+  if(i&&brook)o.boundingSphere=new Sphere(new Vector3(),0)
   function pose(t){
    steer(t,o,places[0],i*11.23,current[0],velocity,brook,agents[0])
    if(i){
     inverse.copy(o.matrix).invert()
     other.scale.setScalar(length)
+    let span=0
     for(let j=1;j<places.length;j++){
      steer(t,other,places[j],i*11.23+2.39996*j,current[j],velocity,brook,agents[j])
      station[j].multiplyMatrices(inverse,other.matrix)
+     span=Math.max(span,o.position.distanceTo(other.position))
     }
+    if(brook)o.boundingSphere.radius=span/length+.61
    }
   }
   pose(0)

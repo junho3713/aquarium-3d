@@ -144,7 +144,7 @@ function plantBeach(k){
  // and all five hermit crab tracks clear.
  for(let j=0;j<34;j++){
   const x=roll(3.98,6.47)*(j%2?1:-1)
-  rosette(k,x,.209,roll(-4.91,-.76),roll(.19,.54),8,true)
+  rosette(k,x,.209,roll(-4.91,-.76),roll(.146,.289),8,true)
  }
 }
 

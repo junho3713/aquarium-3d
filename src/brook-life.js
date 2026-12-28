@@ -1,12 +1,16 @@
 import {Vector3,MathUtils} from 'three'
+import {arcState,swimArc} from './swim-arc.js'
 import {wrap} from './brook-kit.js'
 import {strikes} from './brook-weather.js'
 
 const {abs,atan2,min,max,exp,hypot,sin,cos,PI}=Math
 const {clamp,smoothstep}=MathUtils
-const turn=(to,from)=>atan2(sin(to-from),cos(to-from))
-const level={ayu:1.181,amago:.798,chub:1.481}
-const radius={ayu:2.1,amago:2.72,chub:2.54}
+// The two sides of the viewing pane are rocky. Chubs can cross above
+// the stones. Trout and ayu use the longer channel behind them.
+const channel={x:0,width:7.12,back:-4.19,front:-1.03,bank:3.78,shelf:-2.32}
+const shallows={x:0,width:7.66,back:-4.14,front:-.446}
+const limits={ayu:[.875,1.443],amago:[.737,1.282],chub:[1.047,1.529]}
+const reach={ayu:2.76,amago:3.52,chub:3.62}
 
 // A room owns the behaviour state. All decisions use one snapshot;
 // moving the camera, pausing or skipping a room never advances a route.
@@ -20,17 +24,18 @@ export function brookLife(seed=4281){
  function swimmer(kind,home,size,group){
   const p=new Vector3(...home)
   const band=group==null?null:schools[group]??(schools[group]={
-   x:p.x,z:p.z,near:p.z> -2,next:0,bold:random(),pace:1,leader:p
+   x:p.x,y:p.y,z:p.z,near:p.z> -2,next:0,bold:random(),pace:1,leader:p,kind,
+   shore:abs(p.x)>4||kind==='chub'?Math.sign(p.x):0,visit:between(1,11)
   })
-  const a={kind,size,band,home:p.clone(),p,goal:p.clone(),v:new Vector3(),wish:new Vector3(),
+  const a={...arcState(.84*size,kind==='chub'?shallows:channel),kind,size,band,home:p.clone(),p,goal:p.clone(),v:new Vector3(),wish:new Vector3(),
    ready:0,mode:'cruise',brave:random(),yaw:kind==='ayu'||p.x<0?PI:0,pitch:0,bank:0,
-   phase:between(0,6.28),rise:0,pace:1,alarm:0,offset:band?p.x-band.leader.x:0}
+   phase:between(0,6.28),pace:1,alarm:0,offset:band?p.x-band.leader.x:0}
   fish.push(a)
   return a
  }
- function bottomDweller(kind,x,y,z,yaw){
-  const a={kind,x,y,z,yaw,p:new Vector3(x,y,z),goal:new Vector3(x,y,z),from:new Vector3(),
-   facing:yaw,start:0,end:0,ready:random()*3,effort:0}
+ function bottomDweller(kind,x,y,z,yaw,size=.18){
+  const a={...arcState(.64*size,{x,width:.339,back:-.721,front:-.368}),kind,x,y,z,yaw,p:new Vector3(x,y,z),goal:new Vector3(x,y,z),from:new Vector3(),
+   size,start:0,end:0,ready:random()*3,effort:0}
   bottom.push(a)
   return a
  }
@@ -50,8 +55,21 @@ export function brookLife(seed=4281){
   b.near=!startle&&(curious||(!b.near&&random()<.88)||random()<.26)
   b.x=curious?visitor:b.leader.x+between(-2.81,2.81)
   b.z=b.near?between(-1.4,-.59):between(-3.48,-2.18)
+  const [low,high]=limits[b.kind]
+  b.y=startle?low:between(low,high)
   b.pace=startle?1.39:between(.69,1.06)
   b.next=time+between(4.6,9.2)
+  if(!startle&&b.shore&&time>b.visit){
+   // Send the outer band to a bank between visitor approaches. The
+   // front passage is only deep enough for the high-swimming chubs.
+   const surface=b.kind==='chub'
+   b.x=b.shore*between(surface?7.18:6.68,surface?7.58:7.04)
+   b.z=surface?between(-.89,-.51):between(-4.11,-3.72)
+   b.y=surface?between(1.4,1.51):between(.99,1.32)
+   b.pace=1.13
+   b.next=time+between(9.5,13.4)
+   b.visit=b.next+between(14,30)
+  }
  }
 
  // One chub investigates a shrimp patch at a time per bank. The
@@ -70,19 +88,19 @@ export function brookLife(seed=4281){
    if(!a)return
    foragers[i]=a
    a.mode='approach'
-   a.goal.set(x,level.chub,-.63)
+   a.goal.set(x,1.341,-.672)
    a.ready=time+9
    a.pace=1.21
   }
-  if(a.mode==='approach'&&a.p.distanceToSquared(a.goal)<.014){
-   a.mode='feed';a.goal.y=.664;a.ready=time+3.1
+  if(a.mode==='approach'&&a.p.distanceToSquared(a.goal)<.311&&a.p.z> -1.09){
+   a.mode='feed';a.goal.y=.665;a.ready=time+3.4
   }else if((a.mode==='feed'&&a.p.y<.73)||a.ready<time){
    if(a.mode==='return'||a.mode==='approach'){
     foragers[i]=null
     meal[i]=time+between(4.7,11.1)
     a.mode='cruise';a.ready=0
    }else{
-    a.mode='return';a.goal.y=level.chub;a.ready=time+3.6
+    a.mode='return';a.goal.set(x+.57*cos(a.yaw),1.467,-1.29);a.ready=time+3.8
    }
   }else if(a.mode==='return'&&a.p.y>1.435)a.ready=0
  }
@@ -90,6 +108,7 @@ export function brookLife(seed=4281){
  function decide(a,visitor,near,shock,clocks){
   const {p,home,goal,kind,band}=a
   const feeding=a===foragers[0]||a===foragers[1]
+  const [low,high]=limits[kind]
   if(!feeding){
    const glance=abs(visitor-p.x)
    const shy=near&&shock&&glance<1.65&&p.z> -1.86
@@ -105,6 +124,7 @@ export function brookLife(seed=4281){
    if(a.alarm>time){
     a.mode='escape';a.ready=a.alarm;a.pace=1.65
     if(shy)goal.z=-3.17
+    goal.y=low+.038
    }else if(time>=a.ready){
     a.ready=time+between(1.4,4.7)
     a.pace=between(.58,1.14)
@@ -118,6 +138,14 @@ export function brookLife(seed=4281){
      const join=lead?1:between(.45,.92)
      goal.x=band.leader.x+(band.x-band.leader.x)*join+a.offset*.74+between(-.45,.45)
      goal.z=band.leader.z+(band.z-band.leader.z)*join+between(-.46,.46)
+     if(abs(band.x)>6.28){
+      // Stagger the followers along the bank. The outer fish rounds
+      // the corner first instead of packing the entire shoal into it.
+      const trail=clamp(5.18-abs(home.x),0,2.32)
+      goal.x=band.x-Math.sign(band.x)*(trail+between(-.18,.18))
+      goal.z=band.z+(kind==='chub'?-1:1)*(.46*trail+between(-.13,.32))
+     }
+     goal.y=clamp(band.y+between(-.146,.146),low,high)
      a.pace*=band.pace
      a.ready=time+between(.78,2.46)
     }else{
@@ -125,45 +153,52 @@ export function brookLife(seed=4281){
      a.mode=glass?'inspect':'explore'
      goal.x=glass?visitor+between(-.61,.61):home.x+between(-2.73,2.73)
      goal.z=glass||p.z< -2.36?between(-1.54,-1.03):between(-3.52,-1.89)
+     goal.y=glass?between(.98,high):between(low,high)
      a.ready=time+between(3.2,6.3)
     }
-    goal.y=level[kind]+between(-.03,.033)
    }
   }
-  const limit=radius[kind]
-  if(!feeding)goal.x=clamp(goal.x,max(-6.41,home.x-limit),min(6.41,home.x+limit))
-  // Midwater passes over the framing rocks. Keep the shrimp approach
-  // lanes open even as the two pools cross behind the viewing window.
-  const edge=smoothstep(max(abs(goal.x),abs(p.x)),3.39,3.96)
-  const barrier=kind==='chub'?-.52:kind==='amago'?-1.145:-1.085
-  goal.z=clamp(goal.z,-3.84,barrier-edge*(kind==='chub'?0:1.25))
+  const limit=reach[kind],rim=a.pool.width-.06
+  if(!feeding)goal.x=clamp(goal.x,max(-rim,home.x-limit),min(rim,home.x+limit))
+  const edge=smoothstep(max(abs(goal.x),abs(p.x)),3.14,3.74)
+  const front=a.pool.front-(kind==='chub'?0:1.55*edge)
+  goal.z=clamp(goal.z,a.pool.back+.04,front)
   const w=a.wish.subVectors(goal,p)
-  w.y+=a.rise
   const cap=(kind==='amago'?.54:kind==='chub'?.61:.492)*a.pace
-  w.multiplyScalar(min(1.52,cap/max(.001,w.length())))
-  // Predict a neighbour's position a short time ahead. This lets a
-  // school open a channel before a faster individual reaches it.
+  // Arrive and coast. A short overshoot must not create a new target
+  // just behind the tail, especially during a rest or a dive.
+  const distance=hypot(w.x,w.z)
+  if(a.mode==='hold'||distance<a.size*.61){
+   w.x=w.z=0
+   if(!feeding&&a.mode!=='escape')a.mode='hold'
+  }else{
+   const thrust=min(1.85,cap/distance)
+   w.x*=thrust;w.z*=thrust
+  }
+  w.y*=1.68
+  // Steer before two routes meet, with vertical separation where
+  // the available water permits. Avoid a discontinuous left/right
+  // choice when two noses meet exactly head-on.
   for(const b of fish){
-   if(a===b||abs(p.x-b.p.x)>.95||abs(p.y-b.p.y)>.24)continue
-   const x=p.x-b.p.x+.29*(a.v.x-b.v.x)
-   const z=p.z-b.p.z+.29*(a.v.z-b.v.z)
-   const space=(a.size+b.size)*.62+.206
-   const d=x*x+z*z
+   if(a===b||abs(p.x-b.p.x)>1.26||abs(p.y-b.p.y)>.77)continue
+   const x=p.x-b.p.x+.49*(a.v.x-b.v.x)
+   const z=p.z-b.p.z+.49*(a.v.z-b.v.z)
+   const y=p.y-b.p.y+.32*(a.v.y-b.v.y)
+   const space=(a.size+b.size)*.62+.213
+   const d=x*x+z*z+y*y
    if(d>=space*space)continue
-   const push=(feeding?.2:1)*(1-d/(space*space))*1.25/Math.sqrt(.00001+d)
-   w.x+=x*push;w.z+=z*push
-   // At the pane there is no space to escape forward. Peel
-   // sideways instead of compressing two blunt noses together.
-   if(z>0&&p.z>barrier-.21)w.x+=(x>=0?1:-1)*z*push
+   const push=(feeding?.19:1)*(1-d/(space*space))**2*1.68/Math.sqrt(.012+d)
+   w.x+=x*push
+   w.z+=z*push
+   w.y+=.81*(y+.122*(a.brave-b.brave))*push
   }
-  if(kind!=='chub'&&p.z> -2.29&&abs(p.x)>3.32){
-   const s=Math.sign(p.x)
-   w.x=s*min(w.x*s,max(0,(3.665-abs(p.x))*1.66))
+  if(kind!=='chub'&&abs(p.x)>3.03&&p.z> -2.59){
+   w.x-=Math.sign(p.x)*.39*smoothstep(abs(p.x),3.03,3.73)
+   w.z-=.38*smoothstep(abs(goal.x),3.03,3.73)
   }
-  if(abs(p.x)>6.1)w.x+=clamp(p.x,-6.1,6.1)-p.x
-  const front=kind==='chub'?barrier:barrier-1.25*smoothstep(abs(p.x),3.18,3.8)
-  w.z=clamp(w.z,(-3.932-p.z)*1.39,(front-p.z)*1.61)
-  w.clampLength(0,cap*(feeding?1:1.35))
+  const factor=min(1,cap*(feeding?1:1.2)/max(.001,hypot(w.x,w.z)))
+  w.x*=factor;w.z*=factor
+  w.y=clamp(w.y,feeding?-.385:-.212,feeding?.362:.203)
  }
 
  function roam(a,visitor,near,shock){
@@ -174,16 +209,13 @@ export function brookLife(seed=4281){
   a.from.copy(p)
   a.start=time
   const flee=danger||near&&shock&&abs(p.x-visitor)<.98
-  const reach=snail?.007:prawn?.039:crab?.096:.238
+  const reach=snail?.007:prawn?.039:crab?.096:.317
   const run=danger?-.082:between(-reach,reach)
   goal.set(a.x+run,a.y,a.z+between(-reach*.26,reach*.26))
   if(crab)goal.z+=between(-.103,.211)
-  if(!prawn&&!snail&&!crab){
-   goal.z+=between(-.096,.031)
-   a.facing=atan2(p.z-goal.z,goal.x-p.x)
-  }
+  if(kind==='sculpin')goal.z+=between(-.139,.016)
   a.flee=danger
-  a.end=time+(snail?between(9,18):prawn&&flee?.464:crab?between(1.7,4.5):between(.65,1.57))
+  a.end=time+(snail?between(9,18):prawn&&flee?.464:crab?between(1.7,4.5):kind==='sculpin'?between(1.27,2.11):between(.65,1.57))
   a.ready=a.end+between(1.24,crab?5.8:4.8)
  }
  function crawl(g,visitor,near){
@@ -200,26 +232,55 @@ export function brookLife(seed=4281){
  }
 
  function advance(a,dt){
-  const {v,p}=a
-  v.lerp(a.wish,1-exp(-dt*(a.mode==='escape'?7.16:4.76)))
-  const speed=hypot(v.x,v.z)
-  const error=speed>.055?turn(atan2(-v.z,v.x),a.yaw):0
-  const rate=clamp(error*5.28,-2.52,2.52)
-  a.yaw+=rate*dt
-  a.bank+=(.092*rate-a.bank)*(1-exp(-dt*5))
-  // Follow a curve through a change of direction. Lose thrust as the
-  // desired heading passes abeam, then accelerate into the new reach.
-  const brake=1-.94*smoothstep(abs(error),.54,1.68)
-  p.x+=dt*v.x*brake
-  p.z+=dt*v.z*brake
-  // Follow the contours of the central slab. Use actual position
-  // rather than a timed pitch so a crossing school can still slow down.
-  const mound=1-smoothstep(hypot(p.x-.456,p.z+1.341),.465,1.521)
-  const rise=(a.kind==='amago'?.132:a.kind==='ayu'?.076:0)*mound
-  p.y+=dt*v.y+rise-a.rise
-  a.rise=rise
-  a.pitch+=(.78*atan2(v.y,.26+speed)-a.pitch)*(1-exp(-dt*6))
-  a.phase+=dt*(6.31+speed*15.6+abs(a.bank)*12)
+  const {v,p,wish:w}=a
+  const x=p.x,z=p.z
+  const ds=swimArc(a,p,w.x,w.z,hypot(w.x,w.z),dt)
+  const speed=ds/dt
+  v.x=(p.x-x)/dt;v.z=(p.z-z)/dt
+  a.bank+=(.088*a.turn-a.bank)*(1-exp(-dt*5))
+  // Anticipate the central slab and high stones at the two ends. Use
+  // the actual climb for body pitch so it leads smoothly into a glide.
+  const nx=p.x+.53*v.x,nz=p.z+.53*v.z
+  const mound=1-smoothstep(hypot(nx-clamp(nx,-.33,.54),nz+1.413),.626,1.49)
+  const bank=smoothstep(abs(nx),3.65,5.26)*smoothstep(nz,-2.97,-2.17)
+  const low=a.kind==='chub'?.665:.759
+  const floor=max(low+(.956-low)*mound,low+(1.386-low)*bank,low+.134*smoothstep(abs(nx),6.24,6.93))
+  const dive=a.mode==='feed'||a.mode==='return'
+  a.floor=floor
+  const lift=clamp(w.y,(floor-p.y)*3.47,(1.529-p.y)*3.47)
+  const slope=dive?.397:.051+.46*speed
+  v.y+=(clamp(lift,-slope,max(slope,(floor-p.y)*3.47))-v.y)*(1-exp(-dt*5.76))
+  p.y+=dt*v.y
+  const pitch=clamp(.86*atan2(v.y,.107+speed),-.88,.74)
+  a.pitch+=(pitch-a.pitch)*(1-exp(-dt*6))
+  a.phase+=dt*(6.31+v.length()*15.6+abs(a.bank)*12)
+ }
+ function separate(){
+  // Resolve the last few millimetres in three dimensions. A crossing
+  // at a different depth should never throw both fish sideways.
+  let contacts=0
+  for(let i=0;i<fish.length;i++){
+   const a=fish[i],p=a.p
+   for(let j=0;j<i;j++){
+    const b=fish[j],q=b.p
+    const x=p.x-q.x
+    if(abs(x)>.46||abs(p.y-q.y)>.46)continue
+    const z=p.z-q.z,y=p.y-q.y,d=p.distanceToSquared(q),r=.5*(a.size+b.size)+.024
+    if(d>=r*r)continue
+    contacts++
+    const step=.5*(r/Math.sqrt(max(d,.000001))-1)
+    // Do not push a neighbour down into the rock beneath its route.
+    p.y+=clamp(y*step,min(0,a.floor-p.y),max(0,1.534-p.y))
+    q.y+=clamp(-y*step,min(0,b.floor-q.y),max(0,1.534-q.y))
+    const gap=r*r-(p.y-q.y)**2,across=x*x+z*z
+    if(across<gap){
+     const push=.5*(Math.sqrt(gap/max(across,.000001))-1)
+     p.x+=x*push;q.x-=x*push
+     p.z+=z*push;q.z-=z*push
+    }
+   }
+  }
+  return contacts
  }
  function update(t,visitor=0,gap=4,clocks){
   if(last===t)return
@@ -237,31 +298,23 @@ export function brookLife(seed=4281){
    for(const a of bottom)roam(a,visitor,near,shock)
    for(const a of giants)crawl(a,visitor,near)
   }
+  if(!dt)return
   for(const a of fish)advance(a,dt)
-  // A fast startle can close the remaining gap between two sensing
-  // ticks. Share the final centimetres laterally, preserving depth.
-  if(dt>0)for(let i=0;i<fish.length;i++){
-   const a=fish[i],p=a.p
-   for(let j=0;j<i;j++){
-    const b=fish[j],q=b.p
-    const x=p.x-q.x
-    if(abs(x)>.47||abs(p.y-q.y)>.432)continue
-    const z=p.z-q.z,d=p.distanceToSquared(q),r=.5*(a.size+b.size)+.034
-    if(d>=r*r)continue
-    const n=Math.sqrt(x*x+z*z)||.001
-    const step=(Math.sqrt(r*r-(p.y-q.y)**2)-n)*.506/n
-    p.x+=x*step;q.x-=x*step
-    p.z+=z*step;q.z-=z*step
-   }
-  }
+  // A tight trio can push the first pair together again.
+  if(separate()>1)separate()
   for(const a of bottom){
    if(!a.end)continue
    const u=smoothstep(time,a.start,a.end)
    a.effort=4*u*(1-u)
-   a.p.lerpVectors(a.from,a.goal,u)
-   a.yaw+=clamp(turn(a.facing,a.yaw),-3.4*dt,3.4*dt)
-   if(a.flee)a.p.y+=.116*a.effort
-   else if(a.kind==='sculpin')a.p.y+=.029*a.effort
+   if(a.kind==='sculpin'){
+    const dx=a.goal.x-a.p.x,dz=a.goal.z-a.p.z
+    swimArc(a,a.p,dx,dz,min(.329,hypot(dx,dz)*2.5),dt*a.effort)
+    a.p.y=a.y+.029*a.effort
+    if(!a.effort)a.speed=0
+   }else{
+    a.p.lerpVectors(a.from,a.goal,u)
+    if(a.flee)a.p.y+=.116*a.effort
+   }
   }
   for(const g of giants){
    const u=g.end?smoothstep(time,g.start,g.end):0
@@ -278,7 +331,7 @@ export function brookLife(seed=4281){
  }
  function groundPose(a,o){
   o.position.copy(a.p)
-  o.rotation.set(0,a.yaw+.067*sin(1.36*time+a.x),a.flee?.214*a.effort:0,'YZX')
+  o.rotation.set(0,a.yaw+.033*a.effort*sin(1.36*time+a.x),a.flee?.214*a.effort:0,'YZX')
  }
  return {update,swimmer,salamander,bottomDweller,pose,groundPose,fish,bottom,giants}
 }

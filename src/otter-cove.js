@@ -12,7 +12,7 @@ const {sin,cos,PI,exp}=Math,tau=2*PI
 export function floatingOtter(time,second=false,out=new Float64Array(5)){
  const seed=second?5:1,lead=currentTime(time,1,.75)
  const t=second?currentTime(time,5,.75)+10.91:lead
- const x=.174+.331*sin(.285*lead-.7)+.132*drift(.071*lead,11)+.073*cos(.59*lead)
+ const x=1.047+.913*sin(.194*lead-.7)+.186*drift(.071*lead,11)+.052*cos(.59*lead)
  if(second){
   // Drift beside the adult, then fan out towards a different resting
   // spot. Ease into each pause so the companion can float and feed.
@@ -20,14 +20,14 @@ export function floatingOtter(time,second=false,out=new Float64Array(5)){
   const leg=Math.floor(phase),u=phase-leg
   const w=u*u*u*(10+u*(6*u-15)),away=leg%2?1-w:w
   const bank=Math.floor(leg/2),near=Math.ceil(leg/2)
-  const depth=3.681+.185*cos(bank*2.117)
+  const depth=3.734+.198*cos(bank*2.117)
   const perch=1.134+.151*sin(near*2.482)
-  const bow=.793+.746*sin(2.47*bank+.965)
-  out[0]=-1.905+.652*x+.063*sin(.19*t)+bow*away**3
+  const bow=1.54+1.277*sin(2.47*bank+.965)
+  out[0]=-1.961+.282*x+.103*sin(.19*t)+bow*away**2
   out[2]=-(perch+(depth-perch)*away)+.043*sin(.32*t)
  }else{
   out[0]=x
-  out[2]=-1.11-.124*cos(.38*t)-.163*drift(.087*t,2)
+  out[2]=-1.307-.268*cos(.32*t)-.218*drift(.087*t,2)
  }
  out[1]=waterline+.009*sin(1.883*t)+.004*sin(3.81*t+1.16)
  out[3]=second?.375+.35*cos(.191*t):-.107+.194*sin(.31*t)

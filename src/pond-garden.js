@@ -265,7 +265,9 @@ export function garden(k){
   }
   for(let j=0;j<31;j++){
    const x=s*roll(5.283,6.95),z=roll(-4.93,-.518)
-   leaf.tuft(x,gardenBed(x,z,.23)-.047,z,roll(.232,.964),[.158,.356,.135],8)
+   // Low runners below the fish, taller blades behind the back turn.
+   const tuft=roll(.232,.964)*(.302+.698*ease(4.04,4.88,-z))
+   leaf.tuft(x,gardenBed(x,z,.23)-.047,z,tuft,[.158,.356,.135],8)
   }
   // Build up a broad seat under each stone lantern.
   const x=s<0?-3.762:3.891,z=s<0?-5.421:-5.617

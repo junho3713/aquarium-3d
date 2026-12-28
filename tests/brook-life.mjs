@@ -72,3 +72,29 @@ test('a resting salamander pauses and takes independent steps toward its visitor
  assert.ok(a.attention>0&&b.attention<0)
  assert.ok(strides>0&&stops>0)
 })
+
+test('a goal behind a trout produces a forward arc, and a resting sculpin keeps its heading',()=>{
+ const pool=brookLife(48)
+ const trout=pool.swimmer('amago',[1.6,.86,-3.12],.34)
+ trout.goal.set(-.72,1.24,-3.12)
+ trout.ready=12
+ const sculpin=pool.bottomDweller('sculpin',-1.63,.429,-.486,-.32)
+ const last=trout.p.clone()
+ let width=0,rest=0
+ for(let i=0;i<600;i++){
+  const yaw=trout.yaw,heading=sculpin.yaw
+  pool.update(i/60)
+  const mid=(yaw+trout.yaw)*.5
+  const dx=trout.p.x-last.x,dz=trout.p.z-last.z
+  const forward=dx*Math.cos(mid)-dz*Math.sin(mid)
+  assert.ok(forward+1e-8>=Math.abs(yaw-trout.yaw)*.8*trout.size)
+  width=Math.max(width,Math.abs(trout.p.z+3.12))
+  last.copy(trout.p)
+  if(!sculpin.effort){
+   rest++
+   assert.equal(sculpin.yaw,heading)
+  }
+ }
+ assert.ok(width>.35&&trout.p.x<-.35&&trout.p.y>1.18)
+ assert.ok(rest>120)
+})

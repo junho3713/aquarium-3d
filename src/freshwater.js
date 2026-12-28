@@ -1,4 +1,5 @@
 import {MathUtils,Vector3} from 'three'
+import {arcState,swimArc} from './swim-arc.js'
 import {koiInterest,mealPeriod} from './pond-motion.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -50,39 +51,37 @@ function choose(a,t,eye,gap,surprise,threat,away){
  // Goldfish keep adjacent patches of gravel. Discus use a leaf or
  // root as home, occasionally moving to the glass to inspect a visitor.
  const gold=model==='goldfish',home=a.home
- const w=gold?.239:.243,h=gold?.092:.034,d=gold?1.22:.17
+ const w=gold?.462:.347,h=gold?.148:.218,d=gold?1.68:.182
  const target=a.goal
+ a.arrived=hover
+ a.nearest=Infinity
  if(hover)target.copy(a.place)
  else{
   let x=watching?clamp((eye-home.x)/w,-1,1):underCover?a.escape:2*pick()-1
   const z=watching?1:underCover?-1:2*pick()-1
   // Don't pick the same patch twice when exploring.
   if(!watching&&!underCover&&abs(p.z-home.z-z*d)<d*.41)x=p.x>home.x?-.94:.94
-  target.set(home.x+w*x,home.y+h*a.rise,home.z+d*z)
+  const edge=gold&&abs(home.x)>5.7&&pick()<.61
+  // Inspect the end pane and the shaded rear gravel on separate visits.
+  const towards=edge?Math.sign(home.x):x
+  const depth=edge&&!watching&&!underCover?(p.z<home.z?1:-1):z
+  target.set(home.x+w*towards,home.y+h*a.rise,home.z+d*depth)
  }
 }
 
-// Brake before a turn. Easing the angular velocity separately keeps a
-// fish from snapping around when a new destination lies behind its tail.
 function swimTo(a,dt){
  const p=a.place,g=a.goal,gold=a.model==='goldfish'
  const dx=g.x-p.x,dz=g.z-p.z,range=hypot(dx,dz)
- const angle=atan2(-dz,dx)-a.yaw
- const error=atan2(sin(angle),cos(angle))
- const speed=(gold?.34:.161)*a.pace*smoothstep(range,.008,gold?.205:.103)
- const target=range>.016?clamp(3.4*error,-2.23,2.23):0
- a.turn=approach(a.turn,target,1-exp(-dt*7))
- a.speed=approach(a.speed,speed*Math.max(.035,cos(error)),1-exp(-dt*6))
- a.yaw+=dt*a.turn
- const along=dt*a.speed
- p.x+=along*cos(a.yaw)
- p.z-=along*sin(a.yaw)
- a.pitch=approach(a.pitch,clamp((g.y-p.y)*(gold?1.46:2.7),-.184,.184),1-exp(-dt*3.73))
- p.y=approach(p.y,g.y,1-exp(-dt*.92))
- // Stay in cover at the edge without a reflected velocity or hard turn.
- const margin=gold?.261:.276
- p.x=clamp(p.x,a.home.x-margin,a.home.x+margin)
- p.z=clamp(p.z,gold?-3.36:-.755,gold?-.67:-.308)
+ // Stop pursuing a missed point once it is inside the turning circle.
+ // Coasting past a leaf should not trigger a second orbit around it.
+ if(range<.76*a.radius||(a.nearest<1.76*a.radius&&range>a.nearest+.24*a.radius))a.arrived=true
+ a.nearest=Math.min(range,a.nearest)
+ const speed=a.arrived?0:(gold?.34:.214)*a.pace*smoothstep(range,0,1.41*a.radius)
+ const ds=swimArc(a,p,dx,dz,speed,dt)
+ const target=clamp((g.y-p.y)*1.2,-.042-.52*ds/dt,.042+.52*ds/dt)
+ a.lift=approach(a.lift,target,1-exp(-dt*4.37))
+ p.y+=a.lift*dt
+ a.pitch=approach(a.pitch,.71*atan2(a.lift,.11+ds/dt),1-exp(-dt*4.9))
 }
 
 export function freshwater(seed=9373){
@@ -97,8 +96,12 @@ export function freshwater(seed=9373){
    list.push(a)
    if(r.riverSlot!=null)large[r.riverSlot]=a
    if(r.model==='piranha')packs[r.batch===list[0].o?0:1].push(a)
-   if(r.model==='goldfish')a.home=new Vector3((floor(a.index/2)-2)*1.728+(a.index%2?.432:-.432),.698,-2)
-   if(r.model==='discus')a.home=r.refuge
+   if(r.model==='goldfish'||r.model==='discus'){
+    const gold=r.model==='goldfish'
+    a.home=gold?new Vector3((a.index-4.5)*1.352,.724,-2.086):r.refuge
+    const pool={x:a.home.x,width:gold?.511:.377,back:gold?-3.94:-.68,front:gold?-.315:-.251}
+    Object.assign(a,arcState(a.length*(gold?.79:.684),pool))
+   }
   }
   for(const pack of packs)if(pack.length)leaders.push(pack[7])
  }
@@ -127,7 +130,7 @@ export function freshwater(seed=9373){
    }
    choose(a,t,eye,gap,shock,threat,away)
    a.bias=clamp(a.drift+.61*crowd,-1,1)
-   if(a.model==='discus'&&crowd)a.goal.x=clamp(a.goal.x+.023*crowd,a.home.x-.243,a.home.x+.243)
+   if(a.model==='discus'&&crowd&&!a.arrived)a.goal.x=clamp(a.goal.x+.018*crowd,a.home.x-.347,a.home.x+.347)
    if(a.model==='koi'){
     const visit=floor((t+offset-7.16)/mealPeriod+.5)
     // Plan the next bank excursion while feeding, never midway
@@ -172,9 +175,12 @@ export function freshwater(seed=9373){
     a.visit=null
     a.plan=0
     if(a.home){
+     a.lift=a.helm=a.bend=0
+     if(a.yaw!=null&&t>0)continue
      a.place.copy(a.home)
+     a.place.y+=(a.bold-.54)*(a.model==='goldfish'?.21:.38)
      a.place.z+=a.model==='goldfish'?(a.pick()-.5)*2.19:(a.pick()-.5)*.26
-     a.place.x+=(a.pick()-.5)*.29
+     a.place.x+=(a.pick()-.5)*.382
      a.yaw=a.pick()*Math.PI*2
     }
    }
@@ -190,7 +196,8 @@ export function freshwater(seed=9373){
   const ease=1-exp(-dt*2.23),steer=1-exp(-dt*1.54)
   for(const a of agents){
    if(a.home){
-    swimTo(a,dt)
+    const steps=Math.ceil(dt*30)
+    for(let i=0;i<steps;i++)swimTo(a,dt/steps)
     continue
    }
    if(a.model==='piranha'&&a.command==null)continue
@@ -227,6 +234,11 @@ export function freshwater(seed=9373){
   // individuals at the centre would compress the first two rows.
   const shift=.48+side*lead.side*.31
   out.x+=side*shift+out.x*.064*lead.fan
+  // The outer ranks can use the shade beside the end roots while the
+  // inner ranks retain their existing clearance in the middle.
+  const bank=clamp((abs(out.x)-1.72)/3.41,0,1)
+  out.x+=side*.602*bank*bank*(3-2*bank)
+  if(rotation)rotation.y=atan2(sin(rotation.y),cos(rotation.y)*(1+1.06*bank*(1-bank)))
   return out
  }
  return {bind,update,pond,shoal,byModel,large}

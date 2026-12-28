@@ -195,7 +195,7 @@ export function brookFish(context,targets){
   const {brook}=context
   const agents=lengths.map((length,i)=>{
    const p=pose(0,new Vector3(),i)
-   if(id==='sculpin')return brook?.bottomDweller(id,p.x,.429,-.486,i%2?PI-.27:-.32)
+   if(id==='sculpin')return brook?.bottomDweller(id,p.x,.429,-.486,i%2?PI-.27:-.32,length)
    if(id==='amago'&&Math.abs(p.x)>3.36)p.z=Math.min(-2.437,p.z)
    if(id==='chub')p.set((i<6?1:-1)*(1.94+.446*(i%6)),1.483,-1.42+.224*(i%3))
    return brook?.swimmer(id,p.toArray(),length,id==='amago'?null:6+Math.floor(i/6))

@@ -92,6 +92,7 @@ function sample(points,u,p,v){
 const routes=Array.from({length:10},()=>({}))
 export function koiPose(t,o,j,agent){
  const plan=agent?.plan??0
+ const now=t,previousX=o.position.x,previousZ=o.position.z
  const free=pulse(13,20,35,41,wrap(t,mealPeriod))
  if(agent)t+=free*agent.lag
  const side=j<5?1:-1,phase=(t-7.16)*knots/mealPeriod
@@ -127,7 +128,25 @@ export function koiPose(t,o,j,agent){
  }
  const pitch=atan2(v.y,hypot(v.x,v.z,.275))+.427*meal
  const yaw=atan2(sin(heading)-bow*1.07*cos(curve)*side*cos(heading),side*cos(heading))
- o.rotation.set(.076*sin(t*.92+j),yaw-side*turn,pitch,'YZX')
+ let facing=yaw-side*turn
+ if(agent&&o===agent.o){
+  // At the inside of a bend the spline can sweep through a wide angle
+  // over a few centimetres. Carry the turn into the outgoing stroke.
+  const dt=now-agent.koiTime
+  agent.koiTime=now
+  if(dt===0)facing=o.rotation.y
+  else if(dt>0&&dt<=.4){
+   const distance=hypot(p.x-previousX,p.z-previousZ)
+   const limit=Math.min(1.82*dt,.47*dt+distance/(agent.length*.58))
+   const ahead=angle(agent.aim,facing)/dt
+   const wanted=angle(o.rotation.y,facing)*4.27
+   const target=Math.max(-1.82,Math.min(1.82,wanted+1.3*ahead))
+   agent.turn+=(target-agent.turn)*(1-Math.exp(-dt*7.1))
+   agent.aim=facing
+   facing=o.rotation.y+Math.max(-limit,Math.min(limit,dt*agent.turn))
+  }else agent.aim=facing
+ }
+ o.rotation.set(.076*sin(t*.92+j),facing,pitch,'YZX')
 }
 
 // Goldfish forage in the lower water between the bank and the window.

@@ -27,14 +27,35 @@ const routes={
  'mosa-pass':[-.42,4.125,-6.48,6.57,3.35,.128,.12,.4418],
  elasmo:[.41,6.786,-6.56,6.35,3,.15,3.822,.43146],
  archelon:[-.59,1.864,-5.39,5.723,2.42,.189,-.568,.2047],
- beluga:[-.511,1.858,-2.3,2.447,1.2,.242,.37,.136],
- narwhal:[-.211,.84,-3.16,2.88,1.39,.192,3.702,.0456],
- 'island-turtle':[-.486,1.232,-2.24,2.624,1.286,.229,-.288,.078],
- 'lagoon-ray':[0,.625,-2.08,2.766,1.14,.279,.091,.059],
- 'reef-pup':[.464,1.764,-2.32,2.728,1.476,.367,.238,.097]
+ beluga:[-.048,1.858,-2.182,3.896,1.056,.166,.37,.136],
+ narwhal:[-.045,.846,-3.395,3.453,1.576,.166,3.702,.044],
+ 'island-turtle':[-.298,1.232,-2.542,5.13,1.638,.172,-.288,.078],
+ 'lagoon-ray':[0,.683,-2.207,4.85,1.319,.171,.091,.051],
+ 'reef-pup':[.292,1.764,-2.624,5.54,1.819,.188,.238,.097]
 }
 const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
 const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
+// The two mud shelves cut off the direct route from the central pool.
+// Two archers can reach the ends through the open strip at the glass.
+const creek=[
+ [.31,-2.54],[.57,-2.98],[1.034,-2.71],[1.114,-1.88],[1.379,-1.258],
+ [2.5,-.933],[3.84,-.919],[5.12,-.938],[5.93,-1.423],[6.541,-.994],
+ [5.917,-.648],[5.16,-.593],[3.74,-.602],[2.378,-.655],[1.242,-.685],
+ [.589,-.943],[.332,-1.575]
+]
+function bankPass(o,t,seed,sign){
+ const age=flow(t,seed,.43)+(sign>0?8:0)
+ const n=creek.length,u=wrap(age/29.7,1)*n,k=Math.floor(u),f=u-k,g=1-f
+ // Uniform cubic spline and its analytic tangent through the shallows.
+ const a=creek[k],b=creek[(k+1)%n],c=creek[(k+2)%n],d=creek[(k+3)%n]
+ const point=i=>(a[i]*g*g*g+b[i]*(4-6*f*f+3*f*f*f)+c[i]*(4-6*g*g+3*g*g*g)+d[i]*f*f*f)/6
+ const speed=i=>.5*(b[i]-a[i])*g*g+(c[i]-b[i])*(.5+f*g)+.5*(d[i]-c[i])*f*f
+ const reach=.958+.057*sin(.121*age+seed)
+ const x=point(0),reachX=reach*x+.204*sin(.172*age+seed)
+ const vx=reach*speed(0)+29.7/n*(.006897*x*cos(.121*age+seed)+.035088*cos(.172*age+seed))
+ o.position.set(sign*reachX,1.001+(.019+.124*ease(1.3,3.4,x))*sin(.433*age+seed),point(1))
+ o.rotation.set(.071*sin(.91*age),atan2(-speed(1),sign*vx),.122*cos(.433*age+seed),'YZX')
+}
 export function eastPose(id,t,o,j=0){
  if(id==='koi')return koiPose(t,o,j)
  if(id==='goldfish')return goldfishPose(t,o,j)
@@ -44,9 +65,10 @@ export function eastPose(id,t,o,j=0){
   const [cx,y,z,w,d,f,start,rise]=routes[id]
   const child=id==='beluga'&&j===1
   // Stagger the pairs so a shortcut clears the other swimmer's flukes.
-  const u=flow(t,seed,w>4?.46:.31),phase=start+j*(id==='reef-pup'?1.538:2.215)
+  const long=w>5.62
+  const u=flow(t,seed,long?.46:.31),phase=start+j*(id==='reef-pup'?1.538:2.215)
   const bank=id==='archelon'?.037:id==='lagoon-ray'||id==='island-turtle'?.054:.096
-  crossing(o,u,seed,school,cx,y+(child?.162:0),z,w,d,f,phase,rise,bank,w>4||id==='narwhal')
+  crossing(o,u,seed,school,cx,y+(child?.162:0),z,w,d,f,phase,rise,bank,long||id==='narwhal',long?0:id==='narwhal'?.065:.391)
   if(id==='beluga'){
    const pass=wrap(f*u+phase,tau)
    const crest=.164+.054*drift(t*.069,seed)
@@ -69,11 +91,12 @@ export function eastPose(id,t,o,j=0){
    const angle=tau*ease(0,16+2.04-6.17,wrap(t-6.17,16))
    const reach=.71+.09*sin(hunt*2.068),look=.173+.36*cos(2.539*hunt),depth=.812+.047*sin(1.7*hunt)
    p.set(-1.428+.101*sin(.829*t)+reach*sin(angle)+look*(1-cos(angle)),
-    tide(t)-.315+.096*aim,-2.346+depth*(1-cos(angle)))
+    tide(t)-.147-.072*aim,-2.346+depth*(1-cos(angle)))
    pitch=.061+.868*aim
    yaw=atan2(-depth*sin(angle),reach*cos(angle)+look*sin(angle))+.083*sin(t*.91)*(1-aim)
   }else{
-   return crossing(o,flow(t,seed,.293),seed,school,0,.756,-1.953,1.543,1.327,.298,j*1.039,.096)
+   if(j>2)return bankPass(o,t,seed,j===3?1:-1)
+   return crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
   }
  }else if(id==='fiddler'){
   p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))

@@ -108,7 +108,7 @@ export function landscape(context,i,area){
   const x=roll(-edge+.09,edge-.09),z=roll(-back+.5,-.41)
   if((Math.abs(x)<4.14&&z> -4.74)||((i===4||beach)&&z< -4.79))continue
   const a=roll(.059,.584),h=roll(.082,.28)
-  k.blob(x,.22,z,a,h,a*.743,rock,1,deep&&a<.34?0:1)
+  k.blob(x,.22,z,a,ice&&z> -5.43?h*.58:h,a*.743,rock,1,deep&&a<.34?0:1)
  }
  if(deep){
   chalkReef(k)
@@ -156,15 +156,19 @@ export function landscape(context,i,area){
   iceField(k)
  }
  if(beach){
+  // Frame the widened channel with high colonies behind the bend or
+  // outside it. Keep the foreground outcrops below the ray's wings.
   for(let j=0;j<23;j++){
-   const x=(j%2?-1:1)*roll(4.29,6.79),z=roll(-5.15,-2.54),h=roll(.211,1.124)
+   const outer=j%3===1
+   const x=(j%2?-1:1)*(outer?roll(6.31,6.71):roll(4.29,6.31))
+   const z=outer?roll(-5.15,-2.54):roll(-5.28,-4.682),h=roll(.36,1.124)
    k.blob(x,.36,z,.592,h,.536,rock,1,2)
    k.colony(x,.39+h*.83,z,roll(.37,.716),j%5===0)
   }
   for(const s of [-1,1])for(let j=0;j<14;j++){
-   const x=s*roll(3.864,6.61),z=roll(-2.34,-.69),h=roll(.136,.514)
+   const x=s*roll(3.864,6.61),z=roll(-2.34,-.69),h=roll(.088,.159)
    k.blob(x,.24,z,.517,h,.358,rock,1,1)
-   k.colony(x,.226+h*.772,z,roll(.318,.783),j%3===1)
+   k.colony(x,.226+h*.772,z,roll(.166,.246)*(Math.abs(x)>6.02?2.87:1),j%3===1)
   }
  }
  if(i===4)garden(k)

@@ -17,14 +17,14 @@ const present=[
  [.151,-.283,2.483,1.077,.554,.262,-1,12.84],
  [.193,1.107,1.376,.646,.337,.132,-1,5.61],
  [.167,-.441,1.337,1.257,.359,.141,1,16.32],
- [.143,1.612,2.639,.794,.192,.263,-1,4.52],
- [.157,-1.502,2.25,.841,.193,.187,1,8.749]
+ [.143,1.651,2.639,1.192,.328,.325,-1,4.52],
+ [.157,-1.607,2.25,1.146,.373,.262,1,8.749]
 ]
 const past=[
  [.535,-.136,1.647,.619,.252,.101,1,0],
- [.316,-1.164,2.148,1.233,.308,.202,1,11.83],
- [.369,1.247,1.663,1.122,.098,.13,-1,5.37],
- [.259,.541,2.493,1.172,.627,.186,-1,2.461]
+ [.316,-1.417,2.262,1.154,.392,.164,1,11.83],
+ [.369,1.558,2.223,1.108,.318,.156,-1,5.37],
+ [.259,.093,2.593,1.172,.627,.186,-1,2.461]
 ]
 
 export function spiralTank(i,targets,clocks){
@@ -65,7 +65,7 @@ export function spiralTank(i,targets,clocks){
     // Leave the display animal in its close-up. Other shells ride a
     // slower surge toward the pane between their short jet impulses.
     const surge=j?.5-.5*cos(.081*time+.23*a+phase+.78*drift(.038*t,phase+1.5)):0
-    const near=ancient?.89:j===5?.78:.5
+    const near=ancient?.664:j===5?.78:.474
     const approach=surge*(cz-near)
     o.position.set(cx+width*glide,cy+lift*(.93*sin(1.36*a+.28)+.07*jet),
      -cz+approach+reach*(.82*cos(a)+.18*sin(.61*a))*(1-.61*surge))

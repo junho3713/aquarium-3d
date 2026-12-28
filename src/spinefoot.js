@@ -302,7 +302,7 @@ function cruise(o,i){
   const sign=approach(leg),cross=sign===approach(leg+1)
   const z=sign*tanh(2.24*sin(f))*(cross?-u:1)
   const drift=sin(.39*t+seed*.53)
-  return out.set(station*(1+.023*sin(.26*t))+x+.012*drift,
+  return out.set(station*(1+.023*sin(.26*t)+.274*station**2*(.14+.124*sin(.106*t+seed)))+x+.012*drift,
     y+.021*sin(.614*t)+.017*sin(.78*t+seed)+.033*sin(.207*t),
     -.73+(.179+.009*cos(seed))*z+.009*drift+.032*sin(seed))
  }

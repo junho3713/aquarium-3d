@@ -190,11 +190,18 @@ export function discusCenter(time,out,life){
  return (life?life.shoal('discus',0,time,focus,null,(t,p)=>track(t,p,0,0)):track(time,focus,0,0)).toArray(out)
 }
 
+// Pockets follow the roots in small clusters. Where two territories
+// overlap in plan, the upper and lower clearings are at different levels.
+// Within each family, keep the featured fish first for the close-up.
+const pockets=[
+ [[.18,1.21],[-1.334,.815],[1.226,.929],[1.749,1.57],[-2.313,.868],[-.882,1.495],[2.267,.89],[-1.892,1.53]],
+ [[-5.34,1.51],[-3.812,.827],[-5.875,.829],[-6.382,1.557],[-3.292,1.528],[-4.831,.822]],
+ [[5.33,1.49],[3.8,.822],[5.857,.828],[6.381,1.508],[3.264,1.484],[4.32,1.473]]
+]
 function steer(band){
  return (o,index,life,entry)=>{
   const i=index%8
-  const [x0,y0,dir]=families[band],[x,y]=slots[i]
-  entry.refuge=new Vector3(x0+dir*x,y0+y+(i===7?.058:0),-.538)
+  entry.refuge=new Vector3(...pockets[band][i],-.465)
   const slot=i+families.slice(0,band).reduce((n,row)=>n+row[3],0)
   const swim=(t,p,r)=>track(t,p,band,i,r)
   return time=>life?life.shoal('discus',slot,time,o.position,o.rotation,swim):swim(time,o.position,o.rotation)

@@ -1278,3 +1278,46 @@ test('the entire gallery has finite geometry, with separate polar species and li
  for(const geometry of new Set([...animals,...structure].map(o=>o.geometry)))
   for(const attr of Object.values(geometry.attributes))assert.ok(attr.array.every(Number.isFinite))
 })
+
+test('autonomous fish turn with forward travel, change depth and use both ends of their water',()=>{
+ const previous=eye.position
+ try{
+  for(const [view,id,end,range] of [
+   ['stream','ayu',6.38,.29],['amazon','discus',6.14,.21],['koi','goldfish',5.93,.17]
+  ]){
+   const [x,d]=stops[view]
+   const tracked=residents.filter(r=>r.model===id&&r.length!==.248)
+   const tank=tracked[0].room
+   const school=tracked.map(({o,length})=>({o,length,box:new T.Box3(),last:new T.Vector3(),dist:0,turn:0}))
+   const box=new T.Box3()
+   for(let i=0;i<=2400;i++){
+    const offset=1.64*Math.sin(i*.012)
+    eye.position=point(x+(view==='amazon'?0:offset),1.58,d+(view==='amazon'?offset:0))
+    frame(i/20)
+    for(const f of school){
+     const p=f.o.position,yaw=f.o.rotation.y
+     box.expandByPoint(p)
+     f.box.expandByPoint(p)
+     if(i){
+      f.dist+=Math.hypot(p.x-f.last.x,p.z-f.last.z)
+      const angle=yaw-f.yaw
+      f.turn+=Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))
+      if(i%10===0){
+       assert.ok(f.dist>.2*f.length||f.turn<.61,id+' turned in place')
+       f.dist=f.turn=0
+      }
+     }
+     f.last.copy(p)
+     f.yaw=yaw
+    }
+   }
+   assert.ok(box.min.x< -end&&box.max.x>end,id+' did not explore both ends')
+   for(const f of school)assert.ok(f.box.max.y-f.box.min.y>range,id+' remained in a narrow layer')
+   // Re-rendering a paused gallery cannot carry on turning the koi.
+   const group=residents.filter(r=>r.room===tank)
+   const frozen=group.map(r=>r.o.quaternion.clone())
+   frame(120)
+   group.forEach((r,i)=>assert.ok(r.o.quaternion.equals(frozen[i]),r.model+' moved while paused'))
+  }
+ }finally{eye.position=previous;frame(0)}
+})
