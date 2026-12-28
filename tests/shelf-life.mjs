@@ -1,0 +1,81 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Box3,DoubleSide,Mesh,MeshBasicMaterial,Object3D,Raycaster,Vector3} from 'three'
+import {stockShelves,schoolOrbit} from '../src/tunnel-schools.js'
+import {anthiasBody} from '../src/anthias.js'
+import {bannerBody,catfishBody} from '../src/reef-schools.js'
+import {CoursePose,sharkRoute} from '../src/large-swim.js'
+import {R,expansion,floorY,insideGate,zoneIndex} from '../src/course.js'
+
+test('the portrait adds corneal domes, lips and gill margins on both cheeks',()=>{
+ const g=anthiasBody(true)
+ const m=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
+ const uv=g.attributes.uv
+ for(const s of [-1,1]){
+  for(const [x,y,part] of [[.385,.043,7],[.477,.005,8],[.295,0,0]]){
+   const ray=new Raycaster(new Vector3(x,y,s),new Vector3(0,0,-s))
+   const hits=ray.intersectObject(m,false)
+   assert.equal(Math.floor(uv.getX(hits[0].face.a)),part)
+   assert.ok(hits.length>=4)
+   assert.ok(Math.abs(hits[0].point.z)>Math.abs(hits[1].point.z))
+  }
+ }
+})
+
+test('portrait meshes stay behind the close lens and schools have a bounded cost',()=>{
+ for(const build of [anthiasBody,bannerBody,catfishBody]){
+  const small=build(),large=build(true)
+  assert.ok(small.index.count<=400*3)
+  assert.ok(large.index.count>small.index.count*5&&large.index.count<9000*3)
+  for(const g of [small,large]){
+   const b=new Box3().setFromBufferAttribute(g.attributes.position)
+   assert.ok(b.max.x-b.min.x>=1&&b.max.x-b.min.x<1.2)
+   for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite))
+  }
+ }
+})
+
+test('banks occupy both sides of all five zones and stay clear of the expanded glass',()=>{
+ const shelves=[],seen=new Map()
+ stockShelves((count,s0,x0,y0,speed,len,span,depth,height)=>{
+  const g={s0,x0,y0,speed,phase:1.23,members:Array.from({length:count},(_,i)=>({
+   u:span*(2*i/count-1),x:depth*Math.sin(i),y:height*Math.cos(7*i),len,beat:7,phase:i*2.4
+  }))}
+  shelves.push(g)
+  return g
+ })
+ const p=new Vector3(),q=new Vector3()
+ for(const g of shelves){
+  assert.ok(!insideGate(g.s0,2))
+  const z=zoneIndex(g.s0)
+  seen.set(z,(seen.get(z)??0)|(g.x0<0?1:2))
+  for(const f of g.members)for(let i=0;i<170;i++){
+   const t=i*.32
+   schoolOrbit(g,f,t,p)
+   schoolOrbit(g,f,t+.016,q)
+   const s=R*Math.atan2(-p.z,R-p.x)
+   assert.ok(Math.abs(R-Math.hypot(p.z,R-p.x))>3+expansion(s))
+   assert.ok(p.y>floorY(s)&&p.y<floorY(s)+2.5)
+   assert.ok(p.distanceTo(q)<.015)
+  }
+ }
+ assert.equal(seen.size,5)
+ assert.ok([...seen.values()].every(sides=>sides===3))
+ assert.equal(shelves.reduce((n,g)=>n+g.members.length,0),524)
+})
+
+test('the entrance white shark keeps moving while the bend travels down its spine',()=>{
+ for(let k=0;k<9;k++){
+  const route=sharkRoute(-3.75,4.64,1,-.202,0,k*.74,true)
+  const pose=new CoursePose(4.64,'white'),o=new Object3D()
+  const tail=[]
+  for(let i=0;i<120;i++){
+   const t=i/10
+   pose.update(o,route,t,0)
+   assert.ok(route(t).distanceTo(route(t+.1))>.046)
+   assert.ok(pose.axes[0].equals(pose.axes[6]))
+   tail.push(pose.points.at(-1).z)
+  }
+  assert.ok(Math.max(...tail)-Math.min(...tail)>.09)
+ }
+})

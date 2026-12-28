@@ -67,7 +67,7 @@ import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
 import {buildSunfish} from './sunfish.js'
 import {jackShelf,shelfPoint,schoolBank,baitWindow} from './shoal.js'
-import {selectSchool,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
+import {selectSchool,stockShelves,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
 import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
@@ -1306,7 +1306,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  const info={o,model,length:scale*(disc?span.z:span.x),basePath,tilt,jaw:geo.userData.jaw}
  if(model===orca)info.podIndex=passes.orcas.indexOf(route)
  if(shark||model===mosa||model===mega||model===whaleShark||model===whale||model===blueWhale||model===orca||model===liv){
-  const kind=model===mosa?'mosa':model===mega?'mega':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
+  const kind=model===mosa?'mosa':model===mega?'mega':model===whiteShark?'white':shark?'shark':model===whaleShark?'whaleshark':'cetacean'
   const pose=o.userData.course=new CoursePose(info.length,kind)
   if(shark||model===mega)info.jawPose=new CoursePose(info.length,kind)
   if(model===mega)o.material.defines.GILL_FOLDS=1
@@ -2370,6 +2370,10 @@ for(const [home,gap,y,count,size=.322,kind,visible] of [
  })
  if(kind)selectSchool(group,kind,visible,true)
 }
+// Do not move a single existing animal or rock when adding local schools.
+const previousSchoolSeed=seed
+stockShelves(gather)
+seed=previousSchoolSeed
 const cloud=schoolBatches(schools,material,atlas.tex,scene)
 const fishCloud=cloud.batches[0].mesh
 const schoolPortraits=new Map(schools.filter(g=>g.showcase).map(g=>[g.showcase,g]))
@@ -2557,11 +2561,12 @@ function makeRoom(g,f,out){
 // The orca pod has its own coordinated bait-ball sequence.
 function schoolTime(g,t){
  if(g.pod)return t
+ if(g.patch)return swimTime(t,g.phase,'graze')
  const reef=g.kind==='anthias'||g.kind==='damsel'
  return swimTime(t,g.phase,reef?(g.showcase?'graze':'school'):'glide')
 }
 function fieldPoint(g,f,now,out,raw=false,time=schoolTime(g,now)){
- if(g.showcase){
+ if(g.showcase||g.patch){
   schoolOrbit(g,f,time,out)
   if(!raw)steer(g,f,now,out)
   return
@@ -2631,7 +2636,7 @@ function steer(g,f,time,out){
  makeRoom(g,f,out)
 }
 anim.push(time=>{
- cloud.begin()
+ cloud.begin(watch?.schoolId)
  const target=watch?.specimen
  // A selected close-up is a dedicated shot. Exclude traffic in front of
  // the lens as a group, rather than cutting individual fish at a near plane.
@@ -2698,7 +2703,7 @@ anim.push(time=>{
    const clock=schoolTime(g,time)
    let arc=(g.s0+g.speed*clock)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
-   const reach=g.over?13:g.whirl?6:g.span*1.5+4
+   const reach=g.patch?2.35*g.width:g.over?13:g.whirl?6:g.span*1.5+4
    if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
      for(const f of g.members)f.eaten=false
      return
@@ -2742,7 +2747,7 @@ anim.push(time=>{
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
      if(!f.body){
-       f.body=smallBody(f.len,g.kind==='damsel'?.274:.235)
+       f.body=smallBody(f.len,g.kind==='bannerfish'?.36:g.kind==='damsel'?.274:.235)
        f.body.school=true
      }
      // Only the intended prey may enter this predator's mouth during a catch.
@@ -2817,7 +2822,7 @@ function mouthAt(h,time){
  const drop=upper[1]-lower[1]
  const x=tip+(upper[0]+lower[0])*.5
  const q=v(x,lipY+(upper[1]+lower[1])*.5,0)
- if(fish.model!==mega){
+ if(fish.model!==mega&&fish.model!==whiteShark){
   // Apply local head sway before the same rigid skull transform as the shader.
   const phase=time*2.42*(.92+.12*sin(44*scale))+scale*188+.37*sin(time*.99+scale*22)
   const u=(time-h.hit)/h.tempo,beat=tau*eased(-1.65,1.1,u)
@@ -3460,6 +3465,8 @@ const book=new Map([
  [fishCloud,['전갱이류','무리를 지어 움직이며 이웃한 물고기와 간격과 진행 방향을 맞춥니다.']],
  ['damsel',['해포리고기','푸른빛이 도는 옆구리와 노란 등 위에 검은 줄 다섯 개가 있어요. 산호 주변을 오가는 무리에서 줄무늬를 세어 보세요.']],
  ['anthias',['금강바리','주황색 무리 사이에 자줏빛 수컷이 보여요. 눈 아래에서 가슴지느러미 쪽으로 이어진 줄도 찾아보세요.']],
+ ['bannerfish',['두동가리돔','흑백 띠 위로 길게 늘어진 흰 깃발을 찾아보세요. 등지느러미의 일부로, 몸이 방향을 바꿀 때 뒤따라 휘어져요.']],
+ ['eel-catfish',['쏠종개','어릴 때는 바닥 가까이 빽빽하게 무리를 지어요. 주둥이 주위에 네 쌍의 수염이 있고 꼬리까지 지느러미가 이어집니다.']],
  ['mackerel',['고등어','등에는 짙은 물결무늬가 있고 배는 은빛이에요. 무리가 함께 방향을 틀 때마다 옆구리에 비친 빛이 달라져요.']],
  ...school.map((model,i)=>[model,[reefSpecies[i].name,reefSpecies[i].fact]])
 ])

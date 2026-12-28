@@ -225,7 +225,7 @@ function poseVolumes(b,o,time){
   // Time, amplitude and the turn of the spine are shared across a body.
   const stroke=o.geometry.userData.stroke,attack=o.userData.attack
   const whale=kind==='whale',blue=kind==='blue',orca=kind==='orca'
-  const rolling=kind==='shark'||whale||blue||kind==='ribbon'
+  const rolling=(kind==='shark'&&o.userData.course?.kind!=='white')||whale||blue||kind==='ribbon'
   let phase=0,strength=0
   if(stroke)phase=time*stroke[0]*(.98+.056*sin(scale*47))+scale*194+.34*sin(time*1.36+scale)
   else if(rolling){

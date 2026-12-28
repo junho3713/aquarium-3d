@@ -1,7 +1,8 @@
 import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,Vector3} from 'three'
-import {R,floorY,first,step} from './course.js'
+import {bannerBody,bannerSkin,bannerStroke,catfishBody,catfishSkin,catfishStroke} from './reef-schools.js'
+import {R,floorY,first,step,expansion} from './course.js'
 import {beat,buildShoal} from './shoal.js'
-import {anthiasBody,anthiasSkin} from './anthias.js'
+import {anthiasBody,anthiasSkin,anthiasStroke} from './anthias.js'
 import {damselBody,damselSkin} from './damsel.js'
 import {mackerelBody,mackerelSkin} from './mackerel.js'
 
@@ -9,8 +10,10 @@ const {cos,sin,min,PI}=Math
 // Keep the grazing groups near the reef, and the faster, longer bodies in open water.
 // Each observation point lies in the middle of a pane, clear of the steel ribs.
 const reef={
- anthias:{panel:0,x:3.84,y:3.24,length:.133,width:.618,period:12.5,body:anthiasBody,skin:anthiasSkin},
+ anthias:{panel:0,x:3.84,y:3.24,length:.133,width:.618,period:12.5,body:anthiasBody,skin:anthiasSkin,motion:anthiasStroke},
  damsel:{panel:2,x:-4.83,y:2.77,length:.168,width:.835,period:15.6,body:damselBody,skin:damselSkin},
+ bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,period:19,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
+ 'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,period:16,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 export const schoolIds=Object.keys(reef)
@@ -37,7 +40,51 @@ export function selectSchool(g,kind,n,showcase=false){
   f.gold=1
  }
 }
+// The lower edge of a seated viewer's sight line is just above the
+// parapet. Stagger the short banks on alternate sides of the tunnel.
+// Panel numbers keep them out of the three opaque transition corridors.
+export function stockShelves(gather){
+ function bank(kind,i,side,count,height,showcase=false){
+  const cats=kind==='eel-catfish'
+  const s=first+(i+.5)*step
+  const width=showcase?reef[kind].width:cats?.98:1.61
+  const offset=side*(4.69+expansion(s))
+  const g=gather(count,s,offset,floorY(s)+height,0,reef[kind].length,width,.6,.6,1)
+  selectSchool(g,kind,count,showcase)
+  g.patch=true
+  g.width=width
+  g.phase=showcase?0:g.phase
+  // Track a fish near the middle of the school.
+  if(showcase)g.members.unshift(...g.members.splice(Math.floor(count/2),1))
+  return g
+ }
+ bank('bannerfish',3,-1,8,1.51,true)
+ bank('eel-catfish',6,1,32,.61,true)
+ for(const i of [1,5,8,11,14,16,19,21,24,27,30,32,34,37,40,43,45,48,51,53,56,59]){
+  const side=[1,11,16,21,27,30,32,34,43,51,56].includes(i)?-1:1
+  bank('bannerfish',i,side,5+i%3,1.19+.32*sin(i*3))
+ }
+ for(const i of [4,9,12,15,20,23,26,29,33,35,41,44,47,50,52,57,59]){
+  const side=[9,12,20,23,44,50,52,57].includes(i)?1:-1
+  bank('eel-catfish',i,side,16+i%9,.72+.12*sin(i))
+ }
+}
+
+// A moving school front with a travelling delay. The group can forage
+// across the panel, pause and peel away from it. No discontinuous wrapping.
+function reefDrift(g,f,t,out){
+ const cats=g.kind==='eel-catfish',w=g.width
+ const dt=t-.57*f.u+.16*f.x
+ const step=dt*(cats?.317:.273)+g.phase+.29*sin(dt*.326+g.phase)
+ const sway=.59*step+.69*sin(.21*dt+.37*g.phase)
+ const gait=dt*(cats?1.38:.87)+f.phase
+ const s=g.s0+.57*f.u+w*(.506*sin(step)+.166*sin(sway)+.05*sin(gait))
+ const x=g.x0+w*(.31*cos(step)+.103*sin(sway*1.7))+.63*f.x+.055*sin(gait*.91)
+ const y=g.y0+(cats?.342:.764)*f.y+(cats?.064:.158)*sin(sway+f.u*.48)+.036*cos(gait)
+ return out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
+}
 export function schoolOrbit(g,f,t,out){
+ if(g.patch)return reefDrift(g,f,t,out)
  const a=reef[g.kind],w=a.width
  const theta=2*PI*t/a.period+f.angle+g.phase+.061*sin(.62*t+f.phase)
  const radius=f.radius+.047*cos(.54*t+f.phase)
@@ -58,7 +105,8 @@ export function schoolWindow(id,aspect,fov,follow=false){
  const target=new Vector3(R-(R-x)*cos(station/R),y,-(R-x)*sin(station/R))
  const distance=Math.hypot(x-offset,y-floorY(station)-1.58)
  const span=2*distance*Math.tan(fov*PI/360)
- const zoom=follow?span*min(1/1.86,aspect/2.63)/length:span*min(1/1.92,aspect/2.93)/width
+ const focus=id==='anthias'?min(1/1.49,aspect/2.18):min(1/1.86,aspect/2.63)
+ const zoom=follow?span*focus/length:span*min(1/1.92,aspect/2.93)/width
  return {station,offset,target,zoom,length}
 }
 
@@ -71,7 +119,7 @@ export function schoolBatches(groups,material,texture,scene){
   const shoals=groups.filter(g=>(g.kind??'jack')===kind)
   const capacity=shoals.reduce((n,g)=>n+g.members.length,0)
   if(!capacity)continue
-  const [geometry,skin]=kind==='jack'?buildShoal(material,texture):[reef[kind].body(),material(reef[kind].skin,beat)]
+  const [geometry,skin]=kind==='jack'?buildShoal(material,texture):[reef[kind].body(),material(reef[kind].skin,(reef[kind].motion??'')+beat)]
   const attribute=()=>new InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(DynamicDrawUsage)
   const features=attribute(),strokes=attribute()
   geometry.setAttribute('tint',features)
@@ -82,7 +130,7 @@ export function schoolBatches(groups,material,texture,scene){
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.count=0
   scene.add(mesh)
-  const batch={kind,mesh,features,strokes,base,lengths:new Float32Array(capacity)}
+  const batch={kind,mesh,geometry,features,strokes,base,lengths:new Float32Array(capacity)}
   for(const g of shoals)g.batch=batch
   batches.push(batch)
   base+=capacity
@@ -94,7 +142,19 @@ export function schoolBatches(groups,material,texture,scene){
  }
  return {
   batches,
-  begin(){for(const b of batches)b.mesh.count=0},
+  begin(focus){
+   for(const b of batches){
+    b.mesh.count=0
+    if(!reef[b.kind]?.motion)continue
+    // Both meshes share one instance stream, ID range and draw call.
+    if(focus===b.kind&&!b.portrait){
+     b.portrait=reef[b.kind].body(true)
+     b.portrait.setAttribute('tint',b.features)
+     b.portrait.setAttribute('stroke',b.strokes)
+    }
+    b.mesh.geometry=focus===b.kind?b.portrait:b.geometry
+   }
+  },
   put(g,f,matrix){
    const {mesh,lengths,features,strokes}=g.batch
    const i=mesh.count++,stroke=f.body.stroke

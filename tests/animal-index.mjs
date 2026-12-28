@@ -55,7 +55,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'andrias ayu damsel anthias mackerel discus',
   'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider',
   'archer mudskipper fiddler rockskipper island-turtle lagoon-ray hermit reef-pup',
-  'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell'
+  'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell bannerfish eel-catfish'
  ].join(' ').split(' '))
 })
 
@@ -65,7 +65,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,19])
- assert.equal(animals.length,106)
+ assert.equal(animals.length,108)
  assert.deepEqual(ids('',7,'무리'),['piranha','discus'])
  assert.deepEqual(ids('디스커스'),['discus'])
  assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp'])
@@ -155,6 +155,8 @@ test('reef schools and Pacific chub mackerel are distinct tunnel stops',()=>{
  for(const [name,latin,id] of [
   ['해포리고기','Abudefduf vaigiensis','damsel'],
   ['금강바리','Pseudanthias squamipinnis','anthias'],
+  ['두동가리돔','Heniochus acuminatus','bannerfish'],
+  ['쏠종개','Plotosus lineatus','eel-catfish'],
   ['고등어','Scomber japonicus','mackerel']
  ]){
   assert.deepEqual(ids(name,1,'무리'),[id])

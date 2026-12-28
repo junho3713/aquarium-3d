@@ -274,7 +274,7 @@ function animal(name,map,{grid,material,sharkBody,rigShark,jawMotion,jawUniforms
  }
  const jaw=buildBody(add,parts,name,sharkBody)
  const geometry=finishSurface(rigShark(parts,jaw),grids)
- const mat=material(coat(name==='tip')+palateShade,stroke(jawMotion),{},
+ const mat=material(coat(name==='tip')+palateShade,stroke(jawMotion,name),{},
   {pattern:{value:map.tex}},'uniform sampler2D pattern;')
  return [geometry,jawUniforms(mat)]
 }
@@ -291,11 +291,15 @@ export function livingSharks(options){
 // Keep the exact phase used by the contact predictor in mouthAt. Apply
 // skeletal jaw normals before the swimming slope, without cancelling
 // the CoursePose rotation of a banking pectoral.
-function stroke(jawMotion){
- return `
+function stroke(jawMotion,name){
+ const head=`
  vec3 trimmed=norm;
  ${jawMotion}
  if(B.x>1.5&&B.x<2.5)norm=trimmed;
+ `
+ // The white shark's whole swimming wave is already in the spine.
+ if(name==='white')return head
+ return head+`
  float len=length(modelMatrix[0].xyz);
  float phase=t*2.42*(.92+.12*sin(44.*len))+len*188.+.37*sin(t*.99+len*22.);
  float u=.5-L.x;

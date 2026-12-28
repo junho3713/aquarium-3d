@@ -58,7 +58,7 @@ test('one batched draw per visible species, distinct pick ranges and no stale se
   return g
  })]
  const cloud=schoolBatches(groups,()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}}),null,scene)
- assert.equal(scene.children.length,4)
+ assert.equal(scene.children.length,6)
  const matrix=new Matrix4()
  cloud.begin()
  for(const g of groups)for(const f of g.members)cloud.put(g,f,matrix)

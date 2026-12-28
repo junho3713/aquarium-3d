@@ -122,9 +122,13 @@ export function sharkRoute(home,length,rate,phase,seed,current,white=false){
  return t=>{
   t=swimTime(t,seed,length<2?'passage':'glide')
   const pulse=.9*sin(.121*t+seed)+.67*sin(.067*t+current+seed)
-  const distance=start+direction*(t*speed+pulse)
+  // The first pass starts near the crown. Approach on a shallow arc,
+  // retaining forward speed through the glide and the subsequent dive.
+  const approach=entrance?1/(1+(t/9)**4):0
+  const lead=entrance?1.97+1.76*tanh(t*.128):0
+  const distance=start+direction*(t*speed+pulse*(1-.74*approach)-lead)
   const {along,side,a}=track.sample(distance)
-  const arc=home+along+.92*sin(.047*t+seed)
+  const arc=home+along+.92*sin(.047*t+seed)+approach*(-.14+.12*sin(.5*t-.45))
   const bank=side/track.half
   const pass=bank*bank
   // A modest inward offset clears the ruined columns at the entrance.
@@ -134,7 +138,7 @@ export function sharkRoute(home,length,rate,phase,seed,current,white=false){
   const underPod=1/(1+((arc-64)/12)**4)
   const depth=side>0?(white?2.24:2.98)+1.27*cliff:4.05-1.61*underPod
   // Climb before crossing the glass, then settle as the pass straightens.
-  const crest=6.14+.21*sin(.114*t+seed)
+  const crest=6.14+.21*sin(.114*t+seed)+approach*(.116*cos(.53*t)+.176)
   const descent=entrance?pass*(.42+.58*pass):pass
   const y=crest+(depth-crest)*descent+.24*sin(.24*t+seed)*descent
   return new Vector3(R-(R-x)*cos(arc/R),y,-(R-x)*sin(arc/R))
@@ -198,7 +202,8 @@ export class CoursePose {
  }
  update(o,route,time,tilt,clock=time,drive=0,beat=0){
   const {length:L,kind,points,axes,samples}=this
-  const shark=kind==='shark'||kind==='mega'||kind==='whaleshark'||kind==='mosa'
+  const white=kind==='white'
+  const shark=white||kind==='shark'||kind==='mega'||kind==='whaleshark'||kind==='mosa'
   const mega=kind==='mega'
   // Sample along the actual swimming distance. Each end of the spine has
   // a different heading on entry to, and exit from, the same arc.
@@ -215,23 +220,26 @@ export class CoursePose {
   const front=samples[6],back=samples[2]
   const turn=back.x*front.z-back.z*front.x
   const bank=(shark?.31:.47)*tanh(1.64*turn)
-  const trim=tilt+bank+.016*sin(.55*time+L)
-  const yaw=atan2(-front.z,front.x)
+  // A small counter-swing of the rigid head leads the axial wave.
+  const rhythm=white?time*2.42+.29*sin(.64*time+L)+1.47*L+beat:0
+  const trim=tilt+bank+.016*sin(.55*time+L)+(white?.038*sin(rhythm-.7):0)
+  const yaw=atan2(-front.z,front.x)+(white?.026*sin(rhythm):0)
   const pitch=atan2(front.y,hypot(front.x,front.z))
   stroke(this.motion,time,L,shark,bank,pitch,drive)
   o.rotation.copy(this.rotation.set(trim,yaw,pitch,'YZX'))
   this.local.copy(o.quaternion).invert()
-  const phase=time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+beat+this.motion.x
-  const power=(.93+.1*cos(.53*time-.4)+.33*drive)*this.motion.y
+  const phase=white?rhythm:time*1.57+.46*sin(.37*time)+.18*sin(.83*time)+beat+this.motion.x
+  const power=white?(.57+.43*this.motion.y)*(1+.36*drive):(.93+.1*cos(.53*time-.4)+.33*drive)*this.motion.y
   for(let i=0;i<=segments;i++){
    const axis=axes[i]
    // The skull is one piece. Blend the neck into the trailing trunk.
    if(i<=shoulder){axis.set(1,0,0);continue}
    const s=(segments-i)/3,j=floor(s)
    axis.lerpVectors(samples[j],samples[j+1],s-j).normalize().applyQuaternion(this.local)
-   if(mega){
+   if(mega||white){
     const q=(i-shoulder)/(segments-shoulder)
-    const wave=(.1*q+.49*q*q)*power*sin(phase-5.4*q)
+    const wave=white?(.085*q+.492*q*q)*power*sin(phase-4.65*q):
+      (.1*q+.49*q*q)*power*sin(phase-5.4*q)
     const x=axis.x,z=axis.z
     axis.x=x*cos(wave)-z*sin(wave)
     axis.z=x*sin(wave)+z*cos(wave)

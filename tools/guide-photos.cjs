@@ -18,6 +18,8 @@ function bundle(){
  patch("const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches","const reduced=false")
  patch('last=performance.now();frame(last);',`
   removeEventListener('resize',resize)
+  // One synchronous shutter pass per stop. Resolve deferred rooms first.
+  await roomPaint.load(tunnel|galleryRooms|abyss)
   renderGuide({renderer,camera,bubbleScale,cover:location.search==='?cover',shoot(id,time,cover){
    t=time
    lookAtAnimal(id)
