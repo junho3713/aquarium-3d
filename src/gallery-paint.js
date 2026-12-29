@@ -1,4 +1,5 @@
 import {Texture} from 'three'
+import {roomQueue} from './walk-ahead.js'
 
 // The annex and the tunnel share the glass, fish and rock materials.
 // Each gallery requests the maps it can see, including adjacent rooms.
@@ -28,12 +29,15 @@ export const skins={
  rock:tunnel|(1<<10)|(1<<11)|(1<<12)
 }
 
+const preload=0,sideWindow=1,visit=2
 export function galleryPaint(uniforms,loader,prepareTexture){
  const entries=[]
  let missing=0
  function register(mask,start){
-  entries.push({mask,start,request:null,done:false})
+  const entry={mask,start,request:null,done:false,priority:preload,upload:null}
+  entries.push(entry)
   missing|=mask
+  return entry
  }
  function texture(url,mask){
   // Bind once. When a fallback or retry succeeds all materials still
@@ -41,7 +45,7 @@ export function galleryPaint(uniforms,loader,prepareTexture){
   const tex=new Texture()
   tex.flipY=false
   tex.anisotropy=4
-  register(mask,async()=>{
+  const entry=register(mask,async()=>{
    const preferred=url.replace(/\.png$/,'.webp')
    let original
    try{original=await loader.loadAsync(preferred)}
@@ -51,13 +55,23 @@ export function galleryPaint(uniforms,loader,prepareTexture){
    }
    tex.image=original.image??original
    tex.needsUpdate=true
-   prepareTexture?.(tex,mask)
+   // Decoded pixels alone aren't ready to draw. Exposing the window
+   // before its uploads finish would make Three bind them all at once.
+   entry.upload=prepareTexture?.(tex,mask)
+   if(entry.priority>preload)entry.upload?.promote?.(entry.priority===visit)
+   try{await entry.upload}
+   finally{entry.upload=null}
   })
   return tex
  }
  for(const [name,file,mask] of images)uniforms[name]={value:texture('./assets/'+file+'.jpg',mask)}
  async function start(e){return e.start()}
- function request(e){
+ function request(e,priority){
+  // A direct visit can overtake a preview before or after decoding.
+  if(priority>e.priority){
+   e.priority=priority
+   e.upload?.promote?.(priority===visit)
+  }
   if(!e.request){
    e.request=start(e).then(()=>{
     e.done=true
@@ -65,23 +79,27 @@ export function galleryPaint(uniforms,loader,prepareTexture){
     for(const other of entries)if(!other.done)missing|=other.mask
    }).catch(error=>{
     e.request=null
+    e.priority=preload
     throw error
    })
   }
   return e.request
  }
- function load(mask,meter){
+ function load(mask,meter,priority=visit){
   if(!(mask&missing)){
    if(meter){meter.files(1);meter.loaded()}
    return null
   }
   const todo=entries.filter(e=>!e.done&&(e.mask&mask))
   meter?.files(todo.length)
-  return Promise.all(todo.map(e=>meter?request(e).then(()=>meter.loaded()):request(e)))
+  return Promise.all(todo.map(e=>{
+   const task=request(e,priority)
+   return meter?task.then(()=>meter.loaded()):task
+  }))
  }
  return {
   texture,register,load,
-  warm(mask=galleryMask,meter){load(mask,meter)?.catch(()=>{})},
+  warm(mask=galleryMask,meter){load(mask,meter,preload)?.catch(()=>{})},
   needs(mask){return !!(missing&mask)}
  }
 }
@@ -90,22 +108,20 @@ export function galleryPaint(uniforms,loader,prepareTexture){
 // Request a single missing room per idle callback, hide only that exhibit
 // until ready, then repaint even if the visitor has paused playback.
 export function backgroundRooms(paint,schedule,refresh){
- let queued=0
+ const enqueue=roomQueue(bit=>{
+  const task=paint.load(bit,undefined,sideWindow)
+  // Explicit visits still use the normal retry UI after a failure.
+  if(task)task.then(refresh,()=>{})
+  else refresh()
+ },schedule)
  return function pending(mask){
   let missing=0
   for(let bits=mask;bits;bits&=bits-1){
    const bit=bits&-bits
    if(!paint.needs(bit))continue
    missing|=bit
-   if(queued&bit)continue
-   queued|=bit
-   schedule(()=>{
-    const task=paint.load(bit)
-    // Explicit visits still use the normal retry UI after a failure.
-    if(task)task.then(refresh,()=>{})
-    else refresh()
-   })
   }
+  enqueue(missing)
   return missing
  }
 }

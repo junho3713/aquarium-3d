@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
-import {galleryPaint,galleryGate,galleryMask,tunnel,abyss,skins} from '../src/gallery-paint.js'
+import {galleryPaint,galleryGate,galleryMask,tunnel,abyss,skins,backgroundRooms} from '../src/gallery-paint.js'
+import {uploadQueue} from '../src/walk-ahead.js'
 
 const penguins=1<<4,seals=1<<5,river=1<<7,cove=1<<8,grass=1<<11,brook=1<<12
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
@@ -143,16 +144,100 @@ test('a program registered after textures starts exactly once and keeps the gate
  assert.deepEqual(actions,[false])
 })
 
-function setup(){
+function setup(prepareTexture){
  const pending=[],actions=[],buttons={}
  const paint=galleryPaint({},{loadAsync(url){
   return new Promise((resolve,reject)=>pending.push({url,reject,finish:()=>resolve({image:{url}})}))
- }})
+ }},prepareTexture)
  const dialog={open:false,querySelector(id){return buttons[id]={}},
   showModal(){this.open=true},close(){this.open=false}}
  const gate=galleryGate(paint,dialog,home=>actions.push(home))
  return {pending,paint,gate,dialog,buttons,actions}
 }
+
+test('a wide turn starts one side gallery at a time and drops doors left behind',async()=>{
+ const jobs=[],started=[]
+ const paint=galleryPaint({},{})
+ const rooms=[1<<2,1<<3,1<<9]
+ for(const room of rooms)paint.register(room,()=>started.push(room))
+ const pending=backgroundRooms(paint,run=>jobs.push(run),()=>{})
+ const all=rooms.reduce((a,b)=>a|b)
+ assert.equal(pending(all),all)
+ assert.equal(jobs.length,1)
+ jobs.shift()()
+ assert.deepEqual(started,[rooms[0]])
+ assert.equal(jobs.length,1)
+ pending(rooms[2])
+ jobs.shift()()
+ await flush()
+ assert.deepEqual(started,[rooms[0],rooms[2]])
+ pending(rooms[1])
+ pending(0)
+ jobs.shift()()
+ assert.deepEqual(started,[rooms[0],rooms[2]])
+ assert.equal(jobs.length,0)
+})
+
+test('a side window outranks speculative maps and stays hidden until both idle uploads finish',async()=>{
+ const jobs=[],uploads=[],rooms=[]
+ const defer=uploadQueue(tex=>uploads.push(tex.image.url),run=>jobs.push(run))
+ const paint=galleryPaint({},{async loadAsync(url){return {image:{url}}}},defer)
+ let refreshes=0
+ const pending=backgroundRooms(paint,run=>rooms.push(run),()=>refreshes++)
+ paint.warm(cove)
+ await flush()
+ pending(penguins)
+ rooms.shift()()
+ await flush()
+ for(let i=0;i<2;i++){
+  assert.equal(pending(penguins),penguins)
+  assert.equal(refreshes,0)
+  assert.equal(jobs.length,1)
+  jobs.shift()()
+  await flush()
+  assert.equal(uploads.length,i+1)
+ }
+ assert.equal(refreshes,1)
+ assert.equal(pending(penguins),0)
+ assert.ok(paint.needs(cove))
+ jobs.shift()()
+ await flush()
+ assert.equal(uploads.at(-1),'./assets/cypress-cove.jpg')
+ assert.equal(paint.needs(cove),false)
+})
+
+test('a direct visit promotes both decoded and decoding maps without waiting for a frame',async()=>{
+ const jobs=[],uploads=[]
+ const {paint,pending,gate}=setup(uploadQueue(tex=>uploads.push(tex.image.url),run=>jobs.push(run)))
+ paint.warm(penguins)
+ pending[0].finish()
+ await flush()
+ assert.equal(uploads.length,0)
+ assert.ok(gate.wait(penguins))
+ pending[1].finish()
+ await flush()
+ assert.equal(gate.busy,false)
+ assert.equal(paint.needs(penguins),false)
+ assert.equal(new Set(uploads).size,2)
+ while(jobs.length)jobs.shift()()
+ assert.equal(uploads.length,2)
+})
+
+test('a failed idle transfer can be retried without stranding the rest of the queue',async()=>{
+ const jobs=[]
+ let attempts=0
+ const defer=uploadQueue(()=>{if(!attempts++)throw Error('upload failed')},run=>jobs.push(run))
+ const paint=galleryPaint({},{async loadAsync(url){return {image:{url}}}},defer)
+ paint.warm(penguins)
+ await flush()
+ jobs.shift()()
+ jobs.shift()()
+ await flush()
+ assert.ok(paint.needs(penguins))
+ await paint.load(penguins)
+ assert.equal(attempts,3)
+ assert.equal(paint.needs(penguins),false)
+})
 
 test('a failed warm-up can be retried in place without downloading its successful companion',async()=>{
  const {pending,paint,gate,dialog,buttons,actions}=setup()

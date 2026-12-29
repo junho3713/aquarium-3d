@@ -4,13 +4,15 @@
 
 ## 새 관람 장면
 
+- [붉은배피라냐 무리](https://junho3713.github.io/aquarium-3d/?view=piranha)에서는 **한 마리 따라보기**를 눌러 보세요. [스미소니언 국립동물원의 사진과 설명](https://nationalzoo.si.edu/animals/red-bellied-piranha)을 참고해 짧은 아래턱과 은빛 비늘을 다듬었습니다. 피라냐와 그린 디스커스는 원하는 개체를 눌러 따라갈 수도 있습니다.
+- [아마존 침수림](https://junho3713.github.io/aquarium-3d/?view=amazon) 왼쪽 위에서 **수면 사냥 보기**와 **피라루쿠 숨 고르기**를 차례로 눌러 보세요. 사진첩에서 **다시 관찰하기**를 누르면 촬영할 때 고른 물고기를 따라갑니다.
 - [실버아로와나의 수면 사냥](https://junho3713.github.io/aquarium-3d/?view=arowana)에서는 먼저 수면에 떨어진 곤충을 찾아보세요. 물고기가 몸을 기울여 먹이를 낚아채면 작은 물결이 번집니다. [미국 국립수족관의 먹이 습성 설명](https://aqua.org/explore/animals/silver-arowana)을 참고했고, 관찰하기 쉽도록 네 마리가 번갈아 사냥하게 했습니다.
 - [망둑이와 딱총새우의 굴](https://junho3713.github.io/aquarium-3d/?view=watchman-goby)에서 **경고 신호 보기**를 눌러 보세요. 망둑이가 꼬리를 흔들면 새우가 먼저 숨고, 망둑이가 주변을 살핀 뒤 새우가 다시 나옵니다. [딱총새우 가까이 보기](https://junho3713.github.io/aquarium-3d/?view=pistol-shrimp)에서는 더듬이가 어디에 닿는지 볼 수 있습니다. [호주박물관의 공생 행동 설명](https://australian.museum/learn/animals/fishes/what-is-a-shrimpgoby/)을 참고했습니다.
 - [함께 사는 바다](https://junho3713.github.io/aquarium-3d/?tour=pairs)는 2분 51초 동안 10장면을 보여줍니다. 여섯 번째 장면에서 더듬이를 가까이 본 뒤 일곱 번째 장면에서 두 동물이 함께 움직이는 모습을 볼 수 있습니다.
 - [그린 디스커스](https://junho3713.github.io/aquarium-3d/?view=discus)는 아마존 침수림에서 무리 지어 움직입니다. 눈을 가로지르는 띠와 붉은 반점, 은은한 청록색 무늬를 살펴보세요.
 
 - [만다린피시 먹이 주기](https://junho3713.github.io/aquarium-3d/?view=mandarin)에서 **먹이 주기**를 누르면 작은 요각류 세 마리가 내려옵니다. 가만히 두어도 바위를 살피며 먹이를 찾습니다. [호주 관상어 자료의 먹이 설명](https://aquariumindustries.com.au/wp-content/uploads/2015/03/Mandarin-Fish.pdf)을 참고했습니다.
-- [수족관의 식사 시간](https://junho3713.github.io/aquarium-3d/?tour=feeding)은 2분 52초 동안 9장면을 보여줍니다. 다섯 번째가 만다린피시입니다.
+- [수족관의 식사 시간](https://junho3713.github.io/aquarium-3d/?tour=feeding)은 3분 동안 10장면을 보여줍니다. 다섯 번째 만다린피시 다음에 실버아로와나의 수면 사냥이 이어집니다.
 - [황금빛 연못](https://junho3713.github.io/aquarium-3d/?view=koi)에서는 비단잉어가 수면으로 올라와 먹이를 받아먹습니다. **위에서 보기**로 바꾸면 물고기가 모이고 흩어지는 모습을 볼 수 있습니다. [아마존 침수림](https://junho3713.github.io/aquarium-3d/?view=amazon)에서는 나무뿌리 아래로 이어지는 물길을 따라가 보세요.
 
 - [어린 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor-young)와 [다 자란 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor)는 산호 정원의 같은 암초에서 살아요. 왼쪽 위 버튼으로 두 개체를 번갈아 볼 수 있습니다. 어린 시절의 동심원과 성어의 줄무늬는 [호주박물관의 사진 자료](https://australian.museum/learn/animals/fishes/emperor-angelfish-pomacanthus-imperator/)를 참고했습니다.

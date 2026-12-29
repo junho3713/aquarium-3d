@@ -16,6 +16,8 @@ function bundle(){
  // Stills need the same camera positions on every machine, even when the
  // visitor's preference would substitute a static, wider in-game viewpoint.
  patch("const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches","const reduced=false")
+ // Give the discus a repeatable side profile in the guide only.
+ patch('const behaviorSeed=Math.floor(Math.random()*0x100000000)','const behaviorSeed=21')
  patch('last=performance.now();frame(last);',`
   removeEventListener('resize',resize)
   // One synchronous shutter pass per stop. Resolve deferred rooms first.
@@ -26,11 +28,16 @@ function bundle(){
    // of which bank a normal visit starts on or which card came first.
    const river=riverViews.has(id)
    if(river)annex.riverClock.offset=0
-   lookAtAnimal(id,river,id==='arowana'?{riverSlot:4}:null)
+   lookAtAnimal(id,river,id==='arowana'?{riverSlot:4}:id==='piranha'?{shoalSlot:7}:null)
    if(id==='remora')escorts.clock.offset=.25
    if(cover&&watch)watch.clear=true
    // Settle the tracking camera and the scene culling at one fixed instant.
    for(let pass=0;pass<3;pass++){
+    // Small brook residents only have a live pose after the first draw.
+    if(pass&&annex.targets.get(id)?.info.room===12){
+     watchBloom()
+     yaw=tarYaw;pitch=tarPitch
+    }
     zoom=camera.zoom=clamp(baseZoom(),zoomLimit(),zoomGoal)
     camera.updateProjectionMatrix()
     draw()

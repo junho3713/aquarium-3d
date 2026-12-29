@@ -235,9 +235,9 @@ function swim({spine,axes,pose,center},slot,time,life){
 }
 
 const cursor=rig()
-export function riverCenter(time,index=0,life){
+export function riverCenter(time,index=0,life,out){
  swim(cursor,index,time,life)
- return cursor.center.toArray()
+ return cursor.center.toArray(out)
 }
 
 // Follow a single fish. Prefer one about to pass the window, without

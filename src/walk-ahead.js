@@ -26,6 +26,12 @@ export function neighbours(room,x,d){
 // Keep speculative work out of the input handler. If the visitor changes
 // direction before the callback runs, only the latest neighbours matter.
 export function walkAhead(paint,schedule){
+ return roomQueue(room=>{
+  if(paint.needs(room))paint.warm(room)
+ },schedule)
+}
+
+export function roomQueue(start,schedule){
  let wanted=0,started=0,scheduled=false
  function enqueue(){
   const remaining=wanted&~started
@@ -37,7 +43,7 @@ export function walkAhead(paint,schedule){
    if(!pending)return
    const room=pending&-pending
    started|=room
-   if(paint.needs(room))paint.warm(room)
+   start(room)
    enqueue()
   })
  }
@@ -51,11 +57,36 @@ export function walkAhead(paint,schedule){
 // decodes several large images together in the same event-loop turn.
 export function uploadQueue(upload,schedule){
  const queue=[]
- function next(){
-  upload(queue.shift())
-  if(queue.length)schedule(next)
+ let scheduled=false
+ function enqueue(){
+  if(scheduled||!queue.length)return
+  scheduled=true
+  schedule(()=>{
+   scheduled=false
+   queue.shift()?.()
+   enqueue()
+  })
  }
  return texture=>{
-  if(queue.push(texture)===1)schedule(next)
+  let run
+  const done=new Promise((resolve,reject)=>{
+   run=()=>{
+    try{upload(texture);resolve()}
+    catch(error){reject(error)}
+   }
+  })
+  // Side windows go ahead of speculation but still use one idle slice
+  // per texture. A blocking visit must also finish in a hidden tab where
+  // animation frames may have stopped. Never upload twice on promotion.
+  done.promote=urgent=>{
+   const index=queue.indexOf(run)
+   if(index<0)return
+   queue.splice(index,1)
+   if(urgent)queueMicrotask(run)
+   else queue.unshift(run)
+  }
+  queue.push(run)
+  enqueue()
+  return done
  }
 }

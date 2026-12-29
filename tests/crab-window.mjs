@@ -76,6 +76,6 @@ test('The crab limbs and the meal fit the moving and fixed compositions over two
 
 test('Meal tour leaves room for a whole pick-up and transfer even when arriving mid-cycle',()=>{
  const {shots}=programs.find(p=>p.id==='feeding')
- assert.equal(shots.reduce((n,s)=>n+s.duration,0),172)
+ assert.equal(shots.reduce((n,s)=>n+s.duration,0),180)
  assert.ok(shots.find(s=>s.id==='crab-feed').duration>=foragePeriod+8.45-1.18+2*1.16)
 })

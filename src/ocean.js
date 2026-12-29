@@ -115,9 +115,8 @@ import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
-import {riverPass,riverCenter,gulpAt,riverPeriod,silverFocus} from './pirarucu.js'
-import {feedingLook,nextFeedingFish} from './silver-hunt.js'
-import {shoalCenter,discusCenter} from './river-shoal.js'
+import {riverPeriod} from './pirarucu.js'
+import {riverTarget,selectRiverFish,riverSubject,riverAction,shoalZoom} from './river-camera.js'
 import {floatingOtter,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
 import {plankton} from './plankton.js'
@@ -521,7 +520,7 @@ function idleFrame(run){
 const uploadLater=uploadQueue(tex=>renderer.initTexture(tex),idleFrame)
 const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
  if(mask&firstMask)renderer.initTexture(tex)
- else uploadLater(tex)
+ else return uploadLater(tex)
 })
 uniforms.cretaceousPlate={value:roomPaint.texture('./assets/cretaceous-plate.jpg',1<<16)}
 const lookAhead=walkAhead(roomPaint,idleFrame)
@@ -3135,6 +3134,7 @@ function habitatZoom(){
  }
  const factor=annexStops[wing.view]?.[4]
  if(!factor)return baseZoom()
+ if(wing.shoalSlot!=null&&wing.focusRange)return max(baseZoom(),shoalZoom(wing,camera.fov,camera.aspect))
  if(wing.view==='arowana'&&wing.focusRange){
   const fit=wing.focusRange*Math.tan(camera.fov*PI/360)*min(1.47,1.18*camera.aspect)
   const crop=1+(wing.surfaceLook??0)*min(.38,.38*camera.aspect)
@@ -3422,6 +3422,7 @@ function draw(){
  mantaRay.o.material.uniforms.feast.value.set(0,0,0,0)
  food.hide()
  whaleBubbles.hide()
+ if(upper.deck||dive)pendingRooms(0)
  if(upper.deck)return drawDeck()
  if(dive){
   if(roomPaint.needs(abyss)&&roomGate.wait(abyss,firstPaint))return
@@ -3484,10 +3485,10 @@ function draw(){
  const visible=annex.visibleRooms|(scene.visible||prime?tunnel:0)
  // A turn can see several more rooms through a distant doorway. Only
  // the destination itself needs the blocking loader after first paint.
- if(roomPaint.needs(visible)){
-  const required=firstPaint?visible:visible&(wing?1<<section(wing):tunnel)
-  if(roomPaint.needs(required)&&roomGate.wait(required,firstPaint))return
-  const pending=pendingRooms(visible&~required)
+ const required=firstPaint?visible:visible&(wing?1<<section(wing):tunnel)
+ const pending=pendingRooms(visible&~required)
+ if(roomPaint.needs(required)&&roomGate.wait(required,firstPaint))return
+ if(pending){
   if(pending&tunnel)scene.visible=false
   for(const [room,group] of annex.exhibits)if(pending&(1<<room))group.visible=false
  }
@@ -3591,7 +3592,7 @@ book.set('lobster',['바닷가재','선체 밖으로 뻗은 판자 위에서 기
 book.set('clam',['대왕조개','산호 아래를 보면 주름진 껍데기 사이로 푸른 살이 펼쳐져요. 물결을 따라 살짝 움직이는 가장자리와 작은 점무늬를 찾아보세요.','껍데기 길이'])
 book.set('pirarucu',['피라루쿠','몸 뒤쪽에 붉은 테를 두른 큰 비늘이 겹쳐 있어요. 수면 가까이 올라온 피라루쿠가 입으로 공기를 들이마시는 순간을 지켜보세요.'])
 book.set('arowana',['실버아로와나','아래턱 끝에 달린 두 가닥의 수염을 찾아보세요. 수면에 곤충이 떨어지면 주둥이를 들고 다가와 위로 열린 입으로 낚아챕니다.'])
-book.set('piranha',['붉은배피라냐','은빛 비늘 아래로 배가 붉게 물들어 있어요. 물속 나무뿌리 근처에서 무리가 방향을 바꿀 때 반짝이는 옆구리를 살펴보세요.'])
+book.set('piranha',['붉은배피라냐','둥근 이마 아래로 짧고 두툼한 아래턱이 나와 있어요. 무리가 돌아설 때 은빛 비늘과 뒤쪽의 작은 기름지느러미를 찾아보세요.'])
 book.set('discus',['그린 디스커스','청록색 물결무늬와 배 쪽의 붉은 점을 찾아보세요. 무리가 방향을 돌릴 때 동그란 옆모습이 얼마나 가늘어지는지 볼 수 있어요.'])
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
 book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
@@ -3794,8 +3795,8 @@ function showInfo(info){
   focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='crab-feed'?'먹이 집는 모습':stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
   if(river){
-   const following=wing?.view===stop
-   focus.textContent=following?'수조 전체 보기':stop==='pirarucu'?'숨 고르기 보기':'가까이 보기'
+   const following=wing?.view===stop&&riverSubject(wing,info)&&(!info.batch||wing.shoalSlot!=null)
+   focus.textContent=following?'수조 전체 보기':stop==='pirarucu'?'숨 고르기 보기':info.batch?'이 개체 따라보기':'가까이 보기'
    focus.onclick=()=>lookAtAnimal(following?'amazon':stop,false,info)
   }
  }
@@ -4016,6 +4017,7 @@ graphicsMode.onchange=()=>{
 function zoomLimit(){
  if(watch?.schoolId)return 30
  if(watch?.sub)return 14
+ if(wing?.shoalSlot!=null&&riverViews.has(wing.view)||wing?.view==='saved'&&section(wing)===7)return 15
  if(wing?.view==='arowana')return 7.5
  if(watch?.windowId==='manta')return 8
  if(watch?.shelf)return 36
@@ -4178,24 +4180,15 @@ function watchMacro(){
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(caseY+p[1]-eye,Math.hypot(dx,dd))-.17
 }
-const riverFocus=new Float64Array(3)
 function watchRiver(){
- const time=t+annex.riverClock.offset
- const target=wing.view==='piranha'?shoalCenter(time,riverFocus,annex.riverLife):
-  wing.view==='discus'?discusCenter(time,riverFocus,annex.riverLife):riverCenter(time,wing.view==='arowana'?wing.riverSlot:0,annex.riverLife)
- if(wing.view==='pirarucu'){
-  const lip=riverPass(time)
-  const lead=camera.aspect<.82?.471:.293
-  for(let i=0;i<3;i++)target[i]=lerp(target[i],lip[i],lead)
- }
- if(wing.view==='arowana'){
-  wing.surfaceLook=feedingLook(target,time,wing.riverSlot)
-  // Track parallel to the pane. A fixed viewpoint at its centre looks
-  // straight along the back of the fish at either feeding site.
-  wing.d=annexStops.arowana[1]+target[0]-.39
- }
- const dx=wing.x+17.8-target[2],dd=extension+18.95+target[0]-wing.d
- if(wing.view==='arowana'){
+ // Compute the same pose the renderer will use, including a paused seek
+ // or the first frame before the forest has ever been visible.
+ if(wing.view==='piranha'||wing.view==='discus')
+  annex.riverLife.update(t+annex.riverClock.offset,wing.d-annexStops.amazon[1],wing.x+17.8)
+ const target=riverTarget(wing,t+annex.riverClock.offset,annex.riverLife,camera.aspect)
+ wing.d=annexStops.amazon[1]+wing.paneOffset
+ const dx=wing.x+17.8-target[2],dd=target[0]-wing.paneOffset
+ if(wing.view==='arowana'||wing.shoalSlot!=null){
   wing.focusRange=Math.hypot(dx,dd,target[1]-eye-wing.lift)
   if(!wing.freeLens)zoomGoal=habitatZoom()
  }
@@ -4237,7 +4230,11 @@ diveWatch.onclick=()=>{
  }else if(nearLagoon())lookAtAnimal(wing.view==='eagle-ray'?'lagoon-hall':'eagle-ray')
  else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[wing.view]:nearCase())
  else if(wing&&section(wing)===8)lookAtAnimal(wing.view==='otter-close'?'otters':'otter-close')
- else if(wing&&section(wing)===7)lookAtAnimal(riverViews.has(wing.view)?'amazon':'pirarucu')
+ else if(wing&&section(wing)===7){
+  const action=riverAction(wing)
+  if(!reduced&&(action.id==='arowana'||action.id==='pirarucu'))setPaused(false)
+  lookAtAnimal(action.id,false,action)
+ }
  else if(wing&&section(wing)===5)lookAtAnimal(wing.view==='seal-close'?'seals':'seal-close')
  else lookAtAnimal(wing?.view==='penguin-swim'?'penguins':wing?.showDive?'penguin-swim':'penguin-dive')
 }
@@ -4364,7 +4361,7 @@ function updateArea(){
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
    micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
    atCove?(wing.view==='otter-close'?'수조 전체 보기':'조개 먹는 모습 ↗'):
-   atRiver?(riverViews.has(wing.view)?'침수림 전체 보기':'피라루쿠 숨 고르기 ↗'):
+   atRiver?riverAction(wing).label:
    atSeals?(wing.view==='seal-close'?'물범관 전체 보기':breathing>6.25&&breathing<9.45?'숨 고르는 중 ↗':reduced?'가까이 보기':'물범 따라보기 ↗'):
    wing.view==='penguin-swim'?'펭귄관 전체 보기':wing.showDive?'젠투펭귄과 나란히 ↗':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
   if(diveWatch.textContent!==text)diveWatch.textContent=text
@@ -4413,8 +4410,7 @@ function updateArea(){
  if(wing?.view==='penguin-swim'&&!reduced)best=annex.residents.find(f=>f.featuredSwimmer)
  if(wing?.view==='otter-close')best=annex.residents.find(f=>f.featuredOtter)
  if(dive==='vents')best=null
- if(riverViews.has(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&(!f.batch||f.featured)&&
-  (wing.view!=='arowana'||f.riverSlot===wing.riverSlot))
+ if(riverViews.has(wing?.view))best=annex.residents.find(f=>riverSubject(wing,f))
  if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
  if(annex.targets.has(wing?.view))best=annex.targets.get(wing.view).info
  if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
@@ -4467,8 +4463,9 @@ function walk(state){
  themes.stop()
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
+ if(state&&inRiverLens()){wing.view=null;zoomGoal=baseZoom()}
  if(state&&isCloseView(wing?.view)){wing.view=null;zoomGoal=baseZoom()}
- if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'||riverViews.has(wing?.view)))wing.view=null
+ if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'))wing.view=null
  if(state&&dive)lookAtAnimal('canyon')
  if(state&&wing){wing.next=nextStop(wing);wing.shelf=null}
  trip=null
@@ -4530,8 +4527,11 @@ pad.onpointerdown=e=>{contact=e.pointerId;pad.setPointerCapture(contact);move(0)
 pad.onpointermove=dragPad
 pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=e=>{if(contact===e.pointerId){stickX=stickZ=0;contact=null;$('knob').style.transform=''}}
 const upAxis=v(0,1,0)
+function inRiverLens(){
+ return riverViews.has(wing?.view)||wing?.view==='saved'&&section(wing)===7
+}
 function travel(f,r){
- if(isCloseView(wing?.view))zoomGoal=baseZoom()
+ if(inRiverLens()||isCloseView(wing?.view))zoomGoal=baseZoom()
  if(wing){wing.showDive=false;wing.view=null;wing.moon=null}
  if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
  if(wing){
@@ -4606,7 +4606,7 @@ canvas.onpointermove=e=>{
    wing.showDive=false;wing.moon=null;wing.shelf=null
    if(wing.view==='seal-close')wing.view='seals'
    if(wing.view==='otter-close')wing.view='otters'
-   if(riverViews.has(wing.view))wing.view='amazon'
+   if(riverViews.has(wing.view)){wing.view='saved';wing.freeLens=true}
    if(isCloseView(wing.view))wing.view='saved'
   }
   entering=false;trip=null;watch=null;joining=false
@@ -4670,8 +4670,9 @@ function captureView(){
  }
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
- if(view.subject==='arowana'){
-  view.riverSlot=wing.riverSlot
+ if(riverViews.has(view.subject)){
+  if(wing.riverSlot!=null)view.riverSlot=wing.riverSlot
+  if(wing.shoalSlot!=null)view.shoalSlot=wing.shoalSlot
   if(wing.freeLens)view.manualZoom=true
  }
  if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
@@ -4729,8 +4730,8 @@ function revisit(view){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
-  lookAtAnimal(id,true,id==='arowana'?view:id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
-  if(id==='arowana'&&view.manualZoom===true){
+  lookAtAnimal(id,true,riverViews.has(id)?view:id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
+  if(riverViews.has(id)&&view.manualZoom===true){
    wing.freeLens=true
    zoomGoal=clamp(baseZoom(),zoomLimit(),view.zoom)
   }
@@ -4973,7 +4974,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!dive&&!watch?.schoolId&&!watch?.sub&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
+  const leaving=zoom>5&&!inRiverLens()&&!dive&&!watch?.schoolId&&!watch?.sub&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -5397,23 +5398,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   // Switching lenses inside the forest must not restart an excursion.
   // A direct highlight can cue a breath or an approach to the pane.
   if(riverViews.has(id)){
-   if(id==='arowana'){
-    const clock=annex.riverClock
-    if(previousRoom!==7&&!fromPhoto&&!preferred){
-     const cue=paused||reduced?15.4:11.5
-     clock.offset=cue+riverPeriod*Math.ceil((t+clock.offset-cue)/riverPeriod)-t
-     wing.riverSlot=4
-    }else{
-     const time=t+clock.offset
-     const slot=preferred?.riverSlot??(!paused&&!reduced&&!fromPhoto?nextFeedingFish(time):null)
-     wing.riverSlot=silverFocus(time,slot)
-    }
-   }
-   if(id==='pirarucu'&&previousRoom!==7&&!fromPhoto){
-    const clock=annex.riverClock
-    const cue=gulpAt-((reduced||paused)?.08:2.48)
-    clock.offset=cue+riverPeriod*Math.ceil((t+clock.offset-cue)/riverPeriod)-t
-   }
+   selectRiverFish(wing,annex,t,preferred,previousRoom!==7,paused||reduced,fromPhoto)
    watchRiver()
    yaw=tarYaw;pitch=tarPitch
   }

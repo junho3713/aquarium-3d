@@ -1,35 +1,11 @@
 import {flow,drift,forage} from './habitat-motion.js'
-import {Vector3,BufferGeometry,Float32BufferAttribute} from 'three'
+import {Vector3} from 'three'
 import {section} from './anatomy.js'
-import {gridNormals} from './mesh-build.js'
+import {rings} from './river-rings.js'
 
 const {PI,sin,cos,floor,exp}=Math
 const tau=2*PI
 
-// Build the discs with shared rings. Both ends of the body close at
-// one vertex. The eyes have just one pole and a rim inside the cheek.
-function rings(k,n,m,tag,point,closed=false){
- const xyz=[],color=[],faces=[]
- let previous=0
- for(let j=0;j<=n;j++){
-  const start=color.length,pole=j===0||closed&&j===n
-  for(let i=0;i<(pole?1:m);i++){
-   const [x,y,z,a,b]=point(j/n,tau*i/m)
-   xyz.push(x,y,z)
-   color.push([a,b,0])
-  }
-  if(j)for(let i=0;i<m;i++){
-   const next=(i+1)%m
-   if(j===1)faces.push(0,start+i,start+next)
-   else if(pole)faces.push(previous+i,start,previous+next)
-   else faces.push(previous+i,start+i,start+next,previous+i,start+next,previous+next)
-  }
-  previous=start
- }
- const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(xyz,3)).setIndex(faces)
- gridNormals(g)
- k.add(g,(_x,_y,_z,i)=>color[i],tag)
-}
 
 // Green discus. The closed jaw projects a little from a short, rounded
 // forehead. A low flange follows the gill cover down into the throat.
@@ -278,8 +254,11 @@ function track(time,out,band,i,pose){
   -.538+out.z+.046*cos(.59*t+seed))
 }
 const focus=new Vector3()
-export function discusCenter(time,out,life){
- return (life?life.shoal('discus',0,time,focus,null,(t,p)=>track(t,p,0,0)):track(time,focus,0,0)).toArray(out)
+const paths=families.flatMap((family,band)=>Array.from({length:family[3]},(_,i)=>
+ (t,p,r)=>track(t,p,band,i,r)))
+export function discusCenter(time,out,life,index=0){
+ const path=paths[index]
+ return (life?life.shoal('discus',index,time,focus,null,path):path(time,focus)).toArray(out)
 }
 
 // Pockets follow the roots in small clusters. Where two territories
@@ -295,7 +274,8 @@ function steer(band){
   const i=index%8
   entry.refuge=new Vector3(...pockets[band][i],-.465)
   const slot=i+families.slice(0,band).reduce((n,row)=>n+row[3],0)
-  const swim=(t,p,r)=>track(t,p,band,i,r)
+  entry.shoalSlot=slot
+  const swim=paths[slot]
   return time=>life?life.shoal('discus',slot,time,o.position,o.rotation,swim):swim(time,o.position,o.rotation)
  }
 }

@@ -21,8 +21,8 @@ const shots={
  seahorse:[0,1.07], 'garden-eel':[2,1.02], 'spider-crab':[5.5,1.048], adelie:[3.1,1.3,.47,.53],
  'gentoo-pair':[10.7,1.34], 'king-family':[0,1.18],
  'seal-close':[0,2.18,.505,.51], angler:[0,1.37], isopod:[2,1.015],
- medusa:[3,1.062], pirarucu:[1.5,1.41,.454,.506], arowana:[16.5,1.39,.541,.485],
- piranha:[21,2.03,.503,.471], discus:[13.5,1.47,.503,.517],
+ medusa:[3,1.062], pirarucu:[1.5,1.19,.448,.506], arowana:[16.5,1.39,.541,.485],
+ piranha:[21.5,2.12,.5,.5], discus:[13.5,1.47,.503,.517],
  'spotted-jelly':[0,1.045], 'flower-hat':[3,1.075], 'comb-jelly':[0,1.09],
  'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063],
  barreleye:[1.4,1.32,.507,.51], 'vampire-squid':[5.48,1.14,.514,.535],
@@ -31,7 +31,7 @@ const shots={
  wrasse:[7.38,1.461], 'sea-urchin':[0,1.1],
  dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
  remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18],
- andrias:[2.2], ayu:[.9],
+ andrias:[2.2], ayu:[.9], 'river-shrimp':[1.78,1.72],
  'mosa-pass':[16.5,1.155], elasmo:[17.35,1.16], archelon:[.82,1.26,.48,.52],
  beluga:[1.5,1.17], narwhal:[15.71,1.19], walrus:[2.25,1.235]
 }

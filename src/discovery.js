@@ -52,14 +52,14 @@ export const programs=[
   id:'life',title:'생물의 하루',
   description:'해초를 뜯는 듀공과 조개 먹는 해달, 다이빙하는 펭귄을 가까이서 지켜봐요.',
   shots:[
-   shot('amazon','물에 잠긴 아마존 숲',10),
-   shot('pirarucu','피라루쿠의 숨 고르기',13),
-   shot('moray','곰치와 청소새우',20),
-   shot('graze','해초를 뜯는 듀공',12),
+   shot('amazon','물에 잠긴 아마존 숲',8),
+   shot('pirarucu','피라루쿠의 숨 고르기',27),
+   shot('moray','곰치와 청소새우',17),
+   shot('graze','해초를 뜯는 듀공',10),
    shot('surface-breath','수면 위로 내민 코끝',9),
-   shot('otter-close','조개 먹는 해달',16),
-   shot('king-family','솜털 보송한 아기 왕펭귄',11),
-   shot('gentoo-pair','젠투펭귄의 인사',18),
+   shot('otter-close','조개 먹는 해달',14),
+   shot('king-family','솜털 보송한 아기 왕펭귄',9),
+   shot('gentoo-pair','젠투펭귄의 인사',15),
    shot('penguin-dive','펭귄의 다이빙',30),
    shot('seal-close','물범이 숨 쉬는 순간',41)
   ]
@@ -236,14 +236,15 @@ export const programs=[
   id:'feeding',title:'수족관의 식사 시간',
   description:'집게로 조갯살을 집는 일본거미게부터 플랑크톤을 거르는 고래상어까지, 저마다 다른 식사법을 살펴봐요.',
   shots:[
-   shot('spider-crab','여덟 다리로 모래를 딛고',11),
+   shot('spider-crab','여덟 다리로 모래를 딛고',9),
    shot('crab-feed','집게 끝에서 입으로 옮기는 조갯살',28),
    shot('otter-close','두 앞발로 조개를 쥐고',15),
-   shot('graze','듀공이 해초를 뜯는 자리',13),
+   shot('graze','듀공이 해초를 뜯는 자리',11),
    shot('mandarin','바위 위의 작은 먹이를 좇는 만다린피시',18),
-   shot('manta','두 갈래로 갈라진 머리지느러미',11),
+   shot('arowana','수면의 곤충을 낚아채는 실버아로와나',16),
+   shot('manta','두 갈래로 갈라진 머리지느러미',9),
    shot('manta-feed','플랑크톤을 모으는 만타가오리',32),
-   shot('whaleshark','수면 아래 다가오는 고래상어',12),
+   shot('whaleshark','수면 아래 다가오는 고래상어',10),
    shot('whale-feed','큰 입으로 물과 먹이를 한꺼번에',32)
   ]
  },
