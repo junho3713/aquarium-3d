@@ -108,16 +108,27 @@ function lantern(k,x,y,z,scale){
 function foliage(k,bed){
  const {roll}=k
  const positions=[],colors=[],indices=[],uv=[]
- function blade(point,color,steps,kind=14){
+ function blade(point,color,steps,kind=14,folded=false){
+  // The broad underwater leaves have two sides that fold about a
+  // continuous midrib. End both strips at the same pointed tip.
+  const strips=folded?2:1
   for(let i=0;i<=steps;i++){
    const u=i/steps,last=i===steps,at=colors.length
-   for(let s=last?0:-1;s<=1;s+=2){
-    positions.push(...point(u,s))
+   // Both halves start on the same narrow stalk below the bed.
+   const segments=i?strips:1
+   for(let j=0;j<=(last?0:segments);j++){
+    const side=last?0:2*j/segments-1
+    positions.push(...point(u,side))
     colors.push(color)
-    uv.push(kind+.33*(1+s),u)
+    uv.push(kind+.33*(1+side),u)
    }
-   if(last)indices.push(at-2,at-1,at)
-   else if(i)indices.push(at-2,at-1,at+1,at-2,at+1,at)
+   if(i===1&&folded){
+    indices.push(at-2,at-1,at+1,at-2,at+1,at,at-1,at+2,at+1)
+   }else if(i)for(let j=0;j<strips;j++){
+    const a=at+j-strips-1
+    if(last)indices.push(a,a+1,at)
+    else indices.push(a,a+1,at+j+1,a,at+j+1,at+j)
+   }
   }
  }
  function tuft(x,y,z,height,c,blades=16){
@@ -128,13 +139,15 @@ function foliage(k,bed){
    const px=x+.132*h*ca,pz=min(front-w,z+.132*h*sa)
    const sweep=sa<0?sa:min(sa,(front-pz-w)/(h*bend))
    const color=k.tint(c,roll(.72,1.23))
+   const submerged=y<1.53,twist=.61*sin(3*a+px)
    blade((u,s)=>{
-    const span=w*s*(.37+.68*sin(PI*u)**.765)
+    const span=w*s*(.18+.793*sin(PI*u)**.839)
     const lean=h*u*u*bend
-    const X=px+lean*ca-span*sa,Z=pz+lean*sweep+span*ca
-    const Y=y+h*u-.397*lean+span*u*sin(3*a)
+    const turn=a+u*twist
+    const X=px+lean*ca-span*sin(turn),Z=pz+lean*sweep+span*cos(turn)
+    const Y=y+h*u-.397*lean+span*u*twist
     return [X,u?Y:min(Y,bed.height(X,Z)-.013),Z]
-   },color,h>.423?3:2)
+   },color,submerged&&z> -4.94?3:h>.423?3:2)
   }
  }
  function finish(){
@@ -151,10 +164,12 @@ function foliage(k,bed){
 // Both tips of the stone profile are single points, and the weathered
 // shoulders share vertices at the seam. This avoids flat, unlit wedges
 // at the poles and leaves triangle budget for the submerged planting.
-function riverStone(x,y,z,w,h,d,cut,phase){
- const positions=[],indices=[],n=9
- for(let j=0;j<=5;j++){
-  const v=j/5,t=2*v-1,pole=j===0||j===5
+function riverStone(x,y,z,w,h,d,cut,phase,pebble=false){
+ // Two shared rings on the smaller cobbles save at least 44 vertices
+ // per stone compared with unindexed icosahedra, including at the seam.
+ const positions=[],indices=[],n=pebble?7:9,rings=pebble?2:4
+ for(let j=0;j<=rings+1;j++){
+  const v=j/(rings+1),t=2*v-1,pole=j===0||j===rings+1
   for(let i=0;i<(pole?1:n);i++){
    const a=tau*i/n,b=a+phase
    const r=pole?0:1-.61*t*t+.108*cos(5*b+.33*v)+.086*sin(3*a+phase)-.047*t
@@ -164,8 +179,9 @@ function riverStone(x,y,z,w,h,d,cut,phase){
  }
  for(let i=0;i<n;i++){
   const a=1+i,b=1+(i+1)%n
-  indices.push(0,a,b,3*n+a,4*n+1,3*n+b)
-  for(let j=0;j<3;j++){
+  const top=(rings-1)*n
+  indices.push(0,a,b,top+a,rings*n+1,top+b)
+  for(let j=0;j<rings-1;j++){
    const s=a+j*n,t=b+j*n
    indices.push(s,s+n,t+n,s,t+n,t)
   }
@@ -235,18 +251,21 @@ function pondMargins(k,leaf,bed){
     const limit=.431+.027*sin(turn)-py+1.33*shelter
     const scale=min(h*(.77+.197*sin(a+root)-.053*j),max(.12,limit))
     const reach=scale*spread
-    const width=(.031+.011*cos(a))*(ribbon?.82:1.37)*min(1,scale*3.28)
-    const shade=k.tint(hues[(i+j)%4],.97+.205*sin(turn*5.63))
+    const width=(.027+.009*cos(a))*(ribbon?.692:1.315)*min(1,scale*3.28)
+    const shade=k.tint(hues[(i+j)%4],.89+.183*sin(turn*5.63))
+    const twist=.78*sin(turn+a),curl=.47+.19*cos(turn*2.11)
     leaf.blade((u,side)=>{
-     const sweep=.062*scale*sin(6.9*u+turn)*u
-     const sag=reach*u*u
-     const bend=.082+u*1.26*sin(turn+a)
-     const w=width*side*(ribbon?.68+.31*sin(PI*u):.13+.9*sin(PI*u)**.82)
-     const along=.038+reach*u
-     const X=px+along*c-w*sin(turn+bend)+sweep,Z=pz+along*s+w*cos(turn+bend)
-     const Y=py+scale*u-.36*sag+w*sin(bend)
+     const arc=sin(PI*u),bend=.082+u*twist
+     const along=.036+reach*u*(.43+.57*u)
+     const sweep=.055*scale*(sin(5.28*u+turn)-s)*u
+     const span=width*(ribbon?.298+.69*arc**.78:.089+.935*arc**1.05)
+     const w=span*side*(1+.086*side*sin(7.93*u+a))
+     const fold=ribbon?0:span*curl*(1-side*side)
+     const X=px+along*c-w*sin(turn+bend)-c*fold+sweep
+     const Z=pz+along*s+w*cos(turn+bend)-s*fold
+     const Y=py+scale*u-.36*reach*u*u+w*sin(bend)+fold*.31
      return [X,u?Y:min(Y,bed.height(X,Z)-.021),Z]
-    },shade,ribbon?5:4,17)
+    },shade,5,17,!ribbon)
    }
   }
  }
@@ -257,9 +276,7 @@ function pondMargins(k,leaf,bed){
   for(let j=0;j<6;j++){
    const a=x*3.35+2.4*j,r=.102-.014*j+.015*cos(a),span=.161*sqrt(j)
    const X=x+span*cos(a),Z=z+.61*span*sin(a),h=.46*r
-   const chip=new T.IcosahedronGeometry(1,0)
-   chip.setAttribute('normal',chip.attributes.position.clone())
-   chip.scale(1.27*r,h,r*.878)
+   const chip=riverStone(0,0,0,1.27*r,h,r*.878,.13*sin(a),a,true)
    const Y=bed.height(X,Z)-.07*h
    chip.rotateY(a).translate(X,Y,Z)
    bed.contact(X,Z,r,r,.267)
@@ -463,7 +480,7 @@ export function garden(k,terrain,columns){
   if(abs(x)<1.12&&j%3!==0)continue
   const y=bed.height(x,z)-.015
   bed.contact(x,z,r,.76*r,.32)
-  const g=new T.IcosahedronGeometry(1,0).scale(r,.41*r,.76*r)
+  const g=riverStone(0,0,0,r,.41*r,.76*r,.19*cos(x),x*6,true)
   g.rotateY(x*6).translate(x,y+.006,z)
   add(g,k.tint(granite,roll(.53,1.22)),1)
  }
@@ -472,6 +489,7 @@ export function garden(k,terrain,columns){
  bridge(k)
  waterLilies(k)
  cherryTrees(k)
+ return bed.height
 }
 
 // Part tags travel with the existing terrain mesh, including when the
@@ -492,6 +510,21 @@ export const cherrySurface=`
    col=mix(col,vec3(1.08,.724,.272),max(1.-smoothstep(.08,.177,r),.81*pollen*(1.-smoothstep(.18,.249,r))));
    col*=U.y*(.917+.132*lit+.098*speck+.054*pleat);
   }else
+`
+
+// Roots follow the triangulated slope. Bend the tips in the current
+// without moving anything vertically into the goldfish's swimming lane.
+// The whole bed remains in a single opaque draw, even while paused.
+export const gardenCurrent=`
+ if(uv.x>=17.||(uv.x>=14.&&uv.x<15.&&position.y<1.82)){
+  float v=uv.y;
+  float flow=sin(.874*t+1.38*p.z-.74*p.x-1.16*v);
+  float ripple=sin(1.427*t+.86*p.x+2.25*p.y-.583*p.z);
+  float reach=.011+.016*smoothstep(.381,1.16,p.y);
+  float bend=reach*v*v*(flow+.321*ripple);
+  p.x+=bend;
+  norm.y-=.129*v*norm.x*(flow+.321*ripple);
+ }
 `
 
 export const gardenSurface=`
@@ -537,15 +570,18 @@ export const gardenSurface=`
    col=mix(col,vec3(.183,.266,.079)*(.73+.59*grain),.79*top*smoothstep(.354,.759,patina));
   }else if(type==14.||type==17.){
    float blade=fract(U.x)/.33-1.,edge=abs(blade);
-   float vein=1.-smoothstep(.021,.105,edge);
-   float lane=U.y*15.36-1.34*edge-.73*edge*edge+.18*grain;
-   float veins=1.-smoothstep(.042,.166,abs(fract(lane)-.5));
+   float fade=1.-smoothstep(.074,.41,fwidth(blade));
+   float vein=(1.-smoothstep(.015,.104-.061*U.y,edge))*fade;
+   float lane=U.y*13.36-1.72*edge-.73*edge*edge+.196*grain;
+   float veins=1.-smoothstep(.021,.136,abs(fract(lane)-.5));
    veins*=1.-smoothstep(.15,.48,fwidth(lane));
-   float bladeLight=.648+.353*lit+.131*blade+.213*grain+.121*speck-.154*edge;
-   bladeLight*=.937+.063*sin(29.*edge+5.58*noiseA)+.127*veins;
-   col=(B*bladeLight+vec3(.137,.146,.058)*vein)*(.371+.857*smoothstep(0.,.81,U.y));
-   col*=1.+sub*.31;
-   col+=vec3(.095,.056,.026)*smoothstep(.84,.966,edge)*U.y;
+   float mottled=smoothstep(.593,.851,grain+.19*speck+.121*noiseA);
+   float rim=smoothstep(.78,.994,edge)*U.y;
+   float bladeLight=.689+.33*lit+.167*blade+.151*grain+.116*speck-.088*edge;
+   bladeLight*=1.+.057*fade*sin(21.*edge+3.5*noiseA)+.174*veins-.132*mottled;
+   col=(B*bladeLight+vec3(.159,.166,.066)*vein)*(.39+.777*smoothstep(.023,.847,U.y));
+   col*=1.+sub*.38;
+   col+=vec3(.135,.118,.019)*rim+vec3(.056,.064,.009)*mottled*U.y;
   }else if(type==15.){
    float weather=smoothstep(.22,.78,patina+.28*noiseA-.14);
    float line=sin(42.*(L.y+L.x*.193+.047*noiseA)+2.31*grain);

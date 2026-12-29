@@ -1,4 +1,5 @@
 import {swimTime,trim} from './swim-rhythm.js'
+import {pondWalk,placeFeet,webbing} from './pond-walk.js'
 import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
 import {pelletCount,pondFeeding} from './pond-feeding.js'
 export {feeding,koiInterest} from './pond-motion.js'
@@ -62,7 +63,8 @@ function bankPass(o,t,seed,sign){
  o.position.set(sign*reachX,1.001+(.019+.124*ease(1.3,3.4,x))*sin(.433*age+seed),point(1))
  o.rotation.set(.071*sin(.91*age),atan2(-speed(1),sign*vx),.122*cos(.433*age+seed),'YZX')
 }
-export function eastPose(id,t,o,j=0){
+export function eastPose(id,t,o,j=0,floor=bedHeight){
+ if(id==='softshell')return pondWalk(t,o,j,lengths.softshell[j],floor)
  if(id==='archer'&&!j)return archerPose(t,o)
  if(id==='koi')return koiPose(t,o,j)
  if(id==='goldfish')return goldfishPose(t,o,j)
@@ -89,7 +91,7 @@ export function eastPose(id,t,o,j=0){
   return
  }
  if(id==='archer')t=swimTime(t,j>2?seed:school,'graze',o.userData)
- if(id==='softshell'||id==='hermit'||id==='fiddler')t=swimTime(t,seed,'ambush',id==='hermit'?o.userData:null)
+ if(id==='hermit'||id==='fiddler')t=swimTime(t,seed,'ambush',id==='hermit'?o.userData:null)
  const a=flow(t,seed,.83)+j*5.13
  let yaw=0,pitch=0
  if(id==='walrus'){
@@ -127,10 +129,6 @@ export function eastPose(id,t,o,j=0){
   const u=cos(yaw),v=sin(yaw)
   o.rotation.set(-dz*u-dx*v,yaw,dx*u-dz*v,'YZX')
   return
- }else if(id==='softshell'){
-  p.set((j?2.854:-2.18)+.213*sin(a*.658),0,-1.214-.378*j+.086*cos(a))
-  p.y=bedHeight(p.x,p.z)+lengths.softshell[j]*.166
-  yaw=-.467+.228*cos(.64*a)
  }
  o.rotation.set(0,yaw,pitch,'YZX')
 }
@@ -156,13 +154,15 @@ function windowLife(context,targets,area,clock,pelagic){
   if(cast)context.shadowCount+=lengths[id].length
   const life=context.life
   const stride=id==='hermit'?new Float32Array(lengths[id].length):null
+  const feet=id==='softshell'?webbing(lengths[id].length):null
   function swim(t,o,j){
    if(id==='koi')return koiPose(t,o,j,life?.byModel.koi?.[j])
-   eastPose(id,t,o,j)
+   eastPose(id,t,o,j,context.pondHeight)
    life?.pond(id,o,j)
   }
   const move=(t,o,j)=>{
    swim(t,o,j)
+   if(feet)placeFeet(o,j,lengths[id][j],feet,context.contacts,context.pondHeight)
    if(id==='lagoon-ray'){
     const {x,y,z}=o.position
     context.rayShadows[j].set(x+.16*y,z-.058*y,o.rotation.y,1/lengths[id][j])
@@ -197,6 +197,7 @@ function windowLife(context,targets,area,clock,pelagic){
    const tail=event||id==='goldfish'?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
    if(id==='koi')tail.biteDrive={value:context.koiBites}
    if(stride)tail.hermitStride={value:stride}
+   if(feet)Object.assign(tail,feet)
    if(id==='archer'){
     tail.archerSpit={value:0}
     tail.archerBite={value:0}
@@ -218,7 +219,11 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='archer')center.splice(0,3,-1.083,1.996,-2.399)
   if(id==='koi')center.splice(0,3,0,1.32,-2.598)
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
-  if(id==='hermit'||id==='softshell')still[2]+=.322
+  if(id==='hermit')still[2]+=.322
+  if(id==='softshell'){
+   center.splice(0,3,-2.115,.329,-1.072)
+   still.splice(0,3,2.03,1.17,1.94)
+  }
   const tracking=[1-center[2],h,w]
   let goldfish
   portrait(context,targets,info,tracking,center,{clock:acting,still,track(t,out){
@@ -243,13 +248,13 @@ function windowLife(context,targets,area,clock,pelagic){
    if(id==='archelon')out.y-=.148
    if(id==='elasmo')out.y+=.038
    if(id==='hermit')out.y+=.036
-   if(id==='softshell')out.y-=.018
+   if(id==='softshell')out.y-=.012
    if(id==='walrus')out.y+=.172
    if(id==='fiddler')out.y+=.038
    if(id==='narwhal')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),.478)
    if(id==='lagoon-ray')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),-.256)
   }})
-  targets.get(id).glide=!!near||id==='goldfish'||event
+  targets.get(id).glide=!!near||id==='goldfish'||id==='softshell'||event
  }
 }
 const localX=new Vector3()
@@ -428,6 +433,7 @@ export function eastTank(area,targets,pelagic){
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   if(i<2)context.axes=context.shadows.map(()=>new Vector4())
   if(i===1)context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
+  if(i===4)context.contacts=Array.from({length:4*lengths.softshell.length},()=>new Vector4())
   landscape(context,i,area)
   surface(context,i,ring,area,hunt)
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)

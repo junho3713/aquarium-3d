@@ -1,4 +1,4 @@
-import {body,eye,eyeLight,stroke,crease,shade,ink} from './east-sculpt.js'
+import {body,eye,eyeLight,crease,shade,ink} from './east-sculpt.js'
 const {PI,sin,cos,abs,pow}=Math
 const leather=[.307,.323,.226],ochre=[.548,.477,.313],bone=[.797,.757,.573]
 function carapace(k){
@@ -48,13 +48,32 @@ export const softshell={
  shape:turtle,
  motion:`
   if(part==1.||part==2.){
-   float rootY=-.024,rootZ=.16;
-   float rate=(.37*sin(3.07*age+3.14*part+1.57*sign(p.z)));
-   ${stroke}
+   int foot=4*gl_InstanceID+(part==2.?2:0)+(p.z>0.?1:0);
+   float weight=smoothstep(.148,.326,abs(p.z));
+   float turn=ankleTurn[foot]*weight;
+   float c=cos(turn),s=sin(turn);
+   mat2 sweep=mat2(c,s,-s,c);
+   vec2 pivot=vec2(0.,shellPivot[gl_InstanceID]);
+   p.xz=pivot+sweep*(p.xz-pivot);
+   norm.xz=sweep*norm.xz;
+   p.y+=weight*ankleHeight[foot];
+  }else if(part!=3.&&p.x>.161){
+   // Lift the whole head from the collar. The cornea, nostrils and
+   // mouth follow the skull without borrowing the front foot's stroke.
+   float head=smoothstep(.161,.344,p.x);
+   float explore=smoothstep(.13,.97,sin(.64*age+.51*sin(.389*age)));
+   float raise=(.089*cos(.791*age)-.259*explore)*head;
+   float gaze=(.154*sin(.538*age)+shellGaze[gl_InstanceID])*head;
+   mat2 lift=mat2(cos(raise),sin(raise),-sin(raise),cos(raise));
+   mat2 turn=mat2(cos(gaze),sin(gaze),-sin(gaze),cos(gaze));
+   p.x-=.194;
+   p.x+=head*(.031*explore+.009*cos(.733*age));
+   p.xy=lift*p.xy;
+   p.xz=turn*p.xz;
+   norm.xy=lift*norm.xy;
+   norm.xz=turn*norm.xz;
+   p.x+=.194;
   }
-  float head=smoothstep(.19,.384,p.x);
-  p.y+=.024*head*cos(.98*age);
-  p.z+=.028*head*sin(.71*age);
  `,
  skin:`
   if(part==3.){

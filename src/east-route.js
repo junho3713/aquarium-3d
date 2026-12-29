@@ -29,7 +29,7 @@ export const east=[
  {room:19,id:'koi-pond',name:'황금빛 연못',en:'Golden pond',color:'#ffc88e',animals:[
   {id:'koi',name:'비단잉어',english:'Koi',tags:['물고기','무리'],x:-0.73,text:'벚꽃잎과 함께 먹이가 떨어지면 수면으로 모여들어요. 저마다 다른 주홍빛과 검은 무늬를 비교해 보세요.'},
   {id:'goldfish',name:'금붕어',english:'Goldfish',tags:['물고기','무리'],x:1.49,text:'하늘거리는 꼬리를 흔들며 연못을 누벼요. 긴 꼬리가 몸통보다 조금 늦게 휘어져요.'},
-  {id:'softshell',name:'자라',english:'Softshell turtle',tags:['파충류'],x:-2.18,text:'납작한 등딱지와 가느다란 관 모양 코를 지녔어요. 연못 바닥에서 목을 뻗는 모습을 찾아보세요.'}
+  {id:'softshell',name:'자라',english:'Softshell turtle',tags:['파충류'],x:-2.18,text:'물갈퀴로 모래를 짚으며 연못 바닥을 걸어요. 잠시 멈추면 가느다란 코를 어디로 내미는지 살펴보세요.'}
  ]}
 ].map((a,index)=>{
  const large=a.room===16

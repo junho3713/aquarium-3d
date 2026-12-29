@@ -1,9 +1,10 @@
 import {iceField,chalkReef,iceShade,iceDrift,polarSky,reefShade} from './east-shelf.js'
 import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface,tidalShade,breeze} from './intertidal.js'
-import {garden,gardenBed,gardenSurface,cherrySurface} from './pond-garden.js'
+import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import {isletShoal} from './islet-shoal.js'
 import {isletCoral,isletCoralShade} from './islet-coral.js'
+import {trimBuriedStones} from './pond-culling.js'
 import * as T from 'three'
 import {tau} from './brook-kit.js'
 const {sin,cos}=Math
@@ -167,7 +168,7 @@ export function landscape(context,i,area){
   iceField(k)
  }
  if(beach)isletCoral(k)
- if(i===4)garden(k,terrain,columns)
+ if(i===4)context.pondHeight=garden(k,terrain,columns)
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
   float type=floor(U.x+.1);
@@ -237,6 +238,15 @@ export function landscape(context,i,area){
        col*=1.-.55*footprint.w*(1.-smoothstep(.0,1.27,r2));
        col*=1.-.56*foot*fade*nearBed;
       }
+     }`:context.contacts?`
+     float range2=dot(offset,offset);
+     if(range2<1.56){
+      col*=1.-.59*footprint.w*(1.-smoothstep(.0,1.,range2));
+      for(int k=0;k<4;k++){
+       vec4 pad=webContacts[4*j+k];
+       vec2 delta=(L.xz-pad.xy)/pad.z;
+       col*=1.-.457*pad.w*(1.-smoothstep(.0,1.,dot(delta,delta)));
+      }
      }`:'col*=1.-.56*footprint.w*(1.-smoothstep(.0,1.,dot(offset,offset)));'}
     }
    `:''}
@@ -288,14 +298,17 @@ export function landscape(context,i,area){
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
   ${i<4?`col+=mood.y*vec3(.061,.119,.149)*(.23+.57*lit+.43*top)*(.63+.64*noiseA);`:''}
   }
- `,ice?iceDrift:i<2?breeze:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},
+ `,ice?iceDrift:i<2?breeze:i===4?gardenCurrent:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},
   ...(context.axes?{bedAxes:{value:context.axes}}:{}),
+  ...(context.contacts?{webContacts:{value:context.contacts}}:{}),
   ...(beach?{rayShadows:{value:context.rayShadows}}:{})},'uniform float eastLevel;'+
   (beach?'uniform vec4 rayShadows[2];':'')+
   (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
+  (context.contacts?'uniform vec4 webContacts['+context.contacts.length+'];':'')+
   (ice?'uniform sampler2D plumage;':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
+ if(i===4)trimBuriedStones(land.geometry,terrain,columns)
  if(beach)isletShoal(context)
  if(deep)silverSchool(context)
 }

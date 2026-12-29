@@ -17,7 +17,8 @@ function grid(n,m,fn){
 }
 const material=(body,deform,opts,uniforms={})=>new T.ShaderMaterial({uniforms})
 const k=kit({grid,mesh:(g,m)=>new T.Mesh(g,m),material},null,1)
-eastTank(byRoom.get(19),targets,{})({group,k,life,motion,residents,material})
+const context={group,k,life,motion,residents,material}
+eastTank(byRoom.get(19),targets,{})(context)
 life.bind(residents)
 function frame(t){
  life.update(t,0,.98,targets.get('koi').leap.offset)
@@ -46,16 +47,70 @@ test('a paused first visit has a real side profile before the first simulation f
  }
 })
 
+test('planted feet stay fixed on the bed while the shell turns, even across pauses and seeking',()=>{
+ const turtles=residents.filter(r=>r.model==='softshell')
+ assert.equal(turtles.length,2)
+ const {ankleHeight,ankleTurn,shellPivot}=turtles[0].batch.material.uniforms
+ const anchors=Array.from({length:8},()=>new T.Vector3())
+ const prev=turtles.map(()=>new T.Vector3())
+ const feet=new T.Vector3(),travel=new T.Vector3(),forward=new T.Vector3()
+ const state=new Uint8Array(8),rest=[0,0],moving=[0,0]
+ for(let n=0;n<30*100;n++){
+  frame(n/30)
+  for(const [j,{o,length}] of turtles.entries()){
+   const yaw=o.rotation.y
+   forward.set(Math.cos(yaw),0,-Math.sin(yaw))
+   travel.subVectors(o.position,prev[j]).setY(0)
+   const distance=travel.length()
+   if(n&&distance>1e-6){
+    assert.ok(distance<.004&&travel.normalize().dot(forward)>.999)
+    moving[j]++
+   }else if(n)rest[j]++
+   prev[j].copy(o.position)
+   let planted=0
+   for(let leg=0;leg<4;leg++){
+    const id=4*j+leg,pivot=shellPivot.value[j]
+    const pad=context.contacts[id],a=ankleTurn.value[id]
+    const x=leg>=2?-.265:.178,z=(leg&1?.358:-.358)-pivot
+    feet.set(x*Math.cos(a)-z*Math.sin(a),ankleHeight.value[id]-.118,
+     pivot+z*Math.cos(a)+x*Math.sin(a)).applyMatrix4(o.matrix)
+    assert.ok(Math.hypot(feet.x-pad.x,feet.z-pad.y)<1e-6)
+    const gap=feet.y-context.pondHeight(feet.x,feet.z)
+    assert.ok(Math.abs(gap-(1-pad.w)*.057*length)<1e-6)
+    if(pad.w===1){
+     if(state[id])assert.ok(anchors[id].distanceTo(feet)<1e-6)
+     anchors[id].copy(feet)
+     planted++
+    }
+    state[id]=pad.w===1?1:0
+   }
+   assert.ok(planted>=2)
+   if(n&&distance===0)assert.equal(planted,4)
+  }
+ }
+ assert.ok(rest.every(n=>n>420)&&moving.every(n=>n>1300))
+ frame(5.93)
+ const saved=context.contacts.map(p=>p.clone())
+ frame(115)
+ frame(5.93)
+ assert.deepEqual(context.contacts,saved)
+})
+
 test('the low softshell lens shows the full outline and keeps the raised head clear of the sill',()=>{
  const portrait=targets.get('softshell'),turtle=portrait.info.o
  const [x,d,,,,lift]=eastStops(0).softshell
- const [distance,h,w]=portrait.tracking
+ const [,h,w]=portrait.tracking
+ assert.ok(portrait.glide)
  const camera=new T.PerspectiveCamera(60,1.5,.02,30)
  camera.position.set(x-group.position.x,1.58+lift,-d-group.position.z)
  const point=new T.Vector3()
- for(const t of [0,6.4,19.2,25.6,38.46,51.3,67]){
+ for(let t=0;t<135;t+=.2){
   frame(t)
-  camera.lookAt(localAim('softshell',t))
+  // Follow across the glass, as watchBloom and bayZoom do for a glide.
+  const centre=localAim('softshell',t)
+  camera.position.x=centre.x
+  const distance=camera.position.distanceTo(centre)
+  camera.lookAt(centre)
   camera.updateMatrixWorld()
   for(const aspect of [.55,1.5,1.78]){
    camera.aspect=aspect

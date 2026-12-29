@@ -29,7 +29,8 @@ const kind=i=>Math.floor(uv.getX(i)+.1)
 
 test('the pond keeps one terrain draw, the budget and the downstream fish seed',()=>{
  assert.equal(k.objects.length,2) // Backdrop and terrain
- assert.ok(ix.length/3<84000)
+ assert.ok(ix.length/3<83556)
+ assert.ok(p.count<94810)
  assert.equal(k.rnd(),.3142986793536693)
 })
 
@@ -47,6 +48,27 @@ test('indexed stones, petals and tapered blades have no collapsed faces or mixed
   c.fromBufferAttribute(p,w)
   assert.ok(b.sub(a).cross(c.sub(a)).lengthSq()>1e-18)
  }
+})
+
+test('broad blades cup around their midrib and the current stays outside the feeding lane',()=>{
+ const left=new T.Vector3(),rib=new T.Vector3(),right=new T.Vector3()
+ let folds=0
+ for(let i=0;i<p.count;i++){
+  const tag=kind(i),x=p.getX(i),y=p.getY(i),z=p.getZ(i),u=uv.getY(i)
+  if(tag!==14&&tag!==17)continue
+  const sway=(.011+.016*T.MathUtils.smoothstep(y,.381,1.16))*u*u*1.321
+  if(z> -4.1&&Math.abs(x)-sway<6.74)assert.ok(y<.47)
+  if(tag!==17||u===1||Math.abs(uv.getX(i)-17.33)>.001)continue
+  assert.equal(uv.getY(i-1),u)
+  assert.equal(uv.getY(i+1),u)
+  left.fromBufferAttribute(p,i-1)
+  rib.fromBufferAttribute(p,i)
+  right.fromBufferAttribute(p,i+1)
+  const fold=rib.distanceTo(left.lerp(right,.5))
+  assert.ok(fold>.001&&fold<.033)
+  folds++
+ }
+ assert.ok(folds>=700)
 })
 
 test('pads curl above the water and blossoms rise clear of the feeding channel',()=>{

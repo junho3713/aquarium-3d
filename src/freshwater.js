@@ -239,7 +239,7 @@ export function freshwater(seed=9373){
   const a=byModel[id]?.[i]
   if(!a||last==null)return
   if(a.home)pose(a,o.position,o.rotation)
-  if(id==='softshell')o.rotation.y+=.33*a.side
+  if(id==='softshell')o.userData.glance=.247*a.side
  }
  function pose(a,out,rotation){
   out.copy(a.place)
