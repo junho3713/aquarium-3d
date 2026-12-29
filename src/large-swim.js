@@ -192,7 +192,9 @@ export class CoursePose {
   this.kind=kind
   this.points=arrays()
   this.axes=arrays()
-  this.samples=Array.from({length:9},vector)
+  // The rigid head follows sample 6. The first flexible section
+  // interpolates samples 5 and 6, so no tangent ahead of it is needed.
+  this.samples=Array.from({length:7},vector)
   this.local=new Quaternion()
   this.rotation=new Euler(0,0,0,'YZX')
   this.along=vector()
@@ -210,7 +212,7 @@ export class CoursePose {
   const speed=route(clock+.3).distanceTo(route(clock-.3))/.6
   const dt=L/(8*max(.34,speed))
   const width=dt*.68
-  for(let j=0;j<9;j++){
+  for(let j=0;j<samples.length;j++){
    const at=clock+(j-4)*dt
    const d=samples[j].copy(route(at+width)).sub(route(at-width))
    const flat=hypot(d.x,d.z)

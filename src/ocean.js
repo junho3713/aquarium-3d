@@ -62,7 +62,7 @@ import {anemoneShrimp} from './anemone-shrimp.js'
 import {macroFocus} from './macro-focus.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
-import {windowLight,waterShadow,waterMesh,waterQuality} from './window-light.js'
+import {windowLight,waterShadow,waterMesh,waterUV,waterQuality,compileTarget} from './window-light.js'
 import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
 import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
@@ -182,7 +182,7 @@ vec2 slope(vec2 p){
  return vec2(n(p+vec2(.03,0)),n(p+vec2(0,.03)))-a;
 }
 void main(){
- vec2 p=uv*1.22-.11;
+ vec2 p=${waterUV}*1.22-.11;
  src=p;
  vec2 q=p*6.283185;
  vec2 a=vec2(sin(q.y*4.+cos(q.x*5.+t*.35)+.43*t)+.42*sin(7.*q.x+sin(q.y*6.)-t*.48),
@@ -2463,7 +2463,7 @@ for(const [id,model] of Object.entries({...pelagicModels,whaleshark:whaleShark,m
 await welcome.stage(4,'심해 관측소를 준비하고 있어요')
 const observatory=deepSea({grid,material,t:uT,scale:bubbleScale,squid})
 roomPaint.register(abyss,()=>renderer.compileAsync(observatory.scene,camera))
-const waterLight=pending([renderer.compileAsync(pass,flat)])
+const waterLight=pending([compileTarget(renderer,light,pass,flat)])
 await welcome.stage(3,'열대 바다관을 만들고 있어요')
 const clocks={time:uT,night:{value:0},growth:{value:-1},picking}
 const chamberDisplay={model:'chambers',length:2.93}
@@ -2985,19 +2985,24 @@ function retireHunts(time){
 // Plan once from the last complete set of poses. The overhead lens and
 // tunnel cameras share these decisions, including the prey chosen below.
 function advanceReef(time){
- if(!wing||scene.visible){
+ const active=!wing||scene.visible
+ if(active){
   reefWorld.station=wing||watch||upper.deck?null:s
   reefWorld.offset=offset
   reefWorld.eye=floorY(s)+eye
   for(const pilot of pilots)advancePilot(pilot,time,reefWorld)
  }
- advanceHunts(time)
+ advanceHunts(time,active)
 }
-function advanceHunts(time){
+function advanceHunts(time,active){
  retireHunts(time)
  if(time>=nextHunt){
-  const sequence=[whiteShark,hammer,blacktip,mega,whiteShark,blacktip,hammer]
-  beginHunt(sequence[huntIndex%sequence.length],time)
+  // Skip unseen pursuits while inside a gallery. Keep the normal
+  // cadence so returning through the door doesn't trigger a catch-up.
+  if(active){
+   const sequence=[whiteShark,hammer,blacktip,mega,whiteShark,blacktip,hammer]
+   beginHunt(sequence[huntIndex%sequence.length],time)
+  }
   nextHunt=time+15+5*(.5+.5*sin(time*7.73))
  }
 }
@@ -3647,6 +3652,20 @@ for(let info of individuals.slice(1)){
   if(picking.value){o.material.uniforms.pickKey.value=o.userData.pickId;o.material.uniformsNeedUpdate=true}
  }
 }
+// The display pass uses different programs from the shadow targets.
+// Keep direct annex visits and low-quality sessions free of this cost.
+let shadowsRegistered=false
+function registerShadows(){
+ if(shadowsRegistered||!graphics.shadows)return
+ shadowsRegistered=true
+ roomPaint.register(tunnel,()=>{
+  // The automatic trial can downshift before the first tunnel visit.
+  if(!graphics.shadows){shadowsRegistered=false;return}
+  return skylight.prepare(renderer,graphics.shadows)
+ })
+}
+registerShadows()
+roomPaint.warm(firstMask)
 // Build the light proxies from the original surfaces before any swaps.
 const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
  distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194,undefined,340],[manta,306],
@@ -3984,6 +4003,7 @@ function applyGraphics(next,resetScale=false){
  const redraw=next!==graphics||resetScale&&level!==1
  if(resetScale)level=1
  graphics=next
+ registerShadows()
  measure=frames=late=spare=0
  warmup=6
  if(redraw){

@@ -91,7 +91,8 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
 export function instanceColony({group,residents,motion},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
  const reach=memberReach(geometry)
  const batch=new T.InstancedMesh(geometry,shader,lengths.length)
- batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ const followers=lengths.length>1
+ if(followers)batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
  batch.boundingSphere=new T.Sphere()
  const items=lengths.map((length,i)=>{
   const o=i?new T.Object3D():batch
@@ -101,7 +102,9 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
   residents.push(item)
   return item
  })
- const inv=new T.Matrix4(),local=new T.Matrix4()
+ // The lead animal is the batch transform. Its instance stays at the
+ // identity supplied by Three, even when the animal turns or dives.
+ const inv=followers?new T.Matrix4():null,local=followers?new T.Matrix4():null
  function frame(t){
   const at=t+(clock?.offset||0)
   seconds.value=at
@@ -111,13 +114,13 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
    move(at,o,i,length)
    if(shader.uniforms.finDrive)shader.uniforms.finDrive.value[i]=finDrive(o,at,length)
    o.updateMatrix()
-   if(!i)inv.copy(o.matrix).invert()
-   batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
+   if(i)batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
+   else if(followers)inv.copy(o.matrix).invert()
    radius=Math.max(radius,batch.position.distanceTo(o.position)+reach*length)
   }
   if(rootHeight)rootHeight.value=batch.position.y
   batch.boundingSphere.radius=radius/lengths[0]
-  batch.instanceMatrix.needsUpdate=true
+  if(followers)batch.instanceMatrix.needsUpdate=true
  }
  frame(0)
  motion.push(frame)

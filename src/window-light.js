@@ -1,10 +1,21 @@
-import {Camera,MathUtils,Mesh,Scene,ShaderMaterial,DoubleSide,Vector3,WebGLRenderTarget,LinearMipmapLinearFilter} from 'three'
+import {Camera,MathUtils,Mesh,Scene,ShaderMaterial,DoubleSide,Vector3,WebGLRenderTarget,LinearMipmapLinearFilter,InstancedBufferGeometry} from 'three'
 import {shadowLOD} from './mesh-lod.js'
 
-// The caustic pass deforms this grid in the vertex shader. Retain each
-// resolution once requested so load changes can reuse its GPU buffers.
+// One draw repeats a small indexed patch over the whole light map. Even
+// the full grid now uses 16-bit indices. Neighbours sample identical UVs
+// along their shared edges before the wave deformation is applied.
+const tiles=4
+export const waterUV=`(uv+vec2(gl_InstanceID%${tiles},gl_InstanceID/${tiles}))/${tiles}.`
 export function waterMesh(T){
- const plane=n=>new T.PlaneGeometry(2,2,n,n)
+ function plane(n){
+  const tile=new T.PlaneGeometry(2,2,n/tiles,n/tiles)
+  const grid=new InstancedBufferGeometry()
+  grid.setIndex(tile.index)
+  grid.setAttribute('position',tile.attributes.position)
+  grid.setAttribute('uv',tile.attributes.uv)
+  grid.instanceCount=tiles*tiles
+  return grid
+ }
  let medium,low
  return {
   full:plane(300),
@@ -17,6 +28,19 @@ export function waterQuality(level,height=Infinity,mode='standard'){
  if(mode==='high'&&level>=.96)return 'full'
  if(height<=750||level<.73)return 'low'
  return height<980||level<.96?'medium':'full'
+}
+
+// The output colour space is part of the WebGL program key. Prepare
+// offscreen passes against their actual target, restoring the caller's
+// framebuffer synchronously even if the link completes much later.
+export function compileTarget(renderer,target,scene,camera){
+ const prev=renderer.getRenderTarget()
+ try{
+  renderer.setRenderTarget(target)
+  return renderer.compileAsync(scene,camera)
+ }finally{
+  renderer.setRenderTarget(prev)
+ }
 }
 
 // A small patch of the tank in light space, following the walking camera.
@@ -78,6 +102,16 @@ export function windowLight(){
   sun.set(-.53+1.25*gallery+.12*mood.x+.08*mood.y,
    .71+.01*gallery-.28*mood.x+.38*mood.y,-.46+.05*gallery+.2*mood.x-.17*mood.y).normalize()
  }
+ // A caster outside the current patch can enter it on the very next step.
+ // Resolve each shared material once, including offscreen animals.
+ async function prepare(renderer,resolution){
+  if(!resolution||!casters.length)return
+  if(target.width!==resolution)target.setSize(resolution,resolution)
+  await compileTarget(renderer,target,scene,camera)
+  for(const shader of shaders.values()){
+   renderer.properties.get(shader).currentProgram?.getUniforms()
+  }
+ }
  function render(renderer,eye,mood,resolution=baseResolution){
   // Even without the shadow pass, aim updates the sun and clears the
   // previous silhouette mask for the caustics and the glass.
@@ -110,5 +144,5 @@ export function windowLight(){
   renderer.render(scene,camera)
   renderer.setRenderTarget(prev)
  }
- return {uniforms,add,aim,render}
+ return {uniforms,add,aim,prepare,render}
 }

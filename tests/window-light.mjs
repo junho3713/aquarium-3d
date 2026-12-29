@@ -23,19 +23,73 @@ test('water grids cover the same square and allocate each fallback only when req
  assert.equal(waterQuality(1,1080),'full')
  assert.equal(waterQuality(.67,1080),'low')
  const grids=waterMesh({PlaneGeometry})
- assert.deepEqual(created,[[2,2,300,300]])
+ assert.deepEqual(created,[[2,2,75,75]])
  const low=grids.low
- assert.deepEqual(created,[[2,2,300,300],[2,2,152,152]])
+ assert.deepEqual(created,[[2,2,75,75],[2,2,38,38]])
  const medium=grids.medium
  for(const [level,g,n] of [[.82,medium,216],[1,grids.full,300],[.6,low,152],[.73,medium,216]]){
   assert.equal(grids[waterQuality(level)],g)
-  assert.equal(g.index.count,6*n*n)
-  assert.equal(g.attributes.position.count,(n+1)**2)
+  const tiles=Math.sqrt(g.instanceCount)
+  assert.ok(g.isInstancedBufferGeometry)
+  assert.equal(g.index.count*g.instanceCount,6*n*n)
+  assert.ok(g.index.array instanceof Uint16Array)
+  assert.equal(g.attributes.position.count,(n/tiles+1)**2)
+  const bytes=g.index.array.byteLength+Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)
+  assert.ok(bytes<185000)
+  // Reconstruct every sample from the tile offset used by the shader.
+  const points=new Set(),uv=g.attributes.uv
+  for(let i=0;i<g.instanceCount;i++)for(let j=0;j<uv.count;j++){
+   const x=(uv.getX(j)+i%tiles)*n/tiles,y=(uv.getY(j)+Math.floor(i/tiles))*n/tiles
+   assert.ok(Math.abs(x-Math.round(x))<1e-5&&Math.abs(y-Math.round(y))<1e-5)
+   points.add(Math.round(y)*(n+1)+Math.round(x))
+  }
+  assert.equal(points.size,(n+1)**2)
   g.computeBoundingBox()
   assert.deepEqual(g.boundingBox.min.toArray(),[-1,-1,0])
   assert.deepEqual(g.boundingBox.max.toArray(),[1,1,0])
  }
- assert.deepEqual(created,[[2,2,300,300],[2,2,152,152],[2,2,216,216]])
+ assert.deepEqual(created,[[2,2,75,75],[2,2,38,38],[2,2,54,54]])
+})
+
+test('preparing the light mask compiles even hidden casters and restores the display immediately',async()=>{
+ const light=windowLight(),original=new T.ShaderMaterial()
+ const a=new T.Mesh(new T.BoxGeometry(),original)
+ const b=a.clone()
+ b.position.x=100
+ light.add(a);light.add(b)
+ const display={},programs=new Map()
+ let current=display,compile=0,reflect=0,release
+ const renderer={
+  getRenderTarget:()=>current,setRenderTarget:t=>{current=t},
+  compileAsync(scene,camera){
+   compile++
+   assert.ok(camera instanceof T.Camera)
+   assert.equal(current.texture,light.uniforms.silhouettes.value)
+   assert.equal(current.width,768)
+   assert.equal(scene.children.length,2)
+   assert.equal(scene.children[1].visible,false)
+   for(const proxy of scene.children){
+    assert.notEqual(proxy.material,original)
+    programs.set(proxy.material,{currentProgram:{getUniforms(){reflect++}}})
+   }
+   return new Promise(resolve=>{release=resolve})
+  },
+  render(){},properties:programs
+ }
+ await light.prepare(renderer,0)
+ assert.equal(compile,0)
+ light.render(renderer,new T.Vector3(),new T.Vector2())
+ const pending=light.prepare(renderer,768)
+ assert.equal(compile,1)
+ assert.equal(current,display)
+ assert.equal(reflect,0)
+ release()
+ await pending
+ assert.equal(reflect,1)
+ assert.equal(current,display)
+ renderer.compileAsync=()=>{throw Error('driver rejected program')}
+ await assert.rejects(light.prepare(renderer,512),/rejected/)
+ assert.equal(current,display)
 })
 
 test('direct annex visits still have a finite caustic projection and no stale shadow',()=>{
