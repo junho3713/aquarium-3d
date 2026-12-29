@@ -127,7 +127,6 @@ function plantBeach(k){
    return [x+r*cos(a),.063+(peak-.063)*v+.14*r*cos(3*a)*v,z+r*sin(a)*.809]
   }),[.531,.486,.344],1,(x,h)=>.51+.49*ease(.16,peak,h))
   k.blob(x,peak-.161*w,z,w,.347*w,w*.879,[.613,.553,.387],1,1)
-  if(j%2)k.colony(x,peak+.017*w,z,.947*w)
  }
  // A sun-bleached, half-buried limb washed up along the berm.
  const {line}=sculpt(k),drift=[.611,.509,.369]
@@ -329,8 +328,27 @@ export const tidalShade=`
 `
 export const beachShade=`
   if(type==1.)col*=.841+.422*U.y;
-  if(type==2.)col=mix(col,vec3(.332,.496,.411),.216);
   if(type==0.){
+   // Cross-lit fine sand in the channel, gradually coarser on the bank.
+   float flats=1.-smoothstep(.448,1.34,L.y);
+   float bar=L.z*19.+L.x*3.31+3.43*sin(L.x*1.51+L.z*.97)+.87*patina;
+   float swash=sin(bar)*.071+.043*sin(2.*bar-.917)+.025*sin(bar*2.97+grain);
+   col*=mix(vec3(1.),vec3(1.223,1.147,1.006),flats)*(1.+flats*swash);
+   if(L.y<.56&&L.z> -4.46){
+    // The ray's rippling disc casts a broad penumbra on the sand.
+    for(int j=0;j<2;j++){
+     vec4 body=rayShadows[j];
+     vec2 q=(L.xz-body.xy)*body.w;
+     if(dot(q,q)<1.63){
+      float c=cos(body.z),s=sin(body.z);
+      q=mat2(c,s,-s,c)*q;
+      float r=length(q*vec2(.956,1.06))+(.5-noiseA)*.114;
+      float disc=1.-smoothstep(.296,.729,r);
+      float tail=1.-smoothstep(.012,.156,abs(q.y)+max(0.,abs(q.x+.698)-.378));
+      col*=1.-.218*disc-.079*tail;
+     }
+    }
+   }
    float run=1.-smoothstep(.17,.68,L.y);
    float basin=smoothstep(2.98,5.44,abs(L.x)+.57*noiseA);
    col*=1.-run*basin*.286;

@@ -4,6 +4,9 @@
 
 ## 새 관람 장면
 
+- [산호섬의 푸른점가오리](https://junho3713.github.io/aquarium-3d/?view=lagoon-ray)는 조금 높은 시점에서 등과 꼬리를 함께 볼 수 있습니다. [플로리다박물관의 눈과 꼬리 사진](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/bluespotted-ribbontail-ray/)과 [호주박물관의 설명](https://australian.museum/learn/animals/fishes/bluespotted-fantail-ray-taeniura-lymma-forsskal-1775/)을 참고했습니다.
+- [산호섬 바다거북](https://junho3713.github.io/aquarium-3d/?view=island-turtle) 뒤쪽 물길에서 청록색 물고기들이 무리 지어 돌아 나옵니다. [오리건 코스트 수족관의 크로미스 자료](https://aquarium.org/animals/blue-green-chromis/)와 산호 사진 [Acropora millepora](https://www.coralsoftheworld.org/species_factsheets/species_factsheet_images/acropora-millepora/), [Porites lobata](https://www.coralsoftheworld.org/species_factsheets/species_factsheet_summary/porites-lobata/)를 참고했습니다.
+
 - [맹그로브의 물총고기](https://junho3713.github.io/aquarium-3d/?view=archer)가 수면에 입을 대면 나뭇가지 끝의 곤충을 눈여겨보세요. 물줄기에 맞은 곤충을 따라가면 물에 떨어지는 순간과 삼킬 때 일어나는 물결이 겹칩니다. [호주박물관의 물총고기 사진](https://australian.museum/learn/animals/fishes/banded-archerfish-toxotes-jaculatrix/)을 참고해 등과 옆구리 무늬를 다듬었습니다.
 - [짱뚱어](https://junho3713.github.io/aquarium-3d/?view=mudskipper)의 푸른 반점과 [말뚝망둥어](https://junho3713.github.io/aquarium-3d/?view=rockskipper)의 회갈색 얼룩을 비교해 보세요. [일본비교생리생화학회](https://www.jscpb.org/coverphotos/vol33no1/)와 [가사이 임해 수족원](https://www.tokyo-zoo.net/kasai/encyclopedia/shuttles-hoppfish/index.html)의 사진을 참고했습니다.
 - [농게](https://junho3713.github.io/aquarium-3d/?view=fiddler)는 큰 집게로 신호를 보내면서 작은 집게로는 갯벌을 훑어 입으로 가져갑니다. [소라게](https://junho3713.github.io/aquarium-3d/?view=hermit)는 껍데기 밖으로 붉은 더듬이를 뻗습니다. [스미소니언의 농게 자료](https://ocean.si.edu/ocean-life/invertebrates/mudflat-fiddler-crab)와 [몬터레이 베이 수족관의 소라게 사진](https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/hermit-crab)을 참고했습니다.
@@ -84,6 +87,8 @@
 ## 개발
 
 Node.js 환경에서 `npm install`과 `npm run build`를 차례로 실행하면 `src/ocean.js`에서 `docs/scene.js`를 빌드합니다. 정적 웹 서버에서 `docs` 폴더를 엽니다. 배포는 GitHub Pages를 사용합니다.
+
+관람 중 그리는 삼각형 수는 `node tools/annex-views.mjs`로 비교할 수 있습니다. 8개 지점에서 정면과 좌우 90도 회전 중 120개 시점을 계산합니다. 화면 크기는 1080p로 고정하며 터널 공용 소형 어군과 일부 대형 동물, 그림자와 후처리는 집계에서 제외합니다. 실제 프레임 간격은 브라우저에서 따로 측정해야 합니다.
 
 `src/music.js`는 선택한 음악만 불러오고, 다음 곡이 준비되면 부드럽게 전환합니다. 음원 양 끝에는 0.24초씩 여유를 두었습니다. Sunlit 시리즈는 첫 재생 후 도입부와 마지막 잔향이 이어지는 지점에서 반복됩니다. 물소리, 기포, 고래 울음소리는 브라우저에서 별도로 합성합니다.
 

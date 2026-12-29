@@ -1,5 +1,5 @@
 import {section} from './anatomy.js'
-import {body,eye,eyeLight,shade,ink,channel} from './east-sculpt.js'
+import {body,shade,ink,channel} from './east-sculpt.js'
 const {PI,sin,cos,sqrt,exp,abs,max}=Math
 const ivory=[.959,.868,.703],clay=[.733,.309,.095],rust=[.448,.212,.106]
 const olive=[.319,.239,.129],ochre=[.719,.49,.259],pearl=[.846,.76,.573]
@@ -264,6 +264,10 @@ const footwork=fiddler=>`
   float phase=age*${fiddler?'6.41':'5.52'}+joint*3.14159+side*1.571;
   float stepUp=max(0.,sin(phase+.51*sin(.63*age)));
   stepUp*=stepUp*(.68+.32*sin(1.314*age+individual));
+  ${fiddler?'':`
+  float drive=hermitStride[gl_InstanceID];
+  stepUp*=drive;
+  p.x-=.057*drive*cos(phase+.51*sin(.63*age))*smoothstep(.0,.24,.173-p.y);`}
   float span=side*(${fiddler?'.463':'.391'}-.014*abs(joint-1.5));
   if(U.y>.75)${hinge('yz','.078,.91*span','-.206*side*stepUp')}
   ${hinge('yz','.148+.034*sin(1.66*joint),.69*span','-.109*side*stepUp')}
@@ -341,55 +345,164 @@ export function crustacean(fiddler){
  }
 }
 
-const sand=[.656,.576,.328]
+const sand=[.642,.547,.302]
 function stingray(k){
- // Continuous dorsal and ventral surfaces taper into one thin margin.
- const g=k.surface(42,88,(u,a)=>{
-  const r=sin(PI*u),q=cos(a),z=.493*r*sin(a)*(1+.021*cos(4*a))
-  const x=.374*r*q+.046-.089*abs(z)-.044*r**4*(1-q*q)
-  const h=cos(PI*u)
-  const y=.011+(.022*h+.043*h**3)*exp(-13*z*z)+.008*h+.009*r**4*sin(3*a+1.6)
-  return k.V(x,y,z)
- },sand,0)
- channel(g,i=>cos(PI*(i%43)/42))
- for(const s of [-1,1]){
-  k.oval(.244,.065,.069*s,.046,.022,.022,sand,1,-.083,20,14)
-  const side=(x,y)=>.069+.022*sqrt(Math.max(0,1-((x-.244)/.046)**2-((y-.065)/.022)**2))
-  eye(k,s,.249,.071,side,.0103,sand,[.722,.519,.182],.69)
-  k.oval(.185,.07,.075*s,.024,.006,.016,shade(sand,.63),1,.061)
-  k.oval(.185,.074,.075*s,.018,.004,.01,ink,7,.061)
-  for(let j=0;j<5;j++){
-   const x=.201-.043*j
-   k.line([[x,-.048,s*.052,.1],[x-.008,-.05,s*.084],[x-.006,-.042,s*.123,.1]],.0024,shade(sand,.71),7)
-  }
-  k.line([[.258,-.039,s*.044,.02],[.272,-.04,s*.027],[.276,-.04,0,.61]],.004,ink,7)
+ // The lips, paired gill openings and eyes sample exactly the same
+ // continuous surface as the flattened disc. Keep the snout blunt and
+ // let each orbital ridge taper into the back, with no separate eyeball.
+ const length=.532,width=.497
+ const mid=z=>.032-.126*z*z
+ const span=z=>length*(1-.111*z*z)
+ const orbit=(x,z)=>exp(-307*(x-.314)**2-573*(abs(z)-.083)**2)
+ function skin(x,z,h){
+  const plane=.002+.006*sin(8*x)*(.19+3*z*z)
+  const muscle=(.021*h+.044*h*h*h)*exp(-22*z*z)
+  const top=h>0?.033*orbit(x,z)-.012*exp(-648*(x-.23)**2-631*(abs(z)-.099)**2):0
+  return plane+muscle+.007*h+top
  }
- body(k,[[-1.147,-.058,.001,.001],[-1.083,-.046,.005,.005],[-.841,-.027,.008,.01],
-  [-.646,-.009,.01,.013],[-.512,.006,.012,.016],[-.38,.01,.022,.024],
-  [-.277,.018,.037,.054],[-.193,.021,.029,.094],[-.126,.023,.016,.026]],sand,2,6,20)
- k.line([[-.538,.011,0],[-.608,.025,0,.71],[-.692,.027,0,.05]],.007,ivory,7)
+ function height(x,z,side){
+  const q=(x-mid(z))/span(z)
+  return skin(x,z,side*sqrt(max(0,1-q*q-(z/width)**2)))
+ }
+ // Concentrate the grid around the two eye sockets instead of
+ // subdividing the thin outer edge just to support their folds.
+ const arc=u=>PI*u+.086*sin(4*PI*u)
+ const disc=k.surface(42,80,(u,a)=>{
+  a-=.265*sin(a)
+  const r=sin(arc(u)),z=width*r*sin(a)
+  const x=mid(z)+span(z)*r*cos(a)
+  return k.V(x,skin(x,z,cos(arc(u))),z)
+ },sand,0)
+ channel(disc,i=>cos(arc((i%43)/42)))
+ // A shallow curved cut with a raised trailing lip. Fade the ends
+ // into the white ventral skin without leaving dark floating strokes.
+ function slit(x,z,dx,dz,bend,w,tag,index){
+  const g=k.grid(10,5,(u,v)=>{
+   const q=sin(PI*u),f=(2*v-1)*Math.sign(dz)
+   const a=x+dx*u+bend*q+w*f*(.08+.92*q),b=z+dz*u
+   const edge=.0046*exp(-9*(f-.44)**2)
+   return [a,height(a,b,-1)+.0012-q*(.0044+edge)*(1-f*f),b]
+  })
+  k.add(g,(_x,_y,_z,i)=>[sin(PI*(i%11)/10),index,0],tag)
+  channel(g,i=>Math.sign(dz)*(Math.floor(i/11)*.4-1))
+ }
+ for(const s of [-1,1]){
+  // A sloped, hooded iris. B.xy is the position on the cornea
+  // measured from the pupil, independent of the viewing direction.
+  const lens=k.surface(8,22,(u,a)=>{
+   const r=u,x=.313+.031*r*cos(a),z=.102*s+.026*r*sin(a)
+   const brow=.012*(1-r*r)-.007*max(0,6*r-5)
+   return k.V(x,height(x,z,1)+brow,z)
+  },(_x,_y,_z,i)=>{
+   const a=2*PI*Math.floor(i/9)/22,r=i%9/8
+   return [r*cos(a),-s*r*sin(a),0]
+  },21)
+  channel(lens,i=>i%9/8)
+  for(let j=0;j<3;j++){
+   const line=[]
+   for(let i=0;i<=9;i++){
+    const u=i/9,x=.28+.065*u,z=s*(.109+.008*j+.013*sin(PI*u))
+    line.push([x,height(x,z,1)-.0006,z,.16+.84*sin(PI*u)])
+   }
+   k.line(line,.00285,shade(sand,1.093-.081*j),1,5,1)
+  }
+  // Large oblique spiracles immediately behind the eyes. The outer
+  // lip remains fixed while a darker inner valve contracts over it.
+  const vent=k.surface(7,20,(u,a)=>{
+   const r=u,q=r*cos(a),v=s*r*sin(a)
+   const x=.233+.043*q+.009*v,z=s*(.103-.018*q+.024*v+.009*(q*q-.5))
+   const lip=.004+.0028*(1-r*r)+.008*exp(-54*(r-.754)**2)-.006*r**9
+   return k.V(x,height(x,z,1)+lip,z)
+  },(_x,_y,_z,i)=>{
+   const a=2*PI*Math.floor(i/8)/20,r=i%8/7
+   return [r*cos(a),s*r*sin(a),0]
+  },3)
+  channel(vent,i=>i%8/7)
+  for(let j=0;j<5;j++)slit(.218-.042*j,s*(.054+.005*j),-.017,s*(.111-.009*j),-.012,.011,7,j)
+  slit(.33,.036*s,.022,.045*s,-.004,.009,8,0)
+
+  const pelvic=k.surface(10,12,(u,a)=>{
+   const z=s*(.108-.021*u+.065*sin(PI*u)*cos(a))
+   const x=-.353-.201*u+.048*(abs(z)-.095)
+   return k.V(x,-.005-.014*u+.013*sin(a)*sin(PI*u),z)
+  },sand,0)
+  channel(pelvic,i=>sin(2*PI*Math.floor(i/11)/12))
+ }
+ slit(.298,-.072,0,.144,-.007,.014,8,1)
+ // Two slightly staggered, flattened spines lie nearly parallel to
+ // the stout tail. The lower finfold continues all the way to the tip.
+ body(k,[[-1.221,-.041,.002,.002],[-1.175,-.039,.006,.008],[-1.034,-.031,.009,.011],
+  [-.84,-.012,.013,.017],[-.711,-.006,.017,.022],[-.573,.001,.021,.032],
+  [-.458,.007,.029,.047],[-.368,.012,.039,.068],[-.277,.014,.018,.043]],sand,2,4,14)
+ const fold=k.surface(24,8,(u,a)=>{
+  const x=-.697-.524*u
+  const base=-.007-.034*u
+  const d=.036*sin(PI*u)**.72
+  return k.V(x,base-.89*d*(1-cos(a)),(.001+.003*sin(PI*u))*sin(a))
+ },shade(sand,.814),4)
+ channel(fold,i=>.5-.5*cos(2*PI*Math.floor(i/25)/8))
+ for(const s of [-1,1]){
+  const x=s>0?-.749:-.806
+  k.sweep([[x,.001,s*.006,.004,.006],[x-.044,.011,s*.004,.004,.005],
+   [x-.129,.008,s*.002,.002,.003],[x-.184,.002,s*.001,.0004,.0005]],
+   [.317,.467,.494],5,6,2)
+ }
 }
 
 export const ray={
  shape:stingray,
  motion:`
-  float w=abs(p.z),edge=smoothstep(.08,.535,w),a=3.31*age+6.32*p.x-3.1*w;
-  p.y+=.145*edge*sin(a);
-  norm.x-=.916*norm.y*edge*cos(a);
-  float q=clamp((w-.08)/.455,0.,1.);
-  norm.z-=norm.y*sign(p.z)*(1.912*q*(1.-q)*sin(a)-.449*edge*cos(a));
-  p.z+=.131*smoothstep(.29,1.18,-p.x)*sin(1.7*age+p.x*3.);
+  // Transport the wave from the snout to the trailing margin. Keep the
+  // head still and rotate the shading normal by both partial derivatives.
+  float w=abs(p.z),q=clamp((w-.145)/.38,0.,1.),edge=q*q*(3.-2.*q);
+  float wave=3.31*age+.37*sin(.58*age)+7.78*p.x-2.44*w;
+  float rise=.107*sin(wave),slope=.107*cos(wave);
+  p.y+=edge*rise;
+  norm.x-=norm.y*edge*7.78*slope;
+  norm.z-=norm.y*sign(p.z)*(15.789*q*(1.-q)*rise-2.44*edge*slope);
+  p.z+=.093*smoothstep(.39,1.22,-p.x)*sin(1.7*age+3.*p.x);
+  if(part==3.)p.y+=.0022*sin(3.2*age)*(1.-U.y);
+  if(part==7.)p.y-=.0014*B.r*(1.-U.y*U.y)*sin(3.2*age-.21*B.g);
  `,
  skin:`
   if(part==0.){
-   float spots=smoothstep(.04,.38,dermis.b-dermis.r);
-   col=dermis*vec3(.883,.928,.851);
-   col+=vec3(.027,.111,.039)*spots;
-   col*=.827+.27*mottling+.104*dust;
-   col=mix(vec3(.904,.86,.755),col,smoothstep(-.02,.239,U.y));
+   float blue=dermis.b-dermis.r;
+   float spots=smoothstep(.058,.346,blue);
+   float border=smoothstep(-.115,.031,blue)*(1.-smoothstep(.044,.289,blue));
+   vec3 olive=dermis*vec3(1.055,.984,.76);
+   olive*=.659+.481*mottling+.192*dust;
+   vec3 cobalt=vec3(.061,.454,.76)*(.741+.31*tone+.11*dust);
+   col=mix(olive,cobalt,spots)*(1.-.206*border);
+   col=mix(vec3(.92,.893,.819),col,smoothstep(-.061,.178,U.y));
+  }else if(part==1.){
+   col*=.819+.241*dust;
   }else if(part==2.){
-   col=mix(col,vec3(.063,.551,.729),smoothstep(.43,.59,U.y)*(1.-smoothstep(.81,.95,U.y)));
+   float band=1.-smoothstep(.26,.47,abs(U.y-.105));
+   band*=smoothstep(.403,.552,-L.x)*(1.-smoothstep(.812,1.04,-L.x));
+   col=mix(vec3(.879,.821,.674),B,smoothstep(-.68,.018,U.y));
+   col=mix(col,vec3(.083,.483,.729),band)*(.8+.23*dust);
+  }else if(part==3.){
+   float breath=.5+.5*sin(3.2*age);
+   float rim=length(B.xy*vec2(1.,mix(2.17,1.,breath)));
+   float folds=smoothstep(.09,.82,cos(20.*B.x+1.69*B.y));
+   vec3 valve=mix(vec3(.118,.078,.043),vec3(.608,.394,.19),folds*smoothstep(-.18,.285,B.y));
+   vec3 lip=mix(vec3(.818,.717,.489),vec3(.485,.391,.238),smoothstep(.71,.94,U.y));
+   col=mix(valve,lip,smoothstep(.513,.639,rim))*(.859+.218*dust);
+  }else if(part==4.){
+   col=mix(B,vec3(.782,.717,.577),smoothstep(.384,.973,U.y));
+  }else if(part==7.||part==8.){
+   float aperture=part==7.?.291+.09*sin(3.2*age-.21*B.g):.211;
+   float slit=(1.-smoothstep(aperture,aperture+.223,abs(U.y+.146)))*smoothstep(.13,.57,B.r);
+   col=mix(vec3(.879,.847,.768),vec3(.268,.164,.113),slit);
+  }else if(part==21.){
+   // Golden iris overhanging the black pupil like a crescent shutter.
+   float hood=-.22+.119*mood.y+1.42*B.x*B.x;
+   float pupil=(1.-smoothstep(.58,.666,length(B.xy*vec2(1.,1.146))))*(1.-smoothstep(hood-.044,hood+.031,B.y));
+   vec3 iris=vec3(.803,.579,.206)*(.698+.432*dust);
+   col=mix(iris,vec3(.023,.024,.018),pupil);
+   col=mix(col,vec3(.169,.121,.073),smoothstep(.674,.76,U.y));
+   col=mix(col,vec3(.609,.529,.304),smoothstep(.765,.906,U.y));
+   wet=.744;
   }
-  ${eyeLight}
  `
 }

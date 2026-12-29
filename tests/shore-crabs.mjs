@@ -93,6 +93,32 @@ test('the display claw spans the front shield with a mobile upper finger and a s
  assert.ok(fiddler.bounds(12).min.y>fiddler.bounds(0).max.y+.066)
 })
 
+test('foraging hermits walk forward between rests without crossing another shell or feelers',()=>{
+ const family=lengths.hermit.map(()=>new Object3D())
+ const forward=new Vector3(),velocity=new Vector3(),next=new Object3D()
+ const rest=new Set(),walk=new Set()
+ for(let t=0;t<130;t+=.13){
+  family.forEach((o,i)=>{
+   eastPose('hermit',t,o,i)
+   for(let j=0;j<i;j++){
+    assert.ok(o.position.distanceTo(family[j].position)>.86*(lengths.hermit[i]+lengths.hermit[j]))
+   }
+   eastPose('hermit',t+.01,next,i)
+   velocity.subVectors(next.position,o.position).multiplyScalar(100)
+   if(o.userData.drive<.05){
+    rest.add(i)
+    assert.ok(velocity.length()<.005)
+   }else if(o.userData.drive>.9){
+    walk.add(i)
+    assert.ok(velocity.length()>.012)
+    assert.ok(forward.set(1,0,0).applyQuaternion(o.quaternion).dot(velocity.normalize())>.98)
+   }
+  })
+ }
+ assert.equal(rest.size,family.length)
+ assert.equal(walk.size,family.length)
+})
+
 function hinge(p,axes,a,b,angle){
  const [i,j]=axes,x=p[i]-a,y=p[j]-b,c=Math.cos(angle),s=Math.sin(angle)
  p[i]=a+c*x-s*y

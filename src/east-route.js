@@ -12,7 +12,7 @@ export const east=[
  ]},
  {room:14,id:'islet',name:'산호섬의 해변',en:'Coral island',color:'#76ebde',animals:[
   {id:'island-turtle',name:'산호섬 바다거북',english:'Reef green turtle',tags:['파충류'],x:-1.99,text:'햇살이 비치는 얕은 물에서 넓은 앞지느러미를 천천히 저어요. 등딱지를 덮은 조각들의 무늬를 살펴보세요.'},
-  {id:'lagoon-ray',name:'푸른점가오리',english:'Bluespotted ribbontail ray',tags:['물고기'],x:0.21,text:'모래 위를 스치듯 헤엄쳐요. 날개처럼 물결치는 가슴지느러미에 푸른 점들이 흩어져 있어요.'},
+  {id:'lagoon-ray',name:'푸른점가오리',english:'Bluespotted ribbontail ray',tags:['물고기'],x:0.21,text:'푸른 점이 흩어진 등에서 황금빛 눈을 찾아보세요. 눈 바로 뒤에 있는 숨구멍이 숨을 쉴 때마다 열리고 닫혀요.'},
   {id:'hermit',name:'소라게',english:'Hermit crab',tags:['무척추동물'],x:-3.18,text:'빈 고둥 껍데기를 등에 지고 하얀 모래 위를 걸어요. 껍데기 입구에서 나오는 더듬이를 찾아보세요.'},
   {id:'reef-pup',name:'어린 흑기흉상어',english:'Juvenile blacktip reef shark',tags:['물고기'],x:1.92,text:'얕은 산호초를 지나는 어린 상어예요. 물 위에서 보면 검은 등지느러미 끝이 특히 잘 보여요.'}
  ]},
@@ -57,7 +57,7 @@ export function eastStops(extension){
   stops[a.id]=a.room===16?[a.x,extension+47.57,0,-.048,.777,1.69]:
    [a.x,extension+47.73,0,-.087-lift*.148,1,lift]
   for(const b of a.animals)stops[b.id]=[a.x+b.x,extension+(b.id==='elasmo'?53.32:53.04),0,0,1,
-   ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':-.57,softshell:-.61,
+   ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':.265,softshell:-.61,
     'mosa-pass':2.34,elasmo:4.94,archelon:.87,narwhal:-.496,beluga:.34,
     walrus:2.031,mudskipper:.731,rockskipper:.785})[b.id]??.004]
  }

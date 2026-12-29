@@ -1,4 +1,4 @@
-import {BufferGeometry,Matrix4} from 'three'
+import {BufferGeometry,Matrix4,Frustum,Sphere} from 'three'
 
 // A jaw is split into upper and lower grids with different lengths. Keep
 // every vertex along *all* patch boundaries so the halves meet even when
@@ -86,6 +86,21 @@ export function shadowLOD(g){
  return silhouettes.get(g)
 }
 
+// Local origins need not be at the middle of the model. Include tail
+// extensions and a reserve for the vertex shader's moving fins and limbs.
+export function memberReach(geometry){
+ if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+ const {center,radius}=geometry.boundingSphere
+ return Math.max(1.12,center.length()+radius+.21)
+}
+
+// These residents draw separately even when sharing a template. Switch
+// below a small screen span and preserve every patch boundary.
+const windowPixels=new Map([
+ ['seahorse',97],['penguin',102],['king-penguin',102],['adelie',102],
+ ['king-chick',91],['ringed-seal',103],['arowana',94]
+])
+
 // Register after collision volumes and shadow casters. Moving jaws,
 // shells and wing roots keep all seam vertices in the distant pass.
 export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distant=[]}){
@@ -106,28 +121,33 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    models.set(high,{high,low,threshold,middle,fullAt})
   }
  }
- // A colony shares one geometry. Its first transform is just an anchor,
- // so test every member and promote the entire draw if any is close.
- const colonies=new Map()
+ const colonies=new Map(),clip=new Matrix4(),frustum=new Frustum(),bound=new Sphere()
  for(const info of individuals){
-  if(!info?.batch)continue
+  if(!info?.annex)continue
   const {batch}=info
-  if(!colonies.has(batch)){
-   colonies.set(batch,[])
-   const high=batch.geometry
-   if(high?.index?.count>=4500&&!models.has(high)){
-    const low=shadowLOD(high)
-    if(low!==high)models.set(high,{high,low,threshold:150})
+  if(batch){
+   if(colonies.has(batch)){
+    colonies.get(batch).push(info)
+    continue
    }
+   colonies.set(batch,[info])
   }
-  colonies.get(batch).push(info)
+  const threshold=batch?150:windowPixels.get(info.model)
+  if(!threshold)continue
+  const high=info.o.geometry
+  if(high?.index?.count>=4500&&!models.has(high)){
+   const low=shadowLOD(high)
+   if(low!==high)models.set(high,{high,low,threshold})
+  }
  }
  for(const info of individuals){
   if(!info)continue
   const {o,length}=info,model=models.get(o.geometry)
   if(!model)continue
   if(!groups.has(o.parent))groups.set(o.parent,[])
-  groups.get(o.parent).push({info,o,model,members:colonies.get(o),limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
+  const members=colonies.get(o)
+  groups.get(o.parent).push({info,o,model,members,reach:members?memberReach(model.high):0,
+   limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
   o.geometry=model.low
  }
  return (camera,height=1080,target,root)=>{
@@ -141,16 +161,35 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    while(p&&p!==root&&p.visible)p=p.parent
    if(root?p!==root:p)continue
    const e=view.multiplyMatrices(camera.matrixWorldInverse,parent.matrixWorld).elements
-   for(const {info,o,model,members,limit,full} of fish){
+   let ready=false
+   for(const {info,o,model,members,reach,limit,full} of fish){
     if(!o.visible)continue
     if(members){
-     const limit=pixels*(o.geometry===model.low?1:1.17)/model.threshold
-     let near=target?.batch===o
-     for(let i=0;!near&&i<members.length;i++){
-      const {x,y,z}=members[i].o.position
-      const depth=ortho?1:-(e[2]*x+e[6]*y+e[10]*z+e[14])
-      near=depth<limit*members[i].length
+     // Skipping only a trailing run preserves the original gl_InstanceID,
+     // pick colours and per-animal uniforms. Reconsider the entire colony on
+     // every draw, including a paused reversal or return from overhead.
+     if(target?.batch===o){
+      o.geometry=model.high
+      o.count=members.length
+      continue
      }
+     if(!ready){
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,view))
+      ready=true
+     }
+     const scale=pixels*(o.geometry===model.low?1:1.17)/model.threshold
+     let near=false,count=0
+     for(let i=members.length-1;i>=0;i--){
+      const {o:member,length}=members[i]
+      const {x,y,z}=member.position
+      const depth=ortho?1:-(e[2]*x+e[6]*y+e[10]*z+e[14])
+      if(count&&depth>=scale*length)continue
+      bound.set(member.position,reach*length)
+      if(!frustum.intersectsSphere(bound))continue
+      if(!count)count=i+1
+      if(depth<scale*length){near=true;break}
+     }
+     o.count=count
      o.geometry=near?model.high:model.low
      continue
     }

@@ -218,3 +218,97 @@ test('zoom, tracking and transformed rooms select the full model with hysteresis
  assert.equal(b.geometry,clown[0])
  assert.equal(c.geometry,ray[0])
 })
+
+test('off-camera members neither promote the colony nor renumber a visible neighbour',()=>{
+ const group=new T.Group(),high=grid(38,24)
+ const camera=new T.PerspectiveCamera(70,1,.1,100)
+ const batch=new T.InstancedMesh(high,new T.MeshBasicMaterial(),4)
+ const members=[batch,new T.Object3D(),new T.Object3D(),new T.Object3D()].map((o,i)=>{
+  group.add(o)
+  o.position.set(i===3?9:0,0,i===0?5:i===3?-1:-15)
+  o.userData.pickId=21+i
+  return {batch,o,length:1,annex:true}
+ })
+ const update=fishLOD(members,models),low=batch.geometry
+ assert.notEqual(low,high)
+ update(camera,1080)
+ assert.equal(batch.count,3)
+ assert.equal(batch.geometry,low)
+ assert.equal(members[2].o.userData.pickId,23)
+ // A close fin entering at the right edge must promote the whole draw.
+ members[3].o.position.set(2.32,0,-2)
+ update(camera,1080)
+ assert.equal(batch.count,4)
+ assert.equal(batch.geometry,high)
+ members[3].o.position.x=9
+ camera.rotation.y=Math.PI
+ camera.updateMatrixWorld()
+ update(camera,1080)
+ assert.equal(batch.count,1)
+ group.position.z=-30
+ group.updateMatrixWorld()
+ update(camera,1080)
+ assert.equal(batch.count,0)
+ // A target and an abrupt, paused camera reversal both restore all slots.
+ update(camera,1080,members[3])
+ assert.equal(batch.count,4)
+ assert.equal(batch.geometry,high)
+ camera.rotation.y=0
+ camera.updateMatrixWorld()
+ update(camera,1080)
+ assert.equal(batch.count,4)
+ assert.equal(batch.geometry,low)
+})
+
+test('an oblique deck ignores hidden siblings but includes long tails at the crop edge',()=>{
+ const high=grid(32,32,(u,v)=>[2.6*u-2.4,v-.5,0])
+ const root=new T.Group(),wing=new T.Group()
+ wing.add(root);wing.visible=false
+ const batch=new T.InstancedMesh(high,new T.MeshBasicMaterial(),2)
+ const members=[batch,new T.Object3D()].map(o=>{
+  root.add(o)
+  o.position.set(6.09,0,-8)
+  return {batch,o,length:1,annex:true}
+ })
+ const update=fishLOD(members,models)
+ const lens=new T.OrthographicCamera(-4,4,4,-4,.01,50)
+ update(lens,720,null,root)
+ assert.equal(batch.count,2)
+ lens.zoom=2
+ lens.updateProjectionMatrix()
+ update(lens,720,null,root)
+ assert.equal(batch.count,0)
+ root.position.x=-6
+ wing.updateMatrixWorld()
+ update(lens,720,null,root)
+ assert.equal(batch.count,2)
+ assert.equal(batch.geometry,high)
+})
+
+test('distant window templates retain full silhouettes for the selected animal or a zoomed lens',()=>{
+ const camera=new T.PerspectiveCamera(90,1,.1,80)
+ for(const model of ['seahorse','adelie','king-penguin','penguin','king-chick','ringed-seal','arowana']){
+  const high=grid(38,24),root=new T.Group()
+  const pair=[0,1].map(i=>{
+   const o=new T.Mesh(high)
+   o.position.set(i,0,-8)
+   root.add(o)
+   return {o,model,length:1,annex:true}
+  })
+  camera.zoom=1
+  camera.updateProjectionMatrix()
+  const update=fishLOD(pair,models)
+  update(camera,1080)
+  const low=pair[0].o.geometry
+  assert.notEqual(low,high,model)
+  assert.equal(low,pair[1].o.geometry)
+  assert.equal(low.attributes.position,high.attributes.position)
+  update(camera,1080,pair[1])
+  assert.equal(pair[0].o.geometry,low)
+  assert.equal(pair[1].o.geometry,high)
+  camera.zoom=3
+  camera.updateProjectionMatrix()
+  update(camera,1080)
+  assert.equal(pair[0].o.geometry,high)
+ }
+})

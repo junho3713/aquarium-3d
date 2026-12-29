@@ -1,0 +1,187 @@
+import {BufferGeometry,Float32BufferAttribute,Ray,Vector3} from 'three'
+import {gridNormals} from './mesh-build.js'
+
+const {sin,cos,PI,max,min,abs}=Math
+const tau=PI*2
+const clay=[.793,.389,.253],rose=[.738,.35,.434],umber=[.627,.382,.238]
+const sage=[.505,.618,.316],honey=[.824,.589,.246],slate=[.411,.459,.642]
+
+// Rock centre, depth behind the pane, relief, colony radius, pigment.
+// The highest tables are behind the turning lanes. Leave the sandy notch
+// in the centre and the low contour swept by the rays' wings unobstructed.
+const tables=[
+ [-3.42,5.53,.886,.525,rose],[-4.91,5.32,.815,.576,sage],[-6.45,4.57,.593,.51,clay],
+ [-6.63,2.08,.453,.428,umber],[2.97,5.42,.596,.426,clay],[4.16,5.41,.916,.592,umber],
+ [5.95,5.29,.838,.577,rose],[6.44,3.82,.663,.44,sage],[6.45,1.11,.328,.417,slate]
+]
+const thickets=[
+ [-2.846,5.26,.569,.33,honey],[-4.41,5.24,.487,.363,clay],[-5.979,5.32,.968,.388,slate],
+ [-6.51,3.4,.717,.374,sage],[-6.26,1.27,.294,.31,rose],[3.668,5.17,.553,.334,slate],
+ [5.14,5.22,.684,.443,honey],[6.48,4.85,.726,.379,clay],[6.42,2.41,.534,.438,rose],
+ [5.87,.683,.118,.196,umber]
+]
+const heads=[
+ [-3.957,5.27,.736,.31,sage],[-5.55,5.16,.62,.387,honey],[-6.437,3.99,.443,.356,umber],
+ [-6.44,2.768,.358,.366,clay],[-5.921,.839,.159,.272,sage],[-5.38,.565,.097,.119,honey],
+ [3.546,5.46,.879,.278,honey],[4.737,5.203,.61,.342,clay],[5.565,5.36,.77,.294,sage],
+ [6.37,3.154,.475,.341,umber],[6.497,1.756,.384,.388,honey],[5.623,.56,.102,.134,clay]
+]
+
+// Intersect the actual distorted, rotated host rock once at build time.
+// A nominal blob radius can be well above the triangulated surface.
+function seat(rock,x,z){
+ const {index,attributes:{position}}=rock
+ const ray=new Ray(new Vector3(x,3,z),new Vector3(0,-1,0))
+ const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
+ let height=-Infinity
+ for(let i=0;i<index.count;i+=3){
+  a.fromBufferAttribute(position,index.getX(i))
+  b.fromBufferAttribute(position,index.getX(i+1))
+  c.fromBufferAttribute(position,index.getX(i+2))
+  if(ray.intersectTriangle(a,b,c,false,hit))height=max(height,hit.y)
+ }
+ return height
+}
+
+export function isletCoral(k){
+ const xyz=[],tone=[],growth=[],faces=[]
+ const {roll}=k
+ // All sections have welded angular seams and a single vertex at each cap.
+ // The rings run clockwise looking down the axis from the growing end.
+ function vertex(x,y,z,colour,light,age){
+  xyz.push(x,y,z)
+  tone.push(colour[0]*light,colour[1]*light,colour[2]*light)
+  growth.push(age)
+ }
+ function close(start,n,rings){
+  for(let i=0;i<n;i++){
+   let a=start+1+i,b=start+1+(i+1)%n
+   faces.push(start,a,b)
+   for(let j=1;j<rings;j++,a+=n,b+=n)faces.push(a,a+n,b+n,a,b+n,b)
+   faces.push(a,start+1+n*rings,b)
+  }
+ }
+
+ // Each shoot swells at its socket, bends, then narrows to a rounded bud.
+ // Its three ring centres double as the attachment line for smaller shoots.
+ function shoot(from,mid,to,radius,colour,tip,sides=5){
+  const start=growth.length
+  const axis=to.clone().sub(from).normalize()
+  const u=new Vector3(axis.y,-axis.x,0).normalize(),v=u.clone().cross(axis)
+  const phase=roll(0,tau),light=roll(.87,1.08)
+  const ring=(p,r,f,age)=>{
+   for(let i=0;i<sides;i++){
+    const a=phase+tau*i/sides
+    const w=r*(1+.077*cos(3*a+phase)+.048*sin(2*a))
+    const dx=w*cos(a),dz=w*sin(a)
+    vertex(p.x+u.x*dx+v.x*dz,p.y+u.y*dx+v.y*dz,p.z+v.z*dz,colour,f*light,age)
+   }
+  }
+  const cap=(p,h,f,age)=>vertex(p.x+axis.x*h,p.y+axis.y*h,p.z+axis.z*h,colour,f*light,age)
+  cap(from,-radius*.36,.49,.05)
+  ring(from,radius,.61,.12)
+  ring(mid,radius*(tip?.838:.739),.844,tip?.638:.36)
+  ring(to,radius*(tip?.497:.468),tip?1.06:.874,tip?.912:.64)
+  cap(to,radius*.397,tip?1.06:.881,tip?1:.72)
+  close(start,sides,3)
+ }
+
+ function acropora(x,y,z,r,colour,table){
+  const phase=roll(0,tau),width=table?1:.821
+  const base=new Vector3(x,y-.142*r,z),stem=new Vector3(x,y+.154*r,z)
+  const socket=base.clone().lerp(stem,.5)
+  shoot(base,socket,stem,.21*r,colour,false,9)
+  const arms=(table?7:5)+Math.floor(4.6*r)
+  for(let i=0;i<arms;i++){
+   const a=phase+tau*(i+roll(-.184,.184))/arms,c=cos(a),s=sin(a)
+   const span=r*width*roll(.684,.878)
+   const y0=y+r*roll(.033,.151)
+   const hub=new Vector3(x,y0,z)
+   const elbow=new Vector3(x+span*(.435*c-.086*s),y+r*roll(.21,.317),z+span*(.385*s+.084*c))
+   const tip=new Vector3(x+span*c,y+r*roll(.291,table?.391:.521),z+span*.82*s)
+   shoot(hub,elbow,tip,r*roll(.084,.109),colour,false,6)
+   // Cluster upright axial tips along both sections of the parent. Shorter
+   // outer tips make a broad uneven tabletop, taller ones a finger thicket.
+   const count=table?7:5
+   for(let j=0;j<count;j++){
+    const t=(j+roll(.372,.982))/count
+    const foot=t<.5?hub.clone().lerp(elbow,t*2):elbow.clone().lerp(tip,t*2-1)
+    const endY=y+r*(table?.609+.068*cos(3*a+phase):.973-.259*t)
+    const h=max(.149*r,(endY-foot.y)*roll(.778,1.193))
+    const along=r*roll(.048,.148),fork=r*(j%2?-1:1)*roll(.049,.183)*(.54+.53*t)
+    const dx=along*c-fork*s,dz=along*s+fork*c
+    const tilt=.674+.163*sin(3.1*i+1.91*j)
+    const bend=new Vector3(foot.x+tilt*dx,foot.y+.511*h,foot.z+tilt*dz)
+    const end=new Vector3(foot.x+dx,foot.y+h,foot.z+dz)
+    shoot(foot,bend,end,r*roll(.044,.069)*(table?1:1.196),colour,true)
+   }
+  }
+ }
+
+ // A Porites head grows as a single low helmet with smaller overlapping
+ // lobes. Their undersides return inside the parent even on a steep bank.
+ function porites(x,y,z,r,colour){
+  function lobe(cx,cy,cz,w,h,n,m){
+   const start=growth.length,phase=roll(0,tau)
+   vertex(cx,cy-h,cz,colour,.586,.12)
+   for(let j=1;j<=m;j++){
+    const a=PI*(j/(m+1)-.5),v=sin(a),rad=cos(a)
+    for(let i=0;i<n;i++){
+     const u=tau*i/n
+     const fold=.113*sin(3*u+phase+v)+.061*cos(5*u+2*v-phase)+.047*cos(8*u+phase)
+     const d=rad*w*(1+fold*rad)
+     vertex(cx+d*cos(u),cy+h*(v+fold*rad*.741),cz+.872*d*sin(u),colour,
+      .793+.209*v+.64*fold,.47+.24*v)
+    }
+   }
+   vertex(cx,cy+h,cz,colour,1,.71)
+   close(start,n,m)
+  }
+  lobe(x,y+.067*r,z,.89*r,.716*r,15,8)
+  const phase=roll(0,tau)
+  for(let j=0;j<4;j++){
+   const a=phase+j*2.4,f=r*roll(.245,.46)
+   lobe(x+.64*r*cos(a),y+r*roll(.064,.429),z+.533*r*sin(a),f,f*1.14,8,4)
+  }
+ }
+
+ for(const group of [tables,thickets,heads])for(const [x,depth,h,r,colour] of group){
+  const z=-depth,w=min(.592,1.062*r+.127)
+  const rock=k.blob(x,.234,z,w,h,.819*w,[.513,.474,.406],1,h>.29?2:1)
+  const y=seat(rock,x,z)
+  // Contact shadow on the host follows the colony, not the nominal rock cap.
+  const {position:p,uv}=rock.attributes
+  for(let i=0;i<p.count;i++){
+   const dx=(p.getX(i)-x)/r,dz=(p.getZ(i)-z)/r
+   uv.setY(i,uv.getY(i)*(1-.554*max(0,1-dx*dx-dz*dz)))
+  }
+  if(group===heads)porites(x,y,z,r,colour)
+  else acropora(x,y,z,r,colour,group===tables)
+ }
+ const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(xyz,3)).setIndex(faces)
+ gridNormals(g)
+ k.add(g,[0,0,0],2,(x,y,z,i)=>growth[i])
+ g.attributes.tint.array.set(tone)
+}
+
+// Keep the broad pigment and pale growth rims visible at a distance.
+// Resolve the tiny, recessed corallite cups only at close range.
+export const isletCoralShade=`
+  float growth=smoothstep(.651,.973,U.y+.132*(patina-.5));
+  col=mix(B*vec3(1.21,1.06,1.),vec3(.984,.884,.728),growth*.71);
+  col*=(.713+.249*top+.267*lit+.169*noiseA)*(.866+.226*grain+.127*speck);
+  col+=vec3(.058,.046,.028)*growth*(.62+.64*lit);
+  float closeReef=1.-smoothstep(.0014,.0068,length(fwidth(L)));
+  if(closeReef>.001){
+   vec3 axis=abs(norm);
+   vec2 face=axis.y>max(axis.x,axis.z)?L.xz:(axis.x>axis.z?L.zy:L.xy);
+   vec2 cell=face*78.+.127*grain;
+   cell.x+=.5*mod(floor(cell.y),2.);
+   vec3 seed=ns(floor(cell)).rgb;
+   vec2 p=fract(cell)-.5+.246*(seed.xy-.5);
+   float r=length(p)*(.871+.363*seed.z);
+   float lip=1.-smoothstep(.016,.116,abs(r-.261));
+   float pit=1.-smoothstep(.049,.216,r);
+   col*=1.+closeReef*(lip*(.161-.693*p.y)-.472*pit+.141*(speck-.5));
+  }
+`

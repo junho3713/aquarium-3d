@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {finDrive} from './swim-rhythm.js'
 import {anatomy} from './anatomy.js'
+import {memberReach} from './mesh-lod.js'
 export const tau=2*Math.PI
 export const ease=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
 export const pulse=(a,b,c,d,t)=>ease(a,b,t)-ease(c,d,t)
@@ -88,6 +89,7 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
 // Keep picking IDs, camera targets and culling identical for shared
 // ocean meshes and animals sculpted in the local exhibit.
 export function instanceColony({group,residents,motion},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
+ const reach=memberReach(geometry)
  const batch=new T.InstancedMesh(geometry,shader,lengths.length)
  batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
  batch.boundingSphere=new T.Sphere()
@@ -111,7 +113,7 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
    o.updateMatrix()
    if(!i)inv.copy(o.matrix).invert()
    batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
-   radius=Math.max(radius,batch.position.distanceTo(o.position)+length)
+   radius=Math.max(radius,batch.position.distanceTo(o.position)+reach*length)
   }
   if(rootHeight)rootHeight.value=batch.position.y
   batch.boundingSphere.radius=radius/lengths[0]

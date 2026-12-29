@@ -2,6 +2,8 @@ import {iceField,chalkReef,iceShade,iceDrift,polarSky,reefShade} from './east-sh
 import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface,tidalShade,breeze} from './intertidal.js'
 import {garden,gardenBed,gardenSurface,cherrySurface} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
+import {isletShoal} from './islet-shoal.js'
+import {isletCoral,isletCoralShade} from './islet-coral.js'
 import * as T from 'three'
 import {tau} from './brook-kit.js'
 const {sin,cos}=Math
@@ -71,6 +73,15 @@ function backdrop({k,material,level},i,{span,height,depth}){
   float channel=q.x+.26+.17*q.y;
   blue+=vec3(.019,.094,.122)*exp(-57.*channel*channel)*(.82+.73*mood.y);
   horizon=blue;`:''}
+  ${i===1?`
+  // Two soft ridges carry the light shafts below the gap in the beach.
+  float reef=.412+.113*sin(q.x*35.)+.04*sin(q.x*77.)+.126*streak;
+  reef+=.039*fb(vec2(q.x*141.,.137*L.y));
+  float ridgeFar=1.-smoothstep(reef,reef+.053,layer);
+  float ridgeNear=1.-smoothstep(.49*reef,.49*reef+.046,layer+.085*sin(q.x*26.));
+  blue=mix(blue,vec3(.059,.483,.566)+.075*streak,.51*ridgeFar);
+  blue=mix(blue,vec3(.046,.311,.385)+.14*streak,.48*ridgeNear);
+  blue+=vec3(.037,.098,.112)*shaft*smoothstep(.21,.71,layer);`:''}
   col=mix(blue,horizon,smoothstep(eastLevel-.017,eastLevel+.011,L.y));
  `,'',{}, {eastLevel:level},'uniform float eastLevel;'+(i===0?'uniform sampler2D forestSky;':i===4?'uniform sampler2D cedarShade;':i===3?'uniform sampler2D fjordSky;':'')))
 }
@@ -155,22 +166,7 @@ export function landscape(context,i,area){
   })
   iceField(k)
  }
- if(beach){
-  // Frame the widened channel with high colonies behind the bend or
-  // outside it. Keep the foreground outcrops below the ray's wings.
-  for(let j=0;j<23;j++){
-   const outer=j%3===1
-   const x=(j%2?-1:1)*(outer?roll(6.31,6.71):roll(4.29,6.31))
-   const z=outer?roll(-5.15,-2.54):roll(-5.28,-4.682),h=roll(.36,1.124)
-   k.blob(x,.36,z,.592,h,.536,rock,1,2)
-   k.colony(x,.39+h*.83,z,roll(.37,.716),j%5===0)
-  }
-  for(const s of [-1,1])for(let j=0;j<14;j++){
-   const x=s*roll(3.864,6.61),z=roll(-2.34,-.69),h=roll(.088,.159)
-   k.blob(x,.24,z,.517,h,.358,rock,1,1)
-   k.colony(x,.226+h*.772,z,roll(.166,.246)*(Math.abs(x)>6.02?2.87:1),j%3===1)
-  }
- }
+ if(beach)isletCoral(k)
  if(i===4)garden(k,terrain,columns)
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
@@ -231,7 +227,9 @@ export function landscape(context,i,area){
        // only inside the animal footprint instead of scanning every leg.
        local*=.513;
        float leg=clamp(floor((${beach?'.279':'.238'}-local.x)/${beach?'.453':'.196'}+.5),0.,${beach?'1.':'3.'});
-       float lift=sign(local.y)*(1.-2.*mod(leg,2.))>0.?axis.z:axis.w;
+       float pair=sign(local.y)*(1.-2.*mod(leg,2.));
+       float lift=max(0.,pair*(axis.z-1.));
+       local.x-=pair*axis.w;
        float toe=(${beach?'.391':'.463'}-.014*abs(leg-1.5))*1.113;
        vec2 delta=vec2(local.x-${beach?'.279':'.238'}+leg*${beach?'.453':'.196'},abs(local.y)-toe+.043*lift);
        float fade=1.-smoothstep(.024,.732,lift);
@@ -245,7 +243,9 @@ export function landscape(context,i,area){
   }else if(type==1.){
    col*=.413+.486*noiseA+.347*grain+.207*speck;
    col=mix(col,vec3(.176,.297,.114)*(.83+.46*speck),smoothstep(.574,.814,patina)*.58*top);
-  }else if(type==2.)col*=1.44*(.69+.38*U.y+.144*speck);
+  }else if(type==2.){
+   ${beach?isletCoralShade:'col*=1.44*(.69+.38*U.y+.144*speck);'}
+  }
   else if(type==3.)col*=.461+.617*fb(vec2(28.*(L.x-L.z),L.y*2.7))+.324*speck;
   else if(type==4.)col*=.44+.824*noiseA+.263*speck;
   else if(type==5.)col*=.71+.341*grain+.251*speck;
@@ -276,7 +276,7 @@ export function landscape(context,i,area){
    vec2 uv=type==3.?wood*vec2(1.43,.379):ground*.551;
    vec3 sediment=habitatTex(vec2(1.),uv+.042*patina);
    float rockTone=valueOf(sediment);
-   col*=.681+.739*rockTone;
+   ${beach?'col*=(type==0.? .911+.198*rockTone : .681+.739*rockTone);':'col*=.681+.739*rockTone;'}
    if(type==1.||type==8.)col=mix(col,sediment*(.416+.512*lit),.231);
   }`:''}
   ${i<2?coastalSurface:''}
@@ -289,10 +289,13 @@ export function landscape(context,i,area){
   ${i<4?`col+=mood.y*vec3(.061,.119,.149)*(.23+.57*lit+.43*top)*(.63+.64*noiseA);`:''}
   }
  `,ice?iceDrift:i<2?breeze:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},
-  ...(context.axes?{bedAxes:{value:context.axes}}:{})},'uniform float eastLevel;'+
+  ...(context.axes?{bedAxes:{value:context.axes}}:{}),
+  ...(beach?{rayShadows:{value:context.rayShadows}}:{})},'uniform float eastLevel;'+
+  (beach?'uniform vec4 rayShadows[2];':'')+
   (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
   (ice?'uniform sampler2D plumage;':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
+ if(beach)isletShoal(context)
  if(deep)silverSchool(context)
 }
