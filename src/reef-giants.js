@@ -1,5 +1,5 @@
 import {schoolMesh,refine} from './school-mesh.js'
-import {Vector3} from 'three'
+import {MathUtils,Vector3} from 'three'
 import {reefPilot,pilotPoint} from './reef-behavior.js'
 import {first,step,floorY} from './course.js'
 
@@ -124,6 +124,18 @@ function face(mesh,skin,w){
   })
  }
 }
+// Keep the original cross sections for the eyes, bridge and both lips.
+// Build the dome only above the orbital rim, ahead of the dorsal fin.
+function wrasseCrown(position){
+ const {smoothstep}=MathUtils
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i)
+  if(x<=.23||y<=.08)continue
+  const dome=smoothstep(x,.23,.33)*smoothstep(y,.08,.155)
+  const rise=.036*dome*smoothstep(y,.084,.179)
+  position.setXYZ(i,x+.038*dome,y+rise,position.getZ(i)*(1+.09*dome))
+ }
+}
 export function residentMesh(id){
  const w=id==='napoleon',m=schoolMesh()
  const rows=refine(w?napoleon:grouper,3)
@@ -179,7 +191,7 @@ export function residentMesh(id){
    [.117,-.123,.046,-.061,-.196,.093],[.092,-.117,.031,-.02,-.159,.068]
   ],side,7,8,.011)
  }
- return m.finish()
+ return m.finish(w?wrasseCrown:null)
 }
 
 // The collision solver integrates a forward-only phase. Ventilation and

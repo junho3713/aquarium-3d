@@ -77,10 +77,11 @@ export function schoolMesh(){
    return [x+(tip-x)*v,y+(edge-y)*v,side*(z+(w-z)*v+bow),tag+.8*u,v]
   })
  }
- function finish(){
+ function finish(reshape){
   const g=new BufferGeometry().setIndex(faces)
   g.setAttribute('position',new Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  if(reshape)reshape(g.attributes.position)
   g.computeVertexNormals()
   g.computeBoundingBox()
   return g

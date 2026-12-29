@@ -117,6 +117,9 @@ test('the two reef residents have exposed eyes, unbroken lips and a rest phase',
 
 test('the wrasse has a sloping bridge above a projecting upper lip and supported chin',()=>{
  const fish=new Mesh(residentMesh('napoleon'),new MeshBasicMaterial({side:DoubleSide}))
+ const height=x=>new Raycaster(new Vector3(x,1,0),new Vector3(0,-1,0)).intersectObject(fish)[0].point.y
+ const crest=height(.33)
+ assert.ok(crest>height(.237)+.012&&crest>height(.382)+.015,'a rounded hump rises above the eye')
  // Sample the visible outline independently of the loft's ring count.
  for(const z of [-.03,0,.03]){
   const front=y=>{
@@ -125,6 +128,7 @@ test('the wrasse has a sloping bridge above a projecting upper lip and supported
    return hit.point.x
   }
   const bridge=[.045,.025,.005,-.015,-.035,-.055].map(front)
+  if(z===0)assert.ok(front(.141)>front(.084)+.004,'the forehead projects above the nasal bridge')
   for(let i=1;i<bridge.length;i++){
    const run=bridge[i]-bridge[i-1]
    assert.ok(run>.008&&run<.026,'the nose should not form a vertical wall or a shelf')
