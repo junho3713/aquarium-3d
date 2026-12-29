@@ -1,6 +1,8 @@
 import {swimTime,trim} from './swim-rhythm.js'
 import {flow,shoalTime,forage} from './habitat-motion.js'
 import {farCanopy} from './marine-detail.js'
+import {relief} from './habitat-detail.js'
+import {kelpSand,tidePools,understory} from './kelp-bed.js'
 const {cos,sin,min,max,PI}=Math
 const tau=2*PI
 const center=16.225
@@ -44,42 +46,53 @@ const underCanopy=`
   float canopy=smoothstep(1.47,4.,abs(L.x-16.225)+.7*swell.x);
   col=mix(col,vec3(.065,.207,.146)+vec3(.164,.236,.098)*folds,
    canopy*(.35+.48*smoothstep(.32,.59,folds)));
- }else if(id>=4.&&id<=5.){
+ }else if(id==4.||id==5.||id==7.){
   float rim=pow(sat(1.+dot(norm,rd)),2.3);
   float grain=n(vec2(L.y*51.,L.x*98.+L.z*83.));
   float side=id==5.?abs(U.y):.4;
-  float tissue=.72+.29*grain+.24*sin(41.*side+L.y*9.);
+  float tip=id==5.?(U.x-5.)*4.:0.;
+  float tissue=.72+.29*grain+.19*sin(26.*side+L.y*6.+2.*sin(tip*13.));
   float vein=1.-smoothstep(.02,.089+fwidth(side),side);
   float edge=smoothstep(.71,.97,side);
   float glimmer=pow(sat(dot(reflect(rd,norm),normalize(vec3(.25,1.,.33)))),9.);
-  float translucent=(.32+.6*h+.19*top)*(.43+.76*beam+.28*ca);
+  float translucent=(.32+.6*h+.19*top+.25*tip)*(.43+.76*beam+.28*ca);
   col=B*(.4+.21*top+.31*tissue+translucent);
-  col+=vec3(.17,.14,.029)*(edge+.49*vein)*translucent;
+  col+=vec3(.17,.14,.029)*(.64*edge+.72*vein+.26*tip)*translucent;
   col+=vec3(.281,.437,.318)*(glimmer*.56+.16*rim)*(.4+.6*h);
-  col*=vec3(.64,.77,.76)+vec3(.46,.35,.24)*h;
-  col=mix(col,waterCol,.029+.36*pow(back,3.)+.045*rim);
+  col*=vec3(.74,.81,.76)+vec3(.48,.35,.24)*h;
+  col=mix(col,waterCol,.029+.45*pow(back,3.)+.045*rim);
  }else{
   vec2 plane=L.xz+vec2(.34,.77)*L.y;
-  float grain=n(plane*302.);
+  float grain=texture2D(randomMap,plane*(302./512.)).r;
   float grit=fb(plane*4.3);
-  float lit=.36+.34*beam+.42*top+.49*ca;
+  float lit=.37+.5*beam+.46*top+.55*ca;
   if(id==1.){
    float ridge=sin(L.z*28.+L.x*6.+4.*grit);
-   col=B*lit*(.62+.31*grit+.203*grain+.092*ridge);
+   col=B*lit*(.62+.31*grit+.203*grain+.092*ridge)*U.y;
    col*=1.-.52*smoothstep(26.8,29.,-L.z);
   }else if(id==0.){
    vec3 rock=habitatTex(vec2(1.,1.),plane*.53);
    col=B*(.58+.88*rock)*(.64+.31*grain+.39*grit)*lit*U.y;
-   col+=vec3(.043,.16,.115)*smoothstep(.47,.81,grit)*top;
-  }else col=B*(.73+.29*grain+.26*grit)*lit;
-  col*=vec3(.71,.93,.98);
+   float crust=smoothstep(.72,.85,grit+.16*grain+.29*n(plane*46.));
+   col+=vec3(.12,.19,.061)*smoothstep(.35,.74,grit)*top;
+   col=mix(col,vec3(.56,.235,.263)*lit*U.y,crust*.64);
+   col*=.64+.36*smoothstep(.12,.61,L.y+.31*top);
+  }else if(id==6.){
+   vec2 skin=L.xy+vec2(.23,-.44)*L.z;
+   float nodes=smoothstep(.67,.88,texture2D(randomMap,skin*(118./512.)).r+.17*grain);
+   col=B*lit*(.49+.53*U.y+.27*grain)+vec3(.52,.44,.29)*nodes*U.y;
+  }else{
+   col=B*(.65+.24*grain+.31*grit)*lit*(.38+.91*U.y);
+   col+=vec3(.53,.44,.29)*smoothstep(.42,.87,U.y);
+  }
+  col*=vec3(.86,.96,.98);
   col=mix(col,waterCol,.05+.38*back);
  }
 `
 // Stipes and blades sample one shared current at their rest positions.
 // This also moves both ends of every attachment without opening seams.
 const current=`
- if(U.x>3.5&&U.x<5.5){
+ if(U.x==4.||U.x==5.||U.x==7.){
   float h=smoothstep(.3,5.54,L.y);
   float phase=t*.74+.92*L.y+.52*L.x+.29*L.z;
   float surge=sin(phase)+.37*sin(phase*1.83-.48*t);
@@ -88,21 +101,36 @@ const current=`
   p.z+=.132*h*cos(phase*.78+t*.21);
   p.y+=.027*h*sin(phase+t+.68*L.x);
   norm.y-=.16*h*cos(phase)*norm.x;
+  if(U.x==5.){
+   // The three columns are -1, 0 and 1. Decode before interpolation.
+   float side=floor(U.y+.5);
+   float tip=(U.y-side)*4.;
+   U=vec2(5.+.25*tip,side);
+   float ripple=sin(phase*2.2+t*.73-4.*tip);
+   p.x+=.049*ripple*tip*tip;
+   p.y+=.041*cos(phase*1.7-5.*tip)*tip;
+   norm.y+=.19*ripple*tip;
+  }
+  p=clamp(p,vec3(11.8,.02,-31.54),vec3(20.65,5.81,-24.54));
+ }else if(U.x==8.){
+  float tip=max(0.,U.y-.48);
+  p.x+=.076*tip*sin(t*1.16+L.x*1.75+L.z+tip*1.6);
+  p.z+=.041*tip*cos(.83*t-L.x+3.*L.z);
  }
 `
 
 function forest(k){
  const {V,grid,add,blob,box,roll,tint,pick}=k
- const sand=[.497,.543,.428],stone=[.31,.37,.36]
+ const sand=[.565,.559,.413],stone=[.353,.374,.339]
+ const bed=relief(k,224),{strip}=bed
  const floor=(x,d)=>.164+.035*cos(3.17*x+1.33*d)+.045*sin(2.38*d-1.61*x)
  box(center,2.93,-31.58,8.94,5.86,.034,sand,3)
  for(const x of [11.771,20.679])box(x,2.93,-28.04,.035,5.86,7.1,sand,3)
  box(center,5.837,-28.04,8.94,.036,7.1,sand,2)
- add(grid(39,29,(u,v)=>{
-  const x=11.76+8.94*u,d=24.49+7.1*v
-  return V(x,floor(x,d),-d)
- }),sand,1)
+ const shadow=kelpSand(k,floor,sand)
  function rock(...args){
+  const [x,,z,w,,depth]=args
+  shadow(x,-z,w,depth)
   // The sides of the tank also border dry visitor space.
   const p=blob(...args).attributes.position
   for(let i=0;i<p.count;i++){
@@ -113,16 +141,8 @@ function forest(k){
   const x=roll(12,20.45),d=roll(24.79,31),r=i<55?roll(.058,.27):roll(.02,.08)
   rock(x,floor(x,d),-d,r,.69*r,.87*r,tint(stone,roll(.55,1.52)),0,r>.086?1:0)
  }
- // Flat, five-armed ochre stars follow the rippled substrate.
- for(const [x,d,r] of [[13.77,25.24,.24],[16.29,25.95,.189],[18.8,25.62,.209]]){
-  const phase=roll(0,tau),colour=pick([[.826,.281,.102],[.95,.527,.159],[.679,.224,.169]])
-  add(grid(40,3,(u,v)=>{
-   const a=u*tau+phase
-   const reach=r*(.28+.72*Math.pow(.5+.5*cos(u*5*tau),3))*v
-   const X=x+reach*cos(a),D=d+reach*sin(a)
-   return V(X,floor(X,D)+.006+.041*(1-v*v),-D)
-  }),colour,6)
- }
+ tidePools(k,bed,shadow)
+ understory(bed,shadow)
  // Define each holdfast once. Several stipes share the base but open out
  // toward the light. Keep a gap in the middle for the backlit blue water.
  const anchors=[
@@ -147,7 +167,8 @@ function forest(k){
    const lean=(j-(count-1)*.5)*.51+roll(-.24,.24)
    const stem=u=>{
     const spread=min(1,u*3.6)
-    const x0=x+u*lean+spread*(.16*cos(phase+u*7)+.13*sin(phase+u*3.4))
+    const drift=(x<center?1:-1)*u*u*(.46+.31*cos(phase))
+    const x0=x+u*lean+drift+spread*(.22*cos(phase+u*7)+.154*sin(phase+u*3.4))
     const z=-d+spread*.271*sin(phase+u*3.2)
     if(edge){
      const y=base+height*u
@@ -156,7 +177,7 @@ function forest(k){
     }
     return V(max(12.06,min(20.38,x0)),base+height*u,z)
    }
-   const olive=pick([[.189,.244,.048],[.311,.322,.051],[.13,.253,.087],[.348,.299,.057]])
+   const olive=pick([[.247,.285,.052],[.372,.326,.058],[.16,.276,.092],[.387,.279,.057]])
    const steps=Math.ceil(6.2*height)
    add(grid(5,steps,(u,v)=>{
     const p=stem(v),r=.018-.008*v
@@ -165,27 +186,33 @@ function forest(k){
    for(let i=1;i<=steps;i++){
     const f=i/steps,anchor=stem(f)
     const angle=phase+i*2.46+roll(-.431,.431)
-    const length=roll(.46,.98)*min(1,.35+height*.32)
-    const breadth=roll(.072,.138),twist=roll(-1.12,1.12)
+    const length=roll(.51,1.22)*min(1,.35+height*.32)
+    const breadth=roll(.085,.164),twist=roll(-1.73,1.73)
     const lift=min(1,(5.77-anchor.y)/length)
     // Hug the sides beside the swim lane, then fan over the shoal.
     const overhang=edge?min(1,max(0,(anchor.y-4.62)*1.9)):0
     const c=edge?.17*cos(angle)+overhang*inward:cos(angle)
     const s=edge?Math.sign(sin(angle))*(.94-.54*overhang):sin(angle)
     const color=tint(olive,roll(.77,1.24))
-    // A rippling ribbon. The edge is ruffled, the midrib stays taut.
-    const blade=grid(4,d>30?6:8,(u,v)=>{
-     const side=u*2-1,turn=twist*v+.37*sin(v*7+angle)
-     const width=breadth*Math.pow(max(.0001,sin(v*PI)),.68)*(.96+.104*cos(27*v+angle))
-     const bend=length*v*(.34+.31*v)
-     const offset=side*width*cos(turn)+.068*v*sin(angle+7*v)
-     const rise=length*v*(1-.53*v)*lift+.054*v*sin(v*8+phase)
-     const fold=width*(side*sin(turn)+side*side*(.19+.29*sin(21*v+angle)))
+    // Pear-shaped floats at the visible blade bases.
+    if(d<30&&i%3===1)strip(5,3,7,[.492,.397,.078],(u,v)=>{
+     const r=.036*(.09+sin(PI*v))*(.63+.68*v)
+     return [anchor.x+c*.043*v+r*cos(u*tau),anchor.y+.108*v,anchor.z+s*.043*v+r*sin(u*tau)]
+    },true)
+    // The centre rib stays taut while the edges fold over the current.
+    const droop=.639+.261*sin(angle*2.1)
+    strip(2,d>30?7:9,5,color,(u,v)=>{
+     const side=u*2-1,turn=twist*v+.49*sin(v*7+angle)
+     const width=breadth*(.043+sin(v*PI)**.73)*(.93+.16*cos(23*v+angle))
+     const bend=length*v*(.34+.37*v)
+     const offset=side*width*cos(turn)+.093*v*sin(angle+7*v)
+     const rise=length*v*(1-droop*v)*lift+.071*v*sin(v*8+phase)
+     const fold=width*(side*sin(turn)+side*side*(.19+.36*sin(21*v+angle)))
      const X=anchor.x+c*bend-s*offset,Z=anchor.z+s*bend+c*offset
-     if(edge)return V(bound(X-x,overhang),anchor.y+rise+fold,min(-24.72,Z))
-     return V(max(12.06,min(20.38,X)),anchor.y+rise+fold,max(-31.32,min(-27.97,Z)))
+     const px=edge?bound(X-x,overhang):max(12.06,min(20.38,X))
+     const pz=edge?min(-24.75+.15*(Z+24.75),Z):max(-31.32,min(-27.97,Z))
+     return [px,min(5.77,anchor.y+rise+fold),pz,side+.25*v]
     })
-    add(blade,color,5,(_x,_y,_z,i)=>i%5*.5-1)
    }
   }
  }
@@ -193,18 +220,19 @@ function forest(k){
  // into the swimming lanes. Each blade grows from a single rock.
  for(const side of [-1,1])for(let i=0;i<8;i++){
   const x=center+side*(4.02-i*.244),d=roll(24.71,24.86)
-  const r=roll(.14,.27),h=.128+.21*(1-i/8)
+  const r=roll(.14,.27),gap=i>1&&i<7,h=gap?.145:.128+.21*(1-i/8)
   rock(x,.165,-d,r,h,r*.71,tint(stone,roll(.83,1.36)),0,1)
   for(let j=0;j<9;j++){
-   const a=j*2.4,lean=roll(.09,.354),rise=roll(.23,.8)*(1.04-i*.08)
+   const a=j*2.4,lean=roll(.09,.354),rise=roll(.23,.8)*(1.04-i*.08)*(gap?.43:1)
    const green=pick([[.218,.365,.102],[.285,.34,.074],[.133,.276,.131]])
-   add(grid(4,6,(u,v)=>{
-    const width=(2*u-1)*.052*Math.pow(sin(v*PI),.68)
+   strip(2,5,5,green,(u,v)=>{
+    const width=(2*u-1)*.064*(.052+sin(v*PI)**.68)
     const dx=lean*cos(a)*v+.057*sin(a+v*7)*v+width
-    return V(x+dx,.116+h+rise*v-.09*v*v,-d+.116*sin(a)*v+.46*width)
-   }),green,5,(_x,_y,_z,i)=>i%5*.5-1)
+    return [x+dx,.116+h+rise*v-.09*v*v,-d+.116*sin(a)*v+.46*width,2*u-1+.25*v]
+   })
   }
  }
+ bed.finish()
 }
 
 // The turtle and each shoal pick a new outer stipe to turn beside.
