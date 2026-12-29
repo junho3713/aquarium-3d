@@ -12,16 +12,19 @@ export function pillarCoral(grid,x,z,h,r){
  for(let j=0;j<6;j++){
   const angle=1.57+.67*sin(x*3+j*.83),y=.47*h+.16*j+.053*cos(j*4+x)
   const size=r*(.69+.32*cos(3.71*j+z))
-  const g=grid(13,4,(u,v)=>{
-   const a=angle+1.84*(u-.5)
-   const w=r*.78+size*(.07+v)*(.81+.24*sin(PI*u)+.09*cos(6*a)+.031*sin(18*a))
-   return [x+w*cos(a),y+size*v*(.46+.11*sin(7*a+x)+.08*sin(12*a+j)),z+w*sin(a)]
+  const g=grid(24,5,(u,v)=>{
+   const a=angle+(1.61+.23*v)*(u-.5)
+   const lobe=Math.sqrt(max(0,1-(2*u-1)**2))
+   const rim=.96+.106*cos(6*a)+.057*sin(15*a+j)+.03*sin(27*a+x)
+   const w=r*.77+size*v*rim*lobe
+   const rise=.25*v+.192*v*v+.143*sin(7*a+x)+.082*sin(13*a+j)
+   return [x+w*cos(a),y+size*v*(rise*lobe+.025*sin(29*a+z)),z+w*sin(a)]
   })
   const uv=g.attributes.uv,colors=[]
   for(let i=0;i<uv.count;i++){
-   const t=Math.floor(i/14)/4
+   const t=uv.getY(i)
    uv.setXY(i,3,t)
-   for(const c of tone)colors.push(c*(.42+.55*t+.061*cos(j)))
+   for(const c of tone)colors.push(c*(.385+.66*t+.102*cos(j+z)))
   }
   g.setAttribute('tint',new Float32BufferAttribute(colors,3))
   plates.push(g)

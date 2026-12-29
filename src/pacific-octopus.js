@@ -1,10 +1,34 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {gridLOD} from './mesh-lod.js'
 
 const {sin,cos,PI,exp}=Math,tau=2*PI
 const v=(...a)=>new T.Vector3(...a)
 const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const bump=x=>exp(-x*x)
+
+// The lower arm wraps the near side of the shaft, with less clearance
+// than the two that reach into open water.
+export const pillarCurl=.24
+
+export function octopusFrame(close){
+ // Metres in the resting model's frame. Keep the near pupil and the
+ // breathing collar in view even when the animal leans forward.
+ return close?{station:10.65,point:v(-.123,.28,.05),height:.852,width:1.091}:
+  {station:11.33,point:v(0,-.122,0),height:1.98,width:1.91}
+}
+
+// Keep both rows of cups. At walking distance just four rings describe
+// a cup, sampling the base, both sides of the rim and the depression.
+export function octopusLOD(g){
+ return gridLOD(g,(n,m,start)=>{
+  const tag=g.attributes.tint.getX(start)
+  if(tag===2)return [5,3]
+  if(tag===1)return [8,m/2]
+  if(n===8)return [4,2]
+  return [Math.ceil(n/2),Math.ceil(m/2)]
+ })
+}
 
 // Local +Z faces the water. One continuous skin from the mantle tip
 // to the crown of the arms, with a pinched collar behind the orbits.
@@ -13,8 +37,8 @@ export function pacificOctopus({grid,paint,material,lighting}){
  const skin=(g,tag=0)=>parts.push(paint(g,[tag,0,0]))
  // z, half width, centre height, half height
  const stations=[
-  [-.646,.001,.412,.001],[-.616,.096,.414,.089],[-.533,.194,.398,.17],
-  [-.419,.251,.385,.226],[-.315,.264,.36,.241],[-.184,.246,.32,.224],
+  [-.68,.001,.369,.001],[-.646,.096,.383,.089],[-.552,.208,.38,.171],
+  [-.42,.262,.358,.218],[-.315,.264,.344,.226],[-.184,.246,.32,.216],
   [-.105,.218,.294,.188],[-.067,.196,.279,.164],[-.045,.208,.274,.171],
   [.046,.229,.267,.161],[.134,.244,.256,.171],[.215,.231,.234,.142],
   [.293,.163,.204,.106],[.335,.078,.182,.062],[.35,.001,.178,.001]
@@ -29,7 +53,8 @@ export function pacificOctopus({grid,paint,material,lighting}){
   const shift=.079*mantle+.04*sin(9*z)*mantle
   const pleat=bump((z+.078)/.093)*sin(z*118+2.3*c)
   const lump=.5*sin(a*13+8*z)*sin(35*z+2.1*cos(6*a))+.38*cos(a*19+38*z)+.19*sin(a*28-47*z)
-  const r=1+(.053*lump+.038*pleat)*Math.min(1,height*13)+.116*lobe
+  const ridge=bump((sin(8*a+3*z+.39*sin(22*z+3*a)))/.47)
+  const r=1+(.064*lump+.048*pleat+.036*ridge)*Math.min(1,height*13)+.116*lobe
   return v(section.x*r*s+shift,section.y+height*c*r+.027*lobe+.018*mantle*s,z+.014*lobe)
  }
  skin(grid(84,74,surface))
@@ -42,7 +67,7 @@ export function pacificOctopus({grid,paint,material,lighting}){
   const phase=rnd()*tau
   skin(grid(8,4,(u,w)=>{
    const a=tau*u
-   const radius=r*(1-w)**1.17*(1+.19*cos(3*a+phase+3*w))
+   const radius=r*(1-w)**.73*(1+.19*cos(3*a+phase+3*w))
    return p.clone().addScaledVector(up,h*(w-.21))
     .addScaledVector(axis,radius*sin(a)+h*tilt*w*w)
     .addScaledVector(tangent,radius*cos(a)+h*.22*w*sin(phase))
@@ -51,8 +76,8 @@ export function pacificOctopus({grid,paint,material,lighting}){
  for(let i=0;i<96;i++){
   const u=(rnd()-.5)*.66,w=.11+rnd()*.59,p=surface(u,w)
   const dx=surface(u+.002,w).sub(surface(u-.002,w)),dz=surface(u,w+.002).sub(surface(u,w-.002))
-  const normal=dz.cross(dx).normalize(),r=.006+.018*rnd()**2
-  papilla(p,normal,r,r*(.64+.51*rnd()),.19)
+  const normal=dz.cross(dx).normalize(),r=.009+.021*rnd()**2
+  papilla(p,normal,r,r*(.72+.49*rnd()),.19)
  }
  for(const side of [-1,1]){
   const eye=v(.232*side,.329,.175),axis=v(.856*side,.08,.511).normalize()
@@ -60,8 +85,8 @@ export function pacificOctopus({grid,paint,material,lighting}){
   const at=(x,y,z)=>eye.clone().addScaledVector(right,x).addScaledVector(up,y).addScaledVector(axis,z)
   // The last ring overhangs the cornea. The irides have no flat disks
   // across the face and retain a clear view along the oblique eye axis.
-  const lids=[[.123,.105,-.103],[.118,.104,-.046],[.096,.086,-.006],[.084,.07,.009],
-    [.074,.052,.012],[.064,.047,.009],[.057,.039,.016],[.05,.031,.023],[.045,.025,.021],[.04,.021,.009]]
+  const lids=[[.081,.057,-.151],[.123,.105,-.103],[.118,.104,-.046],[.096,.086,-.006],[.084,.07,.009],
+    [.074,.055,.015],[.063,.045,.011],[.056,.038,.018],[.048,.029,.025],[.042,.022,.021],[.036,.018,.009]]
   const lid=grid(44,lids.length-1,(u,w)=>{
    const [rx,ry,d]=lids[Math.round(w*(lids.length-1))],a=tau*u
    const wrinkle=(1-w)*(.008*cos(a*6+side)+.013*cos(a*3))
@@ -71,12 +96,22 @@ export function pacificOctopus({grid,paint,material,lighting}){
   skin(lid,3)
   skin(grid(40,12,(u,w)=>at(.048*w*cos(tau*u),.028*w*sin(tau*u),.015+.016*(1-w*w))),4)
   for(let i=0;i<5;i++){
-   const p=at(.028*(i-2),.071-.005*(i-2)**2,-.015)
-   papilla(p,up.clone().addScaledVector(axis,.46).normalize(),i===2?.034:.022,i===2?.066:.029,-.21)
+   const p=at(.024*(i-2),.073-.006*(i-2)**2,-.005)
+   papilla(p,up.clone().addScaledVector(axis,.46).normalize(),i===2?.036:.024,i===2?.073:.034,-.21)
   }
+  // Turn the mantle margin inward behind each eye. The pale inner fold
+  // is recessed and the rounder outer lip contracts with the breath.
+  const collar=[[.162,.102,.135],[.141,.08,.213],[.123,.056,.246],[.106,.038,.258],
+   [.098,.03,.257],[.091,.027,.246],[.083,.025,.233],[.063,.014,.226],[0,0,.224]]
+  skin(grid(36,collar.length-1,(u,w)=>{
+   const [ry,rz,breadth]=collar[Math.round(w*(collar.length-1))]
+   const h=ry*sin(tau*u),edge=rz*cos(tau*u)
+   return [side*(breadth-2.94*h*h+.004*sin(5*tau*u)*(1-w)),
+    .317+h,-.063+edge+.41*h-.97*h*h]
+  }),6)
  }
  // Flexible funnel, with the lip turned back inside a dark open bore.
- const funnel=new T.CatmullRomCurve3([v(-.142,.22,-.071),v(-.23,.203,-.016),v(-.269,.197,.069),v(-.292,.187,.135)])
+ const funnel=new T.CatmullRomCurve3([v(-.142,.236,-.071),v(-.234,.252,-.016),v(-.295,.268,.069),v(-.332,.269,.134)])
  const rim=[[0,.064],[.25,.063],[.48,.059],[.69,.052],[.9,.035],[.99,.036],[1,.029],[.96,.024],[.54,.018],[.42,0]]
  skin(grid(28,rim.length-1,(u,w)=>{
   const [t,r]=rim[Math.round(w*(rim.length-1))],p=funnel.getPointAt(t)
@@ -102,11 +137,11 @@ export function pacificOctopus({grid,paint,material,lighting}){
  for(const [k,i] of order.entries()){
   const path=curves[i],next=curves[order[(k+1)%8]]
   const web=grid(22,15,(u,w)=>{
-   const f=(.012+.405*w)*(1-.112*sin(PI*u))
+   const f=(.012+.386*w)*(1-.214*sin(PI*u))
    const p=path.getPointAt(f).lerp(next.getPointAt(f),u)
    const drape=sin(PI*u)
-   p.y+=.121*(1-.52*w-.137*w*drape)+.01*sin(7*u*PI+k*3+w*2)*drape
-   p.multiplyScalar(1+.089*drape*w)
+   p.y+=.106*(1-.59*w-.37*drape)+.014*sin(7*u*PI+k*3+w*2)*drape
+   p.multiplyScalar(1+.062*drape*w)
    return p.toArray()
   })
   parts.push(paint(web,[0,0,0]))
@@ -126,7 +161,7 @@ export function pacificOctopus({grid,paint,material,lighting}){
    for(const sign of [-1,1]){
     const a=face(j)+sign*.43,r=radius(j/N),out=radial(j,a),right=radial(j,a+PI/2)
     const center=points[j].clone().addScaledVector(out,r*.872)
-    const lip=[[.28,0],[.37,.202],[.36,.29],[.229,.302],[.126,.162],[0,.128]]
+    const lip=[[.32,0],[.421,.171],[.405,.316],[.304,.335],[.093,.246],[0,.139]]
     const cup=grid(9,5,(u,w)=>{
      const [rr,h]=lip[Math.round(w*5)]
      return center.clone().addScaledVector(out,r*h).addScaledVector(right,cos(tau*u)*rr*r)
@@ -141,77 +176,119 @@ export function pacificOctopus({grid,paint,material,lighting}){
  const dye=`
   // Chromatophores expand in patches. Use rest-space coordinates so the
   // pale freckles, copper rosettes and grey background move with the skin.
-  vec2 q=L.xy+vec2(.47,.71)*L.z;
-  vec2 h=L.yz+vec2(.39,-.83)*L.x;
-  vec3 chip=ns(q*257.).rgb;
-  float grain=.58*chip.r+.42*n(h*238.);
-  float islands=.29*fb(q*8.)+.26*fb(h*7.)+.45*fb(L.xz*6.+L.y*vec2(4.,-7.));
-  float freckles=.44*fb(q*53.)+.56*fb(h*69.);
-  float pulse=.48+.41*cos(t*.37-1.)+.12*cos(t*.81+L.z*4.-1.8);
-  float tinting=smoothstep(.09,.69,pulse+.82*(islands-.5)+.24*L.y);
-  float relief=.62*islands+.38*freckles;
-  float pigment=smoothstep(.348,.65,relief+.091*(grain-.5));
-  vec3 stone=mix(vec3(.082,.109,.1),vec3(.511,.543,.428),pigment);
-  vec3 copper=mix(vec3(.211,.031,.017),vec3(1.164,.455,.218),pigment);
+  vec3 warp=skinField(L*6.)-.5;
+  vec3 blotch=skinField(L.zxy*16.+.71*warp);
+  vec3 grainWarp=blotch-.5;
+  vec3 bumps=skinField(L.yzx*41.+1.27*grainWarp.yzx+.74*warp);
+  vec3 spots=skinField(L*88.+1.44*bumps+1.53*grainWarp);
+  vec3 chip=skinField(L.zxy*251.+2.4*grainWarp+1.5*spots);
+  float grain=.7*chip.r+.3*chip.g;
+  float islands=.36*blotch.x+.28*blotch.y+.36*(.5+warp.z);
+  float freckles=.44*bumps.x+.56*spots.y;
+  float age=t+mantleOffset;
+  float pulse=.48+.38*cos(age*.37-1.+.47*L.z)+.13*cos(age*.81+L.z*4.-1.8);
+  float tinting=smoothstep(.09,.69,pulse+.61*(islands-.5)+.22*L.y);
+  float relief=.54*islands+.28*freckles+.18*grain;
+  float pigment=smoothstep(.271,.718,relief);
+  vec3 stone=mix(vec3(.093,.133,.118),vec3(.651,.66,.53),pigment);
+  vec3 copper=mix(vec3(.287,.028,.022),vec3(1.336,.371,.177),pigment);
   col=mix(stone,copper,tinting);
-  float dry=smoothstep(.594,.756,freckles*.7+grain*.3);
-  float pearl=smoothstep(.713,.778,.7*islands+.3*grain);
-  col=mix(col,vec3(.937,.812,.66),.94*pearl+.28*dry);
-  col*=.827+.252*grain+.075*chip.g;
-  float fold=sin(105.*L.z+15.*islands+5.*freckles);
-  col*=1.-.087*fold*smoothstep(.18,.32,L.y);
+  float dry=smoothstep(.643,.855,.58*freckles+.42*grain);
+  float pearl=smoothstep(.663,.831,.37*spots.z+.35*blotch.b+.28*grain);
+  col=mix(col,vec3(.99,.814,.669),.66*pearl+.28*dry);
+  col*=.795+.247*grain+.114*chip.g;
+  float fold=sin(85.*L.z+16.*islands+6.*bumps.z);
+  float mound=smoothstep(.31,.86,.6*bumps.z+.4*spots.b);
+  vec3 pores=microNormal(P,norm,.0054*mound+.0018*grain+.0024*freckles+.00057*fold);
+  col*=.925+.158*mound;
   col*=.86+.14*smoothstep(.0,.23,L.y+.13);
   if(B.x>.5&&B.x<1.5){
    float peach=smoothstep(.60,.97,cos(6.283185*U.x));
-   col=mix(col,vec3(.817,.497,.351)*(.52+.7*freckles),.82*peach);
+   col=mix(col,vec3(.948,.511,.329)*(.63+.64*freckles),.84*peach);
   }
   if(B.x>1.5&&B.x<2.5){
-   float lip=smoothstep(.1,.43,U.y)*(1.-smoothstep(.523,.864,U.y));
-   col=mix(vec3(.201,.066,.038),vec3(1.,.862,.721),lip)*(.8+.28*grain);
+   float lip=smoothstep(.06,.46,U.y)*(1.-smoothstep(.63,.92,U.y));
+   float channels=cos(100.53*U.x+.8*grain)*(1.-smoothstep(.027,.084,fwidth(U.x)));
+   col=mix(vec3(.594,.264,.154),vec3(1.17,.883,.706),lip)*(.85+.28*grain+.057*channels);
+   col*=1.-.68*smoothstep(.832,.988,U.y);
   }
   if(B.x>2.5&&B.x<3.5)col*=1.-.75*smoothstep(.722,1.,U.y);
   if(B.x>3.5&&B.x<4.5){
    float theta=U.x*6.283185;
    vec2 iris=U.y*vec2(cos(theta),sin(theta));
    float fiber=n(vec2(sin(theta),cos(theta))*53.+U.y*2.);
-   col=mix(vec3(.135,.053,.016),vec3(1.04,.677,.206),.35+fiber*.45+.20*grain);
-   col*=1.-.9*smoothstep(.61,.926,U.y);
-   float pupil=length(vec2(iris.x*1.35,iris.y*5.63));
-   col=mix(vec3(.006,.012,.014),col,smoothstep(.94,1.1,pupil));
-   col+=vec3(.82,.918,1.)*exp(-85.*dot(iris-vec2(-.24,.24),iris-vec2(-.24,.24)));
+   col=mix(vec3(.223,.071,.039),vec3(1.23,.741,.448),.21+fiber*.35+.17*grain);
+   col*=1.-.88*smoothstep(.46,.855,U.y);
+   float pupil=length(vec2(max(0.,abs(iris.x)-.4)*5.63,(iris.y-.143*iris.x*iris.x)*4.67));
+   col=mix(vec3(.009,.012,.014),col,smoothstep(.84,1.14,pupil));
+   vec2 reflection=(iris-vec2(-.141,.196))*vec2(4.6,10.);
+   col+=vec3(.349,.436,.515)*exp(-dot(reflection,reflection));
   }
-  if(B.x>4.5)col*=1.-.97*smoothstep(.67,.889,U.y);
+  if(B.x>4.5&&B.x<5.5)col*=1.-.97*smoothstep(.67,.889,U.y);
+  if(B.x>5.5){
+   float recess=smoothstep(.49,.742,U.y);
+   col=mix(col,vec3(.991,.372,.124)*(.7+.44*freckles),(.38+.42*tinting)*smoothstep(.22,.483,U.y));
+   col=mix(col,mix(vec3(.045,.012,.014),vec3(.736,.637,.527),smoothstep(.726,1.,U.y)),recess);
+  }
   if(B.x<1.5||abs(B.x-3.)<.5){
-   norm=normalize(norm+.096*(chip-.5));
+   norm=pores;
    facing=sat(dot(norm,sun));
    top=sat(norm.y);
   }
  `
  const move=`
-  float wave=t*1.38;
+  float age=t+mantleOffset;
+  float wave=age*1.38;
   float mantle=smoothstep(.16,.54,L.y)*(1.-smoothstep(-.36,.0,L.z));
   float reach=smoothstep(.36,.87,B.y)*mix(1.,.163,step(2.5,B.z));
   float travel=wave+B.z*2.47-B.y*5.2;
+  if(B.x>5.5){
+   float h=L.y-.317;
+   float edge=L.z+.063-.41*h+.97*h*h;
+   float pump=.5+.5*cos(wave-.44);
+   p.z-=edge*(.16+.454*pump)*smoothstep(.0,.38,U.y);
+   p.x+=sign(L.x)*(.007-.011*pump)*smoothstep(.0,.37,U.y);
+  }
+  if(B.x>4.5&&B.x<5.5){
+   float outflow=smoothstep(.32,.99,cos(wave-.85));
+   p.xy+=vec2(-.012,.014)*outflow*smoothstep(.0,.59,U.y);
+  }
   if(B.x<2.5){
    p.y+=mantle*(.022*sin(wave)-.012*cos(wave*.54));
    p.xz+=mantle*(L.xz+vec2(0.,.16))*.09*cos(wave);
-   p.y+=reach*(.052*sin(travel)+.044*cos(.61*t+B.z));
+   p.y+=reach*(.052*sin(travel)+.044*cos(.61*age+B.z));
    p.xz+=reach*vec2(.032*cos(travel),.028*sin(travel*.72));
   }
   // Roll the two reaching arms from the elbow to the tip. Both
   // suckers and their support share the pivot, keeping each cup attached.
   if(B.x>.5&&B.x<2.5&&B.z<2.5){
-   float curl=.62*sin(t*1.17+B.z*2.5-B.y*2.)*smoothstep(.38,.92,B.y);
+   float sweep=abs(B.z-1.)<.5?${pillarCurl}:.62;
+   float curl=sweep*sin(age*1.17+B.z*2.5-B.y*2.)*smoothstep(.38,.92,B.y);
    vec2 pivot=B.z<.5?vec2(.306,-.41):B.z<1.5?vec2(-.36,-.684):vec2(.64,.12);
    mat2 turn=mat2(cos(curl),sin(curl),-sin(curl),cos(curl));
    p.xy=pivot+turn*(p.xy-pivot);
    norm.xy=turn*norm.xy;
   }
   float lift=smoothstep(.0,.184,L.y)*(1.-smoothstep(.31,.51,length(L.xz)));
-  p.x+=lift*(.031*sin(t*.65)+.008*cos(t*1.41));
-  p.y+=lift*.014*cos(t*.67);
-  p.z+=lift*.034*sin(t*.59);
-  p.y+=lift*.021*sin(.83*t+.6);
+  p.x+=lift*(.031*sin(age*.65)+.008*cos(age*1.41));
+  p.y+=lift*.014*cos(age*.67);
+  p.z+=lift*.034*sin(age*.59);
+  p.y+=lift*.021*sin(.83*age+.6);
  `
- return [geometry,material(dye+lighting,move)]
+ const clock='uniform float mantleOffset;'
+ // Interpolate adjacent slices of the shared noise texture. The same
+ // speckle can wrap round a curling arm without stretching into lines.
+ const pigmentField=`
+  vec3 skinField(vec3 p){
+   vec3 f=fract(p);
+   f=f*f*(3.-2.*f);
+   vec2 layer=vec2(37.,113.);
+   vec2 coord=floor(p.xy)+f.xy+.5+floor(p.z)*layer;
+   float lod=max(0.,log2(max(.5,length(fwidth(p))*.63)));
+   vec3 a=textureLod(randomMap,coord/512.,lod).rgb;
+   vec3 b=textureLod(randomMap,(coord+layer)/512.,lod).rgb;
+   return mix(a,b,f.z);
+  }
+ `
+ return [geometry,material(dye+lighting,move,{},{mantleOffset:{value:0}},clock+pigmentField,clock)]
 }

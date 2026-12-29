@@ -31,7 +31,7 @@ function gridRow(source,k,first,stride){
 // ocean.grid writes two triangles per cell, row-major. Each body, fin or
 // tentacle starts a fresh grid after merging. Stop at non-grid parts such
 // as the eyes of a ray and copy those triangles (and its thin tail) exactly.
-function coarse(g,step,keepRim=false){
+export function gridLOD(g,step,keepRim=false){
  const source=g.index.array,index=[]
  let k=0
  while(k<source.length){
@@ -49,8 +49,9 @@ function coarse(g,step,keepRim=false){
   // Retain each station along short fins, both seam vertices and the
   // quadrants of a body. The pleated oral disc has an irregular rim.
   const disc=first===0&&g.userData.species==='anemone'
-  const nx=disc||n<10?n:2*Math.round(n/(2*step))
-  const ny=disc||m<=6?m:4*(n>10?Math.ceil(m/8):Math.round(m/8))
+  const custom=typeof step==='function'&&step(n,m,first)
+  const nx=custom?custom[0]:disc||n<10?n:2*Math.round(n/(2*step))
+  const ny=custom?custom[1]:disc||m<=6?m:4*(n>10?Math.ceil(m/8):Math.round(m/8))
   let row=first
   for(let j=1;j<=ny;j++){
    const next=first+stride*Math.round(m*j/ny)
@@ -82,7 +83,7 @@ function coarse(g,step,keepRim=false){
 const silhouettes=new WeakMap()
 export function shadowLOD(g){
  if(!g.index||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return g
- if(!silhouettes.has(g))silhouettes.set(g,coarse(g,3,true))
+ if(!silhouettes.has(g))silhouettes.set(g,gridLOD(g,3,true))
  return silhouettes.get(g)
 }
 
@@ -106,7 +107,7 @@ const windowPixels=new Map([
 export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distant=[]}){
  const models=new Map(),groups=new Map(),view=new Matrix4()
  function register([high],threshold,step){
-  models.set(high,{high,low:coarse(high,step),threshold})
+  models.set(high,{high,low:gridLOD(high,step),threshold})
  }
  register(ray,425,3)
  for(const model of [clown,marlin,tuna])register(model,183,3)
@@ -117,7 +118,7 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
  for(const [[high],threshold,reduce=shadowLOD,fullAt] of distant){
   const low=reduce(high)
   if(low!==high){
-   const middle=fullAt?coarse(high,2,true):null
+   const middle=fullAt?gridLOD(high,2,true):null
    models.set(high,{high,low,threshold,middle,fullAt})
   }
  }

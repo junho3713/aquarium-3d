@@ -86,6 +86,7 @@ import {coralGarden} from './coral-garden.js'
 import {cleaningLedge} from './cleaning-ledge.js'
 import {armillary,armillaryMotion,armillaryZoom} from './armillary.js'
 import {ruinBatches} from './ruin-batches.js'
+import {octopusFrame,octopusLOD} from './pacific-octopus.js'
 import {ashlar,drum,pillarCoral} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
@@ -2557,6 +2558,7 @@ function onReef(model,length,point,id,range){
 }
 const octo=onReef(octopus,1.64,octopusPerch,'octopus',23)
 octo.o.rotation.y=1.96
+const mantleOffset=octo.o.material.uniforms.mantleOffset
 const shrimp=onReef(cleaner,.14,landmarks.moray(),null,12)
 anim.push(time=>{
  if(!resident.o.visible)return
@@ -3144,7 +3146,7 @@ function baseZoom(){
  if(watch?.specimen?.model!==orca)return 1
  return clamp(.54,1,camera.aspect*Math.tan(camera.fov*PI/360)/.68)
 }
-function reefZoom(){
+function reefZoom(ratio=watch.ratio){
  const model=watch.specimen.model,den=model===moray
  const tan=Math.tan(camera.fov*PI/360)
  if(model===clown)return clamp(1,zoomLimit(),tan*min(3.31,camera.aspect/.32))
@@ -3156,6 +3158,10 @@ function reefZoom(){
   return clamp(1,zoomLimit(),framing*portraitZoom(shot,dist,camera.aspect,camera.fov))
  }
  const span=watch.reef.distanceTo(viewerAt(s,offset))*2*tan
+ if(watch.mantle){
+  const {width,height}=watch.mantle
+  return clamp(1,zoomLimit(),ratio*span*min(1/height,camera.aspect/width))
+ }
  if(watch.specimen.den)return clamp(1,zoomLimit(),span*min(1.18,camera.aspect/(.61*watch.specimen.length)))
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
 }
@@ -3234,6 +3240,7 @@ function resize(){
  camera.fov=60+max(0,1.18-camera.aspect)*24
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
+ if(watch?.mantle&&lastAspect!==camera.aspect)zoom=zoomGoal
  if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
  if(watch?.play&&lastAspect!==camera.aspect){
   offset=playSide(camera.aspect)
@@ -3430,6 +3437,9 @@ function exposeScene(photo=false){
   renderer.render(dive?observatory.scene:world,camera)
  }else if(lens instanceof NestLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture,fullQuality)
+ }else if(watch?.eyeStudy){
+  const range=camera.position.distanceTo(watch.reef)-.2
+  macroOptics.render(renderer,world,camera,range,.016*eased(3.,8.,camera.zoom),fullQuality)
  }else if(watch?.growth&&watch.pan){
   // Focus on the actual swimmer after avoidance, preserving sharp fin tips.
   // When zooming out, bring the surrounding coral back into focus as well.
@@ -3604,7 +3614,7 @@ const book=new Map([
  [dolphin,['큰돌고래','무리를 지어 이동해요. 위아래로 물을 밀어내는 꼬리와 동료의 움직임을 따라가는 모습을 살펴보세요.']],
  [moray,['곰치','코끝에 한 쌍 솟은 작은 관으로 물이 들어오면 냄새를 맡아요. 청소새우가 입가를 살피는 동안에는 입을 벌린 채 기다립니다.']],
  [cleaner,['청소새우','긴 흰 더듬이를 흔들며 곰치에게 다가가요. 입이 벌어지면 작은 집게로 입가를 청소하고 바위로 돌아갑니다.']],
- [octopus,['대왕문어','수중 유적의 기둥을 감싼 여덟 팔을 찾아보세요. 피부색이 바뀌며 돌에 묻혀 있던 무늬와 두 줄로 난 빨판이 드러나요.','팔 길이']],
+ [octopus,['대왕문어','가로로 긴 눈동자 뒤쪽을 보세요. 숨을 쉴 때마다 외투막 가장자리가 벌어지고 눈 아래 깔때기가 움직여요. 몸빛이 붉게 바뀌면 팔 안쪽의 두 줄로 난 빨판도 찾아보세요.','팔 길이']],
  [anemone,['말미잘','바위에 몸을 붙이고 물결에 따라 촉수를 흔들어요. 큰 물고기가 지나가면 흰동가리가 촉수 사이로 숨어듭니다.','지름']],
  [squid,['대왕오징어','머리 양옆에 커다란 눈이 하나씩 있어요. 외투막 안에 물을 채웠다가 깔때기로 뿜어 나아갑니다. 긴 촉수 두 가닥과 팔 여덟 개를 찾아보세요.']],
  [jelly,['바다쐐기해파리','반투명한 갓 아래로 주름진 입팔 네 개가 늘어져요. 갓이 물을 밀어내면 가장자리의 가는 촉수들이 한 박자 늦게 물결쳐요.','우산 지름']],
@@ -3746,7 +3756,7 @@ const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
   ...bySize.filter(i=>i.reefResident).map(i=>[i.model,126,reefLOD]),
   [[mandarin.info.o.geometry],126,reefLOD],
   ...[blueWhale,whale,liv,mega,mosa,whaleShark,dolphin,orca,mola,ribbon].map(model=>[model,245]),
-  [remora,96,()=>remoraFar],
+  [octopus,195,octopusLOD],[remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){
  const cam=(upper.deck?upper.camera:camera).clone(),w=innerWidth,h=innerHeight
@@ -3874,8 +3884,9 @@ function showInfo(info){
   focus.onclick=()=>lookAtAnimal(close?'otters':'otter-close')
  }else if(info===octo){
   const close=watch?.specimen===info
-  focus.textContent=close?'유적 전체 보기':'위장색 가까이 보기'
-  focus.onclick=()=>lookAtAnimal(close?'ruin':'octopus')
+  const study=watch?.eyeStudy
+  focus.textContent=study?'유적 전체 보기':close?'눈과 호흡 가까이 보기':'위장색 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(study?'ruin':close?'octopus-eye':'octopus')
  }else if(info.model===puffer){
   const close=watch?.study&&(watch.specimen===info||watch.restingFish===info)
   focus.textContent=close?'돌고래와 만나는 장면 보기':watch?.encounter?'평소 모습 가까이 보기':'가까이 보기'
@@ -4116,6 +4127,7 @@ function playPower(){
  return clamp(baseZoom(),zoomLimit(),playZoom(t,camera.aspect,camera.fov,reduced)*watch.playRatio)
 }
 function zoomLimit(){
+ if(watch?.mantle)return 16
  if(watch?.play)return 5.18
  if(wing?.lens)return wing.lens.limit
  if(watch?.schoolId)return 30
@@ -4563,6 +4575,7 @@ function magnify(ratio){
  if(watch?.rays)watch.rays.freeLens=true
  if(wing)wing.freeLens=true
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
+ if(watch?.mantle)watch.ratio=zoomGoal/reefZoom(1)
  if(watch?.play)watch.playRatio=zoomGoal/playZoom(t,camera.aspect,camera.fov,reduced)
  dirty=true;hints()
 }
@@ -4745,8 +4758,8 @@ canvas.onpointermove=e=>{
   // Let go of the animal without changing focal length on the first
   // drag or the next one. Movement and Escape restore the walking lens.
   if(watch?.family&&!watch.encounter)watch={still:true,manualWindow:true,clear:watch.clear}
-  else if(watch?.canyon==='canyon-shoal')watch={still:true,savedZoom:zoomLimit()}
-  else if(!watch?.manualWindow)watch=null
+  else if(watch?.mantle||watch?.canyon==='canyon-shoal')watch={still:true,savedZoom:zoomLimit(),manualReef:!!watch.mantle}
+  else if(!watch?.manualWindow&&!watch?.manualReef)watch=null
   entering=false;trip=null;joining=false
   const f=1.94/(innerHeight*zoom)
   tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)
@@ -4784,7 +4797,7 @@ function photoSubject(){
  if(watch.pan)return followStops.get(f.model)
  if(watch.reef){
   if(f===resident)return 'moray'
-  if(f===octo)return 'octopus'
+  if(f===octo)return watch.eyeStudy?'octopus-eye':'octopus'
   for(const [name,den] of dens)if(f===den.specimen)return name
   for(const [name,animal] of wreckResidents)if(f===animal)return name
  }
@@ -4819,6 +4832,10 @@ function captureView(){
  if(view.subject==='play'){
   view.playTime=t
   view.playRatio=watch.playRatio
+ }
+ if(watch?.mantle&&view.subject){
+  view.octopusTime=t+mantleOffset.value
+  view.octopusRatio=watch.ratio
  }
  if(view.subject==='dolphin'||view.subject==='orca-close'){
   view.podSlot=(view.subject==='dolphin'?dolphins:pod).indexOf(watch.specimen)
@@ -4890,7 +4907,7 @@ function revisit(view){
  const id=view.subject
  if((riverViews.has(id)||view.wing&&section(view.wing)===7)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
   annex.riverClock.offset=view.riverTime-t
- const follow=id&&(id==='remora'||feedingViews.includes(id)||sharkViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
+ const follow=id&&(id==='octopus-eye'||id==='remora'||feedingViews.includes(id)||sharkViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
   burrowViews.includes(id)||id==='mandarin'||studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
@@ -4907,6 +4924,11 @@ function revisit(view){
   else if(id==='white-close'&&Number.isInteger(view.sharkIndex))individual=whiteIndividuals[view.sharkIndex]
   else if(Number.isInteger(view.pelagicIndex)&&Object.hasOwn(pelagicGroups,id))individual=pelagicGroups[id][view.pelagicIndex]
   lookAtAnimal(id,true,individual)
+  if(watch?.mantle){
+   if(Number.isFinite(view.octopusTime)&&abs(view.octopusTime)<1e9)mantleOffset.value=view.octopusTime-t
+   if(Number.isFinite(view.octopusRatio))watch.ratio=clamp(.05,16,view.octopusRatio)
+   zoomGoal=reefZoom()
+  }
   const lens=wing||watch?.pan
   if(lens&&view.manualZoom===true){
    lens.freeLens=true
@@ -5062,6 +5084,7 @@ addEventListener('keydown',e=>{
   if(upper.deck){themes.stop();upper.reset();deckControls();return}
   if(watch?.sub){watch.sub.reset();dirty=true}
   else if(watch?.play){watch.playRatio=1;zoomGoal=playPower();dirty=true}
+  else if(watch?.mantle){watch.ratio=1;zoomGoal=reefZoom();dirty=true}
   else magnify(baseZoom()/zoomGoal)
  }
  if(e.code==='KeyG')walk(!auto)
@@ -5623,12 +5646,17 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   zoomGoal=reefZoom()
   dirty=true;hints();return
  }
- if(id==='octopus'||id==='moray'){
-  const den=id==='moray'
-  s=den?morayHome-.55:11.33
-  offset=den?1.74:-1.69
-  const point=den?loc(morayHome-.71,4.21,2.305):octopusPerch.clone().add(v(0,-.122,0))
-  watch={specimen:den?resident:octo,reef:point,quiet:true}
+ if(id==='octopus'||id==='octopus-eye'){
+  const eyeStudy=id==='octopus-eye',mantle=octopusFrame(eyeStudy)
+  s=mantle.station;offset=-1.69
+  const reef=octo.o.localToWorld(mantle.point)
+  watch={specimen:octo,reef,quiet:true,eyeStudy,mantle,ratio:1}
+  zoomGoal=reefZoom()
+  dirty=true;hints();return
+ }
+ if(id==='moray'){
+  s=morayHome-.55;offset=1.74
+  watch={specimen:resident,reef:loc(morayHome-.71,4.21,2.305),quiet:true}
   zoomGoal=reefZoom()
   dirty=true;hints();return
  }

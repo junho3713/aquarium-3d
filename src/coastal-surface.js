@@ -53,7 +53,14 @@ export const stoneGLSL=`
   col+=B*vec3(.27,.13,.065)*high;
  }else if(coral){
   col=B*(.57+.19*top+.18*direct+.14*fill+.29*l)*(.74+.24*b+.23*a);
-  if(U.x>2.5)col+=smoothstep(.941,1.,U.y)*vec3(.105,.084,.062);
+  if(U.x>2.5){
+   // Use the same surface samples as the stone to break up the rings
+   // and pick out the pale growing lip of each shelf.
+   float ring=cos(53.*U.y+6.8*a+2.1*b);
+   float edge=smoothstep(.921,.997,U.y+.041*(b-.5));
+   col*=.81+.14*ring+.25*fleck+.205*relief;
+   col+=edge*vec3(.415,.296,.183)*(.64+.45*fleck);
+  }
  }else{
   // A broken column is still a perch. Darken the footprints of the
   // octopus and the instrument socket, leaving the outer rims exposed.
