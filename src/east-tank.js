@@ -1,5 +1,6 @@
 import {swimTime,trim} from './swim-rhythm.js'
 import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
+import {pelletCount,pondFeeding} from './pond-feeding.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
@@ -168,6 +169,7 @@ function windowLife(context,targets,area,clock,pelagic){
   else{
    const {shape,motion,skin}=species(id)
    const tail=event||id==='goldfish'?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
+   if(id==='koi')tail.biteDrive={value:context.koiBites}
    info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
   }
   const pose=new Object3D()
@@ -311,14 +313,14 @@ function strike({k,level,material,motion},clock,ring){
  })
 }
 
-function petals({k,material,motion},clock,ring){
+function petals({k,material,motion,residents,koiBites},clock,ring){
  const {oval}=sculpt(k)
- const cycle={value:0}
+ const food=pondFeeding(residents.filter(f=>f.model==='koi'),koiBites)
  for(let i=0;i<84;i++){
   oval(0,0,0,.047,.008,.026,[sin(i*17.1)*4.674,-3.27+2.227*cos(i*43.1),i/84],0,0,6,4)
  }
- for(let i=0;i<28;i++){
-  oval(0,0,0,.022,.021,.019,[sin(i*15.3),cos(i*15.3),i/28],1,0,6,4)
+ for(let i=0;i<pelletCount;i++){
+  oval(0,0,0,1,.94,.87,[0,0,i],1,0,6,4)
  }
  const o=k.flush(null,false,material(`
   col=(U.x<.5?vec3(1.,.596,.663):vec3(.79,.457,.141))*(.88+.312*top);
@@ -330,14 +332,15 @@ function petals({k,material,motion},clock,ring){
    p.y+=flap*p.x;
    p+=vec3(B.x+1.27*a+.243*sin(17.*a+B.y),1.846+h+.011*sin(t*3.69+B.x),B.y+.29*sin(a*12.+B.x));
   }else{
-   float a=phase-2.137-6.41*B.z;
-   if(a<0.||a>2.316)p=vec3(0.);
-   else p+=vec3(B.x*.84*a,1.831+max(0.,2.74-6.16*a*a)-.741*max(0.,a-1.37),-2.604+B.y*.618*a);
+   vec4 pellet=pellets[int(B.z+.5)];
+   p=pellet.xyz+pellet.w*p;
   }
- `,{},{phase:cycle},'','uniform float phase;'))
+ `,{},{pellets:{value:food.pellets}},'',`uniform vec4 pellets[${pelletCount}];`))
  o.frustumCulled=false
  motion.push(t=>{
-  const p=cycle.value=wrap(t+clock.offset,mealPeriod)
+  // Window motion runs first, so both lenses use this frame's live mouths.
+  food.update(t+clock.offset)
+  const p=wrap(t+clock.offset,mealPeriod)
   const ripple=wrap(p-2.807,1.315)
   ring.value.set(0,-2.604,.773*ripple,pulse(2.65,3.51,8.7,10.6,p)*pulse(0,.13,.44,1.312,ripple))
  })
@@ -354,6 +357,7 @@ export function eastTank(area,targets,pelagic){
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   landscape(context,i,area)
   surface(context,i,ring,area)
+  if(i===4)context.koiBites=new Float32Array(lengths.koi.length)
   windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,ring)
   if(i===4)petals(context,clock,ring)

@@ -1,22 +1,10 @@
-import {mealPeriod} from './pond-motion.js'
+import {pondFish} from './pond-fish.js'
 import {body,eye,eyeLight,ink,crease,shade} from './east-sculpt.js'
 import {section} from './anatomy.js'
 const {sin,cos,PI,sqrt}=Math
-const pearl=[.936,.885,.782],saffron=[.942,.422,.078],silver=[.723,.744,.633]
+const silver=[.723,.744,.633]
 const mud=[.353,.309,.184],rock=[.462,.415,.294]
 const outlines={
- koi:[
-  [-.322,.007,.026,.009,.028],[-.283,.004,.047,.028,.048],[-.198,.007,.062,.048,.076],
-  [-.088,.008,.094,.075,.103],[.037,.012,.112,.092,.126],[.154,.012,.117,.094,.134],
-  [.251,.006,.11,.089,.113],[.336,.002,.085,.076,.086],[.391,-.004,.061,.063,.066],
-  [.437,-.019,.041,.049,.043],[.468,-.029,.029,.034,.026],[.48,-.03,.022,.024,.017],[.484,-.03,.002,.002,.001]
- ],
- goldfish:[
-  [-.17,.021,.026,.013,.023],[-.123,.028,.049,.039,.059],[-.059,.031,.087,.071,.119],
-  [.031,.018,.15,.109,.177],[.117,.011,.176,.134,.191],[.205,.012,.174,.137,.189],
-  [.284,.014,.139,.114,.151],[.331,.009,.101,.094,.109],[.384,.002,.079,.069,.074],
-  [.423,.001,.049,.053,.048],[.452,.01,.027,.035,.029],[.463,.012,.013,.022,.017],[.47,.012,.001,.001,.001]
- ],
  archer:[
   [-.295,.01,.043,.014,.042],[-.235,.01,.049,.021,.052],[-.165,.016,.082,.045,.109],
   [-.053,.019,.098,.064,.144],[.068,.023,.096,.073,.168],[.18,.023,.085,.077,.173],
@@ -52,16 +40,7 @@ function fan(k,base,edge,c,tag,rays,side=0,fold=0){
  k.add(mesh,c,tag,(x,y,z,i)=>rays*(i%(n+1))/n)
 }
 function caudal(k,id,c){
- if(id==='goldfish'){
-  for(const s of [-1,1]){
-   fan(k,[[-.108,.063,.008],[-.135,.036,.021],[-.137,-.013,.01]],
-    [[-.513,.196,.088],[-.499,.131,.126],[-.408,.056,.153],[-.382,-.024,.155],[-.481,-.153,.136],
-     [-.557,-.216,.108],[-.417,-.2,.091],[-.292,-.151,.081]],c,2,23,s,.046)
-  }
- }else if(id==='koi'){
-  fan(k,[[-.28,.043],[-.3,.005],[-.281,-.037]],
-   [[-.487,.147],[-.473,.095],[-.436,.048],[-.411,.005],[-.443,-.052],[-.488,-.131],[-.43,-.11]],c,2,21)
- }else if(id==='archer'){
+ if(id==='archer'){
   fan(k,[[-.259,.055],[-.27,.009],[-.254,-.04]],
    [[-.489,.123],[-.47,.073],[-.454,.014],[-.469,-.049],[-.489,-.096]],c,2,18)
  }else{
@@ -69,51 +48,23 @@ function caudal(k,id,c){
    [[-.43,.006],[-.481,-.016],[-.502,-.051],[-.489,-.096],[-.444,-.11]],c,2,16)
  }
 }
-function swimmer(k,id){
- const koi=id==='koi',archer=id==='archer'
- const c=archer?silver:koi?pearl:saffron
- const side=body(k,outlines[id],c,0,4,32)
- const fin=koi?[.839,.772,.643]:archer?[.69,.603,.334]:[.946,.515,.144]
- caudal(k,id,fin)
- if(archer){
-  fan(k,[[.039,.103],[-.138,.089],[-.234,.043]],
-   [[.023,.161],[-.101,.173],[-.182,.154],[-.228,.11],[-.25,.059]],fin,1,15)
-  fan(k,[[.067,-.129],[-.108,-.098],[-.226,-.039]],
-   [[.012,-.192],[-.126,-.186],[-.228,-.119],[-.252,-.062]],fin,1,16)
- }else if(koi){
-  fan(k,[[.174,.103],[.012,.114],[-.118,.084],[-.244,.05]],
-   [[.134,.204],[.077,.196],[.007,.166],[-.157,.122],[-.257,.069]],fin,1,23)
-  fan(k,[[-.076,-.078],[-.194,-.055]],[[-.195,-.16],[-.229,-.124],[-.254,-.072]],fin,1,9)
- }else{
-  fan(k,[[.234,.162],[.127,.167],[.019,.15],[-.095,.068]],
-   [[.148,.288],[.129,.291],[.057,.268],[-.024,.212],[-.11,.17],[-.15,.128],[-.163,.086]],fin,1,17)
- }
+function archer(k){
+ const side=body(k,outlines.archer,silver,0,4,32),fin=[.69,.603,.334]
+ caudal(k,'archer',fin)
+ fan(k,[[.039,.103],[-.138,.089],[-.234,.043]],
+  [[.023,.161],[-.101,.173],[-.182,.154],[-.228,.11],[-.25,.059]],fin,1,15)
+ fan(k,[[.067,-.129],[-.108,-.098],[-.226,-.039]],
+  [[.012,-.192],[-.126,-.186],[-.228,-.119],[-.252,-.062]],fin,1,16)
  for(const s of [-1,1]){
-  const x=archer?.362:koi?.377:.358,y=archer?.029:koi?.003:.02
-  eye(k,s,x,y,side,archer?.025:koi?.0142:.0193,shade(c,1.01),archer?[.717,.603,.267]:[.636,.446,.193])
-  const gill=archer?[[.309,.081,.16],[.244,.027,1],[.26,-.056,1],[.32,-.085,.06]]:
-   koi?[[.308,.072,.04],[.268,.018,1],[.276,-.048,1],[.32,-.081,.04]]:
-    [[.307,.108,.03],[.269,.037,1],[.279,-.056,1],[.346,-.077,.05]]
-  crease(k,s,side,gill,.00186,shade(c,.581))
-  crease(k,s,side,gill.map(([x,y,w])=>[x+.007,y,w]),.0037,shade(c,.982))
-  const jaw=archer?[[.35,-.021,.03],[.393,-.018,.76],[.463,.021,1],[.49,.042,.69]]:
-   koi?[[.403,-.038,.05],[.436,-.046,.76],[.474,-.032,1],[.483,-.03,.56]]:
-   [[.395,-.018,.03],[.432,-.017,.67],[.455,.006,1],[.468,.012,.8]]
-  crease(k,s,side,jaw,.00218,shade(c,.279))
-  if(!archer){
-   crease(k,s,side,jaw.map(([x,y,w])=>[x,y+.006*w,w]),.0063,shade(c,.86))
-   if(koi){
-    k.line([[.434,-.036,s*.043],[.407,-.066,s*.053,.77],[.362,-.096,s*.061,.15]],.0037,fin,8,6,3)
-    k.line([[.458,-.027,s*.038],[.423,-.065,s*.054,.12]],.0031,fin,8)
-   }
-  }
-  const z=archer?.067:koi?.082:.117,h=koi?-.029:archer?-.035:-.048
+  eye(k,s,.362,.029,side,.025,shade(silver,1.01),[.717,.603,.267])
+  const gill=[[.309,.081,.16],[.244,.027,1],[.26,-.056,1],[.32,-.085,.06]]
+  crease(k,s,side,gill,.00186,shade(silver,.581))
+  crease(k,s,side,gill.map(([x,y,w])=>[x+.007,y,w]),.0037,shade(silver,.982))
+  const jaw=[[.35,-.021,.03],[.393,-.018,.76],[.463,.021,1],[.49,.042,.69]]
+  crease(k,s,side,jaw,.00218,shade(silver,.279))
+  const z=.067,h=-.035
   fan(k,[[.25,h,z],[.231,h-.031,z*.97]],
    [[.068,h-.024,z+.088],[.049,h-.058,z+.083],[.087,h-.111,z+.063],[.159,h-.119,z+.041]],fin,4,13,s,-.006)
-  if(!archer){
-   const b=koi?-.098:-.144
-   fan(k,[[.081,b+.033,.035],[.033,b+.032,.028]],[[.001,b-.082,.097],[-.108,b-.098,.074],[-.084,b-.025,.05]],fin,4,8,s)
-  }
  }
 }
 
@@ -172,23 +123,6 @@ const fishSkin=`
  ${eyeLight}
 `
 const patterns={
- koi:`
-  float paint=fb(texel*8.15+region)+.109*(mottling-.5)+.046*(dust-.5);
-  float soot=fb(texel*12.323+71.+region)+.118*(mottling-.51);
-  float type=mod(individual,5.);
-  vec3 hi=type==2.?vec3(1.,.639,.117):vec3(.992,.21,.046);
-  float blaze=smoothstep(.475,.531,paint-.09*smoothstep(.4,.5,L.x));
-  if(type==3.)blaze=1.-smoothstep(.058,.098,length((L.xy-vec2(.317,.083))*vec2(1.,1.47)));
-  if(type==4.)blaze=.85+.15*mottling;
-  col=mix(B,hi,blaze);
-  if(type==0.||type==1.||type==4.)col=mix(col,vec3(.092,.088,.081),smoothstep(.572,.632,soot));
-  col=mix(col,B,.641*smoothstep(.497,.994,-U.y));
- `,
- goldfish:`
-  vec3 base=mix(vec3(.908,.201,.037),vec3(1.,.674,.084),.39+.25*cos(region)+.214*mottling);
-  if(mod(individual,5.)==2.)base=mix(base,vec3(.963,.881,.751),smoothstep(.438,.519,fb(texel*6.+region)));
-  col=mix(base,vec3(.993,.711,.387),.75*smoothstep(.03,.98,-U.y));
- `,
  archer:`
   float x=L.x+.027*U.y+.012*(mottling-.5);
   float wedge=min(abs(x-.368),min(abs(x-.214),min(abs(x-.038),min(abs(x+.124),abs(x+.246)))));
@@ -208,8 +142,8 @@ function markings(blue){
  `
 }
 export function fish(id){
+ if(id==='koi'||id==='goldfish')return pondFish(id)
  const land=id==='mudskipper'||id==='rockskipper'
- const long=id==='goldfish'
  const detail=land?`
    col*=.894+.183*dust;
   }else if(part==5.){
@@ -220,8 +154,7 @@ export function fish(id){
    float back=smoothstep(.29,1.,U.y);
    col*=.918+.102*dust+.074*mottling-.194*back;
    col+=vec3(.05,.078,.094)*smoothstep(.53,.818,mottling)*(1.-flank);
-   col*=1.+flank*(tone-${long?'.468':'.609'})*${long?'.89':'.824'};
-   ${long?'col=mix(col,dermis,.32*flank);col=mix(col,vec3(.931,.721,.506),.39*smoothstep(.47,.993,-U.y));':''}
+   col*=1.+flank*(tone-.609)*.824;
    col+=flank*vec3(.11,.14,.166)*smoothstep(.691,.87,tone);
    float cover=abs(L.x-.271-.067*abs(U.y));
    col*=1.-.166*exp(-49.*cover);
@@ -230,10 +163,9 @@ export function fish(id){
  const fin=land?`
    if(part==3.)col=mix(col,vec3(.212,.268,.224),smoothstep(.107,.158,L.y));
    if(part==4.)col=mix(col,dermis,.726*(1.-smoothstep(.041,.108,-L.y)));
-  `:long?`col=mix(col,vec3(1.,.897,.711),.77*smoothstep(.28,.54,-L.x));`:
-   id==='archer'?`col*=1.-.63*smoothstep(.084,.138,L.y);`:''
+  `:`col*=1.-.63*smoothstep(.084,.138,L.y);`
  return {
-  shape:k=>land?goby(k,id):swimmer(k,id),
+  shape:k=>land?goby(k,id):archer(k),
   skin:fishSkin.replace('PAINT',patterns[id]??markings(id==='mudskipper')).replace('FIN',fin).replace('DETAIL',detail),
   motion:land?`
    float tail=smoothstep(.013,.51,-p.x);
@@ -254,13 +186,9 @@ export function fish(id){
    // Ease the tail into a glide between strokes. Surface feeding
    // needs only small corrections from the tail and paired fins.
    float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
-   float t1=age*${long?'5.872':'4.39'}+9.13*p.x-.86*cos(.91*age);
-   ${id==='koi'?`
-    float meal=mod(brookTime,${mealPeriod}.);
-    effort*=1.-(smoothstep(2.3,4.51,meal)-smoothstep(9.8,12.6,meal));
-   `:''}
+   float t1=age*4.39+9.13*p.x-.86*cos(.91*age);
    float reach=max(.0,.174-p.x);
-   float amp=${long?'.391':'.317'}*reach*reach;
+   float amp=.317*reach*reach;
    float push=finDrive[gl_InstanceID];
    amp*=push*(.42+.58*effort);
    p.z+=amp*sin(t1);

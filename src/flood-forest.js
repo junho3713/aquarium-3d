@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {riverShadows} from './pirarucu.js'
+import {leafBatch,riverCut,cutSkin,snags,riverPlants} from './amazon-understory.js'
 
 const {PI,sin,cos,min,max,abs,floor,hypot}=Math
 const tau=2*PI,water=2.48
@@ -60,15 +61,19 @@ const wood=`
  vec2 uvBark=U*vec2(29.,4.9);
  uvBark.x+=.84*n(uvBark*.288)+.29*n(uvBark*.97);
  float cut=.66*n(uvBark)+.34*n(uvBark*vec2(2.81,1.48));
- float grain=n(uvBark*vec2(6.,5.6));
+ float grain=texture(randomMap,uvBark*vec2(.013,.022)).r;
  float ridge=smoothstep(.24,.51,cut);
  vec2 bank=L.xy+vec2(.56,.23)*L.z;
  float lichen=.68*n(bank*4.6)+.32*n(bank*17.3);
- vec3 face=microNormal(P,norm,.0046*ridge+.0027*grain+.003*lichen);
+ float fibre=valueOf(habitatTex(vec2(0.),U*vec2(1.04,.69)+.017*cut));
+ float furrow=1.-smoothstep(.16,.339,cut+.23*fibre);
+ float raised=smoothstep(.156,.345,fibre+.087*grain);
+ vec3 face=microNormal(P,norm,.0051*ridge+.0016*grain+.003*lichen+.013*fibre-.006*furrow);
  float direct=sat(dot(face,forestLight));
  float moss=smoothstep(.54,.765,lichen+.15*top+.09*wet);
  vec3 base=mix(B,vec3(.224,.293,.094)*(.58+.73*grain),moss);
- base*=.5+.36*ridge+.31*grain+.13*lichen;
+ base*=.426+.311*ridge+.217*grain+.16*lichen+.42*raised-.217*furrow;
+ base+=vec3(.164,.158,.098)*raised*smoothstep(.45,.812,lichen);
  float band=1.-smoothstep(.02,.201,abs(2.53-L.y)+.026*grain);
  float sheen=pow(sat(dot(reflect(rd,face),forestLight)),15.);
  col=base*(shade+.26*top+warm*direct+beam)*(.9-.32*band+.18*ridge);
@@ -99,29 +104,39 @@ const shadows=`
 const gravel=`
  vec2 bank=L.xz+L.y*vec2(.63,.21);
  vec3 sand=habitatTex(vec2(1.,1.),bank*.611);
- float grain=n(bank*248.);
+ float grain=texture(randomMap,bank*.652).r;
  float grit=.48*n(bank*24.)+.31*n(bank*62.)+.21*grain;
  float silt=n(bank*1.67+.51*grit);
+ // The shallow sand ridges follow bends in the channel and fade out
+ // between gravel patches. Their fine grain filters down at the far bank.
+ vec2 flow=bank+vec2(.163*sin(1.26*L.z),.132*sin(2.71*L.x-.62*L.z));
+ float bar=smoothstep(.36,.827,.67*n(flow*vec2(.67,1.42))+.41*silt);
+ float ripple=sin(flow.y*34.+4.3*n(flow*1.86)+.619*grit);
+ float ridge=bar*(1.-smoothstep(.089,.727,abs(ripple-.498)));
  float shadeMap=texture(riverShade,(L.xz+8.)/vec2(16.,8.)).r;
  float pebble=step(.5,U.x);
  float contact=mix(shadeMap,1.,pebble*.91);
  float swimmers=${riverShadows.map((radius,i)=>
   `fishShade(swimShadow[${3*i}],swimShadow[${3*i+1}],swimShadow[${3*i+2}],${radius})`).join('+')};
  contact*=1.-.62*sat(swimmers);
- vec3 face=microNormal(P,norm,.003*grit+.005*valueOf(sand));
+ vec3 face=microNormal(P,norm,.003*grit+.005*valueOf(sand)+.0038*ridge*(1.-pebble));
  float direct=sat(dot(face,forestLight));
  vec3 base=B*(.56+.86*sand)*(.55+.46*grit+.26*silt+.137*grain);
+ base*=1.+(bar*.158+.096*ridge-.047)*(1.-pebble);
  base*=mix(1.,U.y,pebble);
  col=base*(shade+.14*top+.69*warm*direct+beam)*contact;
  col*=1.-.41*smoothstep(4.9,8.,-L.z);
+ ${cutSkin}
 `
 const foliage=`
- float side=abs(U.x),v=U.y;
+ bool strap=U.x>3.5;
+ bool dry=U.x>6.5;
+ float side=abs(U.x-(dry?8.:strap?5.:0.)),v=U.y;
  float vein=side;
  float ribs=abs(fract(10.*v-1.83*side-.45*side*side)-.5);
  float rim=smoothstep(.72,1.,side);
  // Radial veins of a water lily continue right up the turned-up margin.
- if(U.x>1.5){
+ if(U.x>1.5&&!strap){
   vein=abs(fract(24.*(U.x-2.))-.5)*v;
   ribs=abs(fract(v*17.+.64*vein)-.5);
   rim=smoothstep(.88,.98,v);
@@ -129,34 +144,47 @@ const foliage=`
  float midrib=1.-smoothstep(.013,.045+fwidth(vein),vein);
  float striae=(1.-smoothstep(.013,.071+fwidth(ribs),ribs))*(1.-smoothstep(.11,.5,fwidth(ribs)));
  float speckle=n(L.xz*104.+L.y*77.);
- vec3 base=B*(.79+.227*v+.167*speckle+.134*striae+.11*rim);
+ // Filter the fine fibres at walking distance, keeping the midrib and
+ // larger secondary veins readable through the water. Fallen leaves
+ // gradually lose their waxy highlights.
+ vec2 scan=vec2(side*(1.-.37*v)+.018*speckle,v);
+ vec3 fibre=texture(randomMap,scan*vec2(.164,.0091)).rgb;
+ float scar=smoothstep(.64,.92,.52*speckle+.473*fibre.r);
+ vec3 base=B*(.589+.239*v+.151*speckle+.19*striae+.138*rim+.338*fibre.g);
  base+=vec3(.075,.078,.017)*midrib;
+ base=mix(base,base*vec3(1.14,.68,.54),.46*scar);
+ if(strap)base*=.397+.686*smoothstep(.0,.584,v);
  float through=abs(dot(forestLight,norm));
- float glint=pow(sat(dot(forestLight,reflect(rd,norm))),17.);
+ float glint=pow(sat(dot(forestLight,reflect(rd,norm))),17.)*(dry?.06:strap?.61:1.);
  float edge=pow(sat(1.+dot(norm,rd)),3.);
  col=base*(shade+.17+warm*(.24+through)+beam);
  col+=vec3(.54,.65,.43)*(.49*glint+.072*edge)*(.42+dap);
  col+=vec3(.113,.109,.028)*sunPatch*rim;
 `
 const wind=`
- if(L.y>2.72){
+ if(U.x>3.5&&U.x<6.5){
+  float current=t*.767+L.x*2.11+L.z*.64;
+  float bend=U.y*U.y;
+  p.x+=bend*(.019*sin(current)+.009*sin(current*2.1+L.y));
+  p.z+=bend*.011*cos(.87*current);
+ }else if(L.y>2.72){
   float phase=1.26*L.x+.76*L.z+1.34*L.y+t*1.16;
   float breeze=.023*sin(phase)+.012*sin(2.2*phase-.46*t);
   p.x+=U.y*breeze;
   p.y+=U.y*breeze*(.48+U.x*.42);
   p.z+=U.y*.012*cos(phase);
- }else if(U.x>1.5)p.y+=.006*sin(.88*t+L.x*3.+L.z*4.);
+ }else if(U.x>1.5&&U.x<3.5)p.y+=.006*sin(.88*t+L.x*3.+L.z*4.);
 `
 
 // Each branch carries its own longitudinal coordinates. Leaf positions use
 // the same parameterisation as their parent, so stems meet at the nodes.
 function grove(k,shade){
  const {V,roll,pick,tint,add,grid}=k
- const sprays=[],rosettes=[],runners=[],tips=[]
- function limb(points,r0,r1,col,slices=9,sides=7,flare=0){
+ const sprays=[],rosettes=[],runners=[],tips=[],trunks=[]
+ function limb(points,r0,r1,col,slices=9,sides=7,flare=0,random=roll){
   const path=new T.CatmullRomCurve3(points),rings=[]
-  const phase=roll(0,tau)
-  let axis=V(1,0,0),along=roll(0,2)
+  const phase=random(0,tau)
+  let axis=V(1,0,0),along=random(0,2)
   for(let j=0;j<=slices;j++){
    const v=j/slices,center=path.getPoint(v),heading=path.getTangent(v)
    if(abs(axis.dot(heading))>.99)axis=V(0,0,1)
@@ -185,6 +213,13 @@ function grove(k,shade){
    normal.setXYZ(start,...n);normal.setXYZ(end,...n)
    for(let i=0;i<=sides;i++)uv.setXY(start+i,tau*r0*i/sides,rings[j].along)
   }
+  // Seal broken ends without blending a flat cap into the bark normals.
+  const end=rings[slices].center
+  if(end.y>.23&&end.y<water&&r1>.004){
+   const cap=[],first=slices*(sides+1)
+   for(let i=1;i<sides-1;i++)cap.push(first,first+i,first+i+1)
+   g.setIndex([...g.index.array,...cap])
+  }
   return path
  }
  // Alternate solid buttresses and hollow arches. The side trees send
@@ -202,6 +237,7 @@ function grove(k,shade){
    V(x+.38*lean,4.2,z+.27),V(x+.76*lean,4.93,z+.34),V(x+lean,5.791+.17*sin(5*x),z+.51)],
    r,r*.124,tone,18,12,.61)
   tips.push(stem.getPoint(1))
+  trunks.push(stem)
   for(let j=0;j<7;j++){
    const a=tau*j/7+roll(-.24,.24),dx=cos(a),dz=sin(a)
    const attach=stem.getPoint(roll(.244,.518)),len=roll(1.07,2.37)
@@ -263,9 +299,14 @@ function grove(k,shade){
   const mid=p.clone().lerp(q,.64)
   mid.y+=roll(-.21,.25);mid.z+=roll(-.21,.29)
   limb([p,mid,q],.079,.011,old,7,6)
-  limb([mid,mid.clone().add(V(-.35,.16,.276)),q.clone().add(V(.09,.28,.22))],.034,.008,old,4,5)
+  // Split away from the branch in a single direction. A short parent
+  // used to send the terminal twig sharply back towards its own base.
+  const tip=mid.clone().add(V(-.384-.119*cos(i*2.4),.276+.112*sin(i*2.2),.217))
+  const turn=mid.clone().lerp(tip,.46).add(V(-.055,-.04,.045))
+  limb([mid,turn,tip],.034,.007,old,4,5)
  }
- return {sprays,rosettes,runners,tips}
+ const sockets=snags(limb,trunks,log)
+ return {sprays,rosettes,runners,tips,sockets}
 }
 
 function riverBed(k,shade){
@@ -291,23 +332,21 @@ function riverBed(k,shade){
  }
 }
 
-function crown(k,{sprays,rosettes,runners,tips},shade){
+function crown(k,{sprays,rosettes,runners,tips,sockets},shade){
  const {V,roll,pick,tint,grid,add}=k
- // Restore the grid coordinates after the kit's material packing. Across
- // each blade x encodes signed distance from the centre vein, y the age
- // along the leaf. The water lilies use polar coordinates.
- function surface(n,m,fn,col,pad=false){
+ const leaves=leafBatch(k)
+ // Water lily pads use polar coordinates above the blades' signed UVs.
+ function pad(n,m,fn,col){
   const g=add(grid(n,m,fn),col)
   const {uv}=g.attributes
   for(let i=0;i<uv.count;i++){
    const u=i%(n+1)/n
-   uv.setXY(i,pad?2+u:2*u-1,floor(i/(n+1))/m)
+   uv.setXY(i,2+u,floor(i/(n+1))/m)
   }
  }
  function blade(p,a,len,lift,arch,width,col,steps=4,twist=.26){
   const dx=cos(a),dz=sin(a),bend=roll(-.21,.21)
-  surface(2,steps,(u,v)=>{
-   const t=u*2-1
+  leaves.blade(steps,(t,v)=>{
    const w=width*(.025+sin(PI*v)**.75)*(1.17-.32*v)
    const across=t*w+len*bend*v*v
    const y=p.y+lift*v+4*arch*v*(1-v)+w*(t*twist*(1-1.56*v)+t*t*.266)
@@ -343,7 +382,9 @@ function crown(k,{sprays,rosettes,runners,tips},shade){
    const a=roll(.22,1.11)*sign+1.37,r=roll(.57,1.05)
    const fall=min(.91*r,p.y-2.985)
    const at=u=>V(p.x+r*cos(a)*u,p.y+.21*sin(u*PI)-fall*u*u,p.z+r*sin(a)*u)
-   k.line(Array.from({length:9},(_,i)=>at(i/8)),.007,hue,0,9)
+   // The fern's thin, mostly hidden axis only needs a four-sided stem.
+   const axis=new T.CatmullRomCurve3(Array.from({length:9},(_,i)=>at(i/8)))
+   add(new T.TubeGeometry(axis,9,.007,4,false),hue)
    for(let j=1;j<=12;j++){
     const u=j/13,len=r*(.052+.196*sin(PI*u)**.53)
     for(const side of [-1,1])blade(at(u),a+side*1.08,len,-.45*len,.024,.121*len,hue,3)
@@ -372,12 +413,12 @@ function crown(k,{sprays,rosettes,runners,tips},shade){
  for(const [x,z,r] of lilies){
   const phase=roll(0,tau),hue=pick(jade)
   const p=V(x,water+.011,z)
-  surface(36,5,(u,v)=>{
+  pad(36,5,(u,v)=>{
    const a=phase+(tau-.114)*u
    const radius=r*(.018+.982*sin(v*1.55))*(1+.035*sin(5*a)+.027*cos(9*a))
    const rise=r*(.103*v**13+.029*sin(6*a)*v+.029*sin(12*a)*v**5)
    return V(x+radius*cos(a),p.y+rise,z+radius*sin(a))
-  },(X,Y,Z,i)=>i>=185?[.439,.234,.109]:hue,true)
+  },(X,Y,Z,i)=>i>=185?[.439,.234,.109]:hue)
   const root=V(x+.074,.098,z-.145)
   k.line([root,V(x-.127,1.2,z+.198),p],.012,[.216,.27,.094],0,10)
   shade(x+1.36,z+.83,r*1.71,r*1.71,.49)
@@ -390,6 +431,8 @@ function crown(k,{sprays,rosettes,runners,tips},shade){
    }
   }
  }
+ riverPlants(leaves,bed,shade,sockets)
+ leaves.finish()
 }
 
 export function buildForest({k,material}){
@@ -415,6 +458,7 @@ export function buildForest({k,material}){
  const branches=grove(k,shade)
  contain(batch(wood))
  riverBed(k,shade)
+ riverCut(k,shade)
  batch(gravel,'',{riverShade:{value:map},swimShadow:{value:points}},shadows)
  crown(k,branches,shade)
  contain(batch(foliage,wind))

@@ -240,6 +240,7 @@ export const programs=[
    shot('crab-feed','집게 끝에서 입으로 옮기는 조갯살',28),
    shot('otter-close','두 앞발로 조개를 쥐고',15),
    shot('graze','듀공이 해초를 뜯는 자리',13),
+   shot('mandarin','바위 위의 작은 먹이를 좇는 만다린피시',18),
    shot('manta','두 갈래로 갈라진 머리지느러미',11),
    shot('manta-feed','플랑크톤을 모으는 만타가오리',32),
    shot('whaleshark','수면 아래 다가오는 고래상어',12),

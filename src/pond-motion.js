@@ -134,6 +134,22 @@ export function koiPose(t,o,j,agent){
  let pitch=.82*atan2(v.y,hypot(v.x,v.z,.365))+.427*meal
  const yaw=atan2(sin(heading)-bow*1.07*cos(curve)*side*cos(heading),side*cos(heading))
  let facing=yaw-side*turn
+ // Fan in towards the food on the approach, keeping the inner pair's
+ // noses clear. Each fish has its own feeding angle and release time.
+ // The horizontal shift is constant during the hold, so the pectorals
+ // can scull without accidentally driving the tail at cruising speed.
+ if(meal>0){
+  const row=j%5,seed=j*2.39+lap*1.72
+  const hold=pulse(2.22+.19*cos(seed),4.72+.28*sin(seed),
+   8.54+.45*cos(seed),12.9+.38*sin(seed),wrap(t,mealPeriod))
+  const inward=1.27-.221*row+.224*sin(seed+1.29)
+  const sip=.5+.5*sin(1.93*t+seed+.67*sin(1.21*t+j))
+  facing+=side*hold*(inward+.043*cos(1.18*t+seed))
+  pitch+=hold*(.019+.105*sip+.029*sin(seed))
+  p.x+=side*hold*(.081*sin(seed-.47)+(row===2?.067:0))
+  p.z+=hold*.082*cos(seed+.76)
+  p.y+=hold*(.009+.032*sip+.18*(.7-(agent?.length??.7)))
+ }
  if(agent&&o===agent.o){
   // At the inside of a bend the spline can sweep through a wide angle
   // over a few centimetres. Carry the turn into the outgoing stroke.

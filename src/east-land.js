@@ -89,7 +89,7 @@ export function landscape(context,i,area){
  const depth=level.value
  const beach=i===1,ice=i===3,deep=i===2
  const rock=slate[i]
- add(grid(92,62,(u,v)=>{
+ const columns=92,terrain=add(grid(columns,62,(u,v)=>{
   const x=(u-.5)*2*edge,z=-back*v
   if(beach)return [x,sandbar(x,z,bedHeight(x,z)),z]
   if(i===4)return [x,gardenBed(x,z,bedHeight(x,z)),z]
@@ -171,7 +171,7 @@ export function landscape(context,i,area){
    k.colony(x,.226+h*.772,z,roll(.166,.246)*(Math.abs(x)>6.02?2.87:1),j%3===1)
   }
  }
- if(i===4)garden(k)
+ if(i===4)garden(k,terrain,columns)
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
   float type=floor(U.x+.1);

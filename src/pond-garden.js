@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {sculpt,tau,ease} from './brook-kit.js'
+import {gridNormals} from './mesh-build.js'
 
 const {abs,cos,sin,exp,sqrt,PI,max,min}=Math
 const rock=[.31,.315,.28],granite=[.48,.466,.407],wood=[.273,.183,.125]
@@ -104,36 +105,167 @@ function lantern(k,x,y,z,scale){
 
 // Hundreds of small plants and sprays share an indexed vertex buffer.
 // Each takes a different direction, including when seen straight down.
-function foliage(k){
+function foliage(k,bed){
  const {roll}=k
- const positions=[],colors=[],indices=[],shade=[]
- function quad(a,b,c,d,tint,value){
-  const i=shade.length
-  positions.push(...a,...b,...c,...d)
-  colors.push(...tint,...tint,...tint,...tint)
-  shade.push(value*.54,value*.54,value,value)
-  indices.push(i,i+1,i+2,i,i+2,i+3)
+ const positions=[],colors=[],indices=[],uv=[]
+ function blade(point,color,steps,kind=14){
+  for(let i=0;i<=steps;i++){
+   const u=i/steps,last=i===steps,at=colors.length
+   for(let s=last?0:-1;s<=1;s+=2){
+    positions.push(...point(u,s))
+    colors.push(color)
+    uv.push(kind+.33*(1+s),u)
+   }
+   if(last)indices.push(at-2,at-1,at)
+   else if(i)indices.push(at-2,at-1,at+1,at-2,at+1,at)
+  }
  }
  function tuft(x,y,z,height,c,blades=16){
   for(let j=0;j<blades;j++){
    const a=j*2.4+roll(-.3,.3),ca=cos(a),sa=sin(a),h=height*roll(.53,1.25)
    const w=h*roll(.031,.094),bend=roll(.28,1.04)
-   const px=x+.132*h*ca,pz=z+.132*h*sa
+   const front=y+h>.454&&z< -3.93?-4.127:0
+   const px=x+.132*h*ca,pz=min(front-w,z+.132*h*sa)
+   const sweep=sa<0?sa:min(sa,(front-pz-w)/(h*bend))
    const color=k.tint(c,roll(.72,1.23))
-   const leaf=(u,l)=>[px+u*u*h*bend*ca-l*w*sa,y+h*(u-.397*u*u*bend),pz+u*u*h*bend*sa+l*w*ca]
-   const a1=leaf(.58,1),b1=leaf(.58,-1)
-   quad(leaf(0,.47),leaf(0,-.47),b1,a1,color,.79)
-   quad(a1,b1,leaf(1,-.02),leaf(1,.02),color,1.24)
+   blade((u,s)=>{
+    const span=w*s*(.37+.68*sin(PI*u)**.765)
+    const lean=h*u*u*bend
+    const X=px+lean*ca-span*sa,Z=pz+lean*sweep+span*ca
+    const Y=y+h*u-.397*lean+span*u*sin(3*a)
+    return [X,u?Y:min(Y,bed.height(X,Z)-.013),Z]
+   },color,h>.423?3:2)
   }
  }
  function finish(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setIndex(indices)
-  g.computeVertexNormals()
-  k.add(g,(x,y,z,i)=>colors.slice(i*3,i*3+3),14,(x,y,z,i)=>shade[i])
+  gridNormals(g)
+  k.add(g,(_x,_y,_z,i)=>colors[i])
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  }
- return {tuft,finish}
+ return {tuft,blade,finish}
+}
+
+// Both tips of the stone profile are single points, and the weathered
+// shoulders share vertices at the seam. This avoids flat, unlit wedges
+// at the poles and leaves triangle budget for the submerged planting.
+function riverStone(x,y,z,w,h,d,cut,phase){
+ const positions=[],indices=[],n=9
+ for(let j=0;j<=5;j++){
+  const v=j/5,t=2*v-1,pole=j===0||j===5
+  for(let i=0;i<(pole?1:n);i++){
+   const a=tau*i/n,b=a+phase
+   const r=pole?0:1-.61*t*t+.108*cos(5*b+.33*v)+.086*sin(3*a+phase)-.047*t
+   positions.push(x+w*(r*cos(a)+.22*t*sin(phase)),
+    y+h*(t+r*(cut*cos(b)+.12*sin(3*b))),z+d*(r*sin(a)+.13*t*cos(phase)))
+  }
+ }
+ for(let i=0;i<n;i++){
+  const a=1+i,b=1+(i+1)%n
+  indices.push(0,a,b,3*n+a,4*n+1,3*n+b)
+  for(let j=0;j<3;j++){
+   const s=a+j*n,t=b+j*n
+   indices.push(s,s+n,t+n,s,t+n,t)
+  }
+ }
+ const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(positions,3)).setIndex(indices)
+ gridNormals(g)
+ return g
+}
+
+// Use the same triangle diagonal as the live terrain. Contact shade
+// stays in a spare UV channel, shared by the wide and overhead cameras.
+function shoreProfile(terrain,columns){
+ const {position:p,uv}=terrain.attributes,stride=columns+1,rows=p.count/stride-1
+ const left=p.getX(0),sx=columns/(p.getX(columns)-left),sz=rows/-p.getZ(p.count-1)
+ function height(x,z){
+  const u=max(0,min(columns,(x-left)*sx)),v=max(0,min(rows,-z*sz))
+  const ix=min(columns-1,Math.floor(u)),iz=min(rows-1,Math.floor(v)),i=ix+iz*stride
+  const a=u-ix,b=v-iz
+  return p.getY(i)*(1-max(a,b))+min(a,b)*p.getY(i+stride+1)+abs(a-b)*p.getY(i+(a>b?1:stride))
+ }
+ function contact(x,z,w,d,shade){
+  const cx=(x+.12*w-left)*sx,cy=(-z+.14*d)*sz
+  const rx=1.64*w*sx+.81,ry=1.64*d*sz+.81
+  for(let j=max(0,Math.ceil(cy-ry));j<=min(rows,cy+ry);j++){
+   for(let i=max(0,Math.ceil(cx-rx));i<=min(columns,cx+rx);i++){
+    const range=((i-cx)/rx)**2+((j-cy)/ry)**2,index=j*stride+i
+    uv.setY(index,min(uv.getY(index),1.-shade*(1.-ease(.047,1,range))))
+   }
+  }
+ }
+ return {height,contact}
+}
+
+// Place the runners in drifts against the shore and in the shallows,
+// leaving the open water below the bridge and both turtle tracks clear.
+// Their growth has its own sequence, independent of the existing garden.
+function pondMargins(k,leaf,bed){
+ const drifts=[
+  [-6.54,-.82,.45],[-5.78,-1.39,.36],[-6.4,-2.26,.75],[-5.49,-2.52,.45],
+  [-6.51,-3.17,.62],[-5.69,-3.54,.47],[-5.33,-4.81,.92],
+  [-4.92,-4.14,.42],[-4.31,-4.56,.53],[-3.42,-4.27,.49],[-2.96,-3.94,.34],
+  [-2.15,-4.77,.72],[-1.81,-4.16,.38],[1.87,-4.41,.64],[2.78,-4.75,.51],
+  [3.08,-4.11,.46],[3.57,-3.91,.38],[4.29,-4.29,.49],
+  [5.53,-4.15,.47],[5.27,-4.87,.82],[6.23,-3.39,.64],[5.38,-2.97,.44],
+  [6.12,-2.18,.72],[5.87,-1.84,.47],[5.37,-.77,.36],[6.42,-.67,.58]
+ ]
+ const hues=[[.321,.513,.109],[.163,.421,.169],[.431,.573,.155],[.276,.53,.228]]
+ for(const [i,[cx,cz,h]] of drifts.entries()){
+  const phase=i*1.527
+  const x=cx+.21*cos(phase),z=cz+.16*sin(phase),r=.119+.071*cos(phase+.7)
+  // Seat the cobbles below the bottom of the bed's small ripples.
+  const y=bed.height(x,z)-.039
+  bed.contact(x,z,r*1.68,r,.446)
+  k.add(riverStone(x,y,z,r*1.48,.071+.45*r,r,.287,phase),k.tint(granite,.78+.19*cos(i)),15,
+    (_,height)=>.63+.52*ease(y-.04,y+.09,height))
+  for(let j=0;j<3;j++){
+   const root=phase+2.4*j,px=cx+.194*j*cos(root),pz=cz+.125*j*sin(root)
+   const py=bed.height(px,pz)-.052
+   bed.contact(px,pz,.137,.115,.398)
+   const ribbon=(i+j)%3!==0
+   for(let l=0;l<7;l++){
+    const turn=root+l*2.39996,c=cos(turn),s=sin(turn),a=l*3.57+phase
+    // During autonomous foraging the goldfish use the side panes too.
+    // Keep the full arc of exposed leaves below their heads.
+    const spread=ribbon?.33+.13*cos(a):.553+.22*sin(a)
+    const shelter=ease(4.11,4.51,-pz-.111-h*spread*max(0,s))
+    const limit=.431+.027*sin(turn)-py+1.33*shelter
+    const scale=min(h*(.77+.197*sin(a+root)-.053*j),max(.12,limit))
+    const reach=scale*spread
+    const width=(.031+.011*cos(a))*(ribbon?.82:1.37)*min(1,scale*3.28)
+    const shade=k.tint(hues[(i+j)%4],.97+.205*sin(turn*5.63))
+    leaf.blade((u,side)=>{
+     const sweep=.062*scale*sin(6.9*u+turn)*u
+     const sag=reach*u*u
+     const bend=.082+u*1.26*sin(turn+a)
+     const w=width*side*(ribbon?.68+.31*sin(PI*u):.13+.9*sin(PI*u)**.82)
+     const along=.038+reach*u
+     const X=px+along*c-w*sin(turn+bend)+sweep,Z=pz+along*s+w*cos(turn+bend)
+     const Y=py+scale*u-.36*sag+w*sin(bend)
+     return [X,u?Y:min(Y,bed.height(X,Z)-.021),Z]
+    },shade,ribbon?5:4,17)
+   }
+  }
+ }
+ // Gravel washed up on the outside of the channel. Flatten the smaller
+ // stones and settle each on its own triangle of the bed.
+ for(const [x,z] of [[-4.38,-1.63],[-3.71,-2.41],[-2.56,-1.93],[-1.68,-2.88],
+  [-1.19,-.71],[.63,-3.61],[1.83,-2.42],[2.73,-2.59],[3.92,-.97],[4.27,-3.31]]){
+  for(let j=0;j<6;j++){
+   const a=x*3.35+2.4*j,r=.102-.014*j+.015*cos(a),span=.161*sqrt(j)
+   const X=x+span*cos(a),Z=z+.61*span*sin(a),h=.46*r
+   const chip=new T.IcosahedronGeometry(1,0)
+   chip.setAttribute('normal',chip.attributes.position.clone())
+   chip.scale(1.27*r,h,r*.878)
+   const Y=bed.height(X,Z)-.07*h
+   chip.rotateY(a).translate(X,Y,Z)
+   bed.contact(X,Z,r,r,.267)
+   k.add(chip,k.tint(granite,.867+.262*cos(2.74*a)),15,(_,v)=>.82+.34*(v-Y)/h)
+  }
+ }
 }
 
 // Petals are carried by twigs, with their own planes of growth. Encode
@@ -203,39 +335,69 @@ function cherryTrees(k){
  k.add(g,(x,y,z,i)=>coords.slice(i*3,i*3+3),12,(x,y,z,i)=>lights[i])
 }
 
+// A cupped, folded petal with a pointed lip. Each ring closes in a
+// single vertex and the golden centre grows from the same receptacle.
+function blossom(k,x,z,scale){
+ const xyz=[],colors=[],uv=[],faces=[]
+ function petal(a,w,r,h,color){
+  const ca=cos(a),sa=sin(a)
+  for(let j=0;j<=4;j++){
+   const u=j*.25,at=colors.length,end=j===0||j===4
+   for(let s=end?0:-1;s<=(end?0:1);s++){
+    const length=r*u,off=s*w*sin(PI*u)**.74
+    const lift=h*u*(.37+.63*u)+.013*s*s*sin(PI*u)
+    xyz.push(x+scale*(length*ca-off*sa),1.867+scale*lift,z+scale*(length*sa+off*ca))
+    colors.push(color)
+    uv.push(5+.34*(1+s),u)
+   }
+   if(j===1)faces.push(at-1,at+1,at,at-1,at+2,at+1)
+   else if(j===4)faces.push(at-3,at-2,at,at-2,at-1,at)
+   else if(j)for(let i=at-3;i<at-1;i++)faces.push(i,i+1,i+4,i,i+4,i+3)
+  }
+ }
+ for(let j=0;j<21;j++){
+  const v=j/20,a=j*2.39996+x
+  const radius=(.17-.118*v)*(1+.089*sin(j*4.31))
+  petal(a,.043-.018*v,radius,.033+.103*v,[.989,.678+.178*v,.738+.157*v])
+ }
+ for(let j=0;j<8;j++)petal(j*2.39996,.008,.012+.003*j,.087-.004*j,[1.16,.68,.13])
+ const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(xyz,3)).setIndex(faces)
+ gridNormals(g)
+ k.add(g,(_x,_y,_z,i)=>colors[i])
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+}
+
 function waterLilies(k){
  const {roll,grid,add}=k
  for(const [cx,cz,count] of [[-4.87,-4.198,12],[-3.04,-4.95,7],[4.61,-4.31,11],[5.87,-2.93,6],[-5.67,-2.21,5]]){
   for(let j=0;j<count;j++){
    const a=2.39996*j,x=cx+.317*sqrt(j)*cos(a),z=cz+.243*sqrt(j)*sin(a)
    const r=roll(.108,.24),h=1.847+.006*sin(2.74*j),seed=roll(-PI,PI)
-   add(grid(15,2,(u,v)=>{
-    const t=seed+u*5.98,dist=r*(.024+v)*(.951+.042*cos(7*t))
-    return [x+cos(t)*dist,h+.012*v*v+.005*sin(t*3),z+sin(t)*dist]
-   }),[.243,roll(.353,.535),.112],4)
+   const n=r>.164?23:17
+   const pad=grid(n,3,(u,v)=>{
+    const angle=seed+u*(tau-.193-.105*sin(a))
+    const lobes=.044*sin(5*angle+seed)+.024*cos(9*angle)
+    const distance=r*(.018+.986*sin(1.57*v))*(.971+lobes+.084*sin(2*angle))
+    const wave=.008*cos(4*angle)+.005*sin(9*angle+seed)
+    const curl=.014*v**6+.006*sin(angle+seed)*v
+    return [x+cos(angle)*distance,h+curl+wave*v*v,z+sin(angle)*distance]
+   })
+   add(pad,[.207+.062*cos(a),roll(.353,.535),.122],4)
+   const {uv}=pad.attributes
+   for(let i=0;i<uv.count;i++)uv.setXY(i,4+.8*(i%(n+1))/n,Math.floor(i/(n+1))/3)
   }
-  if(count<7)continue
-  for(let j=0;j<16;j++){
-   const a=j*2.4,r=.132-j*.004,h=.037+j*.0044
-   add(grid(3,3,(u,v)=>{
-    const w=.047*(2*v-1)*sin(PI*u),l=r*u
-    return [cx+l*cos(a)-w*sin(a),1.866+h*u*u+.006*abs(2*v-1),cz+l*sin(a)+w*cos(a)]
-   }),(x,y)=>[.981,.616+1.62*(y-1.85),.701+1.356*(y-1.85)],5)
-  }
+  blossom(k,cx,cz,count<7?.599:1)
  }
 }
 
-export function garden(k){
+export function garden(k,terrain,columns){
  const {roll,grid,add}=k
- const leaf=foliage(k)
+ const bed=shoreProfile(terrain,columns),leaf=foliage(k,bed)
  function stone(x,y,z,w,h,d,shade){
   // Wide fractured shoulders, slanted seams and flattened tops.
   const cut=roll(-.4,.4),phase=roll(0,tau)
-  add(grid(9,5,(u,v)=>{
-   const a=u*tau,b=a+phase,t=2*v-1
-   const radius=(1-.61*t*t+.108*cos(5*b+.33*v)+.086*sin(3*a+phase)-.047*t)*min(1,5*v,5*(1-v))
-   return [x+w*(radius*cos(a)+.22*t*sin(phase)),y+h*(t+radius*(cut*cos(b)+.12*sin(3*b))),z+d*(radius*sin(a)+.13*t*cos(phase))]
-  }),k.tint(rock,shade),15,(x,H)=>.744+.381*min(1,(H-y)/h))
+  bed.contact(x,z,w,d,.483)
+  add(riverStone(x,y,z,w,h,d,cut,phase),k.tint(rock,shade),15,(_,H)=>.744+.381*min(1,(H-y)/h))
  }
  // Protect the open channel and the lane above the turtle tracks.
  for(let j=0;j<53;j++){
@@ -299,11 +461,13 @@ export function garden(k){
   const x=roll(-5.2,5.2),z=roll(-5.681,-4.007)
   const r=roll(.044,.169)
   if(abs(x)<1.12&&j%3!==0)continue
-  const y=gardenBed(x,z,.238)
+  const y=bed.height(x,z)-.015
+  bed.contact(x,z,r,.76*r,.32)
   const g=new T.IcosahedronGeometry(1,0).scale(r,.41*r,.76*r)
   g.rotateY(x*6).translate(x,y+.006,z)
   add(g,k.tint(granite,roll(.53,1.22)),1)
  }
+ pondMargins(k,leaf,bed)
  leaf.finish()
  bridge(k)
  waterLilies(k)
@@ -321,10 +485,12 @@ export const cherrySurface=`
    float petalAngle=atan(petal.y,petal.x+.00001)*5.+B.z*12.;
    float tip=.814+.127*cos(petalAngle)-.093*pow(sat(cos(petalAngle)),12.);
    if(r>tip)discard;
-   float pink=sat(.56*B.z+.53*r);
-   col=mix(vec3(.71,.243,.376),vec3(1.126,.981,.954),pink);
-   col=mix(vec3(.972,.618,.263),col,smoothstep(.08,.247,r));
-   col*=U.y*(.922+.131*lit+.091*speck);
+   float pleat=cos(petalAngle+.14*sin(3.*petalAngle));
+   float pink=sat(.48*B.z+.61*r+.072*pleat);
+   col=mix(vec3(.624,.131,.221),vec3(1.121,.989,.954),pink);
+   float pollen=smoothstep(.27,.81,cos(2.*petalAngle+.34))*smoothstep(.067,.136,r);
+   col=mix(col,vec3(1.08,.724,.272),max(1.-smoothstep(.08,.177,r),.81*pollen*(1.-smoothstep(.18,.249,r))));
+   col*=U.y*(.917+.132*lit+.098*speck+.054*pleat);
   }else
 `
 
@@ -344,11 +510,43 @@ export const gardenSurface=`
    col+=vec3(.163,.078,.041)*pow(sat(top+.21*lit),6.)*grain;
   }else if(type==11.){
    col=B*(.54+.71*lit+.28*top)+vec3(.355,.273,.139)*pow(sat(dot(reflect(rd,norm),sun)),7.);
+  }else if(type==3.){
+   float bark=n(vec2(13.*(L.x+L.z),L.y*101.+2.63*noiseA));
+   col*=.87+.36*bark;
+   col=mix(col,vec3(.242,.299,.101)*(.68+.68*speck),smoothstep(.68,.832,patina+.21*grain)*sat(3.13-L.y));
+  }else if(type==4.){
+   // Polar coordinates travel with each pad, including the split and
+   // the curled edge. The primary veins fork near the outer rim.
+   float v=U.y,f=(U.x-4.)*16.25+.096*sin(12.*v);
+   float split=abs(fract(f)-.5);
+   float rib=1.-smoothstep(.009,.069+.069*(1.-v),split);
+   float fork=1.-smoothstep(.013,.047,abs(split-.61*max(0.,v-.344)));
+   float freckles=smoothstep(.724,.891,grain+.13*speck);
+   float wax=pow(sat(dot(reflect(rd,norm),sun)),8.);
+   col=B*(.669+.353*lit+.205*grain+.152*noiseA);
+   col*=1.-.19*freckles-.159*smoothstep(.86,.99,v);
+   col+=vec3(.16,.151,.054)*(.86*rib+.41*fork*smoothstep(.34,.59,v))*(1.-.56*v);
+   col+=vec3(.27,.328,.237)*wax+vec3(.094,.089,.028)*smoothstep(.94,.997,v);
+  }else if(type==5.){
+   float side=abs((U.x-5.)/.34-1.);
+   float ray=sin(side*15.+.58*speck);
+   vec3 blush=mix(vec3(.723,.224,.251),B,smoothstep(.018,.794,U.y));
+   col=mix(B,blush,smoothstep(.2,.46,B.b))*(.872+.229*lit+.063*ray+.116*side);
   }else if(type==13.){
    col*=.46+.327*noiseA+.571*speck+.16*grain;
    col=mix(col,vec3(.183,.266,.079)*(.73+.59*grain),.79*top*smoothstep(.354,.759,patina));
-  }else if(type==14.)col*=U.y*(.72+.41*lit+.32*grain);
-  else if(type==15.){
+  }else if(type==14.||type==17.){
+   float blade=fract(U.x)/.33-1.,edge=abs(blade);
+   float vein=1.-smoothstep(.021,.105,edge);
+   float lane=U.y*15.36-1.34*edge-.73*edge*edge+.18*grain;
+   float veins=1.-smoothstep(.042,.166,abs(fract(lane)-.5));
+   veins*=1.-smoothstep(.15,.48,fwidth(lane));
+   float bladeLight=.648+.353*lit+.131*blade+.213*grain+.121*speck-.154*edge;
+   bladeLight*=.937+.063*sin(29.*edge+5.58*noiseA)+.127*veins;
+   col=(B*bladeLight+vec3(.137,.146,.058)*vein)*(.371+.857*smoothstep(0.,.81,U.y));
+   col*=1.+sub*.31;
+   col+=vec3(.095,.056,.026)*smoothstep(.84,.966,edge)*U.y;
+  }else if(type==15.){
    float weather=smoothstep(.22,.78,patina+.28*noiseA-.14);
    float line=sin(42.*(L.y+L.x*.193+.047*noiseA)+2.31*grain);
    col*=.492+.384*noiseA+.458*grain+.153*speck+.067*line;
@@ -356,15 +554,41 @@ export const gardenSurface=`
    vec3 green=mix(vec3(.101,.173,.043),vec3(.382,.49,.153),weather);
    col=mix(col,green*(.617+.55*speck+.297*grain),covering);
    col*=U.y;
-   col*=mix(1.,.82+.5*smoothstep(.19,1.87,L.y),sub);
+   float fault=sin(37.*L.y+6.31*L.x+4.89*L.z+5.14*noiseA+1.387*patina);
+   float crust=smoothstep(.36,.78,.429*top+.31*grain+.27*noiseA+.163*speck);
+   col*=mix(1.,.857+.481*smoothstep(.19,1.87,L.y)+.156*fault+.19*speck,sub);
+   col=mix(col,col*vec3(1.,1.06,.86),sub*crust);
   }else if(type==0.){
+   // Swept sand, bands of fine gravel and a thin olive film along
+   // sheltered edges. Use the existing contact shadows on every bar.
+   float shelter=smoothstep(2.97,5.29,abs(L.x)+.476*sin(2.391*L.z)+.74*(noiseA-.5));
+   float bend=L.x+.36*sin(1.8*L.z)+.22*cos(2.71*L.z);
+   float run=1.-smoothstep(.31,2.86,abs(bend)+.894*(patina-.5));
+   float flood=n(vec2(.94*bend,2.264*L.z)+.193*noiseA);
+   float sand=smoothstep(.178,.872,.56*run+.33*flood+.35*patina-.38*shelter);
+   col*=mix(vec3(.752,.852,.742),vec3(1.441,1.319,1.282),sand);
+   // A few centimetres across, shaded down-current at one edge.
+   // Reduce contrast when they are too small to resolve.
+   vec2 shingle=mat2(.861,-.509,.509,.861)*(L.xz+L.y*vec2(.31,-.68))*vec2(11.78,13.37)+.367*noiseA;
+   vec4 scatter=ns(floor(shingle));
+   vec2 offset=(fract(shingle)-.292-.416*scatter.zw)*vec2(.941,1.+.784*scatter.x);
+   offset.x+=.059*(grain-.5)+offset.y*(.774*scatter.y-.387);
+   float size=.065+.219*scatter.y;
+   float relief=length(offset)/size;
+   float stones=smoothstep(.43,.788,scatter.w+.35*flood-.18*sand+.18*shelter);
+   float edgeAA=sat(length(fwidth(shingle))*.877);
+   stones*=1.-smoothstep(.48,.99,edgeAA);
+   float glint=1.-smoothstep(.4,1.12+edgeAA,length(offset+vec2(.032,-.061))/size);
+   float pebble=1.-smoothstep(.69-.34*edgeAA,1.1+.42*edgeAA,relief);
+   float tone=.717+.838*scatter.x+.174*speck;
+   col*=1.+stones*(-.559*glint+pebble*(tone-.74+.462*offset.y/size));
    float green=smoothstep(1.73,2.21,L.y+.127*noiseA);
    col=mix(col,vec3(.218,.317,.089)*(.53+.549*noiseA+.46*speck),green);
    float bridgeShade=1.-smoothstep(.462,1.098,abs(L.z+6.199));
    col*=1.-.52*bridgeShade*(1.-smoothstep(2.64,3.44,abs(L.x)));
    float stream=1.-smoothstep(.21,1.27,abs(L.x+.14+.252*sin(5.*L.z)));
    col*=.784+.283*noiseA+.112*grain+.26*stream*smoothstep(3.,5.,-L.z);
-   col*=1.-.21*smoothstep(4.,5.5,-L.z)*(1.-stream);
+   col*=U.y*(1.-.21*smoothstep(4.,5.5,-L.z)*(1.-stream));
   }
   if(type!=7.){
    float leafLight=n(vec2(L.x+.137*L.y,L.z-.231*L.y)*1.89+vec2(.013*t,0.));

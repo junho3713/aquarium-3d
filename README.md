@@ -4,6 +4,10 @@
 
 ## 새 관람 장면
 
+- [만다린피시 먹이 주기](https://junho3713.github.io/aquarium-3d/?view=mandarin)에서 **먹이 주기**를 누르면 작은 요각류 세 마리가 내려옵니다. 가만히 두어도 바위를 살피며 먹이를 찾습니다. [호주 관상어 자료의 먹이 설명](https://aquariumindustries.com.au/wp-content/uploads/2015/03/Mandarin-Fish.pdf)을 참고했습니다.
+- [수족관의 식사 시간](https://junho3713.github.io/aquarium-3d/?tour=feeding)은 2분 52초 동안 9장면을 보여줍니다. 다섯 번째가 만다린피시입니다.
+- [황금빛 연못](https://junho3713.github.io/aquarium-3d/?view=koi)에서는 비단잉어가 수면으로 올라와 먹이를 받아먹습니다. **위에서 보기**로 바꾸면 물고기가 모이고 흩어지는 모습을 볼 수 있습니다. [아마존 침수림](https://junho3713.github.io/aquarium-3d/?view=amazon)에서는 나무뿌리 아래로 이어지는 물길을 따라가 보세요.
+
 - [어린 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor-young)와 [다 자란 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor)는 산호 정원의 같은 암초에서 살아요. 왼쪽 위 버튼으로 두 개체를 번갈아 볼 수 있습니다. 어린 시절의 동심원과 성어의 줄무늬는 [호주박물관의 사진 자료](https://australian.museum/learn/animals/fishes/emperor-angelfish-pomacanthus-imperator/)를 참고했습니다.
 - [무늬를 따라](https://junho3713.github.io/aquarium-3d/?tour=patterns)는 황제엔젤피시부터 가오리까지 9장면을 2분 18초에 걸쳐 반복합니다. 도감에서 **황제** 또는 [옹달샘돔](https://fishillust.com/Pomacanthus_imperator)을 검색해 두 개체를 따로 찾아볼 수도 있습니다.
 
