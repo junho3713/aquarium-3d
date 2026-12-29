@@ -74,6 +74,40 @@ test('each school triangle has one stable surface ID at either level of detail',
  }
 })
 
+test('sardine markings keep their individual seeds after banking, culling and a portrait cut',()=>{
+ const g=group(),scene=new Scene()
+ selectSchool(g,'sardine',40,true)
+ const make=fragmentShader=>new ShaderMaterial({fragmentShader,uniforms:{pickKey:{value:0}}})
+ const cloud=schoolBatches([g],make,null,scene)
+ const {mesh}=g.batch,skin=mesh.material.fragmentShader
+ // Pigment comes from the permanent phase. The position in the instance
+ // buffer and the bank-dependent glint must never be part of this seed.
+ assert.match(skin,/traits\s*=\s*fract\(B\.x\s*\*/)
+ assert.doesNotMatch(skin,/gl_InstanceID|objectKey/)
+ assert.ok(skin.match(/\bns\(/g).length<=2,'reuse the existing two noise samples')
+ const seeds=new Map(),matrix=new Matrix4()
+ for(const [lens,fish,roll] of [
+  [null,g.members,0],['sardine',g.members.filter((_,i)=>i%2).reverse(),.51],
+  [null,g.members.slice().reverse(),-.28]
+ ]){
+  cloud.begin(lens)
+  for(const f of fish){
+   f.body.stroke.x+=.3
+   cloud.put(g,f,matrix.makeRotationX(roll))
+  }
+  cloud.finish()
+  const tint=mesh.geometry.getAttribute('tint')
+  assert.equal(scene.children.length,1)
+  assert.equal(mesh.count,fish.length)
+  for(const [i,f] of fish.entries()){
+   const seed=tint.getX(i)
+   if(seeds.has(f))assert.equal(seed,seeds.get(f))
+   else seeds.set(f,seed)
+  }
+ }
+ assert.equal(new Set(seeds.values()).size,g.members.length)
+})
+
 test('one batched draw per visible species, distinct pick ranges and no stale selections after a cut',()=>{
  const scene=new Scene(),groups=[group(),...schoolIds.map(id=>{
   const g=group()

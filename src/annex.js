@@ -367,6 +367,16 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  flush(null,false,skin)
  const lanternRoom=bloomHall({k,material,scene,sign})
  const spiralRoom=spiralHall({k,material,scene,sign,growth:clocks.growth})
+ // The later halls already switch their signs with their own architecture.
+ // Cache bounds for the free-standing signs in the shared hall instead.
+ const placards=scene.children.filter(o=>o.material?.map?.isCanvasTexture).map(o=>{
+  o.updateMatrix()
+  const box=new T.Box3().setFromBufferAttribute(o.geometry.attributes.position)
+   .applyMatrix4(o.matrix).translate(scene.position)
+  const face=o.geometry.type==='PlaneGeometry'?
+   new T.Plane().setFromNormalAndCoplanarPoint(V(0,0,1).applyQuaternion(o.quaternion),box.getCenter(V())):null
+  return {o,box,face}
+ })
  const streamRoom=bayHall({k,material,scene,sign},true)
  const meadowRoom=bayHall({k,material,scene,sign})
  const eastRooms=eastHall({k,material,scene,sign})
@@ -610,6 +620,18 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const rim=tankRadius+.22
  const islandBox=new T.Box3(V(-rim,-.08,-extension-centre-rim),V(rim,4.4,-extension-centre+rim))
  const lagoonBox=new T.Box3(V(-8.1,-.08,-extension-31.67),V(8.1,4.4,-extension-20.6))
+ // Project the jambs and the top of the arch to the bounds of each
+ // object. Use the more generous end of the box on each axis so a
+ // grazing ray still sees the entire sign or tank as it comes into view.
+ function throughArch(p,box){
+  const gate=extension+5.48,d=p.z+gate
+  const near=-box.max.z-gate,far=-box.min.z-gate
+  if(d<.2||near<0)return true
+  const jamb=radius+.18,top=3.1
+  return (box.min.x-jamb)*d<=(jamb-p.x)*(p.x>jamb?near:far)&&
+         (-box.max.x-jamb)*d<=(jamb+p.x)*(p.x< -jamb?near:far)&&
+         (box.min.y-top)*d<=(top-p.y)*(p.y>top?near:far)
+ }
  function sidePane(side){
   const box=new T.Box3(V(side>0?7.55:-11.31,0,-extension-17.78),
    V(side>0?11.31:-7.55,4.52,-extension-5.63))
@@ -640,6 +662,10 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   const sightline=nearby&&view.intersectsBox(opening)
   scene.visible=indoors||sightline
   if(scene.visible){
+   // Three uploads the canvas before the GPU rejects a back face or
+   // a sign behind a wall. Leave those prints cold until they can show.
+   for(const {o,box,face} of placards)
+    o.visible=(!face||face.distanceToPoint(p)>-.02)&&(indoors||throughArch(p,box))
    let west=-Infinity,east=Infinity
    const lateral=Math.abs(p.z+axis)
    // The ring and the seal hall approach from the ends of the building.
@@ -737,7 +763,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible){
     visibleRooms|=1<<2
-    showTropical(time,view.intersectsBox(islandBox),view.intersectsBox(lagoonBox),
+    showTropical(time,view.intersectsBox(islandBox)&&(indoors||throughArch(p,islandBox)),
+     view.intersectsBox(lagoonBox)&&(indoors||throughArch(p,lagoonBox)),
      seeReef(p,view),seeMoon(p,view))
    }
    const mid=indoors&&!atFjord&&!atBloom&&east>kelpPass.b&&west<polarPass.a

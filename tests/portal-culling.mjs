@@ -161,6 +161,33 @@ test('the distant ring only sees the exterior while both approaches keep the vie
  }
 })
 
+test('the arch masks inland signs and both central tanks until a ray can reach them',()=>{
+ const signs=tropical.parent.children.filter(o=>o.material?.map?.isCanvasTexture)
+ const arrows=signs.filter(o=>o.position.y===3.045&&Math.abs(o.position.x)<2)
+ const bed=tropical.children.find(o=>o.material.uniforms?.discs)
+ const reef=tropical.children.find(o=>o!==bed&&!residents.some(r=>r.o===o))
+ assert.equal(arrows.length,2)
+ assert.ok(signs.length>30&&bed&&reef)
+ for(const side of [-1,1])for(let i=0;i<formats.length;i++){
+  // Both central windows overlap the broad frustum here, but a ray
+  // towards either of them hits the solid return behind the jamb.
+  const far=fromRing(entrance+side*27,-1.3)
+  view(far.x,1.58,far.d,0,extension+5,i)
+  assert.ok(tropical.parent.visible)
+  assert.ok(arrows.every(o=>!o.visible))
+  assert.ok(!bed.visible&&(!reef.visible||reef.geometry.drawRange.start>0))
+  assert.ok(signs.filter(o=>o.visible).length<signs.length/2)
+  // Retain the panels even if only their inner bottom corners are
+  // visible. The lining is partly obscured by the curved ceiling.
+  view(0,1.58,-1.3,side*.13,extension+9.714,i,.94*side,false,{ty:2.79})
+  assert.ok(arrows.every(o=>o.visible))
+  view(0,1.58,-1.3,0,extension+13.4,i)
+  assert.ok(bed.visible&&reef.visible&&reef.geometry.drawRange.start===0)
+  view(3.7,1.58,extension+12,side*1.286,extension+9.714,i)
+  assert.ok(arrows.every(o=>!o.visible))
+ }
+})
+
 test('the tunnel remains visible looking back through the entrance, also from oblique views',()=>{
  for(const x of [-1.34,0,1.34])for(const y of [.34,1.58,2.17])for(const edge of [-.94,0,.94]){
   assert.equal(view(x,y,extension+6.1,.7*x,extension+2.3,2,edge),true)

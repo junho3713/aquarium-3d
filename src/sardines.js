@@ -37,33 +37,72 @@ export function sardineBody(detail=false){
 }
 export const sardineSkin=`
  float x=L.x,y=L.y;
- float detail=1.-smoothstep(.004,.036,fwidth(x)+fwidth(y));
- float spotY=y-.011+.077*(x-.065)*(x-.065)-.002*sin(B.x*2.);
- float back=smoothstep(-.007,.047,spotY+.013*smoothstep(.125,.354,abs(x)));
- vec3 skin=mix(vec3(.738,.819,.831),vec3(.022,.192,.224),back);
+ // B.x is the fish's permanent phase. The packed instance index changes
+ // whenever a neighbour leaves the view, and B.y changes as the fish rolls.
+ vec2 traits=fract(B.x*vec2(1.371,2.619));
+ vec2 footprint=fwidth(L.xy);
+ float pix=max(footprint.x,footprint.y);
+ float detail=1.-smoothstep(.004,.036,footprint.x+footprint.y);
+ float fine=1.-smoothstep(.003,.011,pix);
+ float spotY=y-.009+.077*(x-.065)*(x-.065)-.005*(traits.x-.5);
+ float back=smoothstep(.001,.047,spotY+.013*smoothstep(.125,.354,abs(x)));
+ vec3 dorsal=mix(vec3(.028,.127,.223),vec3(.026,.244,.212),traits.x);
+ vec3 pearl=mix(vec3(.712,.817,.87),vec3(.836,.857,.802),traits.y);
+ vec3 skin=mix(pearl,dorsal,back);
  vec2 lens=(L.xy-vec2(.414,.009))/.021;
- vec3 irisTint=vec3(.815,.824,.765),lipTint=vec3(.497,.482,.426);
- float eye=0.;
+ vec3 irisTint=mix(vec3(.682,.753,.792),vec3(.872,.82,.647),traits.y),lipTint=vec3(.497,.482,.426);
+ float eye=0.,ink=0.,sparkle=0.;
  if(fin==0.){
-  skin+=vec3(.047,.15,.158)*exp(-abs(spotY-.024)*172.);
-  skin+=vec3(.041,.058,.079)*sin(129.*y+4.*x+B.x);
+  skin+=vec3(.037,.128,.164)*exp(-abs(spotY-.024)*172.);
+  skin+=vec3(.046,.027,-.058)*sin(112.*spotY+4.*x+B.x);
   skin*=1.-.116*smoothstep(.039,.074,abs(y));
   float keel=1.-smoothstep(.001,.004,abs(spotY+.017));
-  skin+=vec3(.116,.112,.075)*keel;
-  if(detail>.002){
-   vec2 cell=vec2(x*67.,y*92.)+.114*ns(44.*L.xy+B.x).xy;
+  skin+=vec3(.095,.104,.132)*keel*detail;
+  if(fine>.001&&x<.315){
+   // Stagger the overlapping scales along the curve of the flank. Fade
+   // their rims before they drop below the resolution of the window.
+   vec2 cell=vec2(x*(73.+6.*traits.y)+8.*spotY,spotY*93.)+traits;
    cell.x+=.5*mod(floor(cell.y),2.);
    vec2 arc=fract(cell)-.5;
-   float edge=1.-smoothstep(.011,.156,abs(arc.x+.24-.96*arc.y*arc.y));
-   skin*=1.+detail*(.186*(ns(floor(cell)).r-.5)-.117*edge);
-   float repeatX=x*22.1+.118*sin(x*26.+B.x)+B.x*.42;
-   float spot=length(vec2(fract(repeatX)-.5,spotY*22.));
-   float dots=1.-smoothstep(.089,.19+.047*sin(17.*floor(repeatX)+B.x),spot);
-   skin*=1.-.79*detail*dots*smoothstep(-.222,-.091,x)*(1.-smoothstep(.255,.298,x));
+   vec3 scale=ns(floor(cell)+B.x*29.).rgb-.5;
+   float rim=arc.x+.219-.91*arc.y*arc.y+.076*scale.y;
+   float edge=1.-smoothstep(.014,.166,abs(rim));
+   float shine=1.-smoothstep(.012,.16,abs(rim-.164));
+   float scales=fine*(1.-smoothstep(.265,.315,x));
+   skin*=1.+scales*(.215*scale.r-.124*edge+.093*shine);
+   sparkle=scales*(.47*scale.z+.24*shine);
+  }
+  if(detail>.002){
+   // One main series of spots and up to two interrupted rows. One noise
+   // sample per slot gives both the jitter and the secondary markings.
+   if(x<.298&&x>-.257&&abs(spotY)<.036){
+    float slot=(.276-x)*(17.5+7.*traits.x)+.39+.22*traits.y;
+    vec4 fleck=ns(vec2(floor(slot)+31.*sign(L.z),B.x*61.));
+    vec2 q=vec2(fract(slot)-.5,spotY*22.)+.21*(fleck.xy-.5);
+    float aa=min(.102,9.*pix);
+    float radius=.093+.102*fleck.z;
+    float dots=1.-smoothstep(radius-.048-aa,radius+.052+aa,length(q));
+    float extra=smoothstep(.37,.8,traits.y);
+    float upper=1.-smoothstep(.049-aa,.146+aa,length(q-vec2(.131,.341)));
+    float lower=1.-smoothstep(.038-aa,.129+aa,length(q+vec2(.119,.383)));
+    dots+=extra*(.72*upper*smoothstep(.31,.78,fleck.w)
+                 +.65*lower*smoothstep(.73,.95,traits.y)*smoothstep(.26,.83,fleck.y));
+    float span=smoothstep(-.257,-.117,x)*(1.-smoothstep(.283,.298,x));
+    ink=detail*span*dots*(.59+.32*fleck.w);
+    skin=mix(skin,vec3(.013,.032,.057),ink);
+   }
    float cover=x-.315-4.95*(y+.004)*(y+.004);
-   skin*=1.-.55*detail*(1.-smoothstep(.001,.006,abs(cover)));
-   skin+=vec3(.144,.097,.046)*exp(-abs(cover-.012)*86.);
-   skin*=1.-.33*(1.-smoothstep(.0003,.003,abs(cover-.024+.35*y)))*(1.-smoothstep(.008,.048,abs(y)));
+   // The two gill covers taper away under the chin. Don't continue
+   // their dark edge around the belly when the shoal banks overhead.
+   float flank=detail*smoothstep(.012,.038,abs(L.z));
+   skin*=1.-.37*flank*(1.-smoothstep(.0007,.005,abs(cover)));
+   skin+=vec3(.112,.108,.088)*flank*exp(-abs(cover-.012)*86.);
+   // Fine ridges fan down from the hinge of the gill plate.
+   if(x>.315&&x<.40&&y<-.004){
+    float plate=smoothstep(.0,.012,cover)*(1.-smoothstep(.029,.056,cover));
+    float rays=cos(28.*(x-.355)/(.019-y));
+    skin*=1.+.113*rays*plate*flank*fine*smoothstep(.011,.036,-y);
+   }
    skin*=1.-.47*(1.-smoothstep(.001,.004,length(L.xy-vec2(.461,.009))));
    skin*=1.-.73*smoothstep(.424,.484,x)*(1.-smoothstep(.0008,.004,abs(y+.62*(.5-x))));
   }
@@ -87,7 +126,8 @@ export const sardineSkin=`
  float flash=pow(sat(dot(wet,normalize(vec3(-.36,1.,.068)))),15.);
  float wash=exp(-6.41*abs(wet.y-.51));
  float iridescence=smoothstep(.09,.77,wet.y);
- float glimmer=(.52*flash+.237*wash+.19*B.y+.119*iridescence)*(1.-.87*eye);
+ float glimmer=(.52*flash+.237*wash+.19*B.y+.119*iridescence)
+               *(1.+sparkle)*(1.-.87*eye)*(1.-.69*ink);
  col=skin*(.56+.272*top+.261*facing+.178*caustic(P,2.4))+vec3(.861,.927,.994)*glimmer;
  col/=1.+.81*max(0.,max(col.r,max(col.g,col.b))-.927);
  col=mist(col,rd,d);

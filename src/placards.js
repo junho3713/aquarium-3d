@@ -18,7 +18,9 @@ function print(parent,y,width,height,title,english,accent){
 
  const canvas=document.createElement('canvas')
  canvas.width=w;canvas.height=h
- const c=canvas.getContext('2d',{alpha:false})
+ // Print once to system memory. Uploading dozens of GPU-backed canvases
+ // to a second context otherwise stalls the first view down a corridor.
+ const c=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
  const line=Math.max(1,Math.round(w*6/1024))
  c.fillStyle='#06121e';c.fillRect(0,0,w,h)
  c.fillStyle=accent;c.fillRect(0,h-line,w,line)
