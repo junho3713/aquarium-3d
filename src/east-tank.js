@@ -1,4 +1,5 @@
 import {swimTime,trim} from './swim-rhythm.js'
+import {berth,walrusRest} from './walrus-rest.js'
 import {pondWalk,placeFeet,webbing} from './pond-walk.js'
 import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
 import {pelletCount,pondFeeding} from './pond-feeding.js'
@@ -21,7 +22,7 @@ export const lengths={
  archer:[archerLength,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
  'island-turtle':[1.168,.746],'lagoon-ray':[.924,.647],hermit:[.191,.147,.192,.148,.173],'reef-pup':[1.217,.921,1.085],
  'mosa-pass':[9.62],elasmo:[6.54],archelon:[3.38],
- beluga:[2.526,1.653],narwhal:[2.851],walrus:[1.949],
+ beluga:[2.526,1.653],narwhal:[2.851],walrus:[berth.size],
  koi:Array.from({length:10},(_,i)=>.697+.123*cos(i*2.64)),
  goldfish:Array.from({length:10},(_,i)=>.219+.058*cos(i*1.396)),
  softshell:[.641,.49]
@@ -64,6 +65,11 @@ function bankPass(o,t,seed,sign){
  o.rotation.set(.071*sin(.91*age),atan2(-speed(1),sign*vx),.122*cos(.433*age+seed),'YZX')
 }
 export function eastPose(id,t,o,j=0,floor=bedHeight){
+ if(id==='walrus'){
+  o.position.set(berth.x,berth.y,berth.z)
+  o.rotation.set(0,berth.yaw,0,'YZX')
+  return
+ }
  if(id==='softshell')return pondWalk(t,o,j,lengths.softshell[j],floor)
  if(id==='archer'&&!j)return archerPose(t,o)
  if(id==='koi')return koiPose(t,o,j)
@@ -94,10 +100,7 @@ export function eastPose(id,t,o,j=0,floor=bedHeight){
  if(id==='hermit'||id==='fiddler')t=swimTime(t,seed,'ambush',id==='hermit'?o.userData:null)
  const a=flow(t,seed,.83)+j*5.13
  let yaw=0,pitch=0
- if(id==='walrus'){
-  p.set(4.03,3.171,-4.78)
-  yaw=PI+.913+.143*drift(.29*t,seed)+.036*cos(.93*a)
- }else if(id==='archer'){
+ if(id==='archer'){
   if(j>2)bankPass(o,t,seed,j===3?1:-1)
   else crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
   trim(o)
@@ -162,6 +165,7 @@ function windowLife(context,targets,area,clock,pelagic){
   }
   const move=(t,o,j)=>{
    swim(t,o,j)
+   if(id==='walrus')context.haul.sample(t)
    if(feet)placeFeet(o,j,lengths[id][j],feet,context.contacts,context.pondHeight)
    if(id==='lagoon-ray'){
     const {x,y,z}=o.position
@@ -198,6 +202,7 @@ function windowLife(context,targets,area,clock,pelagic){
    if(id==='koi')tail.biteDrive={value:context.koiBites}
    if(stride)tail.hermitStride={value:stride}
    if(feet)Object.assign(tail,feet)
+   if(id==='walrus')tail.restPose={value:context.haul.pose}
    if(id==='archer'){
     tail.archerSpit={value:0}
     tail.archerBite={value:0}
@@ -208,8 +213,8 @@ function windowLife(context,targets,area,clock,pelagic){
   eastPose(id,0,pose)
   const start=pose.position.clone()
   const near=routes[id],body=size*({
-   hermit:1.213,archelon:1.412,walrus:1.184,goldfish:1.239,elasmo:1.216,'mosa-pass':1.077,
-   narwhal:1.324,'lagoon-ray':1.821,softshell:.885
+   hermit:1.213,archelon:1.412,walrus:1.032,goldfish:1.239,elasmo:1.216,'mosa-pass':1.077,
+   narwhal:1.22,'lagoon-ray':1.821,softshell:.885
   }[id]??1)
   const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
   const h=id==='archer'?2.217:id==='koi'?2.14:body*.816
@@ -218,6 +223,7 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='goldfish'){center.splice(0,3,0,.72,-2.661);still.splice(0,3,3.78,2.41,10.63)}
   if(id==='archer')center.splice(0,3,-1.083,1.996,-2.399)
   if(id==='koi')center.splice(0,3,0,1.32,-2.598)
+  if(id==='walrus')center[1]+=.172
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
   if(id==='hermit')still[2]+=.322
   if(id==='softshell'){
@@ -251,7 +257,15 @@ function windowLife(context,targets,area,clock,pelagic){
    if(id==='softshell')out.y-=.012
    if(id==='walrus')out.y+=.172
    if(id==='fiddler')out.y+=.038
-   if(id==='narwhal')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),.478)
+   if(id==='narwhal'||id==='beluga'){
+    // Centre the projected length through turns. In perspective the
+    // nearer end travels farther across the pane than the far one.
+    const axis=localX.set(1,0,0).applyQuaternion(pose.quaternion)
+    const mid=id==='narwhal'?.183*size:0
+    const reach=(id==='narwhal'?.716:.515)*size
+    out.addScaledVector(axis,mid)
+    out.x+=axis.x*axis.z*reach*reach/(.98-out.z)
+   }
    if(id==='lagoon-ray')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),-.256)
   }})
   targets.get(id).glide=!!near||id==='goldfish'||id==='softshell'||event
@@ -433,6 +447,7 @@ export function eastTank(area,targets,pelagic){
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   if(i<2)context.axes=context.shadows.map(()=>new Vector4())
   if(i===1)context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
+  if(i===3)context.haul=walrusRest()
   if(i===4)context.contacts=Array.from({length:4*lengths.softshell.length},()=>new Vector4())
   landscape(context,i,area)
   surface(context,i,ring,area,hunt)

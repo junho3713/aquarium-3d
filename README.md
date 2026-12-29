@@ -4,6 +4,7 @@
 
 ## 새 관람 장면
 
+- 북극의 바다에서 [바다코끼리](https://junho3713.github.io/aquarium-3d/?view=walrus)가 얼음 위에 앞발을 짚고 고개를 들면 수염이 양옆으로 퍼집니다. 물속에서는 [일각고래](https://junho3713.github.io/aquarium-3d/?view=narwhal)의 긴 엄니부터 꼬리까지 따라가거나, [벨루가](https://junho3713.github.io/aquarium-3d/?view=beluga) 성체와 새끼의 피부색을 비교해 보세요.
 - [젠투펭귄의 맞인사](https://junho3713.github.io/aquarium-3d/?view=gentoo-pair)에서는 자갈 둥지 양쪽에 선 두 마리가 고개를 숙였다가 잠시 부리를 치켜듭니다. 다음에는 반대쪽 펭귄이 먼저 움직입니다. [영국 남극조사단의 둥지 설명](https://legacy.bas.ac.uk/about_antarctica/wildlife/birds/penguins/gentoo.php)과 [뉴질랜드 조류학회의 젠투펭귄 행동 자료](https://www.nzbirdsonline.org.nz/assets/95597/1691727492-042_gentoo-20penguin.pdf#page=7)를 참고해 관람용으로 연출했습니다.
 - 황금빛 연못의 [금붕어](https://junho3713.github.io/aquarium-3d/?view=goldfish)는 유리 가까이에서 옆얼굴이 잘 보이는 한 마리를 골라 따라갑니다. [자라](https://junho3713.github.io/aquarium-3d/?view=softshell)를 선택하면 모래를 짚는 물갈퀴가 보입니다. 회전할 때는 안쪽 발의 보폭이 짧아지고 쉴 때는 네 발을 바닥에 붙인 채 목을 뻗습니다.
 

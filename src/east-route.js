@@ -24,7 +24,7 @@ export const east=[
  {room:17,id:'aurora',name:'북극의 바다',en:'Arctic ocean',color:'#b8b5ff',animals:[
   {id:'beluga',name:'벨루가',english:'Beluga whale',tags:['포유류'],x:-1.39,text:'둥근 이마와 등지느러미 없이 매끈한 등이 특징이에요. 빙하 사이의 물길을 따라 헤엄쳐요.'},
   {id:'narwhal',name:'일각고래',english:'Narwhal',tags:['포유류'],x:1.48,text:'길게 자라난 엄니를 보세요. 비스듬히 감긴 나선과 등 쪽의 불규칙한 얼룩이 보여요.'},
-  {id:'walrus',name:'바다코끼리',english:'Walrus',tags:['포유류'],x:4.03,text:'얼음 위에 쉬고 있는 바다코끼리예요. 두 엄니 사이에 촘촘히 난 굵은 수염을 살펴보세요.'}
+  {id:'walrus',name:'바다코끼리',english:'Walrus',tags:['포유류'],x:4.03,text:'얼음 위에서 졸던 바다코끼리가 고개를 들면 두 엄니 사이의 수염이 부채처럼 펼쳐져요. 콧구멍과 수염이 함께 움직이는 순간을 찾아보세요.'}
  ]},
  {room:19,id:'koi-pond',name:'황금빛 연못',en:'Golden pond',color:'#ffc88e',animals:[
   {id:'koi',name:'비단잉어',english:'Koi',tags:['물고기','무리'],x:-0.73,text:'벚꽃잎과 함께 먹이가 떨어지면 수면으로 모여들어요. 저마다 다른 주홍빛과 검은 무늬를 비교해 보세요.'},

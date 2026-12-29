@@ -15,9 +15,9 @@ const adult=[
  [.426,.001,.089,.068,.07],[.448,-.001,.081,.062,.063],
  [.464,-.005,.074,.054,.058],[.48,-.008,.06,.048,.053],
  [.488,-.012,.047,.044,.048],[.49,-.014,.034,.043,.046],
- [.496,-.016,.024,.042,.042],[.505,-.016,.022,.036,.037],
- [.512,-.018,.019,.03,.031],[.516,-.018,.017,.023,.024],
- [.519,-.018,.012,.014,.016],[.52,-.018,.0001,.0001,.0001]
+ [.496,-.016,.024,.042,.042],[.505,-.015,.022,.038,.038],
+ [.512,-.016,.02,.032,.032],[.516,-.017,.017,.026,.026],
+ [.519,-.017,.012,.015,.017],[.52,-.017,.0001,.0001,.0001]
 ]
 const bull=[
  [-.457,.002,.0002,.0002,.0002],[-.43,.004,.016,.028,.016],
@@ -33,38 +33,46 @@ const bull=[
  [.503,-.011,.0001,.0001,.0001]
 ]
 
-// Thin flukes with a deeply swept trailing edge. The two roots close
-// at the midline, ahead of the notch. Males have a squarer fluke.
+// The beluga's flukes sweep back to a point. The narwhal's leading
+// edge is straighter, with a convex trailing edge and upturned tips.
 const tail=[
  [-.391,-.45,0,.002,.008,0],[-.383,-.47,.019,.002,.013,.001],
  [-.386,-.477,.046,.003,.014,.004],[-.393,-.469,.079,.005,.012,.005],
  [-.412,-.469,.115,.009,.009,.004],[-.447,-.478,.146,.018,.006,.003],
  [-.475,-.494,.16,.026,.003,.001],[-.507,-.507,.169,.033,.0001,0]
 ]
+const bullTail=[
+ [-.39,-.451,0,.002,.008,0],[-.393,-.481,.015,.002,.013,.001],
+ [-.401,-.493,.043,.003,.014,.002],[-.414,-.499,.076,.005,.012,.003],
+ [-.429,-.5,.109,.008,.009,.003],[-.447,-.494,.135,.013,.006,.002],
+ [-.465,-.487,.151,.022,.003,.001],[-.481,-.481,.158,.032,.0001,0]
+]
+// Rounded paddles, with the elbow buried in the shoulder. Leave the
+// trailing edge full through the wrist and curl only the distal blade.
 const fins=[
- [.283,.209,.063,-.041,.028,.003],[.282,.195,.089,-.057,.022,.008],
- [.273,.17,.117,-.068,.016,.019],[.252,.145,.139,-.077,.013,.02],
- [.226,.12,.161,-.09,.011,.018],[.194,.101,.179,-.098,.009,.016],
- [.16,.094,.19,-.101,.007,.01],[.131,.096,.196,-.1,.004,.006],
- [.11,.108,.199,-.098,.0002,0]
+ [.283,.209,.063,-.041,.028,.003],[.286,.204,.089,-.061,.022,.007],
+ [.281,.19,.116,-.077,.017,.015],[.269,.171,.139,-.098,.013,.018],
+ [.253,.151,.16,-.118,.012,.019],[.23,.14,.177,-.132,.01,.015],
+ [.209,.139,.188,-.137,.008,.011],[.188,.146,.195,-.138,.005,.006],
+ [.164,.164,.198,-.137,.0002,0]
 ]
 const shortFins=[
- [.315,.227,.071,-.039,.026,0],[.312,.217,.098,-.055,.021,.007],
- [.289,.193,.122,-.065,.017,.012],[.26,.17,.146,-.073,.013,.014],
- [.223,.151,.168,-.078,.01,.012],[.185,.144,.181,-.082,.007,.007],
- [.144,.143,.188,-.08,.0002,0]
+ [.315,.227,.061,-.039,.026,0],[.309,.214,.091,-.055,.021,.006],
+ [.283,.196,.118,-.069,.017,.011],[.257,.172,.142,-.083,.013,.014],
+ [.226,.157,.159,-.093,.01,.012],[.2,.156,.171,-.097,.007,.007],
+ [.175,.175,.176,-.098,.0002,0]
 ]
 
 function ivory(k){
  // Continuous helical flute. The gum emerges at the left upper lip.
  k.surface(174,24,(u,a)=>{
   const t=1-u,g=a*2+PI*(u*25.7+1.7*u*u)
-  const w=(.00016+.0098*t**.784)*(1+.093*sin(g)+.031*sin(2*g+.41))
+  const w=(.00051+.0107*t**.702)*(1+.094*sin(g)+.023*sin(2*g+.41))
   return k.V(.478+.431*u,-.005+.009*u-.002*sin(u*PI)+w*sin(a),-.019+w*cos(a))
  },(x,y,z,i)=>{
   const u=(i%175)/174,a=2*PI*Math.floor(i/175)/24
   const grain=sin(2*a+PI*(u*25.7+1.7*u*u))
-  return shade([.948,.881,.735],(.61+.39*ramp(u*6))*(.93+.086*grain+.03*cos(a*13)))
+  return shade([.996,.934,.793],(.68+.32*ramp(u*5))*(.983+.102*grain+.024*cos(a*11)))
  },5)
  k.sweep([[.478,-.005,-.019,.015],[.493,-.005,-.019,.016],[.498,-.005,-.019,.013]],
   [.239,.211,.192],6,24,3)
@@ -97,13 +105,13 @@ function carveWhale(k,tusk){
   k.line(path,lip?.00248:.00193,shade(c,lip?.973:.36),7,8,1)
  }
  for(const s of [-1,1]){
-  eye(k,s,ex,ey,side,tusk?.00615:.00618,shade(c,.788),[.157,.132,.097],.738)
+  eye(k,s,ex,ey,side,tusk?.00615:.00618,tusk?[.452,.469,.468]:shade(c,.788),[.157,.132,.097],.738)
   const line=tusk?[[.412,-.023,.03],[.424,-.024,.61],[.448,-.025,.91],
     [.473,-.025,.95],[.491,-.023,.89],[.5,-.019,.61],[.503,-.011,.21]]:
-   [[.406,-.025,.03],[.419,-.022,.48],[.438,-.021,.96],[.454,-.023,1],
-    [.477,-.025,.97],[.497,-.025,1],[.51,-.024,.92],[.518,-.022,.65],[.52,-.018,.07]]
+   [[.406,-.021,.03],[.419,-.018,.48],[.438,-.019,.96],[.454,-.023,1],
+    [.477,-.027,.97],[.497,-.026,1],[.51,-.023,.92],[.518,-.019,.65],[.52,-.017,.07]]
   crease(k,s,side,line,tusk?.00102:.00149,tusk?[.264,.241,.234]:[.338,.307,.293])
-  crease(k,s,side,line.map(([x,y,r])=>[x,y-.0033*r,r]),.0026,tusk?[.54,.518,.491]:shade(c,.941),6)
+  crease(k,s,side,line.map(([x,y,r])=>[x,y-.0036*r,r]),.00235,tusk?[.54,.518,.491]:shade(c,.876),6)
   crease(k,s,side,[[ex-.025,ey+.004,.03],[ex-.011,ey+.006,.67],
    [ex,ey+.007,1],[ex+.013,ey+.004,.02]],.00165,shade(c,.897),6)
   if(!tusk){
@@ -111,11 +119,8 @@ function carveWhale(k,tusk){
    crease(k,s,side,[[.367,-.017,.04],[.381,-.022,.86],[.389,-.022,1],[.399,-.019,.03]],.00163,shade(c,.872),6)
    crease(k,s,side,[[.301,-.054,.04],[.311,-.039,.84],[.325,-.012,1],[.334,.019,.06]],.00235,shade(c,.907),6)
   }
-  const blade=tusk?shortFins:fins.map(([a,b,z,y,h,r])=>
-   [a+.32*(z-.065),b+.31*(z-.065),z,y-.26*(z-.065),h,r])
-  paddle(k,s,blade,c,1,5)
-  const fluke=tusk?tail.map(([x,b,z,y,h,a],i)=>[x,b-.011*sin(i*.45),z*.927,y*.53,h,a]):tail
-  paddle(k,s,fluke,c,2)
+  paddle(k,s,tusk?shortFins:fins,c,1)
+  paddle(k,s,tusk?bullTail:tail,c,2)
  }
  if(tusk)ivory(k)
 }
@@ -174,33 +179,46 @@ export function whale(tusk){
     float joint=length((L.xy-vec2(${tusk?'.258':'.238'},-.054))*vec2(14.,35.));
     float fold=L.x-.313-.407*L.y+.003*mottling;
     ${tusk?`
-     // A very dark crown, salt-and-pepper sides, and more ivory
-     // towards the tailstock. Use the rest coordinates on both flukes.
-     vec2 hideUV=139.*L.xy+vec2(81.,-117.)*L.z;
-     float pin=n(hideUV+2.*tone);
-     float veil=n(hideUV*.431+.24*mottling);
-     float pale=smoothstep(.04,.44,-L.x);
-     float mantle=smoothstep(-.63,.92,U.y+.34*(mottling-.5));
-     float cloud=.257*tone+.336*veil+.417*pin+.118*(dust-.5);
-     float threshold=.328+.226*mantle-.146*pale+.052*smoothstep(.32,.47,L.x);
-     float width=.115+.124*(1.-detail);
+     // Broad grey islands with a finer broken edge. Keep the dark
+     // stippling on the flukes even as the tailstock lightens.
+     vec2 hideUV=89.*L.xy+vec2(55.,-77.)*L.z;
+     float pin=n(hideUV+.58*mottling);
+     float veil=n(hideUV*.37+.29*tone);
+     float mantle=smoothstep(-.61,.88,U.y+.52*(mottling-.5));
+     float cloud=.23*tone+.4*veil+.37*pin+.071*(dust-.5)*detail;
+     float threshold=.337+.205*mantle-.089*smoothstep(.04,.44,-L.x)+.028*smoothstep(.308,.458,L.x);
+     if(part==1.)threshold=.531+.054*U.y;
+     if(part==2.)threshold=.431+.106*U.y;
+     float width=.158+.119*(1.-detail);
      float white=smoothstep(threshold-width,threshold+width,cloud);
-     if(part==2.)white=.477+.47*smoothstep(.32,.73,cloud);
-     if(part==1.)white*=.318;
-     col=mix(vec3(.178,.179,.203),vec3(.928,.926,.913),white);
-     col=mix(col,vec3(.888,.86,.807),.72*ventral);
-     col*=.877+.102*dust+.148*mottling;
-     wet=.403;
+     // The pale grey hollow surrounding the eye leaves its rim legible
+     // even when a large dark patch crosses the side of the head.
+     float socket=1.-smoothstep(.46,1.97,dot(orbit,orbit));
+     white=mix(white,.49+.26*(mottling-.5),.87*socket);
+     col=mix(vec3(.223,.245,.266),vec3(.884,.875,.841),white);
+     col=mix(col,vec3(.899,.877,.84),.675*ventral);
+     col*=.892+.082*dust+.143*mottling;
+     wet=.365;
     `:`
      col=mix(B,dermis*vec3(1.043,1.064,1.112),.52);
-     col*=mix(vec3(1.),vec3(.527,.594,.692)+.09*(mottling-.5),individual);
-     float oldScar=sin(27.*L.x+5.*L.z)*.017+.025;
-     float trace=(L.y-oldScar+.001*mottling)*494.;
-     col*=1.-.054*exp(-trace*trace)*smoothstep(.33,.644,mottling)*(1.-smoothstep(.16,.32,L.x));
-     col*=.945+.083*mottling+.023*U.y;
+     // The calf is slate grey, lightening first along the underside.
+     // Keep the thin skin at the neck warmer on the mature whale.
+     vec3 calfTone=vec3(.42,.485,.56)+.129*ventral+.105*(mottling-.5);
+     col*=mix(vec3(1.),calfTone,individual);
+     float neck=1.-smoothstep(.009,.078,abs(fold));
+     col+=vec3(.047,.013,.004)*neck*(1.-individual);
+     col*=.927+.104*mottling+.035*U.y;
      col+=vec3(.057,.035,.027)*ventral;
-     if(part==1.)col*=.786+.209*smoothstep(.12,.52,U.y);
-     if(part==2.)col*=.871+.081*U.y;
+     if(part==0.){
+      // Two short, fading healed scratches above the flank.
+      float track=L.x+.041+.079*L.z;
+      float arc=L.y-.042+track*(.192+.81*track)+.0013*mottling;
+      float trace=abs(abs(arc)-.0028);
+      col+=.063*detail*(1.-individual)*(1.-smoothstep(.015,.082,abs(track)))
+           *(1.-smoothstep(.00028,.00159,trace));
+     }
+     if(part==1.)col*=.798+.19*smoothstep(.1,.49,U.y)-.085*smoothstep(.74,1.,U.y);
+     if(part==2.)col*=.867+.069*U.y;
      wet=.302;
      dust=mix(.49,dust,.23);
     `}
@@ -211,7 +229,11 @@ export function whale(tusk){
      col*=1.-.127*exp(-abs(creases)*291.)*exp(-abs(L.y+.025)*18.);
     }
    }
-   if(part==5.){wet=.118;col*=.883+.16*dust+.064*mottling;}
+   if(part==5.){
+    wet=.164;
+    col*=.941+.083*dust+.07*mottling;
+    col+=vec3(.085,.068,.041)*smoothstep(.537,.87,L.x);
+   }
    if(part==7.)wet=.058;
    ${eyeLight}
   `

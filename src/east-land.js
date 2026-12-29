@@ -1,4 +1,5 @@
 import {iceField,chalkReef,iceShade,iceDrift,polarSky,reefShade} from './east-shelf.js'
+import {berth,floeShade} from './walrus-rest.js'
 import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface,tidalShade,breeze} from './intertidal.js'
 import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
@@ -158,12 +159,13 @@ export function landscape(context,i,area){
   add(grid(48,26,(u,v)=>{
    const a=2*Math.PI*u,s=v*1.52
    const r=Math.min(1,s)*(1.39+.035*sin(9*a)+.063*cos(7*a))*(1-T.MathUtils.smoothstep(s,.945,1.52))
-   const y=2.901+.009*cos(16*r+3*a)*r-(.886+.093*sin(4*a)*r)*T.MathUtils.smoothstep(s,.738,1.294)
-   return [4.03+1.17*r*cos(a),y,-4.78+.959*r*sin(a)]
+   const rim=T.MathUtils.smoothstep(s,.81,1.294)
+   const y=berth.y-.137*berth.size+rim*(.021*cos(16*r+3*a)*r-.886-.093*sin(4*a)*r)
+   return [berth.x+1.19*r*cos(a),y,berth.z+1.149*r*sin(a)]
   }),slate[3],6,(x,y,z)=>{
-   const u=x-4.03,v=z+4.78
+   const u=x-berth.x,v=z-berth.z
    const d=Math.hypot((.616*u-.788*v)/1.084,(.788*u+.616*v)/.494)
-   return .37+.63*T.MathUtils.smoothstep(d,.33,1.12)
+   return 1-.63*T.MathUtils.smoothstep(y,2.71,2.89)*(1-T.MathUtils.smoothstep(d,.33,1.12))
   })
   iceField(k)
  }
@@ -265,10 +267,8 @@ export function landscape(context,i,area){
    float frost=smoothstep(-.12,.26,L.y-eastLevel+.128*(patina-.5));
    float seam=sin(L.y*38.+L.x*2.46+2.7*noiseA+L.z*3.71);
    col=mix(col,vec3(.779,.91,.96)*(.647+.364*top+.192*patina),frost*.69);
-   vec2 underfoot=L.xz-vec2(4.03,-4.78);
-   float track=length(vec2(dot(underfoot,vec2(.61,-.79)),dot(underfoot,vec2(.79,.61))*1.7));
-   float contact=1.-smoothstep(.49,1.149,track);
-   col*=U.y*(1.-.092*pow(sat(seam),5.))*(1.-.629*contact);
+   col*=U.y*(1.-.092*pow(sat(seam),5.));
+   ${ice?`if(L.y>eastLevel){${floeShade}}`:''}
   }else if(type==7.)col=B*1.28;
   else if(type==8.){
    float fault=L.y+.149*L.x+.138*L.z+.11*noiseA;
@@ -301,11 +301,12 @@ export function landscape(context,i,area){
  `,ice?iceDrift:i<2?breeze:i===4?gardenCurrent:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},
   ...(context.axes?{bedAxes:{value:context.axes}}:{}),
   ...(context.contacts?{webContacts:{value:context.contacts}}:{}),
+  ...(ice?{ivoryTips:{value:context.haul.tips}}:{}),
   ...(beach?{rayShadows:{value:context.rayShadows}}:{})},'uniform float eastLevel;'+
   (beach?'uniform vec4 rayShadows[2];':'')+
   (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
   (context.contacts?'uniform vec4 webContacts['+context.contacts.length+'];':'')+
-  (ice?'uniform sampler2D plumage;':'')+
+  (ice?'uniform sampler2D plumage;uniform vec4 ivoryTips[2];':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
  if(i===4)trimBuriedStones(land.geometry,terrain,columns)

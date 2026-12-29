@@ -1,4 +1,5 @@
-import {eye,eyeLight,crease,ink,shade} from './east-sculpt.js'
+import {eye,eyeLight,crease,ink,shade,channel} from './east-sculpt.js'
+import {tuskLengths} from './walrus-rest.js'
 import {trunk,paddle,bell,ramp} from './east-form.js'
 const {sin,cos,sqrt,abs,PI}=Math
 const hide=[.494,.323,.256],feet=[.317,.205,.167],muzzle=[.565,.375,.286]
@@ -21,7 +22,7 @@ const haul=[
 
 function blubber(x,y,h,w){
  const skin=x+.388*y+.016*sin(12*y+8*x)+.014*h*h
- const roll=(.0091*sin(73*skin)+.0031*sin(122*skin+12*h))*bell((x-.11)/.173)
+ const roll=(.011*sin(67*skin+4*h)+.0031*sin(122*skin+12*h))*bell((x-.11)/.173)
  const fold=.011*bell((x+.289*y-.326)/.017)*bell((y-.176)/.114)
  const crease=.006*bell((x+.53*y-.223)/.012)*bell((y-.129)/.11)
  const orbit=.012*bell((x-.379)/.025)*bell((y-.309)/.019)
@@ -34,7 +35,7 @@ function blubber(x,y,h,w){
 // Evaluate it again for every follicle so the roots follow the skin.
 function pad(z,y){
  const zz=abs(z)
- const ridge=.017*bell((zz-.058)/.041)-.015*bell(z/.018)
+ const ridge=.018*bell((zz-.058)/.041)-.021*bell(z/.021)
  const edge=sqrt(Math.max(0,1-(zz/.147)**2))
  return .424+edge*(.088+ridge+.012*y)
 }
@@ -44,10 +45,10 @@ function snout(k){
   const y=sin(a),width=pad(z,y)-.424
   return k.V(.424+cos(a)*width,.229-.011*bell(z/.017)+edge*y*(y>0?.068:.074),z)
  },muzzle,1)
- k.sweep([[.385,.287,0,.034,.054],[.429,.291,0,.039,.081],
-  [.468,.286,0,.034,.075],[.495,.28,0,.026,.065],
+ k.sweep([[.385,.287,0,.034,.054],[.429,.291,0,.036,.081],
+  [.468,.286,0,.033,.075],[.495,.28,0,.026,.065],
   [.511,.278,0,.014,.043],[.517,.277,0,.001,.018]],
-  shade(hide,.87),1,36,6)
+  shade(hide,.992),1,28,5)
  for(const s of [-1,1]){
   k.sweep([[.49,.303,s*.032,.0003],[.502,.297,s*.027,.0045,.007],
    [.514,.284,s*.018,.006,.008],[.518,.274,s*.013,.002],
@@ -61,21 +62,22 @@ function snout(k){
    const root=.424+(pad(z,h)-.424)*sqrt(1-h*h)
    const y=.229-.011*bell(z/.017)+r*h*(h>0?.068:.074)
    if(y>.266&&z<.051)continue
-   const length=.047+.008*sin(i*1.455)+.007*cos(6.73*i)-.013*h
-   const spread=.028*z/.147+.006*cos(i*1.12)+.006*s*sin(i*.43)
+   const length=.054+.011*sin(i*1.455)+.009*cos(6.73*i)-.014*h-.011*bell(z/.026)
+   const spread=.047*z/.147+.009*cos(i*1.12)+.006*s*sin(i*.43)-.008*bell(z/.032)
    const brush=[]
-   for(let j=0;j<5;j++){
-    const u=j/4
-    brush.push([root-.004+length*(1.27*u-.883*u*u)*(1.1-.44*z/.147),
-     y-length*u*(.41+.66*u),s*(z+spread*u),1.15-.996*u])
+   for(let j=0;j<4;j++){
+    const u=j/3
+    brush.push([root-.003+length*(1.37*u-.916*u*u)*(1.1-.44*z/.147),
+     y-length*u*(.37+.723*u),s*(z+spread*u),.00138*(1.16-.949*u)])
    }
-   k.line(brush,.00142,shade([.793,.698,.547],.826+.124*cos(i*37)+.075*sin(i*6.19)),3,4)
+   const hair=k.sweep(brush,shade([.827,.721,.552],.86+.149*cos(i*37)+.088*sin(i*6.19)),3,4,1)
+   channel(hair,i=>(i%4)/3)
   }
-  const l=s>0?.303:.292
+  const l=tuskLengths[s>0?1:0]
   k.surface(43,18,(u,a)=>{
-   const w=(.0268-.011*u-.006*u*u)*(.72+.28*ramp(u*6))*sqrt(ramp((1-u)*15))
-   return k.V(.446+.096*u-.081*u*u+w*sin(a),.218-l*u,
-    s*(.091+.018*u-.014*u*u+.003*s*u+w*cos(a)))
+   const w=(.0271-.009*u-.0091*u*u)*(.72+.28*ramp(u*6))*sqrt(ramp((1-u)*15))
+   return k.V(.446+.118*u-.103*u*u+w*sin(a),.218-l*u,
+    s*(.091+.031*u-.027*u*u+.003*s*u+.89*w*cos(a)))
   },(x,y,z,i)=>{
    const u=(i%44)/43
    return shade([.979,.907,.741],(.571+.419*ramp(u*3.3))*(1+.034*sin(106*u+57*z)))
@@ -87,7 +89,7 @@ function haulOut(k){
  const side=trunk(k,haul,hide,blubber,{steps:8,sides:68})
  snout(k)
  for(const s of [-1,1]){
-  eye(k,s,.379,.309,side,.0138,hide,[.227,.154,.092],.701)
+  eye(k,s,.379,.309,side,.0131,hide,[.251,.167,.095],.69)
   for(let i=0;i<3;i++){
    const y=.297-i*.009
    crease(k,s,side,[[.298,y+.019,.06],[.335,y+.005,.66],
@@ -125,40 +127,49 @@ function haulOut(k){
 export const walrus={
  shape:haulOut,
  motion:`
-  float alive=.5+.5*sin(1.691*age+.25*sin(age*.62));
-  float neck=part==4.?0.:smoothstep(.177,.386,p.x+.22*p.y);
-  float scan=.183*sin(.463*age+.54*cos(.425*age))-.077;
-  float yaw=neck*scan;
-  float nod=neck*(.081*sin(.68*age)+.032*cos(.934*age)-.079);
-  mat2 swivel=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
-  mat2 tilt=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
+  // A smooth neck blend below a rigid skull keeps the whisker roots,
+  // irises and tusks aligned even when looking straight at the glass.
+  float neck=part==4.?0.:smoothstep(.156,.396,p.x+.26*p.y)*smoothstep(-.082,.139,p.y);
+  if(part==2.||part==3.||part==7.||part==21.)neck=1.;
+  mat2 swivel=mat2(restPose[0],restPose[1],-restPose[1],restPose[0]);
+  mat2 tilt=mat2(restPose[2],restPose[3],-restPose[3],restPose[2]);
   vec3 base=vec3(.239,.204,0.);
-  if(part==3.)p.x+=.0019*sin(8.3*age+L.z*32.)*smoothstep(.28,.6,alive);
-  if(part==0.)p.y+=.009*alive*smoothstep(-.123,.177,L.y)*(1.-neck);
-  if(part==21.){
-   float blink=smoothstep(.966,.998,cos(age*1.417+.71*sin(.819*age)));
-   p.y-=blink*max(0.,p.y-.301)*.627;
+  if(part==3.){
+   float fan=U.y*(.012*restPose[5]+.002*restPose[7]);
+   p+=vec3(.64*fan,fan,clamp(L.z*13.,-1.,1.)*fan);
   }
+  if(part==7.)p.z+=sign(L.z)*.0038*restPose[5]*smoothstep(.27,.29,L.y);
+  if(part==0.){
+   float rib=restPose[4]*smoothstep(-.112,.104,L.y)*(1.-neck)*smoothstep(-.363,-.119,L.x);
+   p.y+=.009*rib;
+   p.z*=1.+.021*rib;
+  }
+  if(part==21.){
+   float close=restPose[6]*(1.-smoothstep(1.08,1.92,U.y));
+   p.y=mix(p.y,.306+.065*(p.x-.379),close*.956);
+   p.z-=sign(p.z)*close*.0026;
+  }
+  vec3 still=p,axis=norm;
   p-=base;
   p.xy=tilt*p.xy;
   norm.xy=tilt*norm.xy;
   p.xz=swivel*p.xz;
   norm.xz=swivel*norm.xz;
-  p+=base;
+  p=mix(still,p+base,neck);
+  norm=mix(axis,norm,neck);
  `,
  skin:`
   wet=.138;
   if(part<=1.||part==4.){
-   float band=L.x+.43*L.y+.017*sin(12.*L.y+8.*L.x);
+   float band=L.x+.388*L.y+.016*sin(12.*L.y+8.*L.x)+.014*U.y*U.y;
    float folds=n(vec2(47.*band,12.*L.y));
-   col=mix(col,dermis*vec3(.984,1.014,.982),part==4.?.331:.478);
-   float ring=L.y-.62*L.x+.011*sin(17.*L.x)+.004*mottling;
-   float folds2=pow(sat(cos(ring*96.+2.4*sin(27.*L.y))),4.);
+   col=mix(col,dermis*vec3(.984,1.014,.982),part==4.?.38:.416);
+   float valley=.5-.5*sin(67.*band+4.*U.y+.24*(mottling-.5));
    float shoulder=smoothstep(.012,.15,L.x)*(1.-smoothstep(.236,.342,L.x));
    col*=.785+.172*folds+.159*mottling+.124*dust;
-   col*=1.-.241*folds2*shoulder;
+   if(part==0.)col*=1.-.227*valley*valley*shoulder;
    col+=vec3(.097,.089,.067)*smoothstep(.59,.81,mottling);
-   col*=.523+.477*smoothstep(-.142,-.034,L.y);
+   col*=.497+.503*smoothstep(-.142,-.073,L.y);
    if(part==0.){
     float crease=abs(L.x+.29*L.y-.326);
     float neck=abs(L.x+.53*L.y-.223);
@@ -166,14 +177,18 @@ export const walrus={
     col*=1.-.462*exp(-dot(socket,socket))-.235*exp(-79.*crease)-.244*exp(-89.*neck);
     col+=vec3(.083,.063,.043)*smoothstep(.173,.377,L.y);
    }
-   if(part==1.)col*=.789+.212*mottling;
-   if(part==4.)col*=.796;
+   if(part==1.){
+    col*=.811+.231*mottling;
+    col*=1.-.251*smoothstep(.435,.482,L.x)*(1.-smoothstep(.26,.286,L.y));
+   }
+   if(part==4.)col*=.915+.117*folds;
   }
   if(part==2.){
-   col*=.862+.178*n(vec2(.94*L.y,L.z*421.+L.x*90.))+.081*dust;
+   col*=.91+.108*n(vec2(.94*L.y,L.z*421.+L.x*90.))+.056*dust;
+   col*=mix(vec3(1.),vec3(.726,.579,.421),smoothstep(.078,.177,L.y+.016*mottling));
    wet=.244;
   }
-  if(part==3.){wet=.062;col*=.692+.39*smoothstep(.419,.557,L.x);}
+  if(part==3.){wet=.082;col*=.527+.683*U.y;}
   if(part==7.)wet=.053;
   ${eyeLight}
  `
