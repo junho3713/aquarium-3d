@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import * as T from 'three'
 import {gridNormals} from '../src/mesh-build.js'
 import {finishTurtle} from '../src/turtle-detail.js'
+import {bodyFor,SwimSpace} from '../src/swim-space.js'
 import {fishLOD,shadowLOD} from '../src/mesh-lod.js'
 
 // Use the real shell, face, tucked joins and four claws, without opening
@@ -103,4 +104,32 @@ test('both size transitions have hysteresis, and observation restores the origin
  assert.equal(actors[2].o.geometry,far)
  assert.equal(show(150,actors[2]),high)
  assert.equal(actors[2].o.geometry,high)
+})
+
+test('steering changes only the inside blade of the turtle contact envelope',()=>{
+ const o=new T.Mesh(...turtle)
+ o.geometry.computeBoundingBox()
+ o.position.set(8,3,-3)
+ o.scale.setScalar(1.43)
+ const body=bodyFor({o,length:1.43},'turtle')
+ const space=new SwimSpace({columns:[],at:()=>-5},50,.96,2.735,8.75,true)
+ const base=body.balls.map(()=>new T.Vector3())
+ const peak=[0,0]
+ for(let i=0;i<=36;i++){
+  space.begin(i/6)
+  o.userData.turtleTurn=0
+  space.anchor(body,o)
+  body.balls.forEach((b,j)=>base[j].copy(b.offset))
+  for(const turn of [-.86,.86]){
+   o.userData.turtleTurn=turn
+   space.anchor(body,o)
+   const side=turn>0?1:0
+   body.balls.forEach(({local,offset},j)=>{
+    const delta=offset.distanceTo(base[j])
+    if(local.flipper===null||turn*local.z<=0)assert.equal(delta,0)
+    else peak[side]=Math.max(peak[side],delta)
+   })
+  }
+ }
+ for(const d of peak)assert.ok(d>.1&&d<.36)
 })

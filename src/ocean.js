@@ -91,6 +91,7 @@ import {themePlayer,tourLighting} from './theme-player.js'
 import {lightingAt,dayLength} from './daylight.js'
 import {fieldNotes} from './field-notes.js'
 import {finishTurtle} from './turtle-detail.js'
+import {turtleCircuit,turtleLanes} from './turtle-motion.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
 import {twilightViews,twilightZoom} from './twilight.js'
@@ -1397,6 +1398,10 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
   return
  }
  if(model===jelly){o.rotation.set(0,.41*sin(size*8+t*.19),.07*sin(t+size));return}
+ if(info.turtlePose){
+  info.turtlePose(o,t)
+  return
+ }
  const sample=model===dolphin?.32:size<1?.15:.045
  let dp=route(t+sample).sub(route(t-sample))
  const speed=model===dolphin?dp.length()/(2*sample):0
@@ -2153,13 +2158,21 @@ function greenTurtle(){
  float seed=length(modelMatrix[0].xyz)*21.;
  float cycle=t*(1.86+.093*cos(seed))+seed;
  float effort=.08+.92*smoothstep(-.79,.33,sin(cycle*.296+.8));
+ #ifdef KELP_FOREST
+  const float rudder=0.;
+ #else
+  float rudder=stroke.x;
+ #endif
  if(B.x>2.5&&B.x<4.5){
   float side=sign(p.z),q=B.z;
   float phase=cycle+.106*side+.18*sin(cycle*.51);
   if(B.x<3.5){
+   // Shorten the inside stroke and keep its blade out as a brake.
+   float inside=max(0.,side*rudder);
+   effort*=1.-.38*inside;
    float w=smoothstep(.08,.52,q);
    float a=phase-.76*q*q;
-   float twist=(-.10+.64*effort*cos(a-.42))*w;
+   float twist=(-.10+.64*effort*cos(a-.42)-.26*inside)*w;
    float mid=.2+.06*sin(q*3.)-.155*q*q;
    mat2 blade=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
    p.xy=blade*(p.xy-vec2(mid,-.028))+vec2(mid,-.028);
@@ -2176,18 +2189,23 @@ function greenTurtle(){
     p.yz=flap*(p.yz-vec2(-.026,side*joint))+vec2(-.026,side*joint);
     norm.yz=flap*norm.yz;
    }
-   float sweep=side*w*(.12+.24*effort*cos(a-.3));
+   float sweep=side*w*(.12+.24*effort*cos(a-.3)-.14*inside);
    mat2 sweepTurn=mat2(cos(sweep),sin(sweep),-sin(sweep),cos(sweep));
    p.xz=sweepTurn*(p.xz-vec2(.194,.09*side))+vec2(.194,.09*side);
    norm.xz=sweepTurn*norm.xz;
   }else{
-   p.y+=q*q*(.02*sin(.51*phase+side)+.019*sin(phase-.75));
-   p.z+=q*.023*cos(.58*phase+side);
+   float trim=rudder*smoothstep(.075,.86,q)*.23;
+   mat2 steer=mat2(cos(trim),sin(trim),-sin(trim),cos(trim));
+   vec2 pivot=vec2(-.29,.107*side);
+   p.xz=steer*(p.xz-pivot)+pivot;
+   norm.xz=steer*norm.xz;
+   p.y+=q*q*(.012*sin(.51*phase+side)+.01*sin(phase-.75)-.012*rudder*side);
+   p.z+=q*.014*cos(.58*phase+side);
   }
  }else if(B.x>1.5&&p.x>.18){
   float w=smoothstep(.21,.477,p.x);
   p.y+=w*(.018+.009*sin(.32*cycle)-effort*.006*sin(cycle-.65));
-  p.z+=w*.019*sin(.46*cycle);
+  p.z+=w*(.012*sin(.46*cycle)+.016*rudder);
  }`
  return finishTurtle(parts,material,flapping,turtleMap.tex,headMap.tex)
 }
@@ -2206,25 +2224,15 @@ function skirtTurtles(p,depth){
  }
  return p
 }
-// Speed up slightly through the power stroke and coast between beats.
-function turtlePass(size,s,x,h,rx,rs,f,phase,drift,bank,id){
- const seed=size*21
- const route=t=>{
-  const stroke=t*(1.86+.093*cos(seed))+seed
-  const a=phase+f*(t-.108*sin(stroke)-.23*cos(.296*stroke+.8))
-  return loc(s+rs*cos(a),x+rx*sin(a),h+drift*sin(1.9*a+.13)+.023*sin(stroke-.68))
- }
+for(const [i,lane] of turtleLanes.entries()){
+ const {route,pose}=turtleCircuit(lane)
  const center=v()
- center.home=h
+ center.home=lane[3]
  turtleCenters.push(center)
- anim.unshift(t=>center.copy(route(t)))
- swimmer(turtle,size,route,bank,id)
+ anim.unshift(t=>route(t,center))
+ const info=swimmer(turtle,lane[0],route,0,i?'':'turtle')
+ info.turtlePose=pose
 }
-// The near pass crosses the clownfish ledge. Leave room for the
-// leading flipper to sweep clear of the anemone at full extension.
-turtlePass(1.43,8.24,4.93,3.13,-.78,3.49,.115,1.72,.14,.098,'turtle')
-turtlePass(1.12,51,4.66,3.25,1.01,5.2,-.122,2.1,.47,-.19)
-turtlePass(1.57,91,-5.3,2.71,1.17,5.43,.093,3.71,.55,.16)
 
 swimmer(whiteShark,4.15,whites[1],-.07)
 swimmer(hammer,3.55,sharkRoute(206,3.55,-.101,4.17,4.29,currentPhase),.05)
@@ -3642,6 +3650,10 @@ for(let info of individuals.slice(1)){
   }
   if(info.body?.kind==='fish'){
    o.material.uniforms.stroke.value.copy(info.body.stroke)
+   o.material.uniformsNeedUpdate=true
+  }
+  if(info.turtlePose){
+   o.material.uniforms.stroke.value.x=o.userData.turtleTurn??0
    o.material.uniformsNeedUpdate=true
   }
   if(info.jaw){

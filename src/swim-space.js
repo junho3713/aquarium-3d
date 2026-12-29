@@ -192,12 +192,13 @@ export function smallBody(length,girth=.235,shoal=null){
 
 // The front flippers sweep far above and below the shell. Use the same
 // four hinge positions and stroke phase as the turtle's vertex shader.
-function flap(p,q,scale,time){
+function flap(p,q,scale,time,rudder=0){
   const seed=scale*21,cycle=time*(1.86+.093*cos(seed))+seed
   const side=Math.sign(p.z),phase=cycle+.106*side+.18*sin(cycle*.51)
-  const effort=.08+.92*smooth(-.79,.33,sin(cycle*.296+.8))
+  const inside=max(0,side*rudder)
+  const effort=(.08+.92*smooth(-.79,.33,sin(cycle*.296+.8)))*(1-.38*inside)
   const w=smooth(.08,.52,q),a=phase-.76*q*q
-  const twist=(-.10+.64*effort*cos(a-.42))*w,mid=.2+.06*sin(q*3)-.155*q*q
+  const twist=(-.10+.64*effort*cos(a-.42)-.26*inside)*w,mid=.2+.06*sin(q*3)-.155*q*q
   const x=p.x-mid,y=p.y+.028
   p.x=mid+x*cos(twist)-y*sin(twist)
   p.y=-.028+x*sin(twist)+y*cos(twist)
@@ -209,7 +210,7 @@ function flap(p,q,scale,time){
     p.y=-.026+y*cos(turn)+z*sin(turn)
     p.z=side*joint-y*sin(turn)+z*cos(turn)
   }
-  const sweep=side*w*(.12+.24*effort*cos(a-.3)),dx=p.x-.194,dz=p.z-.09*side
+  const sweep=side*w*(.12+.24*effort*cos(a-.3)-.14*inside),dx=p.x-.194,dz=p.z-.09*side
   p.x=.194+dx*cos(sweep)-dz*sin(sweep)
   p.z=.09*side+dx*sin(sweep)+dz*cos(sweep)
 }
@@ -254,7 +255,7 @@ function poseVolumes(b,o,time){
     if(stroke){
       const u=.5-x,q=max(0,u-stroke[2])
       p.z+=stroke[1]*(q*q+.009)*sin(phase-stroke[3]*u)
-    }else if(kind==='turtle'&&ball.local.flipper!==null)flap(p,ball.local.flipper,scale,time)
+    }else if(kind==='turtle'&&ball.local.flipper!==null)flap(p,ball.local.flipper,scale,time,o.userData.turtleTurn)
     else if(kind==='mola')poseSunfish(p,scale,time)
     else if(kind==='ray'){
       const a=abs(z)/1.79,tail=max(0,-x)

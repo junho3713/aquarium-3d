@@ -170,14 +170,18 @@ function turtleSurface(parts){
 // Keep the jaw closed while swimming. A little gular motion travels
 // underneath, and the head can look into the stroke during a glide.
 const swim=`
- if(B.x>1.5&&B.x<2.5){
-  float look=sin(.46*cycle);
+ if(B.x<1.5){
+  // Only the shell uses this interval of the part tag. Carry the
+  // animal's fixed amber/olive balance without another varying.
+  B.x=1.+.42*cos(seed*3.41);
+ }else if(B.x<2.5){
+  float look=.64*sin(.46*cycle)+.84*rudder;
   float lift=sin(.32*cycle);
   float neck=clamp((L.x-.21)/.267,0.,1.);
   vec2 reach=vec2(.018+.009*lift-effort*.006*sin(cycle-.65),.019*look);
   norm.x-=6.*neck*(1.-neck)/.267*dot(norm.yz,reach);
   float turn=smoothstep(.258,.407,L.x);
-  float yaw=.051*turn*look;
+  float yaw=.051*turn*(look+rudder);
   float pitch=.042*turn*lift;
   mat2 nod=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch));
   mat2 pan=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
@@ -220,6 +224,7 @@ const skin=`
      *(1.-smoothstep(23.,42.,B.z))*(1.-smoothstep(1.3,3.4,spacing));
   vec3 shell=mix(pigment,olive,.33+.33*wear);
   shell=mix(shell,vec3(.41,.345,.189),.63*smoothstep(.38,.84,pigment.b));
+  shell*=vec3(1.)+(B.x-1.)*vec3(.281,.052,-.157);
   shell*=.89+.2*wear+.046*grain+.034*striae;
   shell=mix(shell,vec3(.203,.145,.07),.39*cut);
   shell=mix(shell,ivory*.79,band*(.44+.19*wear));
@@ -237,15 +242,25 @@ const skin=`
   s=min(s,abs(x+.016+.21*a-.39*a*a));
   s=min(s,abs(x-.083-.32*a+.8*a*a));
   s=min(s,abs(x-.173-.09*a+.98*a*a));
-  float joint=min(min(s,a),abs(edge-a));
-  float width=max(.0007,.43*fwidth(joint));
   float plates=smoothstep(-.002,.006,edge-a)*(1.-smoothstep(.94,1.,abs(longAxis)));
-  float seam=(1.-smoothstep(.00065,.0019+width,joint))*plates*min(1.,.002/width);
-  float polish=(1.-smoothstep(.002,.012,joint))*plates;
-  float growth=sin(1090.*joint+wear*6.)*plates*(1.-smoothstep(.0008,.0017,width));
-  vec3 belly=ivory*(.85+.158*plates+.03*grain+.011*growth);
-  belly*=1.-.143*seam-.053*polish;
-  belly=mix(belly,vec3(.77,.638,.441)*(.72+.39*wear),.36*(1.-plates));
+  // Four poreless inframarginals bridge each side of the plastron
+  // between the limbs. Curve the end seams around the two sockets.
+  float outwards=max(0.,a-edge);
+  float arch=.113*(-B.y-.257-.065*longAxis*longAxis)+.004*(wear-.5);
+  float hip=x+.286-.52*outwards,shoulder=.167-x-.34*outwards;
+  float span=min(hip,shoulder);
+  float bridge=smoothstep(-.012,.002,span)*smoothstep(-.009,.002,arch);
+  float split=min(abs(x+.177-.226*outwards),abs(x+.048+.079*outwards));
+  split=min(split,abs(x-.083+.262*outwards));
+  float joint=min(abs(edge-a),mix(min(s,a),min(split,min(abs(arch),abs(span))),step(edge,a)));
+  float width=max(.0007,.43*fwidth(joint));
+  float covered=max(plates,bridge);
+  float seam=(1.-smoothstep(.00065,.0021+width,joint))*covered*min(1.,.0024/width);
+  float polish=(1.-smoothstep(.002,.012,joint))*covered;
+  float growth=sin(1090.*joint+wear*6.)*covered*(1.-smoothstep(.0008,.0017,width));
+  vec3 belly=ivory*(.86+.15*covered+.044*grain+.018*growth);
+  belly=mix(belly,vec3(.77,.638,.441)*(.72+.39*wear),.36*(1.-covered));
+  belly*=1.-.205*seam-.069*polish;
   vec2 side=vec2(L.x,abs(L.z));
   float socket=min(length((side-vec2(.215,.107))*vec2(13.,17.)),
                    length((side-vec2(-.326,.096))*vec2(15.,21.)));
@@ -253,7 +268,7 @@ const skin=`
   col=mix(belly,shell,dorsal);
   ao=mix(.8+.2*smoothstep(.32,1.14,socket),1.,dorsal);
   gloss=mix(.052,.123+.055*wear,dorsal);
-  relief=mix(-.00037*seam-.00023*polish,.00028*tone-.00057*cut+.000104*striae,dorsal)+.000091*grain;
+  relief=mix(-.00046*seam-.00032*polish,.00028*tone-.00057*cut+.000104*striae,dorsal)+.000091*grain;
  }else if(B.x<2.5){
   vec2 atlas=1254.*U;
   vec2 socket=atlas-vec2(839.,505.);
