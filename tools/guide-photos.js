@@ -7,6 +7,7 @@ const width=288,height=192,cols=6
 // [simulation seconds, crop magnification, centre x, centre y], origin top left.
 // The default is [0, 1, .5, .5], the whole frame.
 const shots={
+ tuna:[0,1.96,.315,.555], marlin:[0,1.36],
  'giant-grouper':[0,1.2], napoleon:[0,1.2], sardine:[5.8,2.15],
  mandarin:[0,1.14],
  'watchman-goby':[0,1.38,.625,.5], 'pistol-shrimp':[0,1.32,.427,.555],

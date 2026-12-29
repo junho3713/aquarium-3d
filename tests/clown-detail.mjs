@@ -44,6 +44,65 @@ test('atlas, stroke, draw count and geometry budgets stay intact',()=>{
  }
 })
 
+for(const model of [tuna,marlin]){
+ const species=model===tuna?'bluefin':'marlin'
+ const mesh=new T.Mesh(...model)
+ fishLOD([{o:mesh,model,length:2}],{clown,marlin,tuna,ray:clown,school:[],anemone:clown})
+ for(const g of [model[0],mesh.geometry]){
+  const quality=g===model[0]?'near':'far'
+  const {position:p,tint:tags,normal:n,uv}=g.attributes
+  const idx=g.index.array,used=new Set(idx)
+  test(species+' '+quality+' keeps dorsal pigment inside the atlas and fins embedded',()=>{
+   const body=new T.Mesh(g,model[1]),ray=new T.Raycaster(),v=V(),norm=V(),tri=new T.Triangle()
+   const end=idx.findIndex(i=>tags.getX(i)!==0)
+   assert.ok(end>0)
+   if(quality==='far')assert.ok(idx.length<=(model===tuna?14856:11568))
+   for(let j=0;j<end;j+=3){
+    tri.setFromAttributeAndIndices(p,idx[j],idx[j+1],idx[j+2]).getNormal(norm)
+    for(let k=j;k<j+3;k++)assert.ok(v.fromBufferAttribute(n,idx[k]).dot(norm)>.4)
+   }
+   const spine=new Map()
+   g.setDrawRange(0,end)
+   try{
+    for(const i of used){
+     const tag=tags.getX(i),u=tags.getY(i),s=tags.getZ(i)
+     if(tag===0&&(s===0||s===1)){
+      const outline=(model===tuna?641:242)-p.getY(i)*(model===tuna?1203:1243)
+      if(u>.25&&u<.83)assert.ok(uv.getY(i)*1254>outline+4)
+      const sample=[p.getX(i),p.getY(i),n.getX(i),n.getY(i),n.getZ(i)]
+      if(spine.has(u))assert.deepEqual(spine.get(u),sample)
+      else spine.set(u,sample)
+     }
+     // The tail lobes meet each other aft of the trunk. Test the
+     // other bases against the body alone, including the finlets.
+     if(u||!tag||tag===5||tag===1&&p.getX(i)<-.30)continue
+     ray.ray.origin.fromBufferAttribute(p,i)
+     const a=ray.ray.origin
+     ray.ray.direction.copy(tag===1||tag===3?V(0,Math.sign(a.y),0):V(0,0,Math.sign(a.z)))
+     assert.ok(ray.intersectObject(body,false)[0],species+' loose fin '+tag+' at '+i)
+    }
+   }finally{g.setDrawRange(0,Infinity)}
+   assert.ok(spine.size>=40)
+  })
+  if(model===tuna)test('bluefin '+quality+' has a continuous lip and recessed mouth lining',()=>{
+   const body=new T.Mesh(g,model[1]),edges=[new Map(),new Map()]
+   for(const i of used){
+    const tag=tags.getX(i)
+    if(tags.getY(i)!==0||tag!==0&&tag!==5)continue
+    edges[tag===0?0:1].set(tags.getZ(i),V().fromBufferAttribute(p,i))
+   }
+   assert.ok(edges[0].size>=28)
+   assert.deepEqual(edges[0],edges[1])
+   for(const z of [-22,-7,0,7,22]){
+    const ray=new T.Raycaster(V(.66,-16/1203,z/1203),V(-1,0,0))
+    const hit=ray.intersectObject(body,false)[0]
+    assert.ok(hit&&tags.getX(hit.face.a)===5)
+    assert.ok(hit.point.x<.495&&hit.point.x>.41)
+   }
+  })
+ }
+}
+
 test('both detail levels have no pinched faces or inverted shading on either side of any fin',()=>{
  const tri=new T.Triangle(),n=V(),v=V()
  for(const idx of [high.index.array,low.index.array])

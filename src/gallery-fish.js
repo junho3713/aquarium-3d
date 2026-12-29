@@ -1,11 +1,13 @@
 import {Vector3,CatmullRomCurve3,Float32BufferAttribute} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {clownSurfaces,clownSkin,clownMotion} from './clown-detail.js'
+import {smoothLoft} from './gallery-normals.js'
+import {pelagicTrunk,tunaJaw} from './pelagic-trunk.js'
 
 // Stations and outlines are registered to a 1254 px skin atlas. The two
 // flanks share pigment coordinates, with independent world-space lighting.
 const curve=pts=>new CatmullRomCurve3(pts.map(p=>new Vector3(...p)),false,'catmullrom',.32)
-const {PI,sin,cos,exp}=Math
+const {PI,sin,cos}=Math
 const models={
  clown:{
   origin:[263,1058,752],eye:[329,1022,21],stroke:[13.2,.152,.18,5.9],
@@ -41,7 +43,7 @@ const models={
    [[765,307,857,290],[798,329,827,313],[849,354,838,341]],
    [[944,272,1007,260],[966,279,978,272],[980,282,976,278]],
    [[1050,235,1134,235],[1080,205,1134,210],[1126,143,1160,150],[1185,81,1208,87],[1246,52,1237,57]],
-   [[1050,236,1134,235],[1084,275,1138,265],[1136,333,1164,318],[1181,373,1212,379],[1246,406,1233,399]]
+   [[1050,235,1134,235],[1084,275,1138,265],[1136,333,1164,318],[1181,373,1212,379],[1246,406,1233,399]]
   ],
   paired:[
    [[392,265,46,411,278,47],[434,266,95,453,290,86],[501,271,148,512,289,144],[568,287,203,562,288,197]]
@@ -57,8 +59,8 @@ const models={
    [[398,489,668,489],[424,448,570,457],[451,413,516,421],[486,388,490,400]],
    [[697,502,802,534],[738,476,782,495],[776,453,792,470],[807,444,800,453]],
    [[744,763,847,731],[784,786,820,762],[851,815,838,802]],
-   [[1059,640,1163,641],[1095,610,1174,598],[1144,526,1194,536],[1196,476,1218,485],[1237,457,1227,466]],
-   [[1060,640,1163,640],[1097,681,1171,686],[1150,773,1186,754],[1202,829,1217,824],[1232,849,1224,838]]
+   [[1059,641,1163,641],[1095,610,1174,598],[1144,526,1194,536],[1196,476,1218,485],[1237,457,1227,466]],
+   [[1059,641,1163,641],[1097,681,1171,686],[1150,773,1186,754],[1202,829,1217,824],[1232,849,1224,838]]
   ],
   paired:[
    [[358,641,106,385,658,108],[424,625,161,441,681,157],[498,623,192,510,651,187],[560,638,215,555,638,212]],
@@ -88,31 +90,34 @@ function build(kind,grid,material,texture){
   clownSurfaces({part,line,halfWidth,curve,fins,paired,ex,ey,er})
   return finish(clownSkin,swim(stroke,true)+clownMotion)
  }
- // The eye and its socket are relief in the cheek itself, so the globe
- // cannot intersect the skin or lose half of its pupil when viewed obliquely.
- part(0,140,52,(u,v)=>{
-  const {x,y:hi,z:lo}=line.getPoint(u)
-  const angle=2*PI*v,y=(hi+lo+(hi-lo)*cos(angle))*.5
-  const r2=((x-ex)**2+(y-ey)**2)/(er*er)
-  const relief=er*(.215*exp(-r2*1.42)-.066*exp(-((r2-1.08)**2)*3.6))
-  const z=halfWidth.getPoint(u).x*sin(angle)+relief*Math.sign(sin(angle))
-  const inset=Math.min((lo-hi)*.26,bill&&x<212?1.6:4.5)
-  const tx=Math.max(nose+(bill?14:7),x)
-  let ty=y-inset*cos(angle)
-  // Keep the paired lips joined at the leading edge of the snout.
-  if(!bill&&x<85)ty+=Math.min(11,Math.max(0,657-ty)*.27)*(1-(x-39)/46)
-  return [x,y,z,tx,ty]
- })
+ pelagicTrunk({part,line,halfWidth,bill,ex,ey,er})
  function fin(rows,side,tag,w,n=24){
   const a=curve(rows.map(p=>p.length===6?p.slice(0,3):[p[0],p[1],side?len*.025:0]))
   const b=curve(rows.map(p=>p.length===6?p.slice(3):[p[2],p[3],side?len*.048:0]))
-  part(tag,n,tag===3?6:16,(u,v)=>{
-   const q=.5-.5*cos(2*PI*v)
-   const A=a.getPoint(u),B=b.getPoint(u),p=A.clone().lerp(B,q)
+  // A pectoral blade has a nearly vertical chord. Give it thickness
+  // across the web, not along that chord, and close the two tip faces.
+  const m=tag===3?6:16,spans=[]
+  for(let i=0;i<=n;i++){
+   const u=i/n,A=a.getPoint(u),B=b.getPoint(u)
+   const normal=side?a.getTangent(u).add(b.getTangent(u)).cross(B.clone().sub(A)).normalize():new Vector3(0,0,1)
+   if(i&&normal.dot(spans[i-1].normal)<0)normal.negate()
+   spans.push({A,B,normal})
+  }
+  const g=part(tag,n,m,(u,v)=>{
+   const {A,B,normal}=spans[Math.round(u*n)],q=.5-.5*cos(2*PI*v)
+   const p=A.clone().lerp(B,q)
    const edge=A.clone().lerp(B,.078+q*.844)
-   const h=w*sin(2*PI*v)*(1-.91*u)
-   return [p.x,p.y+(side?h:0),side?side*p.z:h,edge.x,edge.y]
+   p.addScaledVector(normal,v===1?0:w*sin(2*PI*v)*(1-u)**.71)
+   const root=(1-u)**4
+   if(side){
+    p.z-=root*(bill?7:9)
+    if(rows[0].length===4)p.y-=root*13
+   }else if(tag===1&&rows[0][0]<1000){
+    p.y+=Math.sign(axis-p.y)*root*(bill?6:7)
+   }
+   return [p.x,p.y,side?side*p.z:p.z,edge.x,edge.y]
   })
+  smoothLoft(g,n,m,'fin')
  }
  for(const rows of fins)fin(rows,0,1,len*.005)
  for(const side of [-1,1]){
@@ -130,14 +135,15 @@ function build(kind,grid,material,texture){
         [x+6*f,y+h,x+5*f,y+.83*h]],0,3,2.3,6)
   }))
  }
- return finish(skin(bill,ex,ey,er),swim(stroke,clown))
+ return finish(skin(bill,ex,ey,er),swim(stroke,clown)+(bill?'':tunaJaw))
  function finish(coat,pose){
   const g=mergeGeometries(pieces)
   g.userData.stroke=stroke
   g.computeBoundingSphere()
   g.boundingSphere.radius+=.085
   const uniforms={hideMap:{value:texture}}
-  return [g,material(coat,pose,{},uniforms,'uniform sampler2D hideMap;')]
+  const markings=kind==='tuna'?'flat varying float hidePhase;':''
+  return [g,material(coat,pose,{},uniforms,'uniform sampler2D hideMap;'+markings,markings)]
  }
 }
 
@@ -175,9 +181,20 @@ function skin(bill,ex,ey,er){
   float mask=(1.-smoothstep(9.,19.,abs(px.y-(275.+12.*f))))*smoothstep(392.,412.,px.x)*(1.-smoothstep(559.,575.,px.x));
   base=mix(base,texture(hideMap,vec2(px.x,296.+(px.y-282.)*.29)/1254.).rgb,mask*.93);
  `:`
-  float f=sat((px.x-358.)/210.);
   float mask=(1.-smoothstep(.79,1.08,length(vec2((px.x-460.)/112.,(px.y-649.)/41.))));
   base=mix(base,texture(hideMap,vec2(px.x,698.+(px.y-650.)*.44)/1254.).rgb,mask);
+  base=mix(vec3(.301,.284,.244),base,.18+.82*smoothstep(0.,.026,B.y));
+  // Broken silver bars follow the belly curve. Vary the spacing and
+  // pearlescent tint per swimmer, fading the fine pattern at distance.
+  float flank=smoothstep(-.31,-.16,L.x)*(1.-smoothstep(.158,.235,L.x));
+  float belly=-L.y-.43*(L.x-.048)*(L.x-.048);
+  float bars=flank*smoothstep(.008,.048,belly)*(1.-smoothstep(.092,.121,belly));
+  vec2 spots=vec2(L.x*(21.+hidePhase*4.)+1.92*belly+hidePhase,belly*46.+hidePhase);
+  float resolve=1.-smoothstep(.24,.75,fwidth(spots.y));
+  vec2 mark=fract(spots)-.5;
+  float fleck=1.-smoothstep(.055,.36,length(mark*vec2(1.65,.88)));
+  base+=bars*resolve*(.12+.086*hidePhase)*fleck*vec3(.78,.89,1.);
+  base*=1.+smoothstep(.0,.078,L.y)*(hidePhase-.5)*vec3(-.18,.13,.27);
  `
  return `
  vec2 px=U*1254.;
@@ -186,16 +203,23 @@ function skin(bill,ex,ey,er){
  float shade=1.;
  if(B.x<.5){
   ${finShadow}
+  // Suppress white paper picked up by the mip chain on a narrow ridge.
+  float paper=smoothstep(.8,.97,min(base.r,min(base.g,base.b)))*
+              max(smoothstep(.43,.49,L.x),smoothstep(.75,.95,abs(cos(B.z*6.283185))));
+  base=mix(base,mix(vec3(.54,.61,.64),vec3(.047,.114,.178),smoothstep(-.025,.018,L.y)),paper);
   vec2 eye=(px-vec2(${ex}.,${ey}.))/${er}.;
   iris=1.-smoothstep(.74,1.15,length(eye));
   // Preserve the pigment of the iris and the dark pupil in bright water.
   base*=1.-iris*.13;
   shade-=.13*exp(-abs(length(eye)-1.06)*8.);
  }else{
-  if(B.x>3.5)base=vec3(.086,.149,.162);
+  if(B.x>4.5){
+   base=mix(vec3(.312,.292,.247),vec3(.028,.018,.02),smoothstep(.083,.47,B.y));
+   shade=1.-.55*B.y;
+  }else if(B.x>3.5)base=vec3(.086,.149,.162);
   else if(B.x>2.5){
    float edge=abs(sin(B.z*6.283185));
-   base=mix(vec3(.206,.162,.08),vec3(.885,.642,.165),.95*edge+.05);
+   base=mix(vec3(.094,.104,.086),vec3(.93,.721,.178),smoothstep(.024,.47,edge)*(1.-smoothstep(.83,1.,B.y)));
   }else{
    // Small, translucent fin edges can pick up the white background of the
    // reference at low mip levels. Tint those edges in the submerged colour.
@@ -215,7 +239,7 @@ function skin(bill,ex,ey,er){
  float sparkle=pow(sat(dot(ref,sun)),42.);
  float light=.53+.38*up+.195*facing+.072*fb(P.xz*1.6-P.y*.4);
  col=base*shade*(1.+.074*grain)*vec3(.865,.978,1.066)*(light+ripple*(.096+.65*facing));
- col+=vec3(.62,.868,1.)*(.13*rim+sheen*.177+sparkle*.162)*(1.-iris*.8);
+ col+=vec3(.62,.868,1.)*(.13*rim+sheen*.177+sparkle*.162)*(1.-iris*.8)*(B.x>4.5?1.-.93*smoothstep(.08,.32,B.y):1.);
  col+=vec3(.64,.83,.91)*iris*pow(sat(dot(ref,sun)),89.)*.26;
  col=bounceLight(col,norm,rd);
  vec3 transmission=exp(-vec3(.082,.046,.033)*max(0.,d-2.47));

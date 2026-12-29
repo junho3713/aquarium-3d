@@ -47,21 +47,41 @@ test('both schools glide over hunting orcas without breaching the surface',()=>{
  }
 })
 
-test('a tuna lane clears a high reef across the course seam without an abrupt climb',()=>{
- const course=tunaCourse({at:(x,z)=>Math.abs(z)<1.1&&x<R?3.35:-2})
- const route=course(0,2.11,-.91,-.53,2)
- let last=route(8),velocity,passed=false
- for(let i=1;i<=900;i++){
-  const point=route(8+i/60),v=point.clone().sub(last).multiplyScalar(60)
-  if(Math.abs(point.z)<1.1){
-   passed=true
-   assert.ok(point.y>4.02)
+test('the closest times on either side of the seam share a finite position',()=>{
+ // The smallest negative stations wrap to exactly one circumference.
+ // Find that crossing without depending on a particular sine implementation.
+ for(const group of [0,1])for(const {route} of school(group)){
+  let a=90*group,b=a+25
+  assert.ok(route(a).z<0&&route(b).z>0)
+  for(let i=0;i<60;i++){
+   const t=(a+b)*.5
+   if(route(t).z<0)a=t
+   else b=t
   }
-  if(velocity)assert.ok(v.distanceTo(velocity)<.06)
-  velocity=v
-  last=point
+  assert.ok(route(a).distanceTo(route(b))<1e-10)
  }
- assert.ok(passed)
+})
+
+test('every lane rounds a high reef without a vertical jolt at higher refresh rates',()=>{
+ const course=tunaCourse({at:(x,z)=>Math.abs(z)<1.1&&x<R?3.35:-2})
+ for(const [j,[behind,lane,depth]] of tunaFormation.entries()){
+  const route=course(0,behind,lane,depth,j)
+  for(const hz of [30,60,120,240]){
+   let last=route(0),velocity,passed=false
+   for(let i=1;i<=26*hz;i++){
+    const point=route(i/hz),v=point.clone().sub(last).multiplyScalar(hz)
+    if(Math.abs(point.z)<1.1){
+     passed=true
+     assert.ok(point.y>4.02)
+    }
+    // Measure acceleration in m/s² so the limit is independent of Hz.
+    if(velocity)assert.ok(v.distanceTo(velocity)*hz<.4)
+    velocity=v
+    last=point
+   }
+   assert.ok(passed)
+  }
+ }
 })
 
 test('tracking coasts to the last open pane at each gate',()=>{

@@ -1,65 +1,10 @@
-import {Triangle,Vector3} from 'three'
+import {smoothLoft} from './gallery-normals.js'
 
 const {PI,sin,cos,min,max,sqrt,abs,exp,sign}=Math
 const bell=x=>exp(-x*x)
 const ease=(a,b,x)=>{
  const u=min(1,max(0,(x-a)/(b-a)))
  return u*u*(3-2*u)
-}
-
-// Match ocean.grid's shared longitude in both the full and reduced mesh.
-function smooth(geo,n,m,kind='body'){
- const {normal,position}=geo.attributes,p=new Vector3(),q=new Vector3()
- for(let i=0;i<=n;i++){
-  const j=i+(n+1)*m
-  p.fromBufferAttribute(normal,i).add(q.fromBufferAttribute(normal,j)).normalize()
-  normal.setXYZ(i,...p)
-  normal.setXYZ(j,...p)
- }
- if(kind==='body')return
- // Where the membrane closes to zero thickness, its narrow end face
- // must not inherit a normal pointing through the opposite side.
- const tri=new Triangle(),idx=geo.index.array
- function align(a,b,c,limit){
-  tri.setFromAttributeAndIndices(position,a,b,c).getNormal(q)
-  for(const k of [a,b,c]){
-   const d=p.fromBufferAttribute(normal,k).dot(q)
-   if(d>=limit)continue
-   p.addScaledVector(q,limit+.009-d).normalize()
-   normal.setXYZ(k,...p)
-   const r=k%(n+1)
-   if(k===r||k===r+m*(n+1)){
-    normal.setXYZ(r,...p)
-    normal.setXYZ(r+m*(n+1),...p)
-   }
-  }
- }
- for(let pass=0;pass<2;pass++)for(let row=0;row<m;row++){
-  const i=6*(row*n+n-1)
-  align(idx[i],idx[i+1],idx[i+2],.053)
-  align(idx[i+3],idx[i+4],idx[i+5],.053)
- }
- if(kind==='fin'){
-  // The far grid shares normals. Check the wider cells at both ends,
-  // where a grazing face can switch sides as triangles are skipped.
-  const rows=4*Math.ceil(m/8),steps=2*Math.round(n/6)
-  for(let row=0;row<rows;row++){
-   const top=Math.round(row*m/rows)*(n+1),bottom=Math.round((row+1)*m/rows)*(n+1)
-   for(const u of [0,steps-1]){
-    const l=Math.round(u*n/steps),r=Math.round((u+1)*n/steps)
-    align(top+l,top+r,bottom+r,.007)
-    align(top+l,bottom+r,bottom+l,.007)
-   }
-  }
- }
- // At both corners of a flat fold the two sides are almost parallel.
- // Bisect the opposing face directions to keep the edge facing inward.
- if(kind==='mouth')for(const row of [m/4,3*m/4]){
-  const i=6*(row*n+n-1),j=i-6*n
-  tri.setFromAttributeAndIndices(position,idx[i],idx[i+1],idx[i+2]).getNormal(p)
-  tri.setFromAttributeAndIndices(position,idx[j],idx[j+1],idx[j+2]).getNormal(q)
-  normal.setXYZ(row*(n+1)+n,...p.add(q).normalize())
- }
 }
 
 export function clownSurfaces({part,line,halfWidth,curve,fins,paired,ex,ey,er}){
@@ -80,10 +25,10 @@ export function clownSurfaces({part,line,halfWidth,curve,fins,paired,ex,ey,er}){
  }
  const n=140,m=52
  const ring=(u,v)=>skin(u,cos(2*PI*v),v===1?0:sin(2*PI*v))
- smooth(part(0,n,m,ring),n,m)
+ smoothLoft(part(0,n,m,ring),n,m)
  // The mouth shares the first ring exactly. It closes into a flattened
  // fold at the back instead of leaving a pinhole through the snout.
- smooth(part(4,2,m,(u,v)=>{
+ smoothLoft(part(4,2,m,(u,v)=>{
   const [x,y,z]=ring(0,v),r=1-u*u
   return [x+13*u,1054+3.1*u+(y-1054)*r,z*(1-.39*u),270,y]
  }),2,m,'mouth')
@@ -123,7 +68,7 @@ export function clownSurfaces({part,line,halfWidth,curve,fins,paired,ex,ey,er}){
    if(axis.z<0)axis.negate()
    return {A,B,axis}
   })
-  smooth(part(side?2:1,steps,edges,(u,v)=>{
+  smoothLoft(part(side?2:1,steps,edges,(u,v)=>{
    const {A,B,axis}=spans[Math.round(u*steps)]
    const t=.5-.5*cos(2*PI*v),q=.865*t*t*(3-2*t)+.135*t
    const p=A.clone().lerp(B,q)
