@@ -5,7 +5,7 @@ export const eastStart=36.3,eastGate=33.45
 let edge=eastStart
 export const east=[
  {room:13,id:'mangrove',name:'맹그로브의 숲',en:'Mangrove forest',color:'#a0e48e',animals:[
-  {id:'archer',name:'물총고기',english:'Archerfish',tags:['물고기'],x:-1.26,text:'수면 위로 뻗은 나뭇가지를 살펴보세요. 물총고기가 곤충을 겨냥해 짧게 물줄기를 쏘아요.'},
+  {id:'archer',name:'물총고기',english:'Archerfish',tags:['물고기'],x:-1.26,text:'나뭇가지 끝에 매달린 곤충을 찾아보세요. 물총고기가 물줄기로 곤충을 떨어뜨리고 수면에 닿은 먹이를 낚아채요.'},
   {id:'mudskipper',name:'짱뚱어',english:'Blue-spotted mudskipper',tags:['물고기'],x:2.49,text:'등 위로 솟은 두 눈과 푸른 점무늬를 찾아보세요. 물이 빠진 진흙 위에서 가슴지느러미를 짚고 폴짝 뛰어요.'},
   {id:'fiddler',name:'농게',english:'Fiddler crab',tags:['무척추동물'],x:3.33,text:'한쪽 집게만 유난히 커다란 수컷이 갯벌 위에서 손을 흔들듯 집게를 올려요.'},
   {id:'rockskipper',name:'말뚝망둥어',english:'Shuttles hoppfish',tags:['물고기'],x:-3.4,text:'두툼한 가슴지느러미로 젖은 땅을 밀어내며 뿌리 사이를 돌아다녀요.'}

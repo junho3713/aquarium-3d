@@ -32,8 +32,18 @@ const shots={
  dugong:[9,1.14,.5,.49], rabbitfish:[0,1.39,.5,.49],
  remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18],
  andrias:[2.2], ayu:[.9], 'river-shrimp':[1.78,1.72],
+ archer:[9,1.49,.517,.51], mudskipper:[.4,1.062], rockskipper:[.6,1.036],
+ fiddler:[1.08,1.073], hermit:[.2], 'lagoon-ray':[4.93,1.32],
  'mosa-pass':[16.5,1.155], elasmo:[17.35,1.16], archelon:[.82,1.26,.48,.52],
  beluga:[1.5,1.17], narwhal:[15.71,1.19], walrus:[2.25,1.235]
+}
+
+export function guideShot(id){
+ const [time=0,scale=1,x=.5,y=.5]=shots[id]??[]
+ const edge=.5/scale
+ if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
+  throw Error('사진 범위를 확인하세요 — '+id)
+ return {time,scale,x,y}
 }
 
 function preview(sheet){
@@ -89,11 +99,8 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false
    if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')
    ctx.drawImage(source,0,0,sheet.width,sheet.height)
   }else for(const [i,{name,id}] of animals.entries()){
-   const [time=0,scale=1,x=.5,y=.5]=shots[id]??[]
+   const {time,scale,x,y}=guideShot(id)
    status.textContent='생물 도감 · '+(i+1)+' / '+animals.length+' · '+name+' ('+id+')'
-   const edge=.5/scale
-   if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
-    throw Error('사진 범위를 확인하세요 — '+id)
    await new Promise(requestAnimationFrame)
    const cameraStop={whale:'whale-family',blue:'blue-close',white:'white-close',mega:'mega-close',damsel:'damsel-close',anthias:'anthias-close',bannerfish:'bannerfish-close','eel-catfish':'eel-catfish-close',mackerel:'mackerel-close',sardine:'sardine-close'}
    shoot(cameraStop[id]||id,time)

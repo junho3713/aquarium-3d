@@ -5357,7 +5357,11 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    const target=annex.targets.get(id)
    if(target.leap&&!fromPhoto){
     const clock=target.leap
-    if(id!=='koi')clock.offset=(paused?clock.peak:0)-t
+    if(id==='archer'){
+     const cue=paused?clock.peak:0
+     // Cue the nearest hunt instead of always draining the mangrove at entry.
+     clock.offset=Math.round((t+clock.offset-cue)/clock.period)*clock.period+cue-t
+    }else if(id!=='koi')clock.offset=(paused?clock.peak:0)-t
     else if(previousRoom!==19){
      const meal=Math.ceil((t+clock.offset)/clock.period)
      clock.offset=meal*clock.period+(paused?clock.peak:0)-t

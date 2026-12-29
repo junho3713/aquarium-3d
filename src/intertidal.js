@@ -156,6 +156,35 @@ export function mudflat(dx,dz){
  return .217+1.565*(1-ease(.584,1.02,edge))+.003*sin(7*dx+8*dz)
 }
 
+// Small mats of decaying litter lie flat on the feeding platforms. Keep a
+// lane for the skippers' feet. Shape and colour are baked once with the bank.
+function wrack(k){
+ const spots=[
+  [-.535,.237,.13,-.39],[-.409,.243,.084,.63],[-.206,.341,.137,.32],[.258,.414,.093,-.72],
+  [.531,.245,.143,.51],[.62,.162,.091,1.68],[.054,-.364,.153,.08],[-.26,-.42,.096,-.826],
+  [-.43,-.291,.175,.56],[.372,-.241,.108,1.43],[.546,-.257,.087,1.03]
+ ]
+ const ochres=[[.489,.223,.067],[.298,.212,.132],[.638,.451,.126],[.381,.319,.082]]
+ for(const [x,z,turn] of [[2.86,-2.36,1],[-3.4,-2.89,-1]]){
+  for(const [i,[a,b,len,angle]] of spots.entries()){
+   const cx=a*turn,cz=b*turn
+   // Clear the feeding claws and the two jump lanes on the opposite bank.
+   if(turn>0&&(i===4||i===8)||turn<0&&(i===2||i===5||i===6||i===9))continue
+   const theta=turn*angle+.12*sin(i),c=cos(theta),s=sin(theta)
+   const blade=k.grid(8,4,(u,v)=>{
+    const rib=sin(PI*u),width=(v-.5)*(.36+.069*cos(i*5))*rib**.65
+    const dx=cx+len*((u-.5)*c-(.087*rib+width)*s)
+    const dz=cz+len*((u-.5)*s+(.087*rib+width)*c)
+    const curl=.0086*width**2+.025*abs(width)+.016*(v-.5)*(u-.5)
+    const h=.0012+rib*len*(.018+.172*abs(width))+.009*u**6+curl
+    return [x+dx,mudflat(dx,dz)+h,z+dz]
+   })
+   k.add(blade,(x,y,z,j)=>k.tint(ochres[(i+(turn>0?2:0))%4],.721+.31*(j%9)/8),11,
+    (x,y,z,j)=>Math.floor(j/9)*.5-1)
+  }
+ }
+}
+
 export const mangroves=k=>canopy(k,plantMangroves)
 function plantMangroves(k){
  const {line}=sculpt(k),{roll}=k
@@ -217,6 +246,18 @@ function plantMangroves(k){
    for(let m=0;m<10;m++)spray(x+.14-.03*m,1.68+h-.038*m,z+.055,m*2.4,.337,.098,.073,[.272,.451,.096])
   }
  }
+ // Submerged forks behind the clear central channel catch the light
+ // through the canopy without encroaching on any of the fish circuits.
+ for(const [x,z,sg] of [[-2.68,-7.42,1],[.82,-7.29,-1],[3.93,-6.08,-1]]){
+  for(let j=0;j<4;j++){
+   const knee=[x+sg*(.57+.41*j),1.63-.19*j,z+.54+.08*j,.67]
+   const foot=[knee[0]+sg*(.57+.25*sin(j*3)),.16,z+1.32,.248]
+   line([[x,2.58+.157*j,z,1],[x+sg*.42,2.16+.036*j,z+.32,.94],knee,
+    [foot[0]-.16*sg,.534,z+1.07,.374],foot],.086-j*.011,wood,3,6,2)
+   line([knee,[knee[0]-.11,.76,knee[2]+.33,.354],[knee[0]-.29,.164,z+.71,.13]],.049,wood,3,5,2)
+  }
+ }
+ wrack(k)
  // Retain the original hunting perch and its aim point.
  line([[-4.36,3.472,-4.63],[-3.28,3.445,-3.504,.75],[-1.64,3.143,-2.714,.39],[-.511,2.867,-2.346,.05]],.086,wood,3,8,5)
  line([[-4.26,3.27,-6.25],[-4.53,3.39,-5.43,.88],[-4.36,3.472,-4.63,.68]],.132,wood,3,8,4)
@@ -229,7 +270,9 @@ function plantMangroves(k){
    const a=j*2.399,rx=roll(.672,.832),dx=1.37*rx*cos(a),dz=rx*sin(a)
    const x=cx+dx,z=cz+dz,y=mudflat(dx,dz)
    if(dz<.24||abs(x)<2.42)continue
-   const h=roll(.182,.662)
+   // Frame both mud banks with taller roots at the sides. A single high
+   // shoot in front of either landing site can obscure an entire fish.
+   const h=roll(.182,.662)*(.41+.59*ease(.346,.899,abs(dx)))
    line([[x,y-.117,z,1.7],[x+.04,y+h*.619,z+.07,.74],[x+.052,y+h,z+.1,.267]],.024,wood,3,5,2)
    if(j%3===1)rosette(k,x+.04,y+h-.068,z+.1,.193,5)
   }
@@ -260,6 +303,12 @@ export const coastalSurface=`
    col*=.63+.28*grain+.26*speck+.32*smoothstep(.04,.17,band);
   }`
 export const tidalShade=`
+  if(type==11.){
+   float ridge=1.-smoothstep(.012,.061+fwidth(U.y),abs(U.y));
+   float veins=sin(321.*L.x+133.*L.z-4.*abs(U.y)+noiseA*4.);
+   col*=.679+.37*grain+.147*noiseA+.216*ridge+.071*veins*nearBed;
+   col*=.814+.149*smoothstep(.0,.818,patina);
+  }
   if(type==3.){
    col=mix(col,col*vec3(.462,.579,.514),1.-smoothstep(1.57,1.989,L.y+.192*(noiseA-.5)));
    col+=vec3(.111,.135,.074)*smoothstep(.54,.85,patina)*noiseA;

@@ -4,6 +4,10 @@
 
 ## 새 관람 장면
 
+- [맹그로브의 물총고기](https://junho3713.github.io/aquarium-3d/?view=archer)가 수면에 입을 대면 나뭇가지 끝의 곤충을 눈여겨보세요. 물줄기에 맞은 곤충을 따라가면 물에 떨어지는 순간과 삼킬 때 일어나는 물결이 겹칩니다. [호주박물관의 물총고기 사진](https://australian.museum/learn/animals/fishes/banded-archerfish-toxotes-jaculatrix/)을 참고해 등과 옆구리 무늬를 다듬었습니다.
+- [짱뚱어](https://junho3713.github.io/aquarium-3d/?view=mudskipper)의 푸른 반점과 [말뚝망둥어](https://junho3713.github.io/aquarium-3d/?view=rockskipper)의 회갈색 얼룩을 비교해 보세요. [일본비교생리생화학회](https://www.jscpb.org/coverphotos/vol33no1/)와 [가사이 임해 수족원](https://www.tokyo-zoo.net/kasai/encyclopedia/shuttles-hoppfish/index.html)의 사진을 참고했습니다.
+- [농게](https://junho3713.github.io/aquarium-3d/?view=fiddler)는 큰 집게로 신호를 보내면서 작은 집게로는 갯벌을 훑어 입으로 가져갑니다. [소라게](https://junho3713.github.io/aquarium-3d/?view=hermit)는 껍데기 밖으로 붉은 더듬이를 뻗습니다. [스미소니언의 농게 자료](https://ocean.si.edu/ocean-life/invertebrates/mudflat-fiddler-crab)와 [몬터레이 베이 수족관의 소라게 사진](https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/hermit-crab)을 참고했습니다.
+
 - [붉은배피라냐 무리](https://junho3713.github.io/aquarium-3d/?view=piranha)에서는 **한 마리 따라보기**를 눌러 보세요. [스미소니언 국립동물원의 사진과 설명](https://nationalzoo.si.edu/animals/red-bellied-piranha)을 참고해 짧은 아래턱과 은빛 비늘을 다듬었습니다. 피라냐와 그린 디스커스는 원하는 개체를 눌러 따라갈 수도 있습니다.
 - [아마존 침수림](https://junho3713.github.io/aquarium-3d/?view=amazon) 왼쪽 위에서 **수면 사냥 보기**와 **피라루쿠 숨 고르기**를 차례로 눌러 보세요. 사진첩에서 **다시 관찰하기**를 누르면 촬영할 때 고른 물고기를 따라갑니다.
 - [실버아로와나의 수면 사냥](https://junho3713.github.io/aquarium-3d/?view=arowana)에서는 먼저 수면에 떨어진 곤충을 찾아보세요. 물고기가 몸을 기울여 먹이를 낚아채면 작은 물결이 번집니다. [미국 국립수족관의 먹이 습성 설명](https://aqua.org/explore/animals/silver-arowana)을 참고했고, 관찰하기 쉽도록 네 마리가 번갈아 사냥하게 했습니다.

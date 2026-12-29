@@ -29,6 +29,13 @@ function bundle(){
    const river=riverViews.has(id)
    if(river)annex.riverClock.offset=0
    lookAtAnimal(id,river,id==='arowana'?{riverSlot:4}:id==='piranha'?{shoalSlot:7}:null)
+   if(id==='archer'){
+    // The live shortcut cues the nearest hunt. Keep the guide at the
+    // specified turn of the return loop, independent of the previous shot.
+    annex.targets.get(id).leap.offset=0
+    watchBloom()
+    yaw=tarYaw;pitch=tarPitch
+   }
    if(id==='remora')escorts.clock.offset=.25
    if(cover&&watch)watch.clear=true
    // Settle the tracking camera and the scene culling at one fixed instant.

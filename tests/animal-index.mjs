@@ -5,6 +5,7 @@ import {animals,animalTags,findAnimals} from '../src/animal-index.js'
 import {reefSpecies} from '../src/reef-gallery.js'
 import {stops,section} from '../src/annex-route.js'
 import {bloomAnimals,bloomStops} from '../src/bloom-route.js'
+import {guideShot} from '../tools/guide-photos.js'
 
 const ids=(...args)=>findAnimals(...args).map(a=>a.id)
 
@@ -32,6 +33,7 @@ test('the map, stamps and guide agree on room numbers along the whole route',()=
 })
 
 test('the guide crops a 288 × 192 frame for each animal in the photographed order',()=>{
+ for(const {id} of animals)assert.doesNotThrow(()=>guideShot(id),id)
  const sheet=readFileSync(new URL('../docs/assets/observations.webp',import.meta.url))
  assert.equal(sheet.toString('ascii',8,12),'WEBP')
  const extended=sheet.toString('ascii',12,16)==='VP8X'

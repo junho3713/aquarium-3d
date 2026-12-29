@@ -215,7 +215,31 @@ export function landscape(context,i,area){
     for(int j=0;j<${context.shadows.length};j++){
      vec4 footprint=bedShadows[j];
      vec2 offset=(L.xz-footprint.xy)/footprint.z;
-     col*=1.-.56*footprint.w*(1.-smoothstep(.0,1.,dot(offset,offset)));
+     ${context.axes?`
+     float r2=dot(offset,offset);
+     if(r2<1.86){
+      vec4 axis=bedAxes[j];
+      vec2 local=mat2(axis.x,axis.y,-axis.y,axis.x)*offset;
+      if(axis.z<0.){
+       vec2 belly=local*vec2(.69,1.82);
+       vec2 foot=vec2(local.x-.427,abs(local.y)-.559);
+       float shade=.49*(1.-smoothstep(.0,1.,dot(belly,belly)));
+       shade+=.48*(1.-smoothstep(.0,.091,dot(foot,foot)));
+       col*=1.-shade*footprint.w;
+      }else{
+       // Project the nearest walking toe into local body lengths. Work
+       // only inside the animal footprint instead of scanning every leg.
+       local*=.513;
+       float leg=clamp(floor((${beach?'.279':'.238'}-local.x)/${beach?'.453':'.196'}+.5),0.,${beach?'1.':'3.'});
+       float lift=sign(local.y)*(1.-2.*mod(leg,2.))>0.?axis.z:axis.w;
+       float toe=(${beach?'.391':'.463'}-.014*abs(leg-1.5))*1.113;
+       vec2 delta=vec2(local.x-${beach?'.279':'.238'}+leg*${beach?'.453':'.196'},abs(local.y)-toe+.043*lift);
+       float fade=1.-smoothstep(.024,.732,lift);
+       float foot=1.-smoothstep(.0,.0019+.003*lift,dot(delta,delta));
+       col*=1.-.55*footprint.w*(1.-smoothstep(.0,1.27,r2));
+       col*=1.-.56*foot*fade*nearBed;
+      }
+     }`:'col*=1.-.56*footprint.w*(1.-smoothstep(.0,1.,dot(offset,offset)));'}
     }
    `:''}
   }else if(type==1.){
@@ -264,7 +288,9 @@ export function landscape(context,i,area){
   col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
   ${i<4?`col+=mood.y*vec3(.061,.119,.149)*(.23+.57*lit+.43*top)*(.63+.64*noiseA);`:''}
   }
- `,ice?iceDrift:i<2?breeze:'',{}, {eastLevel:level,bedShadows:{value:context.shadows}},'uniform float eastLevel;'+
+ `,ice?iceDrift:i<2?breeze:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},
+  ...(context.axes?{bedAxes:{value:context.axes}}:{})},'uniform float eastLevel;'+
+  (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
   (ice?'uniform sampler2D plumage;':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]

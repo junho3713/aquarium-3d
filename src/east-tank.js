@@ -4,18 +4,20 @@ import {pelletCount,pondFeeding} from './pond-feeding.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
-import {Object3D,Vector3,Vector4,ShaderMaterial} from 'three'
+import {Mesh,Object3D,Sphere,Vector3,Vector4,ShaderMaterial} from 'three'
+import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
+import {archerLength,archerPose,archerCamera,ArcherHunt,tide,arc,flight,launch,cutoff} from './archer-hunt.js'
 import {colony,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
-export const tide=t=>1.663-.218*cos(t*tau/64)
+export {tide}
 const levels=[1.663,2.133,8.71,2.622,1.821]
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
 export const lengths={
- archer:[.491,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
+ archer:[archerLength,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
  'island-turtle':[1.168,.746],'lagoon-ray':[.924,.647],hermit:[.191,.147,.192,.148,.173],'reef-pup':[1.217,.921,1.085],
  'mosa-pass':[9.62],elasmo:[6.54],archelon:[3.38],
  beluga:[2.526,1.653],narwhal:[2.851],walrus:[1.949],
@@ -36,7 +38,6 @@ const routes={
  'reef-pup':[.292,1.764,-2.624,5.54,1.819,.188,.238,.097]
 }
 const bottomDwellers=new Set(['hermit','fiddler','mudskipper','rockskipper','softshell'])
-const archerAim=t=>pulse(2.04,3.476,4.36,6.17,wrap(t,16))
 // The two mud shelves cut off the direct route from the central pool.
 // Two archers can reach the ends through the open strip at the glass.
 const creek=[
@@ -59,6 +60,7 @@ function bankPass(o,t,seed,sign){
  o.rotation.set(.071*sin(.91*age),atan2(-speed(1),sign*vx),.122*cos(.433*age+seed),'YZX')
 }
 export function eastPose(id,t,o,j=0){
+ if(id==='archer'&&!j)return archerPose(t,o)
  if(id==='koi')return koiPose(t,o,j)
  if(id==='goldfish')return goldfishPose(t,o,j)
  const school=id.charCodeAt(0)*.41+id.length*1.91,seed=school+j*1.73
@@ -83,7 +85,7 @@ export function eastPose(id,t,o,j=0){
   }
   return
  }
- if(id==='archer'&&j)t=swimTime(t,j>2?seed:school,'graze',o.userData)
+ if(id==='archer')t=swimTime(t,j>2?seed:school,'graze',o.userData)
  if(id==='softshell'||id==='hermit'||id==='fiddler')t=swimTime(t,seed,'ambush')
  const a=flow(t,seed,.83)+j*5.13
  let yaw=0,pitch=0
@@ -91,23 +93,10 @@ export function eastPose(id,t,o,j=0){
   p.set(4.03,3.171,-4.78)
   yaw=PI+.913+.143*drift(.29*t,seed)+.036*cos(.93*a)
  }else if(id==='archer'){
-  if(!j){
-   const aim=archerAim(t)
-   // Complete the surface circuit in the interval between two shots.
-   // At both ends the fish is already facing the insect on its branch.
-   const hunt=Math.floor((t-6.17)/16)
-   const angle=tau*ease(0,16+2.04-6.17,wrap(t-6.17,16))
-   const reach=.71+.09*sin(hunt*2.068),look=.173+.36*cos(2.539*hunt),depth=.812+.047*sin(1.7*hunt)
-   p.set(-1.428+.101*sin(.829*t)+reach*sin(angle)+look*(1-cos(angle)),
-    tide(t)-.147-.072*aim,-2.346+depth*(1-cos(angle)))
-   pitch=.061+.868*aim
-   yaw=atan2(-depth*sin(angle),reach*cos(angle)+look*sin(angle))+.083*sin(t*.91)*(1-aim)
-  }else{
-   if(j>2)bankPass(o,t,seed,j===3?1:-1)
-   else crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
-   trim(o)
-   return
-  }
+  if(j>2)bankPass(o,t,seed,j===3?1:-1)
+  else crossing(o,flow(t,seed,.293),seed,school,0,.693,-1.953,1.543,1.327,.298,j*1.039,.044)
+  trim(o)
+  return
  }else if(id==='fiddler'){
   p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))
   yaw=-1.193+.126*sin(a)
@@ -117,7 +106,10 @@ export function eastPose(id,t,o,j=0){
   const hop=pulse(2.4,2.99,7.5,8.09,local)
   p.set(sign*(2.411+(sign===1?0:.693)+.251*hop+j*(sign===1?.385:.293)),1.782+.101*lengths[id][j]+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.705-.304*j)
   pitch=.082*sin(2*PI*hop)
-  yaw=-.367+PI*pulse(6.385,7.43,10.7,11.53,local)
+  // Both banks face the channel on the return. Pivot through the front
+  // of the display before taking off, with the nose leading each hop.
+  const back=pulse(6.385,7.43,10.7,11.53,local)
+  yaw=-.241-(PI-.482)*(sign===1?back:1-back)
  }else if(id==='hermit'){
   p.set(-3.156+1.512*j+.086*sin(1.2*a),0,-1.352-.267*cos(j*2.628))
   p.y=bedHeight(p.x,p.z)+lengths.hermit[j]*.049
@@ -161,6 +153,21 @@ function windowLife(context,targets,area,clock,pelagic){
     const r=lengths[id][j]*(id==='mudskipper'||id==='rockskipper'?.331:.513)
     context.shadows[first+j].set(o.position.x,o.position.z,r,
      Math.max(0,1-Math.max(0,o.position.y-1.82)*6))
+    if(context.axes){
+     const yaw=o.rotation.y
+     const crab=id==='fiddler'||id==='hermit'
+     const axes=context.axes[first+j]
+     axes.set(cos(yaw),sin(yaw),0,0)
+     if(crab){
+      // Opposite legs move in pairs. Pass their elevation once per animal
+      // so the floor can fade out the contact at a raised foot.
+      const age=t+j*5.13
+      const pair=cos(age*(id==='fiddler'?6.41:5.52)+.51*sin(.63*age))
+      const step=pair*pair*(.68+.32*sin(1.314*age+j))
+      axes.z=pair>0?step:0
+      axes.w=pair<0?step:0
+     }else axes.z=-1
+    }
    }
   }
   let info
@@ -170,6 +177,10 @@ function windowLife(context,targets,area,clock,pelagic){
    const {shape,motion,skin}=species(id)
    const tail=event||id==='goldfish'?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
    if(id==='koi')tail.biteDrive={value:context.koiBites}
+   if(id==='archer'){
+    tail.archerSpit={value:0}
+    tail.archerBite={value:0}
+   }
    info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
   }
   const pose=new Object3D()
@@ -184,17 +195,18 @@ function windowLife(context,targets,area,clock,pelagic){
   const still=near?[1-near[2],h*1.168,2*near[3]+body*1.19]:[1-start.z,h*1.23,w*1.45]
   const center=near?[near[0],near[1],near[2]]:start.toArray()
   if(id==='goldfish'){center.splice(0,3,0,.72,-2.661);still.splice(0,3,3.78,2.41,10.63)}
-  if(id==='archer')center.splice(0,3,-1.083,1.996,-2.346)
+  if(id==='archer')center.splice(0,3,-1.083,1.996,-2.399)
   if(id==='koi')center.splice(0,3,0,1.32,-2.598)
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
   if(id==='hermit'||id==='softshell')still[2]+=.322
-  portrait(context,targets,info,[1-center[2],h,w],center,{clock:acting,still,track(t,out){
+  const tracking=[1-center[2],h,w]
+  portrait(context,targets,info,tracking,center,{clock:acting,still,track(t,out){
    if(id==='koi'){
     swim(t,pose,0)
     return out.set(...center).lerp(pose.position,1-feeding(t))
    }
    swim(t,pose,0)
-   if(id==='archer')return out.set(...center).lerp(pose.position,1-pulse(0,2.04,6.17,8.21,wrap(t,16)))
+   if(id==='archer')return archerCamera(t,pose,out,tracking)
    out.copy(pose.position)
    if(id==='archelon')out.y-=.148
    if(id==='elasmo')out.y+=.038
@@ -208,19 +220,31 @@ function windowLife(context,targets,area,clock,pelagic){
  }
 }
 const localX=new Vector3()
-function surface({k,level,material},i,ring,{span,depth}){
+function surface({k,level,material},i,ring,{span,depth},hunt){
  const {add,grid,flush}=k
+ const uniforms={eastLevel:level,ring}
+ if(hunt)uniforms.archerWake={value:hunt.wake}
  add(grid(117,59,(u,v)=>[(u-.5)*(span-.424),0,-(depth-.13)*v]),[1,1,1])
  const o=flush(null,false,material(`
   vec2 q=L.xz;
   vec2 ripple=wave(q*2.81+vec2(t*.193,t*.05))*.35+wave(q*6.8-.287*t)*.147;
   float dist=length(q-ring.xy);
   float rim=sin(87.*dist-ring.z*7.)*ring.w*exp(-8.*abs(dist-ring.z));
+  ${hunt?`
+  // A second front at the mouth can cross the insect's landing rings.
+  if(archerWake.w>0.){
+   float delta=length(q-archerWake.xy+.016*ripple)-archerWake.z;
+   rim+=archerWake.w*cos(71.*delta)*(1.-smoothstep(.0,.132,abs(delta)));
+  }`:''}
   vec3 face=normalize(vec3(ripple.x,1.,ripple.y+rim*.41));
   float edge=pow(1.-abs(dot(rd,face)),4.);
   float sparkle=pow(sat(.22+textureLod(lightMap,q*.263+.157*ripple,2.).r),6.);
   col=mix(vec3(${waterColor[i]}),vec3(.851,.997,.994),sat(sparkle+.49*rim+.24*edge));
   alpha=.179+.497*edge+.272*sparkle+.334*abs(rim);
+  ${hunt?`
+  // Soft sky reflections above the sheltered water. Preserve both ripple fronts.
+  float shelter=1.-smoothstep(.38,1.72,length(q+vec2(1.06,2.399)));
+  alpha*=1.-.47*shelter*(1.-sat(1.58*abs(rim)));`:''}
   if(isOrthographic)alpha*=.46;
   ${i===4?`
   // Project the bridge and lanterns onto the rippled surface. The
@@ -252,14 +276,23 @@ function surface({k,level,material},i,ring,{span,depth}){
   alpha*=1.-smoothstep(8.9,12.52,abs(q.x));`:''}
  `,`
   p.y=eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t);
- `,{transparent:true,depthWrite:false,forceSinglePass:true},{eastLevel:level,ring},'uniform vec4 ring;','uniform float eastLevel;'))
+  ${hunt?`
+  // Shelter the small patch under the branch so the insect rests on
+  // the moving tide without waves cutting through its back or the jet.
+  vec2 gap=vec2(max(0.,abs(p.x+.98)-.426),p.z+2.399);
+  p.y=mix(eastLevel,p.y,smoothstep(.154,.45,length(gap)));`:''}
+ `,{transparent:true,depthWrite:false,forceSinglePass:true},uniforms,
+ hunt?'uniform vec4 ring,archerWake;':'uniform vec4 ring;','uniform float eastLevel;'))
  o.frustumCulled=false
  o.renderOrder=2
 }
 
-function strike({k,level,material,motion},clock,ring){
- const aim=new Vector3(-.691,2.862,-2.346)
- const jet={value:new Vector3()},cycle={value:0},fish=new Object3D()
+function strike({k,level,material,motion,group},clock,hunt,fish){
+ const {archerBite,archerSpit}=fish.material.uniforms
+ const cycle={value:0}
+ // Reuse the flooded forest insect's geometry recipe and shader program.
+ const insect=new Mesh(insectMesh(),material(insectSkin(),insectStroke(),{},{stroke:{value:new Vector3()}}))
+ group.add(insect)
  const {oval,surface}=sculpt(k)
  // A continuous, tapering jet with a free leading edge. The wet
  // stream and the separate spray meet at the same ballistic point.
@@ -268,48 +301,52 @@ function strike({k,level,material,motion},clock,ring){
   const r=.0038+.004*(.5+.5*cos(i*4.77))
   oval(0,0,0,r,r*1.6,r,[i/42,sin(41*i),cos(53*i)],0,0,6,4)
  }
- oval(0,0,0,.052,.025,.022,[.221,.12,.05],1)
- for(const s of [-1,1])oval(-.033,.018,.026*s,.053,.006,.018,[.796,.637,.295],1,.42)
  const drops=k.flush(null,false,material(`
   if(U.x>1.5){
    float glint=pow(sat(.46+.48*L.y+.12*sin(44.*L.x)),5.);
    col=mix(vec3(.39,.65,.722),vec3(.964,.995,1.),glint+.29*abs(L.z));
-  }else col=U.x<.5?mix(vec3(.363,.788,.917),vec3(1.),.46+.466*top):B*(.63+.54*top);
+  }else col=mix(vec3(.363,.788,.917),vec3(1.),.46+.466*top);
  `,`
-  float fall=max(phase-4.01,0.);
   if(U.x>1.5){
-   float head=clamp((phase-3.52)/.423,0.,1.);
-   float end=clamp((phase-3.826)/.423,0.,1.);
+   float head=clamp((phase-${launch})/${flight},0.,1.);
+   float end=clamp((phase-${cutoff})/${flight},0.,1.);
    float u=mix(end,head,p.x);
-   vec3 tangent=normalize(target-mouth+vec3(0.,.38*(1.-2.*u),0.));
+   vec3 tangent=normalize(target-mouth+vec3(0.,${arc}*(1.-2.*u),0.));
    vec3 side=vec3(-tangent.y,tangent.x,0.);
    float r=(.006+.005*u+.0015*sin(67.*u-phase*155.))*smoothstep(.0,.061,head-end);
-   vec3 path=mix(mouth,target,u)+vec3(0.,.38*u*(1.-u),0.);
+   vec3 path=mix(mouth,target,u)+vec3(0.,${arc}*u*(1.-u),0.);
    norm=side*p.y+vec3(0.,0.,p.z);
    p=path+r*norm;
-  }else if(U.x<.5){
-   float flight=(phase-3.52-B.x*.306)/.423;
-   float scatter=max(.0,flight-1.);
-   if(flight<.47||scatter>1.48)p=mouth;
-   else{
-    float u=min(flight,1.);
-    p+=mix(mouth,target,u)+vec3(0.,.38*u*(1.-u),0.);
-    p+=vec3(B.y,.73*B.z,B.z)*(.003+.021*smoothstep(.47,1.,u)+.271*scatter);
-    p.y-=.926*scatter*scatter;
-   }
   }else{
-   p+=target+vec3(.18*fall,-4.7*fall*fall,.051*fall);
+   float elapsed=(phase-mix(${launch},${cutoff},B.x))/${flight};
+   float scatter=max(.0,elapsed-1.);
+   if(elapsed<.47||scatter>1.48)p=mouth;
+   else{
+    float u=min(elapsed,1.);
+    vec3 point=mix(mouth,target,u)+vec3(0.,${arc}*(u*(1.-u)-scatter*scatter),0.);
+    point+=vec3(B.y,.73*B.z,B.z)*(.003+.021*smoothstep(.47,1.,u)+.271*scatter);
+    p=point+p*smoothstep(.47,.64,u)*smoothstep(mouth.y,mouth.y+.132,point.y);
+   }
   }
- `,{},{mouth:jet,phase:cycle,target:{value:aim}},'','uniform vec3 mouth,target;uniform float phase;'))
- drops.frustumCulled=false
+ `,{},{mouth:{value:hunt.origin},phase:cycle,target:{value:hunt.branch}},'','uniform vec3 mouth,target;uniform float phase;'))
+ drops.geometry.boundingSphere=new Sphere(new Vector3(-.93,2.24,-2.399),1.36)
+ // Prime under the first tank draw, then skip both effects while absent.
+ let primed=false
+ drops.onAfterRender=()=>{primed=true}
  motion.push(t=>{
   const now=t+clock.offset
-  level.value=tide(now)
-  cycle.value=wrap(now,16)
-  eastPose('archer',now,fish)
-  jet.value.set(.49*.491,.042*.491,0).applyQuaternion(fish.quaternion).add(fish.position)
-  const impact=cycle.value-4.01-Math.sqrt((aim.y-level.value)/4.7)
-  ring.value.set(aim.x+.09,aim.z+.026,Math.max(0,impact*.456),pulse(0,.102,.236,1.82,impact))
+  hunt.sample(now,fish)
+  level.value=hunt.level
+  cycle.value=hunt.phase
+  archerSpit.value=hunt.spit
+  archerBite.value=hunt.bite
+  drops.visible=!primed||hunt.phase>=launch&&hunt.phase<cutoff+flight*2.48
+  insect.visible=hunt.mass>.001
+  if(!insect.visible)return
+  insect.position.copy(hunt.prey)
+  insect.rotation.set(hunt.roll,hunt.yaw,hunt.pitch,'YZX')
+  insect.scale.setScalar(.102*hunt.mass)
+  insect.material.uniforms.stroke.value.set(now,hunt.effort,0)
  })
 }
 
@@ -347,7 +384,8 @@ function petals({k,material,motion,residents,koiBites},clock,ring){
 }
 export function eastTank(area,targets,pelagic){
  return context=>{
-  const i=area.index,level={value:levels[i]},ring={value:new Vector4()}
+  const i=area.index,level={value:levels[i]}
+  const hunt=i===0?new ArcherHunt():null,ring={value:hunt?.ring??new Vector4()}
   const clock={offset:0,period:i===0?16:mealPeriod,peak:i===0?3.938:6.07}
   context.group.position.set(area.x,0,-54.02)
   context.level=level
@@ -355,11 +393,12 @@ export function eastTank(area,targets,pelagic){
   context.skinVertex='varying vec3 restAxis;'
   context.shadowCount=0
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
+  if(i<2)context.axes=context.shadows.map(()=>new Vector4())
   landscape(context,i,area)
-  surface(context,i,ring,area)
+  surface(context,i,ring,area,hunt)
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)
   windowLife(context,targets,area,clock,pelagic)
-  if(i===0)strike(context,clock,ring)
+  if(i===0)strike(context,clock,hunt,targets.get('archer').info.o)
   if(i===4)petals(context,clock,ring)
  }
 }

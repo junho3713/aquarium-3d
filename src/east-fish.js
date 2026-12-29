@@ -1,35 +1,25 @@
 import {pondFish} from './pond-fish.js'
-import {body,eye,eyeLight,ink,crease,shade} from './east-sculpt.js'
+import {shoreGoby} from './shore-gobies.js'
+import {body,eye,eyeLight,crease,shade} from './east-sculpt.js'
 import {section} from './anatomy.js'
-const {sin,cos,PI,sqrt}=Math
-const silver=[.723,.744,.633]
-const mud=[.353,.309,.184],rock=[.462,.415,.294]
-const outlines={
- archer:[
-  [-.295,.01,.043,.014,.042],[-.235,.01,.049,.021,.052],[-.165,.016,.082,.045,.109],
-  [-.053,.019,.098,.064,.144],[.068,.023,.096,.073,.168],[.18,.023,.085,.077,.173],
-  [.272,.021,.078,.074,.143],[.357,.019,.068,.061,.098],[.43,.032,.037,.043,.067],
-  [.468,.039,.018,.026,.033],[.491,.042,.005,.005,.006]
- ],
- mudskipper:[
-  [-.316,-.066,.022,.011,.034],[-.246,-.066,.038,.026,.034],[-.101,-.059,.048,.042,.041],
-  [.011,-.039,.068,.061,.062],[.126,-.019,.076,.074,.074],[.221,.009,.079,.096,.086],
-  [.303,.028,.084,.104,.087],[.374,.047,.082,.091,.086],[.434,.052,.058,.077,.058],
-  [.47,.05,.033,.047,.034],[.487,.051,.005,.006,.005]
- ],
- rockskipper:[
-  [-.34,-.079,.015,.009,.024],[-.244,-.076,.032,.019,.026],[-.085,-.064,.044,.045,.041],
-  [.034,-.046,.061,.062,.052],[.16,-.03,.066,.067,.065],[.26,-.004,.07,.076,.067],
-  [.318,.016,.076,.079,.077],[.393,.023,.068,.076,.063],[.437,.028,.054,.064,.05],
-  [.468,.036,.026,.04,.029],[.481,.035,.002,.001,.003]
- ]
-}
+const {sin,cos,PI}=Math
+const silver=[.674,.748,.697]
+
+// The axis of the last five rings follows the gape from the hinge to
+// the upturned lip. The top lip is also the ballistic origin in archer-hunt.
+const outline=[
+ [-.297,.003,.041,.014,.042],[-.231,.004,.054,.026,.065],[-.165,.009,.084,.044,.119],
+ [-.057,.011,.107,.063,.158],[.067,.009,.12,.077,.175],[.176,.003,.121,.083,.163],
+ [.262,-.009,.119,.081,.127],[.351,-.021,.112,.067,.069],[.393,-.013,.093,.057,.051],
+ [.429,.004,.066,.044,.04],[.463,.026,.032,.029,.028],[.484,.039,.009,.015,.012],
+ [.49,.042,.0003,.0007,.0005]
+]
 
 // Membrane between splayed fin rays. Use the interpolated ray number for
 // anti-aliased striations instead of duplicating thin cylinders per ray.
 function fan(k,base,edge,c,tag,rays,side=0,fold=0){
  const n=3*rays
- const mesh=k.grid(n,8,(u,v)=>{
+ const mesh=k.grid(n,6,(u,v)=>{
   const [x,y,z=0]=section(base,u),[a,b,d=0]=section(edge,u)
   const wave=sin(PI*v)*sin(PI*u)
   const fray=1-.016*v**3*(1-cos(2*PI*rays*u))
@@ -39,167 +29,110 @@ function fan(k,base,edge,c,tag,rays,side=0,fold=0){
  })
  k.add(mesh,c,tag,(x,y,z,i)=>rays*(i%(n+1))/n)
 }
-function caudal(k,id,c){
- if(id==='archer'){
-  fan(k,[[-.259,.055],[-.27,.009],[-.254,-.04]],
-   [[-.489,.123],[-.47,.073],[-.454,.014],[-.469,-.049],[-.489,-.096]],c,2,18)
- }else{
-  fan(k,[[-.267,-.039],[-.284,-.068],[-.269,-.089]],
-   [[-.43,.006],[-.481,-.016],[-.502,-.051],[-.489,-.096],[-.444,-.11]],c,2,16)
- }
-}
 function archer(k){
- const side=body(k,outlines.archer,silver,0,4,32),fin=[.69,.603,.334]
- caudal(k,'archer',fin)
- fan(k,[[.039,.103],[-.138,.089],[-.234,.043]],
-  [[.023,.161],[-.101,.173],[-.182,.154],[-.228,.11],[-.25,.059]],fin,1,15)
- fan(k,[[.067,-.129],[-.108,-.098],[-.226,-.039]],
-  [[.012,-.192],[-.126,-.186],[-.228,-.119],[-.252,-.062]],fin,1,16)
+ const side=body(k,outline,silver,0,4,32)
+ const fin=[.63,.612,.439],paired=[.653,.691,.549]
+ fan(k,[[-.254,.048],[-.27,.002],[-.254,-.044]],
+  [[-.493,.113],[-.47,.078],[-.441,.013],[-.466,-.058],[-.485,-.105]],fin,2,17)
+ // Close-set rear dorsal and anal fans, with their short spiny leading rays.
+ fan(k,[[.071,.118],[.009,.112],[-.146,.089],[-.229,.047]],
+  [[.052,.171],[.026,.16],[-.027,.181],[-.123,.179],[-.204,.138],[-.248,.064]],fin,1,15)
+ fan(k,[[.043,-.149],[-.109,-.117],[-.228,-.05]],
+  [[.013,-.201],[-.093,-.201],[-.193,-.157],[-.234,-.109],[-.25,-.068]],fin,1,16)
  for(const s of [-1,1]){
-  eye(k,s,.362,.029,side,.025,shade(silver,1.01),[.717,.603,.267])
-  const gill=[[.309,.081,.16],[.244,.027,1],[.26,-.056,1],[.32,-.085,.06]]
-  crease(k,s,side,gill,.00186,shade(silver,.581))
-  crease(k,s,side,gill.map(([x,y,w])=>[x+.007,y,w]),.0037,shade(silver,.982))
-  const jaw=[[.35,-.021,.03],[.393,-.018,.76],[.463,.021,1],[.49,.042,.69]]
-  crease(k,s,side,jaw,.00218,shade(silver,.279))
-  const z=.067,h=-.035
-  fan(k,[[.25,h,z],[.231,h-.031,z*.97]],
-   [[.068,h-.024,z+.088],[.049,h-.058,z+.083],[.087,h-.111,z+.063],[.159,h-.119,z+.041]],fin,4,13,s,-.006)
+  eye(k,s,.36,.033,side,.0272,shade(silver,.78),[.754,.672,.374],.966)
+  const gill=[[.311,.084,.06],[.267,.059,.58],[.245,.003,1],[.254,-.073,.91],[.299,-.102,.05]]
+  crease(k,s,side,gill,.00174,shade(silver,.43))
+  crease(k,s,side,gill.map(([x,y,w])=>[x+.006,y,w]),.00369,shade(silver,1.13))
+  crease(k,s,side,[[.342,.011,.08],[.295,-.01,.65],[.291,-.063,.05]],.00165,shade(silver,.58))
+  const jaw=outline.slice(7).map(([x,y],i)=>[x,y,[.04,.72,1,.98,.9,.58][i]])
+  crease(k,s,side,jaw,.00226,[.104,.085,.066])
+  crease(k,s,side,jaw.map(([x,y,f])=>[x,y-.004*f,f]),.0039,[.726,.663,.514],8)
+  k.oval(.431,.042,s*side(.431,.042),.0044,.002,.0018,[.17,.147,.07],7,-.42,8,5)
+  fan(k,[[.243,-.028,.077],[.228,-.059,.076]],
+   [[.062,-.056,.162],[.054,-.08,.156],[.087,-.118,.135],[.145,-.138,.109]],paired,4,13,s,-.006)
+  fan(k,[[.166,-.148,.034],[.126,-.147,.03]],
+   [[.033,-.184,.049],[.097,-.189,.043]],paired,3,6,s)
  }
 }
 
-function goby(k,id){
- const blue=id==='mudskipper'
- const c=blue?mud:rock,b=blue?.052:.032
- const side=body(k,outlines[id],c,0,4,36)
- caudal(k,id,shade(c,1.25))
- fan(k,[[.081,.036],[-.047,-.002],[-.222,-.047]],
-  [[.056,.079],[-.109,.041],[-.224,.001],[-.267,-.023]],shade(c,1.24),1,14)
- fan(k,[[.277,b+.038],[.194,b+.017],[.099,b-.018]],
-  blue?[[.241,.186],[.204,.179],[.14,.119],[.04,.07],[.056,.02]]:
-   [[.237,.108],[.198,.11],[.13,.086],[.091,.053],[.069,.009]],shade(c,1.39),3,9)
- for(const s of [-1,1]){
-  // An elongated bony orbit slopes into the cheek and bridge.
-  // Sink the lower half into the head, leaving only the raised crown.
-  const w=blue?.04:.036,cy=b+.054
-  k.surface(25,28,(u,a)=>{
-   const x=.368+.092*cos(PI*u),q=sin(PI*u)
-   const y=cy-.012+.058*q*sin(a)+.009*cos(PI*u)
-   return k.V(x,y,s*(w+q*(.039-.009*sin(a))*cos(a)))
-  },c,5)
-  const orbit=(x,y)=>{
-   const v=(x-.368)/.092,q=sqrt(Math.max(0,1-v*v)),u=(y-cy+.012-.009*v)/.058
-   return w+sqrt(Math.max(0,q*q-u*u))*(.039-.009*u/Math.max(.01,q))
-  }
-  eye(k,s,.386,cy+.009,orbit,blue?.0182:.0176,shade(c,.933),[.415,.307,.147],.905)
-  const jaw=[[.318,b-.038,.04],[.358,b-.033,.41],[.406,b-.021,.82],
-   [.438,b-.014,.94],[.461,b-.011,.76],[.474,b-.01,.21]]
-  crease(k,s,side,jaw,.00216,shade(c,.427))
-  crease(k,s,side,jaw.map(([x,y,f])=>[x,y-.0047*f,f]),.00414,shade(c,1.078))
-  crease(k,s,side,[[.283,b+.023,.03],[.228,b-.018,1],[.246,b-.067,.18]],.0031,shade(c,.56))
-  crease(k,s,side,[[.291,b+.022,.09],[.237,b-.019,1],[.257,b-.069,.17]],.0063,shade(c,1.09))
-  k.oval(.448,b+.021,s*side(.448,b+.021),.0052,.0023,.003,shade(c,.316),7,-.32)
-  k.sweep([[.236,-.008,s*.064,.042],[.199,-.023,s*.102,.036],[.167,-.064,s*.134,.029],
-   [.179,-.083,s*.149,.021]],shade(c,1.16),4,14,4)
-  fan(k,[[.16,-.069,.128],[.185,-.081,.151]],
-   [[.064,-.098,.162],[.103,-.112,.2],[.174,-.114,.208],[.229,-.11,.189]],shade(c,1.39),4,13,s)
- }
-}
-
-const fishSkin=`
- float region=individual*3.754;
- vec2 texel=L.xy+L.z*vec2(.236,.267);
+const skin=`
  if(part==0.){
-  PAINT
-  DETAIL
- }else if(part==1.||part==2.||part==3.||part==4.){
+  float flank=1.-smoothstep(.209,.272,L.x+.014*mottling-.149*L.y);
+  float back=smoothstep(.06,1.,U.y);
+  float brush=mottling-.5;
+  // Broad shoulders taper to different depths, with small breaks from
+  // the underlying scales. Let narrow boundaries soften at a distance.
+  float x=L.x+.018*U.y+.011*brush+.003*sin(3.1*individual+11.*U.y);
+  float edge=max(.003,.75*fwidth(x));
+  float h=U.y+.174*brush;
+  float mask=min(abs(x-.37)-.036*smoothstep(.23,.9,h),
+                 abs(x-.183)-.053*smoothstep(-.51,.61,h));
+  mask=min(mask,abs(x-.004)-.049*smoothstep(-.68,.45,h));
+  mask=min(mask,abs(x+.143)-.037*smoothstep(-.43,.63,h));
+  mask=min(mask,abs(x+.249)-.031*smoothstep(-.14,.79,h));
+  float band=1.-smoothstep(.0,2.*edge,mask+edge+.003*(tone-.51));
+  band*=smoothstep(-.61,-.371,h+.12*sin(38.*x+.9));
+  band*=.891+.098*flank+.044*brush;
+  col=mix(vec3(.974,.943,.836),vec3(.671,.759,.713),smoothstep(-.91,.44,U.y));
+  col=mix(col,vec3(.274,.369,.319),back*.916);
+  col*=.947+.068*dust+.064*brush;
+  col+=vec3(.067,.111,.139)*smoothstep(.45,.789,mottling)*(1.-flank);
+  col=mix(col,vec3(.051,.066,.065)+.048*mottling,band);
+  col*=1.+flank*(tone-.609)*.563;
+  col+=flank*(1.-.75*band)*vec3(.093,.113,.134)*smoothstep(.659,.893,tone);
+  col*=1.-.126*exp(-64.*abs(L.x-.249-.061*abs(U.y)));
+  // The first row below the seam reveals the darker inside of the mouth.
+  float gum=smoothstep(.36,.45,L.x)*(1.-smoothstep(.083,.187,abs(U.y+.087)));
+  col=mix(col,vec3(.17,.089,.057),gum);
+  wet=.437+.232*flank;
+ }else if(part>=1.&&part<=4.){
   float fade=1.-smoothstep(.216,1.,fwidth(U.y));
   float ray=pow(.5+.5*cos(6.283*U.y),4.);
-  col*=.846+.126*dust+.139*mottling+fade*(ray-.46)*.217;
-  col+=vec3(.058,.066,.046)*fade*pow(ray,2.)*(.46+.54*mottling);
-  FIN
-  wet=.26;
+  col*=.87+.09*dust+.133*mottling+fade*(ray-.46)*.312;
+  col+=vec3(.093,.112,.081)*fade*ray*ray;
+  if(part==1.){
+   float line=abs(L.y)+.74*L.x*L.x+.071*L.x+.008*(mottling-.5);
+   col=mix(col,vec3(.09,.105,.086),smoothstep(.125,.17,line)*.92);
+  }
+  if(part==2.)col*=1.-.364*smoothstep(.407,.486,-L.x);
+  wet=.286;
  }
  ${eyeLight}
 `
-const patterns={
- archer:`
-  float x=L.x+.027*U.y+.012*(mottling-.5);
-  float wedge=min(abs(x-.368),min(abs(x-.214),min(abs(x-.038),min(abs(x+.124),abs(x+.246)))));
-  float stripe=1.-smoothstep(.024,.035,wedge-.014*U.y);
-  col=mix(vec3(.977,.927,.801),vec3(.481,.55,.429),smoothstep(-.541,1.,U.y));
-  col=mix(col,vec3(.089,.097,.071),stripe*smoothstep(-.68,-.18,U.y+sin(31.*x)*.14));
- `
-}
-function markings(blue){
- return `
-  float bars=sin(48.*L.x+4.*L.y+2.16*mottling);
-  vec3 skinTint=${blue?'dermis':'mix(dermis,vec3(tone),.837)*vec3(1.15,1.09,.83)'};
-  col=mix(col,skinTint,.813);
-  col*=.851+.258*mottling-.316*smoothstep(.14,.91,bars);
-  col=mix(col,vec3(.738,.667,.526),.779*smoothstep(.34,1.,-U.y));
-  wet=.716;
- `
-}
+
+const motion=`
+ float spit=gl_InstanceID==0?archerSpit:0.;
+ float bite=gl_InstanceID==0?archerBite:0.;
+ float breath=.5+.5*sin(4.89*age);
+ float gill=(.036*breath+.032*spit+.075*bite)*exp(-pow(abs(26.*(p.x-.254)),2.));
+ p.z*=1.+gill;
+ if(part==0.||part==8.){
+  float jaw=part==8.?1.:smoothstep(.0,.183,-U.y);
+  float open=jaw*smoothstep(.352,.489,p.x)*(.003*breath+.011*spit+.057*bite);
+  p.xy-=vec2(.21*open,open);
+  p.y-=.011*bite*smoothstep(.06,.124,-p.y)*smoothstep(.12,.28,p.x);
+ }
+ // Ease the tail into a glide while sighting along the upper lip.
+ float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
+ float t1=age*4.39+9.13*p.x-.86*cos(.91*age);
+ float reach=max(.0,.174-p.x);
+ float push=finDrive[gl_InstanceID];
+ float amp=.317*reach*reach*push*(.42+.58*effort);
+ p.z+=amp*sin(t1);
+ norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*push*(.42+.58*effort)*sin(t1));
+ if(part==4.){
+  float scull=.024*sin(5.71*age+4.*p.x)+.026*spit-.027*bite;
+  p.z+=sign(L.z)*scull*smoothstep(.0,.17,.238-p.x);
+ }
+ if(part==2.){
+  float tip=smoothstep(.179,.537,-p.x)*(.24+.76*push);
+  p.y+=.021*sin(4.17*age+8.4*p.x+6.24*p.y)*tip;
+  p.z+=.026*tip*sin(5.21*age+5.31*p.x+11.17*p.y+sign(L.z)*.216);
+ }
+`
 export function fish(id){
  if(id==='koi'||id==='goldfish')return pondFish(id)
- const land=id==='mudskipper'||id==='rockskipper'
- const detail=land?`
-   col*=.894+.183*dust;
-  }else if(part==5.){
-   col=mix(B,dermis,.74)*(.851+.238*mottling-.301*smoothstep(.14,.91,sin(48.*L.x+4.*L.y+2.16*mottling)));
-   col*=1.-.139*smoothstep(.073,.139,L.y);
-  `:`
-   float flank=1.-smoothstep(.197,.296,L.x+.023*mottling-.27*L.y);
-   float back=smoothstep(.29,1.,U.y);
-   col*=.918+.102*dust+.074*mottling-.194*back;
-   col+=vec3(.05,.078,.094)*smoothstep(.53,.818,mottling)*(1.-flank);
-   col*=1.+flank*(tone-.609)*.824;
-   col+=flank*vec3(.11,.14,.166)*smoothstep(.691,.87,tone);
-   float cover=abs(L.x-.271-.067*abs(U.y));
-   col*=1.-.166*exp(-49.*cover);
-   wet=.473+.27*flank;
-  `
- const fin=land?`
-   if(part==3.)col=mix(col,vec3(.212,.268,.224),smoothstep(.107,.158,L.y));
-   if(part==4.)col=mix(col,dermis,.726*(1.-smoothstep(.041,.108,-L.y)));
-  `:`col*=1.-.63*smoothstep(.084,.138,L.y);`
- return {
-  shape:k=>land?goby(k,id):archer(k),
-  skin:fishSkin.replace('PAINT',patterns[id]??markings(id==='mudskipper')).replace('FIN',fin).replace('DETAIL',detail),
-  motion:land?`
-   float tail=smoothstep(.013,.51,-p.x);
-   p.z+=.053*tail*sin(age*2.03+6.331*p.x);
-   if(part==3.)p.z+=.024*smoothstep(.068,.18,p.y)*sin(age*2.14);
-   float breath=sin(3.17*age);
-   p.y+=.0035*smoothstep(-.073,.032,p.y)*breath;
-   p.z*=1.+.041*breath*exp(-pow(abs(19.*(p.x-.246)),2.));
-   // Draw the eye into the moist socket during a brief, staggered blink.
-   if(part==5.||part==21.){
-    float phase=mod(age+1.14,8.21);
-    float sink=smoothstep(2.03,2.147,phase)*(1.-smoothstep(2.185,2.39,phase));
-    p.y-=.053*sink;
-    p.z*=1.-.357*sink;
-   }
-  `:`
-   p.z*=1.+.026*sin(4.89*age)*exp(-pow(abs(28.*(p.x-.266)),2.));
-   // Ease the tail into a glide between strokes. Surface feeding
-   // needs only small corrections from the tail and paired fins.
-   float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
-   float t1=age*4.39+9.13*p.x-.86*cos(.91*age);
-   float reach=max(.0,.174-p.x);
-   float amp=.317*reach*reach;
-   float push=finDrive[gl_InstanceID];
-   amp*=push*(.42+.58*effort);
-   p.z+=amp*sin(t1);
-   norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*push*(.42+.58*effort)*sin(t1));
-   if(part==4.)p.z+=sign(p.z)*.019*sin(5.71*age+4.*p.x)*smoothstep(.0,.17,.238-p.x);
-   if(part==2.){
-    float tip=smoothstep(.179,.537,-p.x)*(.24+.76*push);
-    p.y+=.021*sin(4.17*age+8.4*p.x+6.24*p.y)*tip;
-    p.z+=.026*tip*sin(5.21*age+5.31*p.x+11.17*p.y+sign(L.z)*.216);
-   }
-   p.y-=.006*(1.-smoothstep(-.046,.005,p.y))*smoothstep(.412,.473,p.x)*sin(6.1*age);
-  `
- }
+ if(id==='mudskipper'||id==='rockskipper')return shoreGoby(id)
+ return {shape:archer,skin,motion}
 }

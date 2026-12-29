@@ -379,7 +379,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const corals=tropicalCorals({k,material,centre})
  tropical.add(corals)
  const reef=corals.geometry,islandCount=islandPrefix(reef)
- const residents=[],motion=[]
+ const residents=[],lagoonMoves=[],islandMoves=[]
  function animal(model,size,x,y,d){
   const [g,m]=model,o=mesh(g,m)
   if(!g.boundingBox)g.computeBoundingBox()
@@ -391,7 +391,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return o
  }
  const discs=Array.from({length:3},()=>new T.Vector4())
- const lagoonBed=lagoon({k,material,animal,school,motion,discs})
+ const lagoonBed=lagoon({k,material,animal,school,motion:lagoonMoves,discs})
  tropical.add(lagoonBed)
  const lagoonLife=residents.map(info=>info.o),islandStart=residents.length
  for(let j=0;j<3;j++){
@@ -401,7 +401,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const reefFish=[clown,school[0],school[1],school[4],school[5]]
  for(let i=0;i<16;i++){
   const o=animal(reefFish[i%5],roll(.273,.468),0,0,0)
-  motion.push(t=>islandPose(o,t,i,centre))
+  islandMoves.push(t=>islandPose(o,t,i,centre))
  }
  const islandLife=residents.slice(islandStart).map(info=>info.o)
  const eastFish=[],eastMoves=[],moonMoves=[]
@@ -414,7 +414,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   const o=animal(ray,.86+.104*i,0,0,0)
   lagoonLife.push(o)
   residents[residents.length-1].lagoonIndex=i
-  motion.push(t=>{
+  lagoonMoves.push(t=>{
    const yaw=rayPath(t,i,o.position,o)
    discs[i].set(o.position.x,o.position.z,yaw,1/o.scale.x)
   })
@@ -464,22 +464,26 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   decks.get(room).push({room,key,label,group,advance:time=>advance(time,key),front,bottom:Math.max(0,lo.y),
    x:(lo.x+hi.x)/2,z:(lo.z+hi.z)/2,width:hi.x-lo.x,depth:hi.z-lo.z,top:hi.y})
  }
- // At grazing angles the foreground and opposite tanks overlap in
- // projection. Keep the normal shared draw, but isolate each upper view.
- function showCentre(island,rays){
+ // Both lenses set all four windows before drawing or picking. The paths
+ // take absolute time, so a window returning to view (even on pause or
+ // after a photo seek) goes straight to the correct pose and shadows.
+ function showTropical(time,island,rays,east,moon){
   lagoonBed.visible=rays
   for(const o of lagoonLife)o.visible=rays
   for(const o of islandLife)o.visible=island
+  for(const o of moons)o.visible=moon
+  for(const o of eastFish)o.visible=east
+  // The island is the prefix of the same index buffer as the east reef.
+  corals.visible=island||east
+  reef.setDrawRange(island?0:islandCount,east?Infinity:island?islandCount:0)
+  if(rays)for(const move of lagoonMoves)move(time)
+  if(island)for(const move of islandMoves)move(time)
+  if(east)for(const move of eastMoves)move(time)
+  if(moon)for(const move of moonMoves)move(time)
  }
  function upperReef(time,key){
   tropical.visible=true
-  const island=key==='gallery',east=key==='reef-hall',moon=key==='jelly-hall'
-  showCentre(island,key==='lagoon-hall')
-  corals.visible=island||east
-  reef.setDrawRange(east?islandCount:0,east?Infinity:islandCount)
-  for(const o of moons)o.visible=moon
-  for(const o of eastFish)o.visible=east
-  for(const move of moon?moonMoves:east?eastMoves:motion)move(time)
+  showTropical(time,key==='gallery',key==='lagoon-hall',key==='reef-hall',key==='jelly-hall')
  }
  deck(2,'gallery','산호섬',tropical,[V(-2.62,0,-centre-2.62),V(2.62,4.28,-centre+2.62)],upperReef)
  deck(2,'lagoon-hall','가오리 수조',tropical,[V(-7.87,0,-31.55),V(7.87,4.3,-20.86)],upperReef)
@@ -601,20 +605,22 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  function bayPane(x,d){
   return x>=bay.left-.2||(bay.left-x)*(bay.glass-.04-d)<=(bay.right-x)*(bay.axis+bay.half+.14-d)
  }
- function sidePane(side,animals,moves){
+ // Allow for the glass lip, moving fins and the edges of the reef. These
+ // boxes live in root space, including the offset of the gallery floor.
+ const rim=tankRadius+.22
+ const islandBox=new T.Box3(V(-rim,-.08,-extension-centre-rim),V(rim,4.4,-extension-centre+rim))
+ const lagoonBox=new T.Box3(V(-8.1,-.08,-extension-31.67),V(8.1,4.4,-extension-20.6))
+ function sidePane(side){
   const box=new T.Box3(V(side>0?7.55:-11.31,0,-extension-17.78),
    V(side>0?11.31:-7.55,4.52,-extension-5.63))
-  return (p,view,time)=>{
+  return (p,view)=>{
    // Looking in from the ring, even the ray grazing the jamb must
    // reach this side of the room before hitting the end of the tank.
    const jamb=radius+.18,d=extension+5.48+p.z
-   const visible=(d<.2||(jamb-side*p.x)*(17.78-5.48)>=(7.55-jamb)*d)&&view.intersectsBox(box)
-   for(const o of animals)o.visible=visible
-   if(visible)for(const move of moves)move(time)
-   return visible
+   return (d<.2||(jamb-side*p.x)*(17.78-5.48)>=(7.55-jamb)*d)&&view.intersectsBox(box)
   }
  }
- const seeMoon=sidePane(-1,moons,moonMoves),seeReef=sidePane(1,eastFish,eastMoves)
+ const seeMoon=sidePane(-1),seeReef=sidePane(1)
  function prepare(eye,frustum,time){
   visibleRooms=0
   const p=localEye.copy(eye.position).applyMatrix4(inverse)
@@ -731,11 +737,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible){
     visibleRooms|=1<<2
-    showCentre(true,true)
-    corals.visible=true
-    for(const move of motion)move(time)
-    seeMoon(p,view,time)
-    reef.setDrawRange(0,seeReef(p,view,time)?Infinity:islandCount)
+    showTropical(time,view.intersectsBox(islandBox),view.intersectsBox(lagoonBox),
+     seeReef(p,view),seeMoon(p,view))
    }
    const mid=indoors&&!atFjord&&!atBloom&&east>kelpPass.b&&west<polarPass.a
    forest(frustum,time,mid)

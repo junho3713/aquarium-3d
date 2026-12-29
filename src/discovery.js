@@ -302,7 +302,7 @@ export const programs=[
   description:'맹그로브 갯벌에서 출발해 산호섬과 백악기의 바다, 북극을 지나 벚꽃이 지는 연못까지 둘러보세요.',
   shots:[
    shot('mangrove','뿌리 사이로 드나드는 바닷물',10),
-   shot('archer','물총고기가 겨냥한 나뭇가지',10),
+   shot('archer','나뭇가지의 곤충을 쏘아 떨어뜨리는 물총고기',10),
    shot('fiddler','갯벌 위에서 집게를 흔드는 농게',10),
    shot('islet','산호섬의 하얀 모래톱',10),
    shot('lagoon-ray','모래 위를 스치는 푸른 점',12),
