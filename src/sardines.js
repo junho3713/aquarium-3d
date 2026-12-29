@@ -48,7 +48,7 @@ export function sardineBody(detail=false){
  return mesh.finish()
 }
 export const sardineSkin=`
- float fin=floor(U.x+.001),x=L.x,y=L.y;
+ float x=L.x,y=L.y;
  float detail=1.-smoothstep(.004,.036,fwidth(x)+fwidth(y));
  float spotY=y-.015+.071*(x-.103)*(x-.103);
  float back=smoothstep(.0,.054,spotY);

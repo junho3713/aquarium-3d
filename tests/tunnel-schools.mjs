@@ -51,6 +51,25 @@ test('school views and follow lenses keep a safe path along the open glass',()=>
  for(const id of [undefined,'blue-close','bait','__proto__-close','constructor-close'])assert.equal(schoolSubject(id),null)
 })
 
+test('each school triangle has one stable surface ID at either level of detail',()=>{
+ const groups=schoolIds.map(id=>{
+  const g=group()
+  selectSchool(g,id,8,true)
+  return g
+ })
+ const make=()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}})
+ const cloud=schoolBatches(groups,make,null,new Scene())
+ for(const g of groups)for(const view of [null,g.kind]){
+  cloud.begin(view)
+  const {attributes:{uv},index}=g.batch.mesh.geometry
+  const part=i=>Math.floor(uv.getX(index.getX(i)))
+  for(let i=0;i<index.count;i+=3){
+   assert.equal(part(i),part(i+1),g.kind)
+   assert.equal(part(i),part(i+2),g.kind)
+  }
+ }
+})
+
 test('one batched draw per visible species, distinct pick ranges and no stale selections after a cut',()=>{
  const scene=new Scene(),groups=[group(),...schoolIds.map(id=>{
   const g=group()

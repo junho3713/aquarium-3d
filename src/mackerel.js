@@ -108,7 +108,6 @@ export function mackerelBody(){
 // down the body. Integrate subpixel stripes into an average blue-green
 // tone, avoiding both shimmer and abrupt changes on distant schools.
 export const mackerelSkin=`
- float fin=floor(U.x+.001);
  float x=L.x,y=L.y;
  float hue=fract(B.x*.153);
  float pix=max(fwidth(x),fwidth(y));

@@ -165,7 +165,6 @@ export function schoolSurface(anthias=false){
 // peduncle, leaving the caudal membrane clear. Use the undeformed surface
 // so bars, scales and lateral line flex with each individual's spine.
 export const damselSkin=`
- float fin=floor(U.x+.001);
  float x=L.x,y=L.y;
  float hue=fract(B.x*.153),bank=B.y;
  float pixel=max(fwidth(x),fwidth(y));

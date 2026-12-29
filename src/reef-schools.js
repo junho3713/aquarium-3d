@@ -121,7 +121,7 @@ const light=`
  col=mist(mix(col,bounceLight(col,norm,rd),.38),rd,max(.0,d-1.6));
 `
 export const bannerSkin=`
- float fin=floor(U.x+.001),x=L.x,y=L.y;
+ float x=L.x,y=L.y;
  float detail=1.-smoothstep(.008,.05,fwidth(x)+fwidth(y));
  vec2 lens=(L.xy-vec2(.305,.028))/.043;
  float s=x-.244*y+.31*y*y;
@@ -150,7 +150,7 @@ export const bannerSkin=`
  ${light}
 `
 export const catfishSkin=`
- float fin=floor(U.x+.001),x=L.x,y=L.y;
+ float x=L.x,y=L.y;
  float detail=1.-smoothstep(.006,.05,fwidth(x)+fwidth(y));
  vec2 lens=(L.xy-vec2(.41,.027))/.0169;
  float k=smoothstep(-.487,.368,x),a=.006*sin(12.*x+B.x)*.12;

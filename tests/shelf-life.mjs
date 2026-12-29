@@ -14,6 +14,9 @@ test('the portrait adds corneal domes, lips and gill margins on both cheeks',()=
  const m=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
  const uv=g.attributes.uv
  for(const s of [-1,1]){
+  const front=new Raycaster(new Vector3(1,.016,s*.0005),new Vector3(-1,0,0))
+  const lip=front.intersectObject(m,false)[0]
+  assert.equal(Math.floor(uv.getX(lip.face.a)),8)
   for(const [x,y,part] of [[.385,.043,7],[.477,.005,8],[.295,0,0]]){
    const ray=new Raycaster(new Vector3(x,y,s),new Vector3(0,0,-s))
    const hits=ray.intersectObject(m,false)

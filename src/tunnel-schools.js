@@ -132,6 +132,15 @@ export function schoolWindow(id,aspect,fov,follow=false){
  return {station,offset,target,zoom,length}
 }
 
+// U.x packs a surface ID and a continuous coordinate along the fin. At an
+// MSAA edge the pixel centre can lie outside the triangle. Send the ID flat
+// so the first row of a translucent fin never switches to the tail shader.
+function schoolModel(species,material){
+ const tag='flat varying float fin;'
+ const stroke='fin=floor(U.x);\n'+(species.motion??'')+beat
+ return [species.body(),material(species.skin,stroke,{},{},tag,tag)]
+}
+
 // One draw per visible species. Each batch has an independent, non-overlapping
 // range in the picking buffer, including after culling or a change of camera.
 export function schoolBatches(groups,material,texture,scene){
@@ -141,7 +150,7 @@ export function schoolBatches(groups,material,texture,scene){
   const shoals=groups.filter(g=>(g.kind??'jack')===kind)
   const capacity=shoals.reduce((n,g)=>n+g.members.length,0)
   if(!capacity)continue
-  const [geometry,skin]=kind==='jack'?buildShoal(material,texture):[reef[kind].body(),material(reef[kind].skin,(reef[kind].motion??'')+beat)]
+  const [geometry,skin]=kind==='jack'?buildShoal(material,texture):schoolModel(reef[kind],material)
   const attribute=()=>new InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(DynamicDrawUsage)
   const features=attribute(),strokes=attribute()
   geometry.setAttribute('tint',features)

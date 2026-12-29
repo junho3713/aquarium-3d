@@ -51,7 +51,9 @@ function portrait(mesh){
    const y=seam+(v-.5)*.017*(1-.44*u)
    const roll=Math.abs(v-.5)
    const lift=(.0011+.0028*sin(roll*PI*2)-.003*(2*roll)**5)*(1-u**4)
-   return [x+.0018*cos(PI*u)*lift/.005,y,side*(skin(x,y)+lift),8+.8*u,v]
+   // Join the two lip rolls at the snout, ahead of the first cheek ring.
+   const z=skin(x,y)*Math.min(1,u/.29)+lift*sqrt(u)
+   return [x+.0018*cos(PI*u)*lift/.005,y,side*z,8+.8*u,v]
   })
  }
 }
@@ -110,7 +112,7 @@ export function anthiasBody(detail=false){
 }
 
 export const anthiasStroke=`
- float part=floor(U.x+.001);
+ float part=fin;
  float breath=.5+.5*sin(5.7*t+B.x+.27*sin(2.41*t+B.x));
  if(part==0.)p.z+=sign(p.z)*.0046*U.y*breath;
  if(part==8.)p.y-=.0024*breath*(1.-smoothstep(.21,.5,U.y))*(1.-(U.x-8.));
@@ -133,7 +135,7 @@ export const anthiasStroke=`
 // B.z preserves sex through the common school stroke. Both sexes share
 // the same draw and picking pass, including the male's long dorsal spine.
 export const anthiasSkin=`
- float fin=floor(U.x+.001),x=L.x,y=L.y;
+ float x=L.x,y=L.y;
  bool male=B.z<0.;
  float hue=fract(.153*B.x),bank=B.y;
  float pixel=max(fwidth(x),fwidth(y));
