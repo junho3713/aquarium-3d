@@ -85,4 +85,31 @@ for(const [i,id] of whaleViews.entries()){
    assert.ok(a.lerp(c,.5).distanceTo(b)<.0001)
   }
  })
+ test(id+' glides across spine joints, focus holds and changes of framing axis',()=>{
+  // The blue whale reaches a tight turn on the second camera lap.
+  // At 120 Hz even a one-frame change in velocity is easy to detect.
+  const hz=120,lens=new WhaleLens(solo,solo?68:0)
+  for(const aspect of [1.58,.45]){
+   const camera=new PerspectiveCamera(60+Math.max(0,1.18-aspect)*24,aspect,.035,85)
+   const delta=point(),prev=point(),older=point()
+   const aim=point(),prevAim=point(),olderAim=point()
+   let zoom=0,lastZoom=0,travel=0,turn=0,framing=0
+   for(let frame=0;frame<=hz*lens.period;frame++){
+    const t=lens.start+frame/hz
+    lens.update(host(t),!solo&&calf(t),t,camera).confine()
+    aim.subVectors(lens.target,lens.eye).normalize()
+    if(frame>=2){
+     travel=Math.max(travel,delta.addVectors(lens.eye,older).addScaledVector(prev,-2).length()*hz*hz)
+     turn=Math.max(turn,delta.addVectors(aim,olderAim).addScaledVector(prevAim,-2).length()*hz*hz)
+     framing=Math.max(framing,Math.abs(lens.zoom-2*zoom+lastZoom)*hz*hz)
+    }
+    older.copy(prev);prev.copy(lens.eye)
+    olderAim.copy(prevAim);prevAim.copy(aim)
+    lastZoom=zoom;zoom=lens.zoom
+   }
+   assert.ok(travel<(solo?3:9),'camera acceleration '+travel)
+   assert.ok(turn<(solo?.25:.9),'direction acceleration '+turn)
+   assert.ok(framing<.45,'zoom acceleration '+framing)
+  }
+ })
 }

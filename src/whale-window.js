@@ -39,10 +39,39 @@ const blue=[
  [56,-.028,0,0, -.71,2.31,-11.59, 31.3,16.15],
  [61,.065,0,0, 4.41,.56,-11.64, 28.05,15.87]
 ]
+// The mesh uses straight segments between rigid cross-sections. A
+// difference of two nearby mesh points jumps in heading at each joint.
+// Instead interpolate the live centres and headings independently with
+// matching slopes. Keep the exact mesh deformation for eye lock below.
+function sample(out,sections,x){
+ const last=sections.length-1,w=min(last,max(0,(.5-x)*last))
+ const i=min(last-1,Math.floor(w)),u=w-i,v=1-u
+ const l=.5*u*v*v,r=.5*u*u*v
+ return out.copy(sections[i]).multiplyScalar(v*v*(1+2*u)+r)
+  .addScaledVector(sections[i+1],u*u*(1+2*v)+l)
+  .addScaledVector(sections[max(0,i-1)],-l)
+  .addScaledVector(sections[min(last,i+2)],-r)
+}
 function station(out,o,x){
- out.set(x,0,0)
- o.userData.course.deform(out)
- return out.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position)
+ return sample(out,o.userData.course.points,x).multiply(o.scale).applyQuaternion(o.quaternion).add(o.position)
+}
+// Ease into a hold without changing the intermediate cue values or
+// leaving a small residual pull toward the other whale on the hold.
+function easeFromZero(x,width){
+ if(x<=0)return 0
+ if(x>=width)return x
+ const u=x/width
+ return x*u*(2-u)
+}
+function focusShare(x){
+ return x<.5?easeFromZero(x,.1):1-easeFromZero(1-x,.1)
+}
+function frameFit(width,height){
+ // Round the crossover from horizontal to vertical fit from below,
+ // opening the lens by at most .014 instead of cropping either axis.
+ const margin=.056,gap=max(0,margin-Math.abs(width-height))
+ const fit=min(width,height)-gap*gap/(4*margin)
+ return min(5.2,.32+easeFromZero(fit-.32,.048))
 }
 function rollOff(y){
  if(y>7.51)return 7.51+.83*(1-exp(-(y-7.51)/.83))
@@ -74,9 +103,9 @@ export class WhaleLens{
   const [,x,c,share,lead,up,right,width,height]=lensPath(track,age,this.coords,this.period)
   station(target,adult,x)
   // Follow the local heading but leave the horizon level through a bank.
-  station(axis,adult,x+.014).sub(target).setY(0).normalize()
+  sample(axis,adult.userData.course.axes,x+.007).applyQuaternion(adult.quaternion).setY(0).normalize()
   side.set(-axis.z,0,axis.x)
-  if(!solo)target.lerp(station(young,calf,c),min(1,max(0,share)))
+  if(!solo)target.lerp(station(young,calf,c),focusShare(share))
   eye.copy(target).addScaledVector(axis,lead).addScaledVector(side,right)
   eye.y=rollOff(eye.y+up)
   const span=2*eye.distanceTo(target)*tan(camera.fov*PI/360)
@@ -91,7 +120,7 @@ export class WhaleLens{
    young.multiply(adult.scale).applyQuaternion(adult.quaternion).add(adult.position)
    target.lerp(young,.85*lock*lock*(3-2*lock))
   }
-  this.zoom=max(.32,min(5.2,span*min(camera.aspect/width,1/height)))
+  this.zoom=frameFit(span*camera.aspect/width,span/height)
   return this
  }
  // Keep the camera in open water when the visitor orbits on the glass side.

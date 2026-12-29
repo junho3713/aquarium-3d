@@ -108,7 +108,13 @@ function stream(start,duration,count,young){
   oldLeft.copy(left);oldRight.copy(right);last=age
   return next
  }
- return {air,sample}
+ // Ease the valve open just before the first bubbles appear and seal
+ // it again as the detached trail rises. Use the same emission clock.
+ function aperture(age){
+  const a=max(0,min(1,1+(age-start)/.18,1+(start+duration-age)/.23))
+  return a*a*(3-2*a)
+ }
+ return {air,sample,aperture}
 }
 
 export function whaleBreath(scene,scale,period=48){
@@ -154,9 +160,12 @@ export function whaleBreath(scene,scale,period=48){
   return slot
  }
  let previous=-Infinity,clock=-Infinity
+ const valves={mother:0,calf:0}
  function update(adult,calf,seconds,dark=0,time=seconds){
   night.value=dark
   const age=seconds-period*Math.floor(seconds/period)
+  valves.mother=adult?mother.aperture(age):0
+  valves.calf=calf?young.aperture(age):0
   if(age===previous&&time===clock){mist.visible=geometry.instanceCount>0;return}
   const reset=age<previous||time<clock||time-clock>.24||age-previous>.24
   previous=age;clock=time
@@ -171,5 +180,5 @@ export function whaleBreath(scene,scale,period=48){
    a.needsUpdate=true
   }
  }
- return {update,hide(){mist.visible=false}}
+ return {update,valves,hide(){mist.visible=false;valves.mother=valves.calf=0}}
 }

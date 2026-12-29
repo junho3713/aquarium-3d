@@ -3724,6 +3724,8 @@ for(let info of individuals.slice(1)){
   if(o.userData.course){
    const u=o.material.uniforms,pose=o.userData.course
    if(info.model===orca)u.stroke.value.z=info.podIndex
+   if(info.model===whale)u.valve.value=info===whaleMother?whaleBubbles.valves.mother:
+    info===humpbackCalf?whaleBubbles.valves.calf:0
    u.pathPoint.value=pose.points
    u.pathAxis.value=pose.axes
    u.swimMotion.value=pose.motion

@@ -69,6 +69,9 @@ export function gridLOD(g,step,keepRim=false){
  }
  if(!k)return g
  for(;k<source.length;k++)index.push(source[k])
+ return reindex(g,index)
+}
+function reindex(g,index){
  const out=new BufferGeometry().setIndex(index)
  for(const [key,attribute] of Object.entries(g.attributes))out.setAttribute(key,attribute)
  if(!g.boundingSphere)g.computeBoundingSphere()
@@ -80,10 +83,19 @@ export function gridLOD(g,step,keepRim=false){
 
 // The 512² light patch spans 30 m. Use the same pose and all original
 // attributes, replacing only the triangles submitted to this pass.
-const silhouettes=new WeakMap()
+const silhouettes=new WeakMap(),customIndices=new WeakMap()
+// A loft with collapsed pole triangles removed is no longer a grid.
+// Retain just its coarse index until all animation attributes exist.
+export function setShadowIndex(g,index){
+ customIndices.set(g,index)
+ silhouettes.delete(g)
+}
 export function shadowLOD(g){
  if(!g.index||g.groups.length||g.drawRange.start||g.drawRange.count!==Infinity)return g
- if(!silhouettes.has(g))silhouettes.set(g,gridLOD(g,3,true))
+ if(!silhouettes.has(g)){
+  const index=customIndices.get(g)
+  silhouettes.set(g,index?reindex(g,index):gridLOD(g,3,true))
+ }
  return silhouettes.get(g)
 }
 

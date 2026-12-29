@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildBaleen} from '../src/baleen-detail.js'
 import {gridNormals} from '../src/mesh-build.js'
+import {shadowLOD} from '../src/mesh-lod.js'
 import {preparePectorals,CoursePose,largeRoutes} from '../src/large-swim.js'
 import {bodyFor,Seabed,SwimSpace} from '../src/swim-space.js'
 
@@ -71,6 +72,25 @@ for(const kind of ['whale','blue']){
   assert(g.index.array instanceof Uint16Array)
   assert(g.index.count/3<31000)
   assert.equal(g.groups.length,0)
+  checkFaces(idx)
+ })
+
+ test(kind+' keeps every moving part in a shared, lighter distant and shadow mesh',()=>{
+  const low=shadowLOD(g)
+  assert.equal(shadowLOD(g),low)
+  assert(low.index.array instanceof Uint16Array)
+  assert(low.index.count<.4*g.index.count)
+  assert.equal(low.boundingSphere,g.boundingSphere)
+  assert.equal(low.boundingBox,g.boundingBox)
+  assert.equal(low.userData,g.userData)
+  assert(g.attributes.pectoral)
+  for(const [key,attribute] of Object.entries(g.attributes))assert.equal(low.getAttribute(key),attribute)
+  const tags=indices=>new Set(Array.from(indices,part))
+  assert.deepEqual(tags(low.index.array),tags(idx))
+  checkFaces(low.index.array)
+ })
+
+ function checkFaces(idx){
   const tri=new T.Triangle(),face=V(),n=V()
   for(let i=0;i<idx.length;i+=3){
    const a=idx[i],b=idx[i+1],c=idx[i+2]
@@ -83,12 +103,14 @@ for(const kind of ['whale','blue']){
     assert(n.dot(face)>0,'back-facing vertex normal')
    }
   }
- })
+ }
 
- test(kind+' embeds the shoulders, eyelids, blowholes and growths in the skin',()=>{
+ for(const detail of ['near','distant'])test(kind+' '+detail+' embeds the shoulders, eyelids, blowholes and growths in the skin',()=>{
+  const skin=detail==='near'?g:shadowLOD(g)
+  const surface=new T.Mesh(skin,mat)
   let until=0
-  while(part(idx[until])===0)until+=3
-  g.setDrawRange(0,until)
+  while(part(skin.index.array[until])===0)until+=3
+  skin.setDrawRange(0,until)
   const ray=new T.Raycaster(),v=V(),dir=V(),bumps=new Set(),shells=new Set()
   try{
    for(let i=0;i<position.count;i++){
@@ -102,14 +124,14 @@ for(const kind of ['whale','blue']){
     else if(tag===2||tag===4)dir.set(0,0,Math.sign(v.z))
     else dir.set(0,v.y-.008,v.z).normalize()
     ray.set(v,dir)
-    const inside=ray.intersectObject(mesh,false).length>0
+    const inside=ray.intersectObject(surface,false).length>0
     assert.equal(inside,root,'exposed rim or buried centre on part '+tag)
     if(centre&&tag===6)bumps.add(v.x)
     if(centre&&tag===7)shells.add(v.x)
    }
    assert.equal(bumps.size,blue?0:40)
    assert.equal(shells.size,blue?0:29)
-  }finally{g.setDrawRange(0,Infinity)}
+  }finally{skin.setDrawRange(0,Infinity)}
  })
 
  if(!blue)test('calf uses the same material and has only two exposed barnacles',()=>{

@@ -123,6 +123,28 @@ test('one batch rises independently of its source, forming brief caps below the 
  assert.ok(peak*g.index.count/3<24000)
 })
 
+test('each animal opens its own valves briefly and a paused return restores the same aperture',()=>{
+ const {frame,breath,calf}=rig()
+ const {valves}=breath
+ for(const [key,start,end] of [['calf',8.18,9.5],['mother',23.28,25.16]]){
+  frame(start-.21)
+  assert.equal(valves[key],0)
+  frame(start-.09)
+  assert(Math.abs(valves[key]-.5)<1e-6)
+  frame(start+.28)
+  assert.equal(valves[key],1)
+  assert.equal(valves[key==='calf'?'mother':'calf'],0)
+  breath.hide()
+  assert.equal(valves[key],0)
+  frame(start+.28)
+  assert.equal(valves[key],1)
+  frame(end+.25)
+  assert.equal(valves[key],0)
+ }
+ breath.update(null,calf,24)
+ assert.equal(valves.mother,0)
+})
+
 test('pause and hide avoid uploads, rewind and loop discard old trails',()=>{
  const {mesh,breath,adult,calf,frame,bubble,g}=rig()
  assert.ok(frame(25.25)>0)
