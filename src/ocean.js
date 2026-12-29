@@ -116,6 +116,7 @@ import {photoAlbum,photograph} from './album.js'
 import {divePeriod,splashAt} from './penguins.js'
 import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
+import {adelieHeading,adelieZoom} from './adelie-walk.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod,sealFrame,sealZoom,sealLift} from './seal-time.js'
 import {riverPeriod} from './pirarucu.js'
@@ -3162,6 +3163,7 @@ function habitatZoom(){
   return max(baseZoom(),penguinFrame().zoom)
  }
  if(wing.view==='eagle-ray')return watchLagoon()
+ if(wing.view==='adelie')return max(baseZoom(),adelieZoom(camera.aspect,camera.fov,reduced))
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
   if((target.meadow||target.glide)&&!reduced)return bayZoom()
@@ -5076,6 +5078,7 @@ function frame(now){
  if(advance)t+=dt
  if(advance&&!upper.deck){
   if(wing?.view==='seal-close'&&!reduced)watchSeal()
+  if(wing?.view==='adelie'&&!reduced)tarYaw=branchYaw+adelieHeading(t)
   if(wing?.view==='otter-close'&&!reduced)watchOtter()
   if(wing?.view==='eagle-ray'&&!reduced){
    const lens=watchLagoon()
@@ -5547,6 +5550,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    watchSeal()
    yaw=tarYaw;pitch=tarPitch
   }
+  if(id==='adelie'&&!reduced)yaw=tarYaw=branchYaw+adelieHeading(t)
   if(!reduced&&(wing?.showDive||id==='penguin-swim')){
    watchPenguin()
    yaw=tarYaw;pitch=tarPitch

@@ -76,7 +76,7 @@ export const stops={
  'penguin-swim':[28.52,extension+18.95,-Math.PI/2,-.17,1.24,-.559],
  'king-family':[29.06,extension+21.04,-Math.PI/2,-.102,3.68,.72],
  'gentoo-pair':[29.04,extension+16.67,-Math.PI/2,-.122,3.17,.72],
- adelie:[29.35,extension+17.96,-Math.PI/2,-.251,4.57,1.92],
+ adelie:[29.35,extension+17.96,-Math.PI/2,-.262,4.57,1.92],
  seals:[28.76,extension+33.32,0,-.148,1,.621],
  'seal-close':[28.36,extension+35.72,0,-.17,2.05,.605]
 }

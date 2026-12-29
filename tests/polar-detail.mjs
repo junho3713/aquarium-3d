@@ -5,6 +5,7 @@ import {kit} from '../src/landscapes.js'
 import {buildPenguins,familyPeriod,gentooPeriod} from '../src/penguins.js'
 import {extension,stops} from '../src/annex-route.js'
 import {polarFrame} from '../src/penguin-window.js'
+import {adelieHeading,adelieZoom} from '../src/adelie-walk.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const group=new T.Group(),motion=[],residents=[]
@@ -21,7 +22,11 @@ const material=(body,pose,opts,uniforms={},decl='',vertex='')=>new T.ShaderMater
 })
 const mesh=(geo,mat)=>{const o=new T.Mesh(geo,mat);group.add(o);return o}
 const k=kit({mesh,material,grid},null,3691)
-buildPenguins({k,material,group,motion,residents})
+// Keep the test geometry in gallery space, but exercise the same
+// world-space foot uniforms as a gallery rotated off the main tunnel.
+const annexYaw=.93
+const toGallery=new T.Quaternion().setFromAxisAngle(V(0,1,0),-annexYaw)
+buildPenguins({k,material,group,motion,residents,annexYaw})
 const update=t=>motion.forEach(f=>f(t))
 update(0)
 const birds=new Map(residents.map(({model,o})=>[model,o]))
@@ -266,12 +271,22 @@ function planted(o){
  o.updateMatrix()
  const m=o.matrix.elements,size=o.scale.x,step=o.material.uniforms.birdPose.value.w
  const {position:p,uv}=o.geometry.attributes,points=[]
+ const toBody=o.quaternion.clone().invert().multiply(toGallery)
  assert.ok(m[5]/size>=.91)
  for(let j=0;j<p.count;j++){
   if(uv.getX(j)!==5||p.getY(j)>.001)continue
   const a=V().fromBufferAttribute(p,j),stride=step*Math.sign(a.z)
   if(stride>0)continue
   assert.equal(uv.getY(j),1)
+  const side=Math.sign(a.z),{leftSole,rightSole}=o.material.uniforms
+  const sole=(side<0?leftSole:rightSole).value
+  if(sole.z**2+sole.w**2>.5){
+   const x=a.x,z=a.z-side*.085
+   a.set(sole.x+sole.z*x-sole.w*z,a.y-.46-.017*Math.abs(stride)/size,sole.y+sole.w*x+sole.z*z)
+   a.applyQuaternion(toBody)
+   points.push(a.applyMatrix4(o.matrix))
+   continue
+  }
   a.y-=.46;a.x+=stride*.05
   const slope=m[1]*a.x+(m[5]-size)*a.y+m[9]*a.z
   a.y-=(slope+.017*Math.abs(stride))/m[5]
@@ -296,13 +311,59 @@ test('a planted heel and all three toes touch the same ledge as the bird leans a
  assert.ok(steps>10)
 })
 
-test('the chick has snow under every planted toe through both turns at the lip',()=>{
+test('the Adélie keeps its toes still through each stance without jolting at heel strike',()=>{
+ const walker=residents.find(r=>r.featuredAdelie).o
+ let held=0,peak=0
+ for(const hz of [60,120]){
+  let prev,side,y,dy
+  for(let i=0;i<=12*hz;i++){
+   update(i/hz)
+   const step=Math.sign(walker.material.uniforms.birdPose.value.w)
+   const p=planted(walker)
+   if(prev&&side===step&&step){
+    assert.equal(prev.length,p.length)
+    for(let j=0;j<p.length;j++)assert.ok(p[j].distanceToSquared(prev[j])<1e-14)
+    held++
+   }
+   const v=(walker.position.y-y)*hz
+   if(i>1)peak=Math.max(peak,Math.abs(v-dy)*hz)
+   prev=p;side=step;y=walker.position.y;dy=v
+  }
+ }
+ update(0)
+ assert.ok(held>2000)
+ assert.ok(peak<24,'vertical acceleration '+peak)
+})
+
+test('the Adélie fits both the following lens and the still lens throughout the walk',()=>{
+ const [x,d,heading,pitch,,lift]=stops.adelie
+ const walker=residents.find(r=>r.featuredAdelie).o
+ const point=V()
+ for(const aspect of [9/19.5,16/9])for(const still of [false,true]){
+  const cam=new T.PerspectiveCamera(60,aspect,.035,85)
+  cam.position.set(x,1.58+lift,extension-d)
+  cam.zoom=adelieZoom(aspect,cam.fov,still)
+  cam.updateProjectionMatrix()
+  for(let i=0;i<=240;i++){
+   const t=i/12
+   update(t)
+   cam.rotation.set(.17+pitch,still?heading:adelieHeading(t),0,'YXZ')
+   cam.updateMatrixWorld()
+   const p=walker.position
+   for(const y of [2.64,3.388])for(const dz of [-.265,.265]){
+    point.set(p.x,y,p.z+dz).project(cam)
+    assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<.97)
+   }
+  }
+ }
+ update(0)
+})
+
+function checkSnow(bird,area,seconds){
  // Raycast the actual indexed shore, including its irregular front edge.
  // The nominal 2.14 m ledge height misses local depressions in this mesh.
- const chick=residents.find(r=>r.model==='king-chick').o
  const shore=group.children.find(o=>o.isMesh&&!o.material.transparent&&!o.material.uniforms.birdPose)
  const {index,attributes:{position}}=shore.geometry
- const area=new T.Box3(V(33.34,2,-21.3),V(33.76,2.28,-20.75))
  const triangle=new T.Triangle(),near=[]
  for(let i=0;i<index.count;i+=3){
   triangle.setFromAttributeAndIndices(position,index.getX(i),index.getX(i+1),index.getX(i+2))
@@ -310,10 +371,10 @@ test('the chick has snow under every planted toe through both turns at the lip',
  }
  const ray=new T.Ray(V(),V(0,-1,0)),hit=V()
  let worst=0,when=0
- for(let i=0;i<=familyPeriod*30;i++){
+ for(let i=0;i<=seconds*30;i++){
   const t=i/30
   update(t)
-  for(const p of planted(chick)){
+  for(const p of planted(bird)){
    ray.origin.set(p.x,area.max.y,p.z)
    let y=-Infinity
    for(const {a,b,c} of near){
@@ -323,5 +384,16 @@ test('the chick has snow under every planted toe through both turns at the lip',
    if(gap>worst){worst=gap;when=t}
   }
  }
+ update(0)
  assert.ok(worst<.0013,`foot-to-snow gap ${worst*1000} mm at ${when} s`)
+}
+
+test('the chick has snow under every planted toe through both turns at the lip',()=>{
+ const chick=residents.find(r=>r.model==='king-chick').o
+ checkSnow(chick,new T.Box3(V(33.34,2,-21.3),V(33.76,2.28,-20.75)),familyPeriod)
+})
+
+test('the Adélie stands on the actual upper shelf through both turns',()=>{
+ const walker=residents.find(r=>r.featuredAdelie).o
+ checkSnow(walker,new T.Box3(V(34.59,2.6,-18.74),V(35.04,2.68,-17.18)),12)
 })

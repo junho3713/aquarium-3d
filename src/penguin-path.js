@@ -14,6 +14,13 @@ export const ease=(a,b,t)=>{
  return u*u*(3-2*u)
 }
 
+// A raw absolute sine reverses vertical velocity at heel strike.
+// Flatten that crossing without shortening a full step.
+export function groundStep(gait){
+ const weight=Math.abs(gait)
+ return gait*weight*(2-weight)
+}
+
 // The same bird returns to its launch point. No despawn or hidden reset.
 // Keyframes are in seconds, x, y, z, heading, pitch and swimming pose.
 const keys=[
@@ -54,9 +61,7 @@ export function diveAt(t,out={}){
   return p[j]+u*(m+u*(3*(q[j]-p[j])-n-2*m+u*(2*(p[j]-q[j])+m+n)))
  }
  const gait=sin(at*11)*Math.max(ease(2,2.36,at)-ease(3.25,3.62,at),ease(13.74,14.23,at)-ease(15.24,15.85,at))
- // Ease weight transfer through the planted foot. A raw |sine| would
- // flip the vertical velocity instantaneously at each heel strike.
- const weight=Math.abs(gait),step=gait*weight*(2-weight)
+ const step=groundStep(gait)
  out.x=sample(1)
  out.y=sample(2)+stepLift*Math.abs(step)
  out.z=sample(3)
