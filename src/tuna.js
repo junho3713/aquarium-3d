@@ -69,7 +69,10 @@ export function tunaWindow(at,direction=-1){
   const d=-direction*distance(at,gate)
   if(d<0||d>=4.4)continue
   const x=max(0,d-1)
-  return {station:at+direction*(d-2.7-x*x/6.8),done:d<=1}
+  // Let the gaze follow a little longer than the walk. Ease the pan and
+  // the lens to rest over the last 1.5 m before releasing the subject.
+  const u=Math.min(1,x/1.5)
+  return {station:at+direction*(d-2.7-x*x/6.8),panRate:u*u*(3-2*u),done:d<=1}
  }
- return {station:at,done:false}
+ return {station:at,panRate:1,done:false}
 }

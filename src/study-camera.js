@@ -64,6 +64,7 @@ export class StudyCamera{
   this.feature=feature
   this.limit=id==='emperor-young'?48:feature?22:id==='marlin'||id==='tuna'?3.28:14
   this.dir=new Vector3()
+  this.panRate=1
   this.last=null
  }
  update(info,eye,time,fov,aspect){
@@ -83,10 +84,12 @@ export class StudyCamera{
   }else{
    const dt=min(.082,time-this.last)
    const gain=1-exp(-dt*10.8)
-   this.yaw+=clamp(-.39*dt,.39*dt,angle(yaw-this.yaw)*gain)
-   this.pitch+=clamp(-.28*dt,.28*dt,(pitch-this.pitch)*gain)
+   // Scale the bounded steps, so even a fast fish already at the angular
+   // speed limit eases out when it passes behind the last window.
+   this.yaw+=this.panRate*clamp(-.39*dt,.39*dt,angle(yaw-this.yaw)*gain)
+   this.pitch+=this.panRate*clamp(-.28*dt,.28*dt,(pitch-this.pitch)*gain)
    const k=this.zoom*dt*.114
-   this.zoom+=clamp(-k,k,(lens-this.zoom)*(1-exp(-dt*1.8)))
+   this.zoom+=this.panRate*clamp(-k,k,(lens-this.zoom)*(1-exp(-dt*1.8)))
   }
   this.last=time;this.aspect=aspect
   return this

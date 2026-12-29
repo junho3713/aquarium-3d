@@ -70,3 +70,33 @@ test('both tracking directions settle smoothly outside the last arch across all 
   }
  }
 })
+
+test('a passing tuna or marlin can leave the frame without snapping the pan, tilt or zoom',()=>{
+ for(const direction of [-1,1])for(const hz of [30,60,120,240])for(const aspect of [.55,16/9]){
+  const marlin=direction>0,lead=marlin?.18:-.66,speed=marlin?2.37:1.96
+  const lens=new StudyCamera(marlin?'marlin':'tuna')
+  const fish={o:{position:null},length:marlin?2.64:1.94}
+  const side=aspect<.92?-.8:marlin?.71:1.33
+  let peak=0,prevRate=1,done=false
+  for(let i=0;i<=3*hz;i++){
+   // The final tracking frame is almost a full frame before the release.
+   const time=i/hz,d=1+speed*(2-time-.01/hz)
+   const station=gates[2]-direction*d,shot=tunaWindow(station,direction)
+   assert.ok(shot.panRate>=0&&shot.panRate<=prevRate)
+   if(d>=2.5)assert.equal(shot.panRate,1)
+   prevRate=shot.panRate
+   if(shot.done){assert.equal(shot.panRate,0);done=true;break}
+   fish.o.position=loc(station-lead,marlin?4.96:7.45,3.3+.46*Math.sin(time))
+   const {yaw,pitch,zoom}=lens
+   lens.panRate=shot.panRate
+   lens.update(fish,eye(shot.station,side),time,60,aspect)
+   if(!i)continue
+   const turn=Math.hypot(lens.yaw-yaw,lens.pitch-pitch)*hz
+   peak=Math.max(peak,turn)
+   assert.ok(turn<=.49*shot.panRate+1e-9)
+   assert.ok(Math.abs(lens.zoom/zoom-1)*hz<=.114*shot.panRate+1e-9)
+   if(i===2*hz-1)assert.ok(turn<.004)
+  }
+  assert.ok(done&&peak>.06)
+ }
+})

@@ -3470,7 +3470,8 @@ function draw(){
    // Resume by selecting a visible individual in another section.
    const window=tunaWindow(at,watch.direction)
    s=window.station
-   if(window.done)watch={still:true,openWater:true}
+   watch.pan.panRate=window.panRate
+   if(window.done)watch={still:true,openWater:true,clear:true}
   }
  }else if(watch&&!watch.still)trackHunt()
  confine()
