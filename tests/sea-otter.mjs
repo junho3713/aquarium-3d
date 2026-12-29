@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {seaOtter,otterPeriod,otterBite} from '../src/sea-otter.js'
+import {seaOtter,otterPeriod,otterBite,feedingPose} from '../src/sea-otter.js'
+import {floatingOtter,otterFrame,otterZoom,coveD} from '../src/otter-cove.js'
+import {stops,extension} from '../src/annex-route.js'
 
 function grid(n,m,sample){
  const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position
@@ -51,5 +53,61 @@ test('both corneas remain visible between the brow and muzzle',()=>{
   const ray=new T.Raycaster(aim.add(new T.Vector3(0,0,.21)),new T.Vector3(0,0,-1))
   const hit=ray.intersectObject(mesh,false)[0]
   assert.equal(uv.getX(hit.face.a),7)
+ }
+})
+
+test('both bites bring the clam rim to the lips while the head nods',()=>{
+ const pose=feedingPose(0),lip=new T.Vector3(),contact=new T.Vector3()
+ const rim=parts[14].reduce((a,b)=>a.x>b.x?a:b)
+ let last=0
+ for(let i=0;i<=112;i++){
+  const [shift,turn,grip,arm,morsel]=feedingPose(otterBite+i/60,pose)
+  assert.equal(arm.z,0)
+  assert.equal(grip.w,1)
+  assert.ok(morsel.y>=last&&morsel.y<=1)
+  last=morsel.y
+  const forward=.146*turn.z-.041*turn.w
+  lip.set(.377+shift.x-forward*turn.y,.159+shift.y-.041*turn.z-.146*turn.w,-.008+shift.z+forward*turn.x)
+  contact.set(rim.x+grip.x,rim.y+grip.y,rim.z+grip.z)
+  assert.ok(contact.distanceTo(lip)<.014)
+ }
+ assert.equal(last,1)
+ assert.equal(feedingPose(otterBite+.55,pose)[4].y,.54)
+ assert.equal(feedingPose(otterBite,pose)[4].y,0)
+})
+
+test('paw, whisker, blink and mouth clocks stay continuous across a meal or a seek',()=>{
+ const a=feedingPose(0),b=feedingPose(0)
+ for(let i=-120;i<=otterPeriod*120;i++){
+  const t=i/120
+  feedingPose(t,a)
+  feedingPose(t+.0001,b)
+  for(let j=0;j<a.length;j++){
+   assert.ok(b[j].sub(a[j]).length()<.002)
+   assert.ok(a[j].toArray().every(Number.isFinite))
+  }
+ }
+ assert.equal(feedingPose(17.63,a)[3].z,1)
+ assert.deepEqual(feedingPose(otterBite,a),feedingPose(otterBite))
+})
+
+test('close view retains both hind feet, nose and trailing tail throughout the drift',()=>{
+ const p=new Float64Array(5),frame={},d=coveD+extension-stops['otter-close'][1]
+ for(const aspect of [.49,1,16/9,2.1]){
+  let prev=0
+  for(let step=0;step<3600;step++){
+   floatingOtter(step/20,false,p)
+   otterFrame(p,-p[0],d-p[2],frame)
+   const zoom=otterZoom(frame,aspect,60)
+   assert.ok(zoom>0&&zoom<=5)
+   if(step)assert.ok(Math.abs(zoom-prev)<.04)
+   prev=zoom
+   const c=Math.cos(p[3]),s=Math.sin(p[3])
+   for(const [x,z] of [[-.84,.079],[-.84,-.079],[-.61,.207],[-.61,-.207],[.53,.101],[.53,-.101]]){
+    const yaw=Math.atan2(-p[0]-x*c-z*s,d-p[2]+x*s-z*c)
+    const screen=Math.tan(yaw-frame.yaw)*zoom/(aspect*Math.tan(Math.PI/6))
+    assert.ok(Math.abs(screen)<.97,aspect+' at '+step/20+'s projected '+screen)
+   }
+  }
  }
 })

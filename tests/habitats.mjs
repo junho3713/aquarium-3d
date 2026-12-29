@@ -997,8 +997,16 @@ test('otters and ripples share position, direction and individual meal timing',(
  const water=lead.parent.children.find(o=>o.material.transparent&&o.material.uniforms.adult)
  assert.equal(lead.geometry,mate.geometry)
  assert.notEqual(lead.material.uniforms.otterPhase,mate.material.uniforms.otterPhase)
+ assert.notEqual(lead.material.uniforms.otterPose.value,mate.material.uniforms.otterPose.value)
+ assert.notEqual(lead.material.uniforms.otterPelt.value,mate.material.uniforms.otterPelt.value)
+ const paddle=water.material.uniforms.paddle.value
  for(let i=0;i<2400;i++){
   frame(i/12)
+  const a=lead.material.uniforms.otterPose.value[3],b=mate.material.uniforms.otterPose.value[3]
+  assert.equal(paddle.x,a.y)
+  assert.equal(paddle.y,a.z)
+  assert.equal(paddle.z,b.y)
+  assert.equal(paddle.w,b.z)
   for(const [o,channel] of [[lead,'adult'],[mate,'companion']]){
    const v=water.material.uniforms[channel].value
    assert.equal(v.x,o.position.x)

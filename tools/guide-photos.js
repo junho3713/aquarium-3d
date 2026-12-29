@@ -24,7 +24,7 @@ const shots={
  goldfish:[1.27,1.44,.464,.495], softshell:[.12,1.11,.498,.52],
  'seal-close':[0,2.18,.505,.51], angler:[0,1.37], isopod:[2,1.015],
  medusa:[3,1.062], pirarucu:[1.5,1.19,.448,.506], arowana:[16.5,1.39,.541,.485],
- piranha:[21.5,2.12,.5,.5], discus:[13.5,1.47,.503,.517],
+ piranha:[21.5,2.12,.5,.5], discus:[13.5,1.47,.503,.517], 'otter-close':[0,1.116,.526,.477],
  'spotted-jelly':[0,1.045], 'flower-hat':[3,1.075], 'comb-jelly':[0,1.09],
  'eagle-ray':[4.8,1.047], nautilus:[1.2,1.085], ammonite:[0,1.063],
  barreleye:[1.4,1.32,.507,.51], 'vampire-squid':[5.48,1.14,.514,.535],

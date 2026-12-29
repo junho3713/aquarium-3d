@@ -118,7 +118,7 @@ import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod} from './seal-time.js'
 import {riverPeriod} from './pirarucu.js'
 import {riverTarget,selectRiverFish,riverSubject,riverAction,shoalZoom} from './river-camera.js'
-import {floatingOtter,coveX,coveD} from './otter-cove.js'
+import {floatingOtter,otterFrame,otterZoom,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
@@ -3185,10 +3185,9 @@ function habitatZoom(){
   return max(baseZoom(),min(factor,fit))
  }
  if(wing.view==='otter-close'){
-  // Include both flippers on narrow screens, and the entire drift
-  // envelope when the user has disabled camera tracking.
-  const fit=camera.aspect*Math.tan(camera.fov*PI/360)*(reduced?1.45:2.17)
-  return max(baseZoom(),min(reduced?1.46:factor,fit))
+  if(!reduced&&otterLens.range)return max(baseZoom(),otterZoom(otterLens,camera.aspect,camera.fov))
+  const fit=camera.aspect*Math.tan(camera.fov*PI/360)*1.45
+  return max(baseZoom(),min(1.46,fit))
  }
  return max(baseZoom(),factor*min(1,camera.aspect*1.14))
 }
@@ -4100,7 +4099,7 @@ const sideDoor=$('sideDoor'),wingMap=$('wingMap'),wingRoutes=$('wingRoutes')
 const guideMap=$('visitorMap')
 const diveWatch=$('diveWatch')
 const sealPoint=new Float64Array(11)
-const otterPoint=new Float64Array(5)
+const otterPoint=new Float64Array(5),otterLens={}
 const bloomPoint=v()
 const streamLabels={
  stream:'개울 전체 보기',andrias:'일본장수도롱뇽', 'salamander-face':'도롱뇽 얼굴 확대',ayu:'은어 따라보기',cascade:'숲속 폭포','ayu-leap':'은어의 도약',
@@ -4172,8 +4171,15 @@ function watchBloom(){
 }
 function watchOtter(){
  const p=floatingOtter(t+annex.otterClock.offset,false,otterPoint)
+ if(!reduced){
+  otterFrame(p,wing.x-coveX-p[0],extension+coveD-p[2]-wing.d,otterLens)
+  tarYaw=branchYaw+otterLens.yaw
+  tarPitch=Math.atan2(p[1]+.077-eye-wing.lift,otterLens.range)-.17
+  if(!wing.freeLens)zoomGoal=habitatZoom()
+  return
+ }
  const lead=camera.aspect<.86?-.078:-.052
- const dx=wing.x-coveX-(reduced?.061:p[0]+lead*cos(p[3]))
+ const dx=wing.x-coveX-.061
  const dd=extension+coveD-p[2]+lead*sin(p[3])-wing.d
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(p[1]+.076-eye-wing.lift,Math.hypot(dx,dd))-.17

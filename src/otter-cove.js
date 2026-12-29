@@ -3,7 +3,8 @@ import {flow as currentTime,drift} from './habitat-motion.js'
 import {detailSkin} from './habitat-detail.js'
 import {coastalPines} from './bank-detail.js'
 import * as T from 'three'
-import {seaOtter} from './sea-otter.js'
+import {seaOtter,feedingPose} from './sea-otter.js'
+import {trimBuriedStones} from './pond-culling.js'
 
 export const coveX=-18.4,coveD=36.5,waterline=1.273
 const {sin,cos,PI,exp}=Math,tau=2*PI
@@ -38,6 +39,25 @@ export function floatingOtter(time,second=false,out=new Float64Array(5)){
  return out
 }
 
+// Frame the tips in angle space. When the adult turns past the pane its
+// nearer foot can travel much farther across the image than its nose.
+export function otterFrame(p,dx,dd,out={}){
+ const c=cos(p[3]),s=sin(p[3])
+ const rear=Math.atan2(dx+.839*c,dd-.839*s)
+ const face=Math.atan2(dx-.526*c,dd+.526*s)
+ const range=Math.hypot(dx,dd)
+ out.yaw=.48*rear+.52*face
+ out.halfWidth=Math.abs(Math.tan(.5*(rear-face)))+.101/range
+ out.range=range
+ return out
+}
+export function otterZoom(frame,aspect,fov){
+ const x=.84*aspect/frame.halfWidth,y=frame.range/.427
+ // Smooth the transition between a width limit and a height limit.
+ const fit=.5*(x+y-Math.hypot(x-y,.34))
+ return Math.min(4.87,fit*Math.tan(fov*PI/360))
+}
+
 const shore=`
  uniform sampler2D coveSky;
  vec3 coast(vec3 p){
@@ -62,26 +82,36 @@ const flow=`
   vec2 d=p-animal.xy;
   return vec2(dot(d,animal.zw),dot(d,vec2(-animal.w,animal.z)));
  }
- float wake(vec2 p,vec4 animal,float phase){
+ uniform vec4 paddle;
+ // Return the slope together with the height. Both wakes used to be
+ // sampled at five positions per vertex to estimate these derivatives.
+ vec3 wake(vec2 p,vec4 animal,float phase,vec2 arm){
   vec2 v=bodyFrame(p,animal);
-  vec2 paw=v-vec2(.14,.16);
-  float delay=length(paw);
+  vec2 paw=v-vec2(.093+arm.x,.162+.102*arm.y);
+  float delay=sqrt(dot(paw,paw)+.00051);
   float tick=t+covePhase+phase;
-  float drive=.5+.5*cos((tick-delay*1.61)*1.59);
-  float sweep=length(vec2(v.x*.42,v.y));
-  float ripple=sin(sweep*36.-tick*3.19)*exp(-2.51*sweep);
-  return .014*ripple+.011*cos(39.*delay-4.19*tick)*exp(-2.07*delay)*drive;
- }
- float heightAt(vec2 q){
-  return .009*cos(6.31*q.x+1.84*t)*sin(5.41*q.y+1.02*t)
-   +wake(q,adult,0.)+wake(q,companion,10.91);
+  float pulse=(tick-delay*1.61)*1.59;
+  float drive=.5+.5*cos(pulse)+arm.y;
+  float rate=1.28*sin(pulse);
+  vec2 ellipse=v*vec2(.42,1.);
+  float sweep=sqrt(dot(ellipse,ellipse)+.00054);
+  float a=36.*sweep-3.19*tick,b=39.*delay-4.19*tick;
+  float broad=.014*exp(-2.51*sweep),shortWave=.011*exp(-2.07*delay);
+  float ripple=broad*sin(a),splash=shortWave*drive*cos(b);
+  // Match the attenuation of the previous 9 cm finite difference
+  // stencil. Regularise the slope at the centre of each wave source.
+  float radial=36.*broad*cos(a)-2.51*ripple;
+  float rings=shortWave*(rate*cos(b)-39.*drive*sin(b))-2.07*splash;
+  vec2 slope=radial*ellipse*vec2(.383,.647)/sweep+.594*rings*paw/delay;
+  return vec3(mat2(animal.zw,-animal.w,animal.z)*slope,ripple+splash);
  }
 `
 const swell=`
- vec2 stepX=vec2(.046,0.);
- p.y+=heightAt(p.xz);
- coveSlope=vec2(heightAt(p.xz-stepX)-heightAt(p.xz+stepX),
-                heightAt(p.xz-stepX.yx)-heightAt(p.xz+stepX.yx))/.092;
+ vec2 q=p.xz;
+ float a=6.31*q.x+1.84*t,b=5.41*q.y+1.02*t;
+ vec3 waves=wake(q,adult,0.,paddle.xy)+wake(q,companion,10.91,paddle.zw);
+ p.y+=.009*cos(a)*sin(b)+waves.z;
+ coveSlope=vec2(.05679*sin(a)*sin(b),-.04869*cos(a)*cos(b))-waves.xy;
  coveRay=p-(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
 `
 const glint=`
@@ -97,15 +127,19 @@ const glint=`
  vec2 a=bodyFrame(uv,adult),c=bodyFrame(uv,companion);
  float da=length(vec2(a.x*.327,a.y)),dc=length(vec2(c.x*.341,c.y));
  float dark=exp(-7.*min(da,dc));
- float rim=1.-smoothstep(.0,.038,abs(min(da,dc)-.16+.018*b.x));
+ // A broken meniscus catches the sky along the submerged shoulders.
+ float edge=min(da,dc);
+ float rim=1.-smoothstep(.0,.031,abs(edge-.158+.023*b.x+.014*b.y));
+ float curl=(1.-smoothstep(.15,.372,edge))*smoothstep(.117,.157,edge);
+ float gleam=smoothstep(.16,.54,b.y+dot(coveSlope,vec2(.81,-.48)));
  vec2 r=a+vec2(.0,-.298)+b*.13,s=c+vec2(.0,-.246)+b*.147;
  float ra=length(vec2(r.x*.53,r.y)),rc=length(vec2(s.x*.58,s.y));
  float mirror=(1.-smoothstep(.07,.313,min(ra,rc)))*(.62+.84*b.y);
  sky=mix(sky,vec3(.121,.074,.058),sat(mirror));
  col=mix(ocean,sky,fresnel)+vec3(1.,.853,.643)*glitter*(.33+.34*b.x);
- col*=1.-.81*dark;
- col+=vec3(.741,.861,.891)*rim*(.037+.231*sat(.25+2.*b.y));
- alpha=sat(.26+.70*fresnel+.32*mirror+.32*dark+.52*glitter);
+ col*=1.-.711*dark;
+ col+=vec3(.741,.861,.891)*(rim*(.063+.191*sat(.25+2.*b.y))+.35*curl*gleam);
+ alpha=sat(.26+.70*fresnel+.32*mirror+.32*dark+.52*glitter+.16*curl);
 `
 
 // Colour the base, intertidal rim and dry granite separately. Wet and dry
@@ -121,9 +155,11 @@ const granite=`
 `
 const stone=`
  float part=floor(U.x+.5);
- vec2 grain=L.xz+L.y*vec2(.32,1.72);
+ // Keep the texture in the stone's local frame. A steep bank viewed
+ // edge on used to collapse the projected granite into diagonal bands.
+ vec2 grain=part==1.?vec2(L.z+.427*L.x,L.y+.279*L.x):L.xz+L.y*vec2(.32,1.72);
  vec3 scan=habitatTex(vec2(1.,1.),.845*grain);
- float grit=n(grain*352.);
+ float grit=texture(randomMap,grain*.688).r;
  float rough=fb(grain*9.1);
  vec3 normalW=microNormal(P,norm,.017*valueOf(scan)+.004*grit+.008*rough);
  vec3 sunLocal=normalize(bayLight);
@@ -158,7 +194,7 @@ const stone=`
 function floor(k){
  const {V,grid,add,roll,pick,blob}=k
  const bed=(x,z)=>.128+.042*sin(1.71*x+z)*cos(2.31*z)+.021*sin(6*z-x)+.018*cos(x*4-z*3)
- add(grid(86,61,(u,w)=>V(12*u-6,bed(12*u-6,-8.5*w),-8.5*w)),[.694,.613,.486],0)
+ const terrain=add(grid(86,61,(u,w)=>V(12*u-6,bed(12*u-6,-8.5*w),-8.5*w)),[.694,.613,.486],0)
  const slate=[[.31,.282,.267],[.411,.391,.359],[.242,.233,.205],[.5,.435,.363]]
  for(let j=0;j<250;j++){
   const x=roll(-5.84,5.84),z=roll(-8.3,-.14),r=roll(.019,.093)
@@ -174,7 +210,10 @@ function floor(k){
    const p=g.attributes.position
    for(let i=0;i<p.count;i++){
     const a=p.getX(i),b=p.getY(i),c=p.getZ(i)
-    p.setXYZ(i,Math.max(-6,Math.min(6,a)),b+.086*sin(22*b+6*a+3*c)*(b/(h*1.83)),Math.max(-8.49,Math.min(-.022,c)))
+    // Soften the high tips of the outcrops into wind-worn caps.
+    const cap=Math.max(0,b-h*.766)
+    const y=b-.294*cap+.053*sin(12*b+6*a+3*c)*(b/(h*1.83))
+    p.setXYZ(i,Math.max(-6,Math.min(6,a)),y,Math.max(-8.49,Math.min(-.022,c)))
    }
    g.computeVertexNormals()
    // Limpets and little tide pools across the upper faces.
@@ -209,6 +248,7 @@ function floor(k){
    }),pick([[.291,.321,.065],[.245,.292,.089],[.413,.339,.064]]),2,(_x,y)=>.62+.381*y)
   }
  }
+ return terrain
 }
 
 function tint(g,colour){
@@ -225,15 +265,16 @@ export function otterCove({group,k,material,motion,residents,otterClock}){
  for(const s of [-1,1])add(new T.PlaneGeometry(8.5,5.84).rotateY(PI/2).translate(s*6,2.92,-4.25),[1,1,1])
  add(new T.PlaneGeometry(12,8.5).rotateX(PI/2).translate(0,5.83,-4.25),[1,1,1])
  flush(null,false,material(horizon,'',{},{},shore))
- const adult=new T.Vector4(),companion=new T.Vector4()
+ const adult=new T.Vector4(),companion=new T.Vector4(),paddle=new T.Vector4()
  const ripple={adult:{value:adult},companion:{value:companion},covePhase:{value:0}}
- floor(k)
+ const terrain=floor(k)
  coastalPines(k)
- flush(null,false,material(detailSkin(stone),'bayLight=normalize(mat3(modelMatrix)*vec3(-.56,.81,.34));',
+ const shoreMesh=flush(null,false,material(detailSkin(stone),'bayLight=normalize(mat3(modelMatrix)*vec3(-.56,.81,.34));',
   {},ripple,granite,'varying vec3 bayLight;'))
+ trimBuriedStones(shoreMesh.geometry,terrain,86)
  add(grid(142,98,(u,w)=>V(12*u-6,waterline,-8.5*w)),[1,1,1])
  flush(null,false,material(glint,swell,{transparent:true,depthWrite:false,forceSinglePass:true},
-  ripple,shore+flow,flow)).renderOrder=3
+  {...ripple,paddle:{value:paddle}},shore+flow,flow)).renderOrder=3
 
  const [body,skin]=seaOtter({grid,paint:tint,material})
  const {vertexShader,fragmentShader,uniforms,side}=skin
@@ -241,7 +282,7 @@ export function otterCove({group,k,material,motion,residents,otterClock}){
   // The animals share a vertex buffer and program. Only their local
   // foraging clocks differ; the sun and gallery uniforms stay shared.
   const mat=second?new T.ShaderMaterial({vertexShader,fragmentShader,side,
-   uniforms:{...uniforms,otterPhase:{value:0}}}):skin
+   uniforms:{...uniforms,otterPhase:{value:0},otterPose:{value:feedingPose(10.91)},otterPelt:{value:1}}}):skin
   const o=new T.Mesh(body,mat)
   const scale=second?.91:1
   o.scale.setScalar(scale)
@@ -257,6 +298,9 @@ export function otterCove({group,k,material,motion,residents,otterClock}){
    const wake=second?companion:adult
    wake.set(x,z,cos(turn),-sin(turn))
    mat.uniforms.otterPhase.value=otterClock.offset+(second?10.91:0)
+   const arm=feedingPose(local+(second?10.91:0),mat.uniforms.otterPose.value)[3]
+   if(second){paddle.z=arm.y;paddle.w=arm.z}
+   else{paddle.x=arm.y;paddle.y=arm.z}
   })
  }
 }
