@@ -1,0 +1,264 @@
+import {MathUtils,Vector3} from 'three'
+import {arcState,swimArc,climb} from './swim-arc.js'
+import {R,distance,expansion,floorY} from './course.js'
+
+const {abs,sin,cos,floor,max,min,hypot}=Math
+const {clamp}=MathUtils
+// One steering body per resident or shoal. Local X follows the walkway,
+// Z increases away from the pane and Y is relative to the home layer.
+// Widths are half extents in metres, speeds in metres per second.
+const profiles={
+ 'giant-grouper':{width:2.97,depth:1.48,radius:.654,rise:.72,pace:.46,rest:6,wait:10},
+ napoleon:{width:3.36,depth:1.41,radius:.579,rise:.93,pace:.53,rest:2.7,wait:11},
+ bannerfish:{width:1.7,depth:.81,radius:.298,rise:.43,pace:.306,rest:2.2,wait:7},
+ 'eel-catfish':{width:1.48,depth:.69,radius:.231,rise:.233,pace:.247,rest:3.4,wait:6},
+ sardine:{width:3.36,depth:1.67,radius:.685,rise:1.13,pace:.782,rest:0,wait:0}
+}
+const hz=24,dt=1/hz,mask=63,stride=6
+const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+
+// Predators are the actual moving hulls from the previous completed frame.
+// Measure from a capsule, so the approach is visible well before the centre
+// of a large shark draws level. The contact solver handles the final gap.
+function sense(a,world){
+ const {p,station,side,x0,y0}=a
+ const u=(station+p.x)/R,c=cos(u),s=sin(u),r=R-x0-side*p.z
+ const x=R-r*c,z=-r*s
+ let risk=0
+ for(const item of world.obstacles){
+  const {o,axis,predator}=item
+  if(!predator||!o.visible)continue
+  const len=o.scale.x
+  let dx=x-o.position.x,dy=y0+p.y-o.position.y,dz=z-o.position.z
+  const lead=clamp(dx*axis.x+dy*axis.y+dz*axis.z,-.29*len,.55*len)
+  dx-=lead*axis.x;dy-=lead*axis.y;dz-=lead*axis.z
+  const reach=item.radius+(a.pack?2.45:1.72)
+  const danger=1-(dx*dx+dy*dy+dz*dz)/(reach*reach)
+  if(danger<=risk)continue
+  risk=danger
+  a.awayX=dx*s-dz*c
+  a.awayZ=side*(dx*c+dz*s)
+  a.awayY=dy
+ }
+ return risk
+}
+
+// Compare destinations for travel distance, heading, previous visits and
+// depth. A forager favours lower patches, a grouper often returns to cover.
+function choose(a,world,action){
+ const {profile,p,goal,previous,pick}=a
+ const {width,depth,rise}=profile
+ const escape=action==='flee'
+ const glass=action==='inspect'
+ const shelter=action==='shelter'
+ const forage=action==='forage'
+ const dx=cos(a.yaw),dz=-sin(a.yaw)
+ let best=-Infinity
+ const lastX=goal.x,lastZ=goal.z
+ for(let i=0;i<9;i++){
+  let x=width*(pick()*1.86-.93),z=depth*(pick()*1.84-.92),y=rise*(pick()*1.84-.92)
+  if(glass){
+   x=clamp(distance(world.station,a.station)+x*.42,-width*.85,width*.85)
+   z=-depth*(.62+.27*pick())
+   y=clamp(world.eye-a.y0+y*.44,-rise*.59,rise*.82)
+  }else if(shelter){
+   z=depth*(.35+.5*pick())
+   y=-rise*(.14+.7*pick())
+  }else if(forage)y=-rise*(.4+.52*pick())
+  const ux=x-p.x,uz=z-p.z
+  const d=max(.001,hypot(ux,uz))
+  const forward=(ux*dx+uz*dz)/d
+  let score=pick()*.63+min(d/width,1)*.7+.34*forward+.34*abs(y-p.y)/rise
+  // Avoid orbiting an unreachable point inside the turning circle.
+  if(d<profile.radius*1.68)score-=2
+  // After a long bank, favour a straight pass or a bend the other way.
+  // Abandon a missed feeding spot instead of looping around it again.
+  if(!escape&&abs(a.sweep)>2.56){
+   const turn=(ux*dz-uz*dx)/d
+   score+=.95*forward-1.19*turn*Math.sign(a.sweep)
+  }
+  if(hypot(x-previous.x,z-previous.z)<profile.radius)score-=.52
+  if(escape){
+   const dot=(ux*a.awayX+uz*a.awayZ+(y-p.y)*a.awayY)/(1+hypot(a.awayX,a.awayZ,a.awayY))
+   score+=2.75*dot/width
+  }
+  if(world?.bed){
+   const u=(a.station+x)/R,r=R-a.x0-a.side*z
+   const bottom=world.bed.at(R-r*cos(u),-r*sin(u))
+   const clearance=bottom+(a.pack?.43:1.03)-a.y0
+   score-=min(3,2*max(0,clearance-y))
+   y=max(y,min(rise,clearance))
+  }
+  if(score>best){best=score;goal.set(x,y,z)}
+ }
+ previous.set(lastX,0,lastZ)
+ a.action=action
+ a.nearest=Infinity
+ a.pace=profile.pace*(escape?1.57:action==='glide'?.64:forage?.69:glass?.82:.84+.36*pick())
+ a.due=a.clock+(escape?1.72+pick():2.1+min(7,hypot(goal.x-p.x,goal.z-p.z)/a.pace)+pick()*2.6)
+ if(glass)a.nextVisit=a.clock+13+10*pick()
+}
+
+function decide(a,world){
+ const {clock,pick,profile,p}=a
+ if(world?.obstacles&&clock>=a.safeAfter&&sense(a,world)>.17){
+  choose(a,world,'flee')
+  a.safeAfter=a.due+2.6
+  return
+ }
+ if(a.action==='rest'&&clock<a.due)return
+ const range=hypot(a.goal.x-p.x,a.goal.z-p.z)
+ a.nearest=min(a.nearest,range)
+ const passed=a.nearest<1.66*a.radius&&range>a.nearest+.18*a.radius
+ const circling=abs(a.sweep)>3.83&&a.action!=='flee'
+ const done=range<a.radius*.86||passed||circling||clock>=a.due
+ if(!done)return
+ if(profile.rest&&clock>=a.nextRest&&a.action!=='flee'){
+  a.action='rest'
+  a.due=clock+profile.rest*(.72+.9*pick())
+  a.nextRest=a.due+profile.wait*(.79+.72*pick())
+  a.goal.copy(p)
+  return
+ }
+ const visit=world?.station!=null&&clock>=a.nextVisit&&world.offset*a.side>.44&&
+    abs(distance(world.station,a.station)-p.x)<2.8
+ let next
+ if(visit&&!a.silver&&pick()<.71)next='inspect'
+ else if(a.silver)next=pick()<.25?'glide':'cruise'
+ else if(a.kind==='giant-grouper')next=pick()<.55?'shelter':'patrol'
+ else next=pick()<(a.cats?.78:.51)?'forage':'explore'
+ choose(a,world,next)
+ if(circling){
+  a.helm=0
+  a.sweep=Math.sign(a.sweep)*2.68
+ }
+}
+
+function integrate(a,world){
+ a.clock+=dt
+ if(a.frame%4===a.phase)decide(a,world)
+ const {p,goal}=a
+ const wait=a.action==='rest'
+ const speed=wait?.004:a.pace
+ const step=swimArc(a,p,wait?cos(a.yaw):goal.x-p.x,wait?-sin(a.yaw):goal.z-p.z,speed,dt)
+ if(a.turn*a.sweep<0&&abs(a.bend)>.11)a.sweep=0
+ a.sweep+=dt*a.turn
+ const limit=.44*step+.0005
+ p.y+=clamp(dt*climb(a,dt,(goal.y-p.y)*.86),-limit,limit)
+ // The school spreads to get past a hunter, then closes ranks gradually.
+ const spread=a.action==='flee'?1.24:a.action==='forage'?1.08:wait?.91:1
+ a.spread+=(spread-a.spread)*(a.action==='flee'?.061:.032)
+ a.swim+=dt*min(1.35,a.speed/a.profile.pace)
+ a.frame++
+ record(a,a.frame,p.x,p.y,p.z)
+}
+
+function record(a,frame,x,y,z){
+ const at=(frame&mask)*stride,h=a.trail
+ h[at]=x;h[at+1]=y;h[at+2]=z;h[at+3]=a.spread
+ h[at+4]=a.yaw;h[at+5]=frame<0?frame*dt:a.swim
+}
+
+function start(a,t){
+ const {profile,p,goal}=a
+ const pick=a.pick=random(a.seed)
+ a.phase=floor(pick()*4)
+ a.clock=a.frame=a.swim=0
+ a.origin=a.last=t
+ a.spread=1
+ a.nearest=Infinity
+ a.speed=a.pace=profile.pace*(.79+.25*pick())
+ a.safeAfter=a.nextVisit=0
+ a.nextRest=4+pick()*profile.wait
+ a.action=a.silver?'cruise':'explore'
+ a.helm=a.bend=a.turn=a.pitch=a.lift=a.sweep=0
+ // Stagger the first pass, retaining the side-on opening for the two
+ // large residents and a clear view of the front of the school.
+ const dir=a.pack&&pick()<.5?-1:1
+ p.set(-dir*profile.width*(.04+.18*pick()),profile.rise*(pick()-.43),
+       profile.depth*(a.pack?pick()-.5:.29+.28*pick()))
+ a.yaw=(dir>0?0:Math.PI)+.27*(pick()-.5)
+ a.previous.copy(p)
+ goal.set(dir*profile.width*(.56+.31*pick()),profile.rise*(1.8*pick()-.91),profile.depth*(pick()-.84))
+ a.due=2+1.46*profile.width/profile.pace
+ for(let i=-mask;i<=0;i++)record(a,i,p.x+i*dt*a.speed*cos(a.yaw),p.y,p.z-i*dt*a.speed*sin(a.yaw))
+}
+
+export function reefPilot(kind,station,x0,y0,seed=0){
+ const profile=profiles[kind]
+ if(!profile)return null
+ const pool={x:0,width:profile.width,back:-profile.depth,front:profile.depth}
+ const a={
+  ...arcState(profile.radius,pool),profile,kind,station,x0,y0,side:Math.sign(x0),
+  pack:kind!=='giant-grouper'&&kind!=='napoleon',cats:kind==='eel-catfish',silver:kind==='sardine',
+  seed:(seed^Math.imul(Math.round(station*1000),1597334677))>>>0,
+  p:new Vector3(),goal:new Vector3(),previous:new Vector3(),trail:new Float64Array(stride*(mask+1))
+ }
+ start(a,0)
+ return a
+}
+
+// Advance only once per simulation frame. A hunt, a camera and hundreds of
+// followers can query the same trail without consuming another decision.
+export function advancePilot(a,t,world){
+ if(t===a.last)return
+ if(t<a.last){start(a,t);return}
+ if(t-a.last>.5){
+  // A long gallery visit or seek never creates a backlog on re-entry.
+  a.origin+=t-a.last
+  a.last=t
+  return
+ }
+ a.last=t
+ while(a.frame<(t-a.origin)*hz)integrate(a,world)
+}
+
+// Read a delayed position. The short forward extrapolation is only for
+// an initial tangent, never a request to advance the simulation clock.
+export function pilotPoint(a,t,out,f){
+ const {silver,cats,station,x0,y0,side,trail}=a
+ const delay=f?f.lag:0
+ const frame=(t-a.origin-delay)*hz
+ const k=clamp(floor(frame),a.frame-mask,a.frame-1)
+ const i=(k&mask)*stride,j=((k+1)&mask)*stride,w=clamp(frame-k,0,4)
+ let x=trail[i]+(trail[j]-trail[i])*w
+ let y=trail[i+1]+(trail[j+1]-trail[i+1])*w
+ let z=trail[i+2]+(trail[j+2]-trail[i+2])*w
+ if(f){
+  const spread=trail[i+3]+(trail[j+3]-trail[i+3])*w
+  const flick=(trail[i+5]+(trail[j+5]-trail[i+5])*w)*f.pace+f.phase
+  // Trail the turn actually taken. A fixed offset along the window would
+  // subtract from the delay in one direction and compress the whole shoal.
+  if(silver){
+   const turn=trail[i+4]+(trail[j+4]-trail[i+4])*w
+   const dx=cos(turn),dz=-sin(turn)
+   const along=f.lane+.045*sin(flick),cross=f.cross+.052*cos(flick*.83)
+   x+=(along*dx-cross*dz)*spread
+   z+=(cross*dx+along*dz)*spread
+  }else{
+   // Patches forage side by side across the ledge, then hold position.
+   x+=f.lane*spread+.043*sin(flick)
+   z+=f.cross*spread+.04*cos(.83*flick)
+   y+=floorY(station+x)-a.floor
+   z+=max(0,expansion(station+x)-a.hall)
+  }
+  y+=(silver?.711:cats?.302:.658)*f.y*spread+(cats?.026:.044)*sin(.78*flick)
+ }
+ const s=station+x
+ const r=R-x0-side*z
+ return out.set(R-r*cos(s/R),y0+y,-r*sin(s/R))
+}
+
+export function joinPilot(g,seed){
+ const a=g.pilot=reefPilot(g.kind,g.s0,g.x0,g.y0,seed)
+ if(!a)return
+ a.floor=floorY(g.s0);a.hall=expansion(g.s0)
+ const span=g.span??(a.silver?1.52:a.cats?.854:1.05)
+ for(const f of g.members){
+  const rank=clamp(f.u/span,-1,1)
+  f.lag=a.silver?.07+(1-rank)*1.18+.061*(1+sin(f.phase)):.54-.27*rank+.23*sin(f.phase)
+  f.lane=(a.silver?.18:.599)*rank*span
+  f.cross=f.x*(a.silver?-.76*Math.sign(cos(a.yaw)):.635)
+  f.pace=(a.silver?1.19:a.cats?1.12:.89)+.23*sin(f.phase*7)
+ }
+}

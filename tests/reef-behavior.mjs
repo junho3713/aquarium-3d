@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3} from 'three'
+import {reefPilot,advancePilot,pilotPoint,joinPilot} from '../src/reef-behavior.js'
+
+const species=['giant-grouper','napoleon','bannerfish','eel-catfish','sardine']
+const create=(kind,seed=23451)=>reefPilot(kind,42,-5.8,2,seed)
+
+test('one decision history per resident or shoal, independent of redraws and frame rate',()=>{
+ const out=new Vector3()
+ for(const kind of species){
+  const low=create(kind),high=create(kind),other=create(kind,827)
+  let divergence=0
+  for(let i=1;i<=72*60;i++){
+   const t=i/60
+   advancePilot(high,t)
+   pilotPoint(high,t+.099,out)
+   pilotPoint(high,t-.045,out)
+   advancePilot(high,t)
+   if(i%3)continue
+   advancePilot(low,t)
+   advancePilot(other,t)
+   assert.equal(high.action,low.action)
+   assert.ok(high.p.equals(low.p)&&high.goal.equals(low.goal))
+   divergence=Math.max(divergence,low.p.distanceTo(other.p))
+  }
+  assert.ok(divergence>1,kind)
+  const before=pilotPoint(low,72,out).clone(),decisions=low.frame
+  advancePilot(low,3672)
+  assert.equal(low.frame,decisions)
+  assert.ok(pilotPoint(low,3672,out).distanceTo(before)<1e-8)
+  advancePilot(low,0)
+  assert.ok(low.p.equals(create(kind).p))
+ }
+})
+
+test('bounded changes of heading, depth and thrust over different visits',()=>{
+ for(const kind of species){
+  for(const seed of [37,2273,6151324]){
+   const a=create(kind,seed),actions=new Set()
+   const {width,depth,rise}=a.profile
+   let highest=-Infinity,lowest=Infinity,near=Infinity,far=-Infinity,rests=0
+   for(let i=1;i<=180*24;i++){
+    const yaw=a.yaw
+    advancePilot(a,i/24)
+    actions.add(a.action)
+    const {x,y,z}=a.p
+    assert.ok(Math.abs(x)<width&&Math.abs(z)<depth&&Math.abs(y)<rise,kind)
+    // The arc cannot rotate in place. Link even a slow turn to translation.
+    assert.ok(Math.abs(a.yaw-yaw)<=a.speed/(24*a.radius)+1e-9)
+    if(a.speed<.018)rests++
+    highest=Math.max(highest,y)
+    lowest=Math.min(lowest,y)
+    far=Math.max(far,z)
+    near=Math.min(near,z)
+   }
+   assert.ok(highest-lowest>rise*.85&&far-near>depth,kind)
+   assert.equal(rests===0,kind==='sardine')
+   assert.ok(actions.has(kind==='sardine'?'glide':kind==='giant-grouper'?'shelter':'forage'))
+  }
+ }
+})
+
+test('a passing shark interrupts a rest or a cruise and the shoal regroups',()=>{
+ for(const kind of species){
+  const fish=create(kind),control=create(kind)
+  let i=0
+  if(!fish.silver){
+   do{
+    i++
+    advancePilot(fish,i/24)
+    advancePilot(control,i/24)
+   }while(fish.action!=='rest'&&i<40*24)
+   assert.equal(fish.action,'rest')
+  }
+  const o={visible:true,scale:{x:5},position:pilotPoint(fish,i/24,new Vector3())}
+  o.position.y+=1
+  const shark={predator:true,axis:new Vector3(0,0,1),radius:2,o}
+  const context={obstacles:[shark]}
+  for(let k=0;k<5;k++){
+   i++
+   advancePilot(fish,i/24,context)
+   advancePilot(control,i/24)
+  }
+  assert.equal(fish.action,'flee')
+  assert.notEqual(control.action,'flee')
+  assert.ok(fish.pace>control.pace)
+  o.visible=false
+  let widest=0
+  for(let k=0;k<8*24;k++){
+   advancePilot(fish,(++i)/24,context)
+   widest=Math.max(widest,fish.spread)
+  }
+  assert.notEqual(fish.action,'flee')
+  assert.ok(widest>1.1&&fish.spread<1.1)
+ }
+})
+
+test('the near pane attracts resting reef species only on the visitor side',()=>{
+ for(const kind of species){
+  const left=create(kind),right=create(kind)
+  const world={station:42,offset:-1.6,eye:1.63}
+  let visits=0
+  for(let i=1;i<1500;i++){
+   advancePilot(left,i*.125,world)
+   advancePilot(right,i*.125,{...world,offset:1.6})
+   if(left.action==='inspect'){
+    visits++
+    assert.ok(left.goal.z<0)
+   }
+   assert.notEqual(right.action,'inspect')
+  }
+  assert.equal(visits>0,kind!=='sardine')
+ }
+})
+
+test('the delay lengthens a sardine school in either direction without collapsing it',()=>{
+ let directions=new Set()
+ for(let seed=4;seed<36;seed++){
+  const g={kind:'sardine',s0:42,x0:-6.34,y0:1.37,span:1.52,
+   members:[-1,1].map(i=>({u:i*1.45,x:0,y:0,phase:0}))}
+  joinPilot(g,seed*137)
+  const [tail,head]=g.members
+  assert.ok(tail.lag>head.lag+1.9)
+  const forward=Math.sign(Math.cos(g.pilot.yaw))
+  directions.add(forward)
+  const now=f=>pilotPoint(g.pilot,0,new Vector3(),f)
+  const along=now(head).sub(now(tail)).dot(new Vector3(Math.sin(.84),0,-Math.cos(.84)))
+  assert.ok(along*forward>1.6)
+ }
+ assert.equal(directions.size,2)
+})

@@ -6,6 +6,7 @@ import {anthiasBody} from '../src/anthias.js'
 import {bannerBody,catfishBody} from '../src/reef-schools.js'
 import {sardineBody} from '../src/sardines.js'
 import {residentMesh,reefResident} from '../src/reef-giants.js'
+import {advancePilot} from '../src/reef-behavior.js'
 import {CoursePose,sharkRoute} from '../src/large-swim.js'
 import {R,expansion,floorY,insideGate,zoneIndex} from '../src/course.js'
 
@@ -43,7 +44,7 @@ test('portrait meshes stay behind the close lens and schools have a bounded cost
 test('sardines turn in sequence and the observation lens stays with the school',()=>{
  const groups=[]
  stockSardines((n,s0,x0,y0,speed,len,span,depth,height)=>{
-  const g={s0,x0,y0,speed,phase:2.3,members:Array.from({length:n},(_,i)=>{
+  const g={s0,x0,y0,speed,span,phase:2.3,members:Array.from({length:n},(_,i)=>{
    const u=(2*i+1)/n-1,angle=2.399963*i,r=Math.sqrt(1-u*u)
    return {u:u*span,x:depth*r*Math.cos(angle),y:height*r*Math.sin(angle),len,beat:7,phase:i*.33}
   })}
@@ -58,6 +59,7 @@ test('sardines turn in sequence and the observation lens stays with the school',
   const head=g.members[1],tail=g.members.at(-1)
   for(let i=0;i<500;i++){
    const t=i*.18
+   advancePilot(g.pilot,t)
    mean.set(0,0,0)
    for(const f of g.members){
     schoolOrbit(g,f,t,p)
@@ -75,7 +77,6 @@ test('sardines turn in sequence and the observation lens stays with the school',
 })
 
 test('the two reef residents have exposed eyes, unbroken lips and a rest phase',()=>{
- const loc=(s,x,y)=>new Vector3(R-(R-x)*Math.cos(s/R),y,-(R-x)*Math.sin(s/R))
  for(const [id,x,y,mouth] of [['napoleon',.334,.042,-.066],['giant-grouper',.373,.034,-.041]]){
   const g=residentMesh(id),o=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
   const part=ray=>Math.floor(g.attributes.uv.getX(ray.intersectObject(o,false)[0].face.a))
@@ -85,11 +86,13 @@ test('the two reef residents have exposed eyes, unbroken lips and a rest phase',
    assert.equal(part(new Raycaster(new Vector3(x,y,sign),new Vector3(0,0,-sign))),7)
    assert.equal(part(new Raycaster(new Vector3(1,mouth,.002*sign),new Vector3(-1,0,0))),8)
   }
-  const {route,station}=reefResident(id,loc)
+  const {route,station,pilot}=reefResident(id)
   assert.ok(!insideGate(station,1.9))
   let low=1,high=0
   for(let i=0;i<1200;i++){
-   const t=i*.1,p=route(t),speed=p.distanceTo(route(t+.02))/.02
+   const t=i*.1
+   advancePilot(pilot,t)
+   const p=route(t),speed=p.distanceTo(route(t+.02))/.02
    low=Math.min(low,speed)
    high=Math.max(high,speed)
    assert.ok(Math.abs(R-Math.hypot(p.x-R,p.z))>4)
@@ -101,7 +104,7 @@ test('the two reef residents have exposed eyes, unbroken lips and a rest phase',
 test('banks occupy both sides of all five zones and stay clear of the expanded glass',()=>{
  const shelves=[],seen=new Map()
  stockShelves((count,s0,x0,y0,speed,len,span,depth,height)=>{
-  const g={s0,x0,y0,speed,phase:1.23,members:Array.from({length:count},(_,i)=>({
+  const g={s0,x0,y0,speed,span,phase:1.23,members:Array.from({length:count},(_,i)=>({
    u:span*(2*i/count-1),x:depth*Math.sin(i),y:height*Math.cos(7*i),len,beat:7,phase:i*2.4
   }))}
   shelves.push(g)
@@ -112,14 +115,17 @@ test('banks occupy both sides of all five zones and stay clear of the expanded g
   assert.ok(!insideGate(g.s0,2))
   const z=zoneIndex(g.s0)
   seen.set(z,(seen.get(z)??0)|(g.x0<0?1:2))
-  for(const f of g.members)for(let i=0;i<170;i++){
+  for(let i=0;i<170;i++){
    const t=i*.32
-   schoolOrbit(g,f,t,p)
-   schoolOrbit(g,f,t+.016,q)
-   const s=R*Math.atan2(-p.z,R-p.x)
-   assert.ok(Math.abs(R-Math.hypot(p.z,R-p.x))>3+expansion(s))
-   assert.ok(p.y>floorY(s)&&p.y<floorY(s)+2.5)
-   assert.ok(p.distanceTo(q)<.015)
+   advancePilot(g.pilot,t)
+   for(const f of g.members){
+    schoolOrbit(g,f,t,p)
+    schoolOrbit(g,f,t+.016,q)
+    const s=R*Math.atan2(-p.z,R-p.x)
+    assert.ok(Math.abs(R-Math.hypot(p.z,R-p.x))>3+expansion(s))
+    assert.ok(p.y>floorY(s)&&p.y<floorY(s)+2.5)
+    assert.ok(p.distanceTo(q)<.015)
+   }
   }
  }
  assert.equal(seen.size,5)

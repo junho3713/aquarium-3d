@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene,ShaderMaterial,Matrix4,Vector3} from 'three'
 import {R,insideGate,walkHalfWidth} from '../src/course.js'
+import {advancePilot} from '../src/reef-behavior.js'
 import {schoolIds,schoolSubject,schoolDetail,schoolWindow,schoolOrbit,schoolBatches,selectSchool} from '../src/tunnel-schools.js'
 
 function group(){
@@ -39,13 +40,16 @@ test('school views and follow lenses keep a safe path along the open glass',()=>
    const close=schoolWindow(id,aspect,60,true)
    assert.ok(close.zoom>frame.zoom*3&&close.zoom<30&&frame.zoom>.28)
   }
-  for(const f of g.members)for(let i=0;i<200;i++){
+  for(let i=0;i<200;i++){
    const t=i*.14
-   schoolOrbit(g,f,t,a)
-   schoolOrbit(g,f,t+.016,b)
-   const x=R-Math.hypot(a.x-R,a.z)
-   assert.ok(Math.abs(x)>3.15&&a.y>.1&&a.y<4.4)
-   assert.ok(a.distanceTo(b)<.019)
+   if(g.pilot)advancePilot(g.pilot,t)
+   for(const f of g.members){
+    schoolOrbit(g,f,t,a)
+    schoolOrbit(g,f,t+.016,b)
+    const x=R-Math.hypot(a.x-R,a.z)
+    assert.ok(Math.abs(x)>3.15&&a.y>.1&&a.y<4.4)
+    assert.ok(a.distanceTo(b)<.019,`${id} at ${t} moved ${a.distanceTo(b)} m`)
+   }
   }
  }
  for(const id of [undefined,'blue-close','bait','__proto__-close','constructor-close'])assert.equal(schoolSubject(id),null)

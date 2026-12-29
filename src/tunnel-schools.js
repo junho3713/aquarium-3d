@@ -1,5 +1,6 @@
 import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,Vector3} from 'three'
-import {sardineBody,sardineSkin,sardinePoint} from './sardines.js'
+import {sardineBody,sardineSkin} from './sardines.js'
+import {joinPilot,pilotPoint} from './reef-behavior.js'
 import {bannerBody,bannerSkin,bannerStroke,catfishBody,catfishSkin,catfishStroke} from './reef-schools.js'
 import {R,floorY,first,step,expansion} from './course.js'
 import {beat,buildShoal} from './shoal.js'
@@ -13,14 +14,14 @@ const {cos,sin,min,PI}=Math
 const reef={
  anthias:{panel:0,x:3.84,y:3.24,length:.133,width:.618,period:12.5,body:anthiasBody,skin:anthiasSkin,motion:anthiasStroke},
  damsel:{panel:2,x:-4.83,y:2.77,length:.168,width:.835,period:15.6,body:damselBody,skin:damselSkin},
- bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,period:19,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
- 'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,period:16,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
- sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,period:21,body:sardineBody,skin:sardineSkin},
+ bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
+ 'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
+ sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,body:sardineBody,skin:sardineSkin},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 export const schoolIds=Object.keys(reef)
 export const isSchool=id=>Object.hasOwn(reef,id)
-export function selectSchool(g,kind,n,showcase=false){
+export function selectSchool(g,kind,n,showcase=false,seed=0){
  // Sample the entire original ribbon at evenly spaced ranks. This preserves
  // deterministic scenery and the later random seeds used for the large animals.
  const members=g.members
@@ -41,11 +42,12 @@ export function selectSchool(g,kind,n,showcase=false){
   f.len=length
   f.gold=1
  }
+ joinPilot(g,seed)
 }
-export function stockSardines(gather){
+export function stockSardines(gather,seed=0){
  for(const [panel,n,side,y] of [[31,122,-1,1.37],[42,86,1,2.16],[16,72,-1,1.79]]){
   const g=gather(n,first+(panel+.5)*step,side*6.34,y,0,reef.sardine.length,1.52,.805,.91,1)
-  selectSchool(g,'sardine',n,panel===31)
+  selectSchool(g,'sardine',n,panel===31,seed)
   // A sparser leading edge leaves a clear sight line through the school.
   if(g.showcase){
    g.phase=0
@@ -57,16 +59,14 @@ export function stockSardines(gather){
 }
 // Stagger short banks above the parapet on alternate sides of the
 // tunnel. Panel numbers keep them out of the opaque transition gates.
-export function stockShelves(gather){
+export function stockShelves(gather,seed=0){
  function bank(kind,i,side,count,height,showcase=false){
   const cats=kind==='eel-catfish'
   const s=first+(i+.5)*step
   const width=showcase?reef[kind].width:cats?.98:1.61
   const offset=side*(4.69+expansion(s))
   const g=gather(count,s,offset,floorY(s)+height,0,reef[kind].length,width,.6,.6,1)
-  selectSchool(g,kind,count,showcase)
-  g.patch=true
-  g.width=width
+  selectSchool(g,kind,count,showcase,seed)
   g.phase=showcase?0:g.phase
   // Track a fish near the middle of the school.
   if(showcase)g.members.unshift(...g.members.splice(Math.floor(count/2),1))
@@ -84,22 +84,8 @@ export function stockShelves(gather){
  }
 }
 
-// A moving school front with a travelling delay. The group can forage
-// across the panel, pause and peel away from it. No discontinuous wrapping.
-function reefDrift(g,f,t,out){
- const cats=g.kind==='eel-catfish',w=g.width
- const dt=t-.57*f.u+.16*f.x
- const step=dt*(cats?.317:.273)+g.phase+.29*sin(dt*.326+g.phase)
- const sway=.59*step+.69*sin(.21*dt+.37*g.phase)
- const gait=dt*(cats?1.38:.87)+f.phase
- const s=g.s0+.57*f.u+w*(.506*sin(step)+.166*sin(sway)+.05*sin(gait))
- const x=g.x0+w*(.31*cos(step)+.103*sin(sway*1.7))+.63*f.x+.055*sin(gait*.91)
- const y=g.y0+(cats?.342:.764)*f.y+(cats?.064:.158)*sin(sway+f.u*.48)+.036*cos(gait)
- return out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
-}
 export function schoolOrbit(g,f,t,out){
- if(g.kind==='sardine')return sardinePoint(g,f,t,out)
- if(g.patch)return reefDrift(g,f,t,out)
+ if(g.pilot)return pilotPoint(g.pilot,t,out,f)
  const a=reef[g.kind],w=a.width
  const theta=2*PI*t/a.period+f.angle+g.phase+.061*sin(.62*t+f.phase)
  const radius=f.radius+.047*cos(.54*t+f.phase)

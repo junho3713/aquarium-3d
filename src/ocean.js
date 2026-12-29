@@ -72,6 +72,7 @@ import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
 import {reefResident,residentMesh,residentSkin,residentStroke} from './reef-giants.js'
+import {advancePilot} from './reef-behavior.js'
 import {finWeb} from './reef-fins.js'
 import {reefPaddles,reefPaddleSkin,reefPaddleStroke} from './reef-paddles.js'
 import {coralGarden} from './coral-garden.js'
@@ -2294,9 +2295,11 @@ for(let group=0;group<2;group++){
 }
 
 const schools=[]
-const giantReef={}
+const giantReef={},pilots=[]
+const behaviorSeed=Math.floor(Math.random()*0x100000000)
 for(const id of ['giant-grouper','napoleon']){
- const pane=reefResident(id,loc)
+ const pane=reefResident(id,behaviorSeed)
+ pilots.push(pane.pilot)
  const model=[residentMesh(id),material(residentSkin(id),residentStroke)]
  const info=swimmer(model,pane.length,pane.route,0,id,{home:pane.station,speed:0})
  giantReef[id]=model
@@ -2381,8 +2384,9 @@ for(const [home,gap,y,count,size=.322,kind,visible] of [
 }
 // Do not move a single existing animal or rock when adding local schools.
 const previousSchoolSeed=seed
-stockShelves(gather)
-stockSardines(gather)
+stockShelves(gather,behaviorSeed)
+stockSardines(gather,behaviorSeed)
+for(const g of schools)if(g.pilot)pilots.push(g.pilot)
 seed=previousSchoolSeed
 const cloud=schoolBatches(schools,material,atlas.tex,scene)
 const fishCloud=cloud.batches[0].mesh
@@ -2441,7 +2445,6 @@ const world=new T.Scene()
 world.add(scene)
 roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
-const behaviorSeed=Math.floor(Math.random()*0x100000000)
 const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks,behaviorSeed}))
 world.add(annex.root)
 // Open on a different stretch of water each visit. Only the dedicated
@@ -2542,6 +2545,7 @@ const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,ma
   const radius=fast?1.25:predator?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)
   return {o,axis:v(),fast,predator,radius,lead:fast ? .62 : 0}
  }))
+const reefWorld={bed:seabed,obstacles,station:null,offset:0,eye:0}
 const delta=v(),localObstacles=[]
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
@@ -2575,13 +2579,12 @@ function makeRoom(g,f,out){
 // Use the same travel clock for culling, the tracking lens and hunts.
 // The orca pod has its own coordinated bait-ball sequence.
 function schoolTime(g,t){
- if(g.pod)return t
- if(g.patch)return swimTime(t,g.phase,'graze')
+ if(g.pod||g.pilot)return t
  const reef=g.kind==='anthias'||g.kind==='damsel'
  return swimTime(t,g.phase,reef?(g.showcase?'graze':'school'):'glide')
 }
 function fieldPoint(g,f,now,out,raw=false,time=schoolTime(g,now)){
- if(g.showcase||g.patch||g.kind==='sardine'){
+ if(g.showcase||g.pilot){
   schoolOrbit(g,f,time,out)
   if(!raw)steer(g,f,now,out)
   return
@@ -2718,7 +2721,7 @@ anim.push(time=>{
    const clock=schoolTime(g,time)
    let arc=(g.s0+g.speed*clock)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
-   const reach=g.patch?2.35*g.width:g.over?13:g.whirl?6:g.span*1.5+4
+   const reach=g.pilot?(g.pilot.silver?6.6:3.6):g.over?13:g.whirl?6:g.span*1.5+4
    if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
      for(const f of g.members)f.eaten=false
      return
@@ -2945,6 +2948,17 @@ function retireHunts(time){
    liveHunts.splice(i,1)
   }
  }
+}
+// Plan once from the last complete set of poses. The overhead lens and
+// tunnel cameras share these decisions, including the prey chosen below.
+function advanceReef(time){
+ if(!wing||scene.visible){
+  reefWorld.station=wing||watch||upper.deck?null:s
+  reefWorld.offset=offset
+  reefWorld.eye=floorY(s)+eye
+  for(const pilot of pilots)advancePilot(pilot,time,reefWorld)
+ }
+ advanceHunts(time)
 }
 function advanceHunts(time){
  retireHunts(time)
@@ -3261,7 +3275,7 @@ function drawDeck(){
    scene.visible=true
    camera.position.copy(lens.position)
    uniforms.depthMix.value=depth01(s)
-   advanceHunts(t)
+   advanceReef(t)
    intertidal.prepare(camera,t)
    viewBounds(lens)
    for(const {shell} of walkway)shell.setDrawRange(0,Infinity)
@@ -3369,7 +3383,7 @@ function draw(){
   exposeScene()
   return
  }
- advanceHunts(t)
+ advanceReef(t)
  for(const {shell,clear} of walkway)shell.setDrawRange(0,watch?.clear?clear:Infinity)
  if(watch?.specimen){
   // Keep the observer inside the tunnel, following the open-water pass
@@ -3396,8 +3410,8 @@ function draw(){
  if(watch?.tracking){
   const g=watch.tracking
   aimSchool(schoolOrbit(g,g.members[0],schoolTime(g,t),one))
- }else if(!reduced&&watch?.schoolId==='sardine'){
-  const g=schoolPortraits.get('sardine')
+ }else if(!reduced&&watch?.schoolId&&schoolPortraits.get(watch.schoolId)?.pilot){
+  const g=schoolPortraits.get(watch.schoolId)
   aimSchool(schoolCentre(g,schoolTime(g,t),one,two))
  }
  if(watch?.shelf==='wrasse'&&!reduced){
@@ -5381,7 +5395,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
     watch={still:true,study:true,openWater:true,keep:info.model}
     if(feature){
      const side=Math.sign(offset)
-     // Frame the complete oval for visitors who prefer a still camera.
+     // Frame the entire home range for visitors who prefer a still camera.
      const mid=loc(s,pane.lateral??side*3.94,floorY(s)+(pane.height??reefSpecies.find(q=>q.id===id).height))
      const d=mid.sub(viewerAt(s,offset))
      yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026

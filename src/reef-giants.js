@@ -1,25 +1,17 @@
 import {schoolMesh,refine} from './school-mesh.js'
-import {swimTime} from './swim-rhythm.js'
+import {Vector3} from 'three'
+import {reefPilot,pilotPoint} from './reef-behavior.js'
 import {first,step,floorY} from './course.js'
 
 const {sin,cos,PI,sqrt}=Math
-// The grouper holds in front of the galleon. The wrasse browses the shelf
-// in the coral garden. Slowdowns are integrated into distance, including
-// the head-leading part of the turn, so a pause cannot swivel either fish.
-export function reefResident(id,loc){
+// Each resident owns a destination and a clock independent of the lens.
+export function reefResident(id,seed=0){
  const wrasse=id==='napoleon',station=first+step*(wrasse?4.5:8.5)
  const length=wrasse?1.36:1.72,level=wrasse?2.36:1.66
- const route=time=>{
-  const t=swimTime(time,wrasse?3.24:1.74,wrasse?'graze':'shelter')
-  const a=wrasse?t*.257+.27*sin(t*.31)+.27:t*.191+.12*sin(.35*t)-.31
-  const x=wrasse?5.41+1.08*cos(a)+.18*sin(.184*t):
-    5.91+1.21*cos(a)+.119*cos(.277*t)
-  const s=station+(wrasse?1.81:1.74)*sin(a)+.22*sin(.144*t)
-  const y=wrasse?level+.325*sin(1.94*a+.71)+.153*cos(.26*t):
-    level+.236*cos(a)+.117*sin(.38*t+.71)
-  return loc(s,-x,y)
- }
- return {station,offset:-1.64,length,route,height:level-floorY(station),lateral:wrasse?-5.41:-5.91}
+ const lateral=wrasse?-5.62:-5.91
+ const pilot=reefPilot(id,station,lateral,level,seed)
+ const route=time=>pilotPoint(pilot,time,new Vector3())
+ return {station,offset:-1.64,length,route,pilot,height:level-floorY(station),lateral}
 }
 
 // Longitudinal profiles, including the jaw, nape, abdomen and peduncle.

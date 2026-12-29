@@ -1,21 +1,4 @@
 import {schoolMesh,refine} from './school-mesh.js'
-import {R} from './course.js'
-
-// A shoal of Pacific sardines. The front rolls into the turn while the
-// back is still approaching it. Each member samples distance behind the
-// front along a curve instead of rotating an entire rigid formation.
-export function sardinePoint(g,f,time,out){
- const {sin,cos}=Math
- const drift=.88*time-.33*f.x+g.phase
- const t=drift-1.21*f.u
- const a=.392*t+.21*sin(.31*t)+.117*sin(.57*t+.63)
- const across=sin(.146*t+.66*g.phase)
- const flick=.92*t+f.phase
- const s=g.s0+1.69*sin(a)+.48*across+.17*f.u+.079*sin(flick)
- const x=g.x0-(1.17+.21*across)*cos(a)+f.x*.91+.067*cos(flick*.82)
- const y=g.y0+.31*sin(1.85*a+.44*across)+.16*sin(.267*t)+f.y*.84+.041*sin(flick*.76)
- return out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
-}
 export function sardineBody(detail=false){
  const mesh=schoolMesh(),n=detail?4:1
  mesh.trunk(refine([
