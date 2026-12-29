@@ -6,6 +6,7 @@ import {pelletCount,pondFeeding} from './pond-feeding.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
+import {crossingLens} from './cretaceous-window.js'
 import {Mesh,Object3D,Sphere,Vector3,Vector4,ShaderMaterial} from 'three'
 import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
 import {archerLength,archerPose,archerCamera,ArcherHunt,tide,arc,flight,launch,cutoff} from './archer-hunt.js'
@@ -235,6 +236,7 @@ function windowLife(context,targets,area,clock,pelagic){
    still.splice(0,3,2.03,1.17,1.94)
   }
   const tracking=[1-center[2],h,w]
+  const longBody=id==='elasmo'||id==='mosa-pass'?crossingLens(id,size,h,w):null
   let goldfish
   portrait(context,targets,info,tracking,center,{clock:acting,still,track(t,out){
    if(id==='goldfish'&&life){
@@ -254,11 +256,11 @@ function windowLife(context,targets,area,clock,pelagic){
    }
    swim(t,pose,0)
    if(id==='archer')return archerCamera(t,pose,out,tracking)
+   if(longBody)return longBody(t,pose,out,tracking)
    out.copy(pose.position)
    // The near flipper passes below the plastron on the downstroke.
    if(id==='island-turtle')out.y-=.065
    if(id==='archelon')out.y-=.148
-   if(id==='elasmo')out.y+=.038
    if(id==='hermit')out.y+=.036
    if(id==='softshell')out.y-=.012
    if(id==='walrus')out.y+=.172

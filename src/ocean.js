@@ -3113,6 +3113,8 @@ function baseZoom(){
  if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
  if(wing?.view==='stream')return clamp(.31,1,camera.aspect*.84)
+ // Let the tracking lens fit a broadside pass on a narrow portrait screen.
+ if(wing?.view==='elasmo'||wing?.view==='mosa-pass')return min(.36,.18*camera.aspect)
  if(wing?.view==='cretaceous')return clamp(.27,.777,camera.aspect*.696)
  if(wing&&eastWing.some(a=>a.id===wing.view))return clamp(.34,1,camera.aspect*1.321)
  if(wing?.view==='cascade')return cascadeZoom(camera.aspect)

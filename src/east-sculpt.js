@@ -33,9 +33,9 @@ export function body(k,rows,color,tag=0,steps=4,sides=36,sculpt){
 
 // A cambered blade, closed at both edges. Each rib specifies
 // leading and trailing x, distance from midline, height, thickness, pitch.
-export function foil(k,s,rows,color,tag=1,steps=3){
+export function foil(k,s,rows,color,tag=1,steps=3,sides=16){
  const rings=(rows.length-1)*steps
- const mesh=k.surface(rings,16,(u,a)=>{
+ const mesh=k.surface(rings,sides,(u,a)=>{
   const [lead,trail,z,y,h,twist=0]=section(rows,u)
   const t=.5-.5*cos(a)
   return k.V(lead+(trail-lead)*t,y+sin(a)*h*(1.36-.72*t)+twist*(t-.5),s*z)

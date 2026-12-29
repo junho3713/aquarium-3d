@@ -48,6 +48,13 @@ function backdrop({k,material,level},i,{span,height,depth}){
  add(grid(1,1,(u,v)=>[(width+.01)*(u-.5),h-.01,-(far+.01)*v]),[0,0,0])
  flush(null,false,material(`
   vec3 ray=normalize(L-vec3(0.,eastLevel,5.6));
+  ${i===2?`
+  // Extend the viewing ray into open water. Sampling at the actual
+  // back, side and roof planes folds every shaft over their seams.
+  if(!isOrthographic){
+   vec3 eye=L-throughWater;
+   ray=normalize(eye+20.*normalize(throughWater)-vec3(0.,eastLevel,5.6));
+  }`:''}
   vec2 q=vec2(atan(ray.x,-ray.z),asin(ray.y));
   float h=clamp(q.y*${i===3?2.93:2.41},0.,1.);
   vec2 uv=clamp(vec2(.5+q.x*.44,.938-1.449*q.y),.004,.996);
@@ -66,12 +73,22 @@ function backdrop({k,material,level},i,{span,height,depth}){
   float shaft=pow(sat(.157+streak),4.);
   vec3 blue=sea*(.31+.847*layer+.263*streak)+vec3(.394,.78,.843)*min(.92,shaft)*(.024+.294*layer);
   ${i===2?`
-  float fan=q.x+.31*q.y;
-  float shafts=fb(vec2(17.*fan+.106*t,2.9*q.y+.24*streak));
-  blue=mix(vec3(.016,.076,.176),vec3(.046,.416,.563),pow(layer,1.9));
-  blue+=vec3(.226,.477,.498)*layer*(.57*shafts*shafts+.38*shaft);
-  blue+=vec3(.053,.144,.137)*pow(layer,6.);
-  blue*=.72+.28*smoothstep(-.29,.24,ray.x);
+  float fan=q.x+.386*q.y-.183*q.x*q.y;
+  float shafts=fb(vec2(18.*fan+.072*t,2.9*q.y+.24*streak));
+  float wash=fb(vec2(4.73*fan-.032*t,2.2*q.y+.43*shafts));
+  float day=smoothstep(-.623,.163,q.y+.071*wash);
+  blue=mix(vec3(.014,.063,.123),vec3(.053,.396,.492),day*day);
+  blue+=vec3(.321,.584,.601)*day*(.46*shafts*shafts+.32*shaft)*(.31+.94*wash);
+  blue+=vec3(.079,.192,.184)*pow(day,6.);
+  blue*=.76+.24*smoothstep(-.29,.24,ray.x);
+  // Two receding shelves behind the closer, solid limestone arch.
+  float shelf=fb(vec2(11.32*q.x,1.37));
+  float cleft=fb(vec2(43.*q.x,3.76*shelf));
+  float crest=-.324+.181*shelf+.103*cleft+.038*sin(5.1*q.x+.41);
+  float bank=1.-smoothstep(crest-.051,crest+.024,q.y);
+  blue=mix(blue,vec3(.026,.159,.237)*(.81+.453*wash),.354*bank);
+  float ridge=-.347+.228*shelf+.064*cleft+.029*sin(9.*q.x+3.1);
+  blue=mix(blue,vec3(.016,.096,.152)*(.83+.49*streak),.392*(1.-smoothstep(ridge-.033,ridge+.011,q.y)));
   float channel=q.x+.26+.17*q.y;
   blue+=vec3(.019,.094,.122)*exp(-57.*channel*channel)*(.82+.73*mood.y);
   horizon=blue;`:''}
@@ -85,7 +102,9 @@ function backdrop({k,material,level},i,{span,height,depth}){
   blue=mix(blue,vec3(.046,.311,.385)+.14*streak,.48*ridgeNear);
   blue+=vec3(.037,.098,.112)*shaft*smoothstep(.21,.71,layer);`:''}
   col=mix(blue,horizon,smoothstep(eastLevel-.017,eastLevel+.011,L.y));
- `,'',{}, {eastLevel:level},'uniform float eastLevel;'+(i===0?'uniform sampler2D forestSky;':i===4?'uniform sampler2D cedarShade;':i===3?'uniform sampler2D fjordSky;':'')))
+ `,i===2?'throughWater=((modelMatrix*vec4(p,1.)).xyz-cameraPosition)*mat3(modelMatrix);':'',{}, {eastLevel:level},
+  'uniform float eastLevel;'+(i===0?'uniform sampler2D forestSky;':i===4?'uniform sampler2D cedarShade;':i===3?'uniform sampler2D fjordSky;':i===2?'varying vec3 throughWater;':''),
+  i===2?'varying vec3 throughWater;':''))
 }
 
 export function bedHeight(x,z){
