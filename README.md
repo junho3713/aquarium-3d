@@ -4,6 +4,7 @@
 
 ## 새 관람 장면
 
+- [실버아로와나의 수면 사냥](https://junho3713.github.io/aquarium-3d/?view=arowana)에서는 먼저 수면에 떨어진 곤충을 찾아보세요. 물고기가 몸을 기울여 먹이를 낚아채면 작은 물결이 번집니다. [미국 국립수족관의 먹이 습성 설명](https://aqua.org/explore/animals/silver-arowana)을 참고했고, 관찰하기 쉽도록 네 마리가 번갈아 사냥하게 했습니다.
 - [망둑이와 딱총새우의 굴](https://junho3713.github.io/aquarium-3d/?view=watchman-goby)에서 **경고 신호 보기**를 눌러 보세요. 망둑이가 꼬리를 흔들면 새우가 먼저 숨고, 망둑이가 주변을 살핀 뒤 새우가 다시 나옵니다. [딱총새우 가까이 보기](https://junho3713.github.io/aquarium-3d/?view=pistol-shrimp)에서는 더듬이가 어디에 닿는지 볼 수 있습니다. [호주박물관의 공생 행동 설명](https://australian.museum/learn/animals/fishes/what-is-a-shrimpgoby/)을 참고했습니다.
 - [함께 사는 바다](https://junho3713.github.io/aquarium-3d/?tour=pairs)는 2분 51초 동안 10장면을 보여줍니다. 여섯 번째 장면에서 더듬이를 가까이 본 뒤 일곱 번째 장면에서 두 동물이 함께 움직이는 모습을 볼 수 있습니다.
 - [그린 디스커스](https://junho3713.github.io/aquarium-3d/?view=discus)는 아마존 침수림에서 무리 지어 움직입니다. 눈을 가로지르는 띠와 붉은 반점, 은은한 청록색 무늬를 살펴보세요.

@@ -13,7 +13,7 @@ const lengths=[2.84,.99,.88]
 // Lane, breath or patrol offset and cruising height.
 // Leave room above the giants' backs for the crossing near the surface.
 const passes=[[0,0,1.318],[1,0],[2,0],[0,riverPeriod*.34,1.382],[1,9.8],[2,12.6]]
-const silverSlots=[1,2,4,5]
+export const silverSlots=[1,2,4,5]
 export const riverBreaths=passes.flatMap(([lane,advance],slot)=>lane===0?[{slot,advance}]:[])
 export const riverShadows=passes.map(([lane])=>[.38,.135,.115][lane])
 
@@ -59,6 +59,10 @@ function channel(spacing,jitter,radius,seed){
 // Each pair exchanges places at the glass. Use the upper water to
 // cross the big fish and descend again beside the roots. The short
 // crossing falls between air gulps, the longer one can move in time.
+function bankTurn(slot,visit){
+ const choice=sin(visit*2.13+slot*1.91)
+ return slot>3?6+Math.round(.5+.5*choice):12+Math.round(2.5*choice)
+}
 function silverRoute(slot){
  const left=slot>3,first=slot===1||slot===4,seed=slot*1.91
  const points=Array.from({length:32},()=>vector())
@@ -70,8 +74,7 @@ function silverRoute(slot){
   if(p.key===i)return p
   p.key=i
   const visit=floor(i/24),k=i-24*visit
-  const choice=sin(visit*2.13+seed)
-  const turn=left?6+Math.round(.5+.5*choice):12+Math.round(2.5*choice)
+  const turn=bankTurn(slot,visit)
   const start=k<turn?0:turn,end=k<turn?turn:24
   const front=(k<turn)===first
   const f=(k-start)/(end-start),edge=min(k-start,end-k)
@@ -107,6 +110,18 @@ const journeys=passes.map(([lane],slot)=>lane
  ?silverRoute(slot)
  :channel(9.871,1.504,.782,slot*1.393-.9))
 
+// Intercept a drifting insect on the front leg of each individual
+// crossing. The four slots have different turning times and do not
+// surface in unison. This clock is independent of where the lens is.
+export function silverAge(time,slot){
+ const phase=time+(slot>3?-11.78:1.03)
+ const visit=floor(phase/riverPeriod)
+ const turn=bankTurn(slot,visit)
+ const middle=.5*turn+(slot===2||slot===5?12:0)
+ const variation=.455*sin(1.89*visit+slot)
+ return phase-visit*riverPeriod-(middle+variation)*riverPeriod/24
+}
+
 // The banks narrow and the fish pitch to breathe. Re-space the guide
 // after those changes, before enforcing bone lengths. A corrected joint
 // must never become the target for the next joint's direction.
@@ -133,6 +148,9 @@ function fitSpine(spine,step,last){
 }
 function swim({spine,axes,pose,center},slot,time,life){
  const [index,advance,lift]=passes[slot]
+ const bite=index?silverAge(time,slot):0
+ const approach=index?ease(-3.24,-1.14,bite)*(1-ease(.29,2.68,bite)):0
+ const surge=approach?.224*ease(-.74,.131,bite)*(1-ease(.131,2.09,bite)):0
  time+=advance
  const length=lengths[index],silver=index!==0
  const sample=journeys[slot]
@@ -149,12 +167,13 @@ function swim({spine,axes,pose,center},slot,time,life){
  // Preserve the two surface appointments and the narrow exchange at
  // the banks. Change progress along a passage, never stretch a spine.
  const a=life?.large[slot]
- const free=silver?1:ease(2.97,6.74,Math.abs(elapsed))
+ const free=silver?1-approach:ease(2.97,6.74,Math.abs(elapsed))
  const delay=a?free*a.lag:0
- const at=silver?time-advance+.48*delay:.478*(time-gulpAt+.64*coast+roam+.52*delay)+offset
+ const at=silver?time-advance+.48*delay+surge:.478*(time-gulpAt+.64*coast+roam+.52*delay)+offset
  const depthWave=.273*time+slot*3.13
  const wave=(time+.57*coast)*(silver?3.63+index*.13:2.513)+index
- const gulp=silver?0:ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
+ const gulp=silver?.91*ease(-.267,-.035,bite)*(1-ease(.033,.258,bite)):
+  ease(-.701,-.112,elapsed)*(1-ease(.14,.73,elapsed))
  pose.set(wave,gulp,silver?1:0,length)
  const step=length/segments
  let last=0,arc=0
@@ -179,6 +198,14 @@ function swim({spine,axes,pose,center},slot,time,life){
   let y
   if(silver){
    y=p.y+.009*sin(wave*.44-u*3.)
+   if(approach){
+    // The cranium reaches the surface first. Allow the shoulder to
+    // unroll after contact, without pulling the tail out of the water.
+    const m=min(1,u)*length
+    const rise=ease(-1.17,.005,bite-.41*m)*(1-ease(.012,1.492,bite-.847*m))
+    const surface=2.48-.026*length-.365*(1-exp(-1.64*m))
+    y+=(surface-y)*rise*approach
+   }
   }else{
    // Raise the snout first. The body follows in a shallower arc, then
    // flattens out after the jaw closes and the mantle of water returns.
@@ -241,6 +268,23 @@ export function riverPass(time,slot=0,out=[]){
  out[2]=center.z+l*(spine[0].z+f.z*x-f.y*f.z*n*y)
  out[3]=j
  return out
+}
+
+// Same rigid skull and two jaw hinges used by flex below. Coordinates
+// are in the floodplain, including the live swimmer's own bank offset.
+export function silverLip(out,time,slot,life,depth=0){
+ swim(cursor,slot,time,life)
+ const {center,spine,axes,pose}=cursor
+ const f=axes[0],l=pose.w
+ const g=pose.y,a=.118*g,b=-.364*g
+ const x=(.105*cos(a)-.0481*sin(a)+.113*cos(b)-.0459*sin(b))*.5-.113-depth
+ const y=(.105*sin(a)+.0481*cos(a)+.113*sin(b)+.0459*cos(b))*.5
+ const lateral=sqrt(f.x*f.x+f.z*f.z)
+ out.copy(spine[0]).addScaledVector(f,x)
+ out.x-=f.x*f.y*y/lateral
+ out.z-=f.z*f.y*y/lateral
+ out.y+=y*lateral
+ return out.multiplyScalar(l).add(center)
 }
 function shadow(state,slot,points){
  for(let j=0;j<3;j++)points[slot*3+j].copy(state.spine[3+j*8])
@@ -423,7 +467,7 @@ function body(k,silver){
    brow.push([X,Y,Z,.0019+.0012*sin(PI*i/16)])
   }
   sweep(brow,[0,0,0],12,7,1)
-  for(const i of [0,1]){
+  if(!silver)for(const i of [0,1]){
    const s=.025+.013*i
    const p=jaw(s,side>0?.783:.217,true)
    const g=new T.SphereGeometry(1,9,6).scale(.0028,.0017,.0019).translate(...p)
@@ -542,15 +586,18 @@ const colour=`
  float cavity=1.;
  float relief=.00016*grain;
  float fleck=0.;
- vec3 back=mix(vec3(.096,.167,.129),vec3(.291,.341,.279),silver);
- vec3 side=mix(vec3(.396,.463,.326),vec3(.817,.812,.684),silver);
- vec3 belly=mix(vec3(.683,.647,.494),vec3(.918,.887,.817),silver);
+ vec3 back=mix(vec3(.096,.167,.129),vec3(.217,.284,.314),silver);
+ vec3 side=mix(vec3(.396,.463,.326),vec3(.773,.796,.894),silver);
+ vec3 belly=mix(vec3(.683,.647,.494),vec3(.937,.923,1.047),silver);
  if(kind==0.){
   float latitude=atan(B.x,max(.001,B.y));
   float fade=smoothstep(.228,.932,s);
-  vec2 tile=vec2(s*mix(43.3,30.1,silver),latitude*mix(4.7,2.84,silver));
+  // About 32 scales over the exposed lateral line of O. bicirrhosum.
+  // https://nas.er.usgs.gov/queries/FactSheet.aspx?speciesID=799
+  vec2 tile=vec2(s*mix(43.3,39.8,silver),latitude*mix(4.7,2.84,silver));
   tile.x+=.327*B.x+.067*(dapple-.5)+.029*sin(16.*s);
   tile.y+=.106*sin(16.*s+latitude*.73)+.074*(marble-.5);
+  if(silver>.5)tile+=.123*(ns(vec2(14.*s,1.91*latitude)).xy-.5);
   vec4 scale=scaleAt(tile);
   float jitter=scale.w;
   float contour=scale.x;
@@ -564,6 +611,24 @@ const colour=`
   float sunward=smoothstep(-.47,.814,B.x);
   float under=1.-smoothstep(-.954,-.173,B.x+.067*marble);
   col=mix(mix(side,back,sunward),belly,under);
+  if(silver>.5){
+   // The edge of each overlapping scale changes from blue-green to
+   // pearl as the viewer passes. Its centre retains a warm blush.
+   float tilt=abs(dot(norm,rd));
+   float shift=.5+.5*cos(6.63*tilt+2.18*latitude+2.53*jitter+1.76*marble);
+   float inlay=legibility*smoothstep(.131,.221,s)*(1.-smoothstep(.839,.937,s));
+   float border=1.-smoothstep(.069,.238+aa*.173,contour);
+   float film=.5+.5*cos(44.*distanceToRoot+3.32*dapple+1.6*marble);
+   vec3 pearl=mix(vec3(-.047,.026,.043),vec3(.096,.104,.101),shift);
+   col*=.894+.148*marble+.067*grain;
+   col+=inlay*(vec3(.064,.018,.019)*(1.-border)+pearl*(.28+.72*border));
+   col*=1.+inlay*(.191*(jitter-.5)+.056*(film-.5)-.223*overlap-.139*lateral*border);
+   col+=inlay*lip*vec3(.063,.069,.073);
+   col+=inlay*shift*shift*(1.-border)*vec3(.027,.049,.074);
+   relief+=inlay*(.00086*(1.-distanceToRoot)-.00053*overlap+.00011*film);
+   fleck=inlay*(.114+.627*shift)*smoothstep(.234,.743,distanceToRoot);
+   luster=.432+.151*shift;
+  }else{
   col*=.84+.19*marble+.135*grain;
   col+=vec3(.013,.069,.051)*smoothstep(-.21,.631,B.x)*raw;
   // The shoulder remains olive. Individual vermilion borders become
@@ -582,11 +647,84 @@ const colour=`
   relief+=legibility*(.00164*(1.-distanceToRoot)-.00132*overlap+.00023*rings);
   fleck=(.1+.83*jitter)*smoothstep(.277,.711,distanceToRoot)*legibility;
   luster=.237+.494*silver;
+  }
   // Occlusion at the trailing edge of the operculum and in the lee of
   // the pectoral fin. Avoid a painted black outline around the fin base.
   vec2 underFin=vec2((s-.251)/.087,(y+.031-.367*(.238-s))/.038);
   cavity=1.-.426*exp(-dot(underFin,underFin))-.21*(1.-smoothstep(.165,.199,s));
   col*=1.-.183*smoothstep(.71,.918,s)*smoothstep(.3,.75,abs(B.x));
+  if(silver>.5){
+   // Continue the cheek across the short strip of skin between
+   // the hinges of the jaw and the leading edge of the gill cover.
+   float base=1.-smoothstep(.122,.179,s);
+   vec3 plate=mix(belly,mix(side,back,.814),smoothstep(-.059,.073,y));
+   col=mix(col,plate*(.807+.221*marble+.112*grain),base);
+   cavity=mix(cavity,1.,base);
+   float tail=smoothstep(.773,.935,s);
+   col=mix(col,vec3(.492,.501,.473)+.112*(dapple-.5),.777*tail);
+   luster=mix(luster,.318,base+tail);
+  }
+ }else if(silver>.5&&kind>=5.&&kind<=9.){
+  // A fine outer fork on the long median fins. Keep the membrane
+  // visible when several rays fit inside a pixel at the far bank.
+  float rays=kind==7.?45.:kind==8.?53.:B.z;
+  float fan=rays*B.x+.101*(marble-.5)*B.y;
+  float edge=smoothstep(.863,.989,B.y);
+  float split=.156*smoothstep(.521,.866,B.y);
+  float shaft=abs(abs(fract(fan+.5)-.5)-split);
+  float aa=clamp(fwidth(fan)*.428,.017,.334);
+  float rib=(1.-smoothstep(.028-aa,.114+aa,shaft))*(1.-smoothstep(.292,.789,fwidth(fan)));
+  float joint=.5+.5*cos(122.*B.y+1.74*floor(fan+.5));
+  vec3 veil=mix(vec3(.332,.428,.462),vec3(.694,.481,.404),
+   smoothstep(.238,.826,.673*marble+.096*B.y+.231*dapple+.089*grain));
+  vec3 tip=mix(vec3(.72,.656,.529),vec3(.934,.938,1.017),edge);
+  col=mix(veil,tip,rib*(.409+.228*joint+.318*edge));
+  col+=vec3(.069,.087,.088)*(smoothstep(.107,.771,B.y)+grain-.59);
+  col+=vec3(.121,.067,.079)*edge;
+  relief+=.00037*rib;
+  luster=.213+.143*rib;
+  cavity=.831+.169*smoothstep(.04,.392,B.y);
+ }else if(silver>.5&&kind==11.){
+  // Project onto the tilted cornea's tangent plane. Using B.xy alone
+  // pushes the iris off centre and clips it against the lower socket.
+  vec3 eye=vec3(B.xy,sign(L.z)*B.z-.1);
+  vec2 q=vec2(dot(eye,vec3(.96965,-.07830,-.23162)),dot(eye,vec3(0.,.94733,-.32026)));
+  float r=length(q*vec2(.984,1.028));
+  float a=atan(q.y,q.x+.00001);
+  float spokes=.087*cos(38.*a-4.5*r)+.062*sin(62.*a+1.34*dapple)+.321*(grain-.5);
+  vec3 iris=mix(vec3(.201,.194,.124),vec3(.931,.683,.319),sat(.487+spokes-.369*q.y));
+  vec3 pupil=vec3(.014,.021,.037)+vec3(.073,.116,.171)*smoothstep(.056,.59,q.y);
+  iris+=vec3(.188,.155,.082)*(1.-smoothstep(.017,.074,abs(r-.627)));
+  col=mix(pupil,iris,smoothstep(.542,.624,r));
+  col=mix(col,vec3(.092,.121,.123),smoothstep(.772,.976,r+.063*(dapple-.5)));
+  float crescent=abs(length(q-vec2(.021,-.079))-.52);
+  col+=vec3(.15,.25,.366)*smoothstep(.121,.466,q.y)*(1.-smoothstep(.021,.11,crescent));
+  col+=vec3(.714,.798,.928)*(1.-smoothstep(.026,.152,length(q-vec2(.197,.262))));
+  relief=0.;
+  luster=.492;
+ }else if(silver>.5&&(kind==14.||kind==15.||kind==17.)){
+  // The paired chin filaments turn pale towards their tapered ends.
+  float root=kind==17.?smoothstep(.031,.911,B.x):B.x;
+  col=mix(vec3(.366,.285,.216),vec3(.907,.852,.747),root);
+  col*=.842+.193*dapple+.122*grain;
+  luster=.284;
+ }else if(silver>.5&&(kind==1.||kind==2.||kind==10.||kind==12.||kind==16.)){
+  float plate=fb(uv*vec2(41.,81.)+.17*marble);
+  float socket=length(vec2(s-.071,y-.041));
+  float cheek=smoothstep(-.059,.073,y);
+  col=mix(belly,mix(side,back,.814),cheek);
+  col*=.812+.214*plate+.116*grain;
+  col+=vec3(.089,.049,.035)*smoothstep(.416,.692,marble);
+  col*=.786+.214*smoothstep(.014,.029,socket);
+  relief+=.00048*plate;
+  luster=.318;
+  if(kind==10.){
+   float ridge=.5+.5*cos(5.58*B.y+14.73*B.x+3.31*marble);
+   float edge=smoothstep(.919,.991,B.y);
+   col*=.937+.138*(ridge-.37)+.047*B.y-.106*smoothstep(.731,.98,B.x);
+   col+=vec3(.071,.042,.023)*edge+vec3(.081,.026,.016)*smoothstep(.54,.988,B.x)*B.y;
+   relief+=.00062*ridge;
+  }else if(kind==16.)col*=.768;
  }else if(kind==1.||kind==2.||kind==10.||kind==12.||kind==16.){
   float plate=fb(uv*vec2(42.,92.)+.11*marble);
   float channel=smoothstep(.071,.12,abs(plate-.483));

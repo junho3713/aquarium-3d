@@ -10,7 +10,7 @@ import {spiral,spiralAnimals} from '../src/spiral-route.js'
 import {divePeriod,splashAt} from '../src/penguins.js'
 import {diveCue,diveAt} from '../src/penguin-path.js'
 import {breathPeriod} from '../src/seal-time.js'
-import {gulpAt,riverCenter,riverPass,riverPeriod,riverBreaths} from '../src/pirarucu.js'
+import {gulpAt,riverCenter,riverPass,riverPeriod,riverBreaths,silverAge,silverLip} from '../src/pirarucu.js'
 import {shoalCenter,discusCenter} from '../src/river-shoal.js'
 import {brookViews,stream} from '../src/meadow-route.js'
 import {birdPose} from '../src/brook-birds.js'
@@ -631,6 +631,41 @@ test('west aisle runs from the tropical lagoon to the full-width Amazon pane',()
   frame(i/8)
   for(const {o} of jellies)assert.ok(-o.position.z+.415*o.scale.x<17.17)
  }
+})
+
+test('changing to the overhead lens preserves a live silver arowana strike and ripple',()=>{
+ // Seeking forwards and backwards must not advance the shared autonomous
+ // residents used by the other motion tests.
+ const {root,prepare,residents,decks,riverLife,riverClock}=galleries()
+ const eye={position:root.localToWorld(new T.Vector3(stops.arowana[0],1.8,-stops.arowana[1]))}
+ const frame=t=>prepare(eye,{intersectsBox:()=>true},t)
+ const deck=decks.get(7)[0]
+ const fish=residents.find(r=>r.model==='arowana'&&r.riverSlot===4).o
+ const insect=deck.group.children.find(m=>m.material?.uniforms.stroke)
+ const water=deck.group.children.find(m=>m.material?.uniforms.insectRing)
+ const at=16.5-silverAge(16.5,4)
+ riverClock.offset=at-63
+ frame(60)
+ insect.onAfterRender()
+ frame(63)
+ const position=fish.position.clone()
+ const contact=silverLip(new T.Vector3(),at,4,riverLife)
+ const ring=water.material.uniforms.insectRing.value
+ assert.ok(insect.visible&&insect.position.distanceTo(contact)<1e-7)
+ assert.ok(Math.abs(contact.y-2.48)<.004)
+ assert.equal(insect.material.uniforms.stroke.value.z,0)
+ const {riverPose,riverSpine,riverAxis}=fish.material.uniforms
+ const axis=riverAxis.value[0].y
+ const crown=position.y+riverPose.value.w*(riverSpine.value[0].y-.071*axis+.041*Math.sqrt(1-axis*axis)+.0178)
+ assert.ok(crown<2.48&&riverPose.value.y>.89)
+ deck.advance(63)
+ assert.ok(insect.visible&&insect.position.distanceTo(contact)<1e-7)
+ assert.ok(position.distanceTo(fish.position)<1e-7)
+ assert.ok(Math.hypot(contact.x-ring.x,contact.z-ring.y,ring.z)<1e-7)
+ deck.advance(63.23)
+ assert.ok(!insect.visible&&ring.w===1)
+ frame(63)
+ assert.ok(insect.visible&&insect.position.distanceTo(contact)<1e-7)
 })
 
 test('river closeups and rings match real poses through the breath and the return turn',()=>{

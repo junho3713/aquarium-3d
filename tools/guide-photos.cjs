@@ -22,7 +22,11 @@ function bundle(){
   await roomPaint.load(tunnel|galleryRooms|abyss)
   renderGuide({renderer,camera,bubbleScale,cover:location.search==='?cover',shoot(id,time,cover){
    t=time
-   lookAtAnimal(id)
+   // Keep the shoal and the chosen silver fish in frame regardless
+   // of which bank a normal visit starts on or which card came first.
+   const river=riverViews.has(id)
+   if(river)annex.riverClock.offset=0
+   lookAtAnimal(id,river,id==='arowana'?{riverSlot:4}:null)
    if(id==='remora')escorts.clock.offset=.25
    if(cover&&watch)watch.clear=true
    // Settle the tracking camera and the scene culling at one fixed instant.

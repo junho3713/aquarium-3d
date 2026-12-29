@@ -4,6 +4,8 @@ import * as T from 'three'
 import {buildForest} from './flood-forest.js'
 import {buildRiverFish,riverPass,riverPeriod,gulpAt,riverBreaths} from './pirarucu.js'
 import {buildShoal} from './river-shoal.js'
+import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
+import {insectLength,SilverHunt} from './silver-hunt.js'
 
 const width=16,depth=8,level=2.48
 // Parallax is carried by the live foreground trees. The distant bank
@@ -36,6 +38,22 @@ const wall=`
 `
 const waveBody=`
  uniform vec4 disturbance;
+ uniform vec4 insectRing;
+ // Only damp the patch in contact with the prey. Preserve the travelling
+ // wave outside it, including after the fish has slipped below the surface.
+ float contactPatch(vec2 p){
+  float r=length(p-insectRing.xy);
+  float wet=insectRing.z+(insectRing.w>.5?1.64:0.);
+  return (1.-smoothstep(.068,.288,r))*smoothstep(-.42,-.025,wet)
+       *(1.-smoothstep(2.03,2.42,wet));
+ }
+ float insectRipple(vec2 p){
+  float age=insectRing.z;
+  float r=length(p-insectRing.xy);
+  float delta=r-.513*max(0.,age);
+  float k=smoothstep(-.014,.084,age)*(1.-smoothstep(.216,1.91,age))*insectRing.w;
+  return (.024*cos(33.*delta)+.011*sin(53.*delta))*exp(-31.*delta*delta)*k;
+ }
  float ripple(vec2 point){
   float age=disturbance.w;
   float dist=length(point-disturbance.xy);
@@ -52,8 +70,10 @@ const surface=`
  vec2 b=ns(r*7.+a*.9).rg-.5;
  float near=length(q-disturbance.xy);
  float radial=ripple(q);
+ float wake=insectRipple(q);
  float fade=smoothstep(.0,.95,near);
  vec2 normal=a*.121+.050*b+.24*radial*normalize(q-disturbance.xy+.0001);
+ normal+=wake*1.82*normalize(q-insectRing.xy+.0001);
  float glint=pow(sat(.59+normal.x*1.93+normal.y*3.43),6.);
  vec3 mirror=reflect(ray,normalize(vec3(normal.x,1.,normal.y)));
  vec3 reflection=bank(vec3(q.x+mirror.x*6.,2.95+mirror.y*3.+1.87*normal.x,-7.2+normal.y*3.));
@@ -63,14 +83,31 @@ const surface=`
  float beam=pow(sat(.47+.47*cos(q.x*1.67+q.y*1.22+2.79*a.x)),2.);
  col=mix(vec3(.053,.251,.206),reflection,.424)+golden*(.098+.23*shine+.37*glint+.114*beam);
  col+=vec3(.941,.944,.792)*abs(radial)*6.7;
+ col+=vec3(.83,.936,.819)*abs(wake)*9.66;
  col+=golden*disturbance.z*exp(-near*7.8)*(.25+.7*shine);
  alpha=.324+.333*glint+.19*shine+.094*(1.-fade)*disturbance.z;
+ alpha*=1.-.56*contactPatch(q);
+ // A narrow reflected edge travels just ahead of the darker trough.
+ // Let ripples break up in the current instead of drawing a perfect circle.
+ if(insectRing.w>0.&&insectRing.z>0.){
+  float age=insectRing.z;
+  float front=length(q-insectRing.xy+.013*a)-.513*age;
+  float width=.009+.027*age+.65*fwidth(front);
+  float ridge=1.-smoothstep(0.,width,abs(front));
+  float trail=1.-smoothstep(0.,1.6*width,abs(front+1.92*width));
+  float strength=smoothstep(.003,.112,age)*(1.-smoothstep(.215,1.44,age))
+       *sqrt(insectRing.w)*(.7+.3*shine);
+  col+=strength*(vec3(.68,.76,.65)*ridge-.23*trail);
+  alpha=min(.96,alpha+strength*(.38*ridge+.2*trail));
+ }
  if(isOrthographic)alpha*=.38;
 `
 const chop=`
  riverRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;
  riverRay=riverRay*mat3(modelMatrix);
- p.y+=.008*sin(3.4*p.x+4.8*p.z+.81*t)+.006*cos(4.1*p.z-.78*t)+ripple(p.xz);
+ float contact=contactPatch(p.xz);
+ float sway=.008*sin(3.4*p.x+4.8*p.z+.81*t)+.006*cos(4.1*p.z-.78*t);
+ p.y+=(sway+ripple(p.xz))*(1.-contact)+insectRipple(p.xz)*(1.-.9*contact);
 `
 // A column of suspended organic particles catches the light. A handful of
 // golden flecks glimmer above water in the evening. One batched geometry.
@@ -109,9 +146,33 @@ export function floodplain({group,k,material,motion,residents,life}){
  const points=buildForest({k,material})
  buildRiverFish({group,k,material,motion,residents,points,life})
  buildShoal({group,k,material,motion,residents,life})
+ const hunt=new SilverHunt()
+ const insect=new T.Mesh(insectMesh(),material(insectSkin(),insectStroke(),{},{stroke:{value:new T.Vector3()}}))
+ // Three builds a different shader variant for the close-up render
+ // target. Bind it and upload the geometry during the first tank draw,
+ // even if the first actual insect is still outside the camera frustum.
+ let primed=false
+ insect.frustumCulled=false
+ insect.onAfterRender=()=>{
+  primed=true
+  insect.frustumCulled=true
+ }
+ group.add(insect)
+ motion.push(time=>{
+  hunt.sample(time,life)
+  insect.visible=!primed||hunt.mass>.001
+  if(hunt.mass<=.001){
+   if(!primed)insect.scale.setScalar(0)
+   return
+  }
+  insect.position.copy(hunt.prey)
+  insect.rotation.set(0,hunt.yaw,hunt.pitch,'YZX')
+  insect.scale.setScalar(insectLength*hunt.mass)
+  insect.material.uniforms.stroke.value.set(hunt.age+2.12,hunt.struggle,0)
+ })
  const disturbance=new T.Vector4()
  const skin=material(surface,chop,{transparent:true,depthWrite:false,forceSinglePass:true},
-  {disturbance:{value:disturbance}},distant+waveBody+'varying vec3 riverRay;',waveBody+'varying vec3 riverRay;')
+  {disturbance:{value:disturbance},insectRing:{value:hunt.impact}},distant+waveBody+'varying vec3 riverRay;',waveBody+'varying vec3 riverRay;')
  add(grid(124,64,(u,v)=>V(width*(u-.5),level,-depth*v)),[1,1,1],0)
  k.flush(null,false,skin).renderOrder=3
  motes(k,material)

@@ -486,6 +486,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  deck(2,'jelly-hall','보름달물해파리',tropical,[V(-11.25,0,-17.2),V(-7.9,4.3,-7.1)],upperReef)
  deck(2,'reef-hall','열대어 수조',tropical,[V(7.9,0,-17.2),V(11.25,4.3,-7.1)],upperReef)
  let visibleRooms=0
+ const riverClock={offset:0}
  const localEye=V()
  function habitat(room,build,seed,bounds,key=String(room),label=''){
   const group=new T.Group(),moves=[]
@@ -514,9 +515,14 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    })
   }
   for(let i=start;i<residents.length;i++)residents[i].room=room
+  // Both the overhead lens and the walkway see the same visiting fish.
+  function animate(time){
+   if(room===7)time+=riverClock.offset
+   for(const move of moves)move(time)
+  }
   deck(room,key,label,group,bounds,time=>{
    group.visible=true
-   for(const move of moves)move(time)
+   animate(time)
   })
   // Two translated exhibits can share the same local bounds.
   const box=new T.Box3().set(...bounds)
@@ -525,7 +531,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    group.visible=possible&&frustum.intersectsBox(box)
    if(group.visible){
     visibleRooms|=1<<room
-    for(const move of moves)move(time)
+    animate(time)
    }
   }
  }
@@ -568,7 +574,6 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const arrivals=visitors()
  const cuttle=habitat(3,shoreHabitat('cuttlefish'),881163,display,'cuttlefish','넓적갑오징어')
  const garden=habitat(3,shoreHabitat('garden-eel',arrivals.level),59861,display,'garden-eel','가든일 정원')
- const riverClock={offset:0}
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
  // already facing into the tropical gallery.
@@ -722,7 +727,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    // A diagonal through both jambs of the western link still reveals
    // the Amazon pane, until the eye passes the end of the short link.
    const upstream=atBloom&&!atBrook&&p.x<bloom.west&&westDoor&&coastOpen
-   river(frustum,time+riverClock.offset,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
+   river(frustum,time,upstream||indoors&&!atFjord&&!atBloom&&west<riverPass.a&&(!atCoast||coastOpen))
    tropical.visible=!atBloom&&!atFjord&&west<kelpPass.a&&east>riverPass.b
    if(tropical.visible){
     visibleRooms|=1<<2

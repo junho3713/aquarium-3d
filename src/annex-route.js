@@ -58,7 +58,7 @@ export const stops={
  'river-entry':[-3.64,extension+18.95,Math.PI/2,.008],
  amazon:[-13.77,extension+18.95,Math.PI/2,-.055],
  pirarucu:[-15.87,extension+18.95,Math.PI/2,-.116,1.49,.39],
- arowana:[-16.52,extension+18.95,Math.PI/2,-.077,4.82,.22],
+ arowana:[-15.36,extension+18.95,Math.PI/2,-.077,4.82,.22],
  piranha:[-16.72,extension+18.95,Math.PI/2,-.323,3.76,0],
  discus:[-16.8,extension+18.95,Math.PI/2,-.352,4.92,-.32],
  otters:[-18.4,extension+33.36,0,-.287,1,.284],
