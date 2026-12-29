@@ -137,7 +137,7 @@ function wrasseCrown(position){
  }
 }
 export function residentMesh(id){
- const w=id==='napoleon',m=schoolMesh()
+ const w=id==='napoleon',m=schoolMesh({distant:true})
  const rows=refine(w?napoleon:grouper,3)
  const skin=m.trunk(rows,w?[.5011,-.092,0]:[.5,-.044,0],
    [w?-.359:-.362,.008,0],40,cheekShape(w))

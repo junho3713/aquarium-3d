@@ -10,12 +10,15 @@ const {clamp}=MathUtils
 const profiles={
  'giant-grouper':{length:1.72,width:2.85,depth:1.41,radius:.84,rise:.72,pace:.46,rest:6,wait:10},
  napoleon:{length:1.36,width:3.26,depth:1.36,radius:.71,rise:.93,pace:.53,rest:2.7,wait:11},
+ emperor:{length:.34,width:1.22,depth:.50,radius:.234,rise:.30,pace:.218,rest:2.4,wait:9},
+ 'emperor-young':{length:.078,width:.46,depth:.22,radius:.10,rise:.135,pace:.091,rest:1.55,wait:6},
  bannerfish:{width:1.7,depth:.81,radius:.298,rise:.43,pace:.306,rest:2.2,wait:7},
  'eel-catfish':{width:1.48,depth:.69,radius:.231,rise:.233,pace:.247,rest:3.4,wait:6},
  sardine:{width:3.36,depth:1.67,radius:.78,rise:1.13,pace:.782,rest:0,wait:0}
 }
 const hz=24,dt=1/hz,mask=63,stride=6
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+const bedGap=profile=>profile.length ? .4+.376*profile.length : .43
 
 // The low wall by the wreck can be under the tail while the centre is
 // over open water. Bake a depth field once for each large resident, with
@@ -26,7 +29,7 @@ function reefFloor(a,bed){
  const scale=4,nx=Math.ceil(profile.width*scale),nz=Math.ceil(profile.depth*scale)
  const w=2*nx+1,h=2*nz+1
  const heights=new Float32Array(w*h)
- const reach=.4*profile.length,fall=.42/scale
+ const reach=.4*profile.length,fall=.42/scale,gap=bedGap(profile)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const u=(station+(i-nx)/scale)/R,r=R-x0-side*(j-nz)/scale
   const x=R-r*cos(u),z=-r*sin(u)
@@ -35,7 +38,7 @@ function reefFloor(a,bed){
    const angle=k*Math.PI/6
    peak=max(peak,bed.at(x+reach*cos(angle),z+reach*sin(angle)))
   }
-  heights[j*w+i]=peak+.4+.376*profile.length
+  heights[j*w+i]=peak+gap
  }
  // Limit the approach grade in either direction. A quadratic spline
  // across the grid keeps velocity continuous over the cell boundaries.
@@ -129,7 +132,7 @@ function choose(a,world,action){
   if(world?.bed){
    const u=(a.station+x)/R,r=R-a.x0-a.side*z
    const bottom=world.bed.at(R-r*cos(u),-r*sin(u))
-   const clearance=bottom+(a.pack?.43:1.03)-a.y0
+   const clearance=bottom+bedGap(profile)-a.y0
    score-=min(3,2*max(0,clearance-y))
    y=max(y,min(rise,clearance))
   }
@@ -189,9 +192,14 @@ function integrate(a,world){
  a.sweep+=dt*a.turn
  const limit=.44*step+.0005
  p.y+=clamp(dt*climb(a,dt,(goal.y-p.y)*.86),-limit,limit)
- // The school spreads to get past a hunter, then closes ranks gradually.
- const spread=a.action==='flee'?1.24:a.action==='forage'?1.08:wait?.91:1
- a.spread+=(spread-a.spread)*(a.action==='flee'?.061:.032)
+ // A change of intent must not kick the outer fish sideways. Carry the
+ // expansion velocity through a critically damped opening and recovery.
+ const flee=a.action==='flee'
+ const target=flee?1.24:a.action==='forage'?1.08:wait?.91:1
+ const rate=flee?2.86:1.48,decay=Math.exp(-rate*dt)
+ const gap=a.spread-target,drift=a.spreadRate+rate*gap
+ a.spread=target+(gap+drift*dt)*decay
+ a.spreadRate=(a.spreadRate-rate*drift*dt)*decay
  a.swim+=dt*min(1.35,a.speed/a.profile.pace)
  a.frame++
  record(a,a.frame,p.x,p.y,p.z)
@@ -200,7 +208,7 @@ function integrate(a,world){
 function record(a,frame,x,y,z){
  const at=(frame&mask)*stride,h=a.trail
  h[at]=x;h[at+1]=y;h[at+2]=z;h[at+3]=a.spread
- h[at+4]=a.yaw;h[at+5]=frame<0?frame*dt:a.swim
+ h[at+4]=a.yaw;h[at+5]=frame<0?frame*dt*a.speed/a.profile.pace:a.swim
 }
 
 function start(a,t){
@@ -210,6 +218,7 @@ function start(a,t){
  a.clock=a.frame=a.swim=0
  a.origin=a.last=t
  a.spread=1
+ a.spreadRate=0
  a.nearest=Infinity
  a.speed=a.pace=profile.pace*(.79+.25*pick())
  a.safeAfter=a.nextVisit=0
@@ -234,7 +243,7 @@ export function reefPilot(kind,station,x0,y0,seed=0){
  const pool={x:0,width:profile.width,back:-profile.depth,front:profile.depth}
  const a={
   ...arcState(profile.radius,pool),profile,kind,station,x0,y0,side:Math.sign(x0),
-  pack:kind!=='giant-grouper'&&kind!=='napoleon',cats:kind==='eel-catfish',silver:kind==='sardine',
+  pack:!profile.length,cats:kind==='eel-catfish',silver:kind==='sardine',
   seed:(seed^Math.imul(Math.round(station*1000),1597334677))>>>0,
   p:new Vector3(),goal:new Vector3(),previous:new Vector3(),trail:new Float64Array(stride*(mask+1))
  }
@@ -281,7 +290,7 @@ export function pilotPoint(a,t,out,f){
  const edge=k>=a.frame-1||k<=a.frame-mask
  let x=curve(trail,i,j,w,edge),y=curve(trail,i+1,j+1,w,edge),z=curve(trail,i+2,j+2,w,edge)
  if(f){
-  const spread=trail[i+3]+(trail[j+3]-trail[i+3])*w
+  const spread=curve(trail,i+3,j+3,w,edge)
   const flick=(trail[i+5]+(trail[j+5]-trail[i+5])*w)*f.pace+f.phase
   // Trail the turn actually taken. A fixed offset along the window would
   // subtract from the delay in one direction and compress the whole shoal.

@@ -4,6 +4,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {galleryFish} from '../src/gallery-fish.js'
 import {fishLOD,shadowLOD} from '../src/mesh-lod.js'
+import {reefLOD} from '../src/school-mesh.js'
+import {residentMesh} from '../src/reef-giants.js'
+import {emperorMesh} from '../src/emperor.js'
 
 // Use the renderer's row order and diagonal, including the final seam row.
 function grid(n,m,point=(u,v)=>[u,v,0]){
@@ -24,6 +27,43 @@ const school=[[mergeGeometries([grid(33,18),grid(9,8),grid(8,8)])]]
 const anemone=[mergeGeometries([grid(72,14),grid(10,17)])]
 anemone[0].userData.species='anemone'
 const models={ray,clown,marlin,tuna,school,anemone}
+
+test('reef portraits restore every ray and scale while distant swimmers share their surface data',()=>{
+ const camera=new T.PerspectiveCamera(60,1,.035,85),root=new T.Group()
+ const fish=[emperorMesh(),emperorMesh(true),residentMesh('napoleon'),residentMesh('giant-grouper')].map(high=>{
+  const o=new T.Mesh(high)
+  o.position.z=-15
+  root.add(o)
+  const low=reefLOD(high)
+  for(const key of Object.keys(high.attributes))assert.equal(low.attributes[key],high.attributes[key])
+  assert.equal(low.boundingSphere,high.boundingSphere)
+  assert.ok(low.index.count<.36*high.index.count)
+  const used=new Set(low.index.array)
+  assert.ok(used.size<.38*high.attributes.position.count)
+  const {position:p}=high.attributes
+  // No missing fins or displaced lip silhouette at the switch distance.
+  for(let j=0;j<24;j++){
+   const a=j*Math.PI/12,dx=Math.cos(a),dy=Math.sin(a)
+   let near=-Infinity,far=-Infinity
+   for(let i=0;i<p.count;i++){
+    const d=p.getX(i)*dx+p.getY(i)*dy
+    near=Math.max(near,d)
+    if(used.has(i))far=Math.max(far,d)
+   }
+   assert.ok(126*(near-far)<1)
+  }
+  return {o,model:[high],length:1}
+ })
+ const update=fishLOD(fish,{...models,distant:fish.map(f=>[f.model,126,reefLOD])})
+ update(camera,1080)
+ for(const f of fish)assert.equal(f.o.geometry,reefLOD(f.model[0]))
+ update(camera,1080,fish[1])
+ assert.equal(fish[1].o.geometry,fish[1].model[0])
+ camera.zoom=3
+ camera.updateProjectionMatrix()
+ update(camera,1080)
+ for(const f of fish)assert.equal(f.o.geometry,f.model[0])
+})
 
 test('large animals reuse their shadow silhouette until approached or selected',()=>{
  const g=grid(44,34),model=[g],root=new T.Group()

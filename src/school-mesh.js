@@ -16,19 +16,36 @@ export function refine(rows,n){
  path.push(rows.at(-1))
  return path
 }
-export function schoolMesh(){
+// A distant view can use the original vertices, UVs and swimming shader.
+// Only the index buffer changes. Grid boundaries and eye discs stay put.
+const distantMeshes=new WeakMap()
+export const reefLOD=geometry=>distantMeshes.get(geometry)??geometry
+export function schoolMesh({distant=false}={}){
  const pos=[],uv=[],faces=[]
+ const far=distant?[]:null
  function vertex(x,y,z,u=0,v=0){
   pos.push(x,y,z);uv.push(u,v)
   return pos.length/3-1
  }
  function patch(width,height,point){
+  const base=pos.length/3
   for(let i=0;i<=width;i++)for(let j=0;j<=height;j++){
    const k=vertex(...point(i/width,j/height,i))
    if(i&&j)faces.push(k-height-2,k-1,k-height-1,k-height-1,k-1,k)
   }
+  if(!far)return
+  for(let i=0;i<width;i+=2){
+   const a=base+i*(height+1),b=base+min(width,i+2)*(height+1)
+   // Keep the central seam of closed lips, including odd half heights.
+   for(let j=0;j<height;){
+    const k=j<height/2&&height%2===0?min(j+2,height/2):min(j+2,height)
+    far.push(a+j,b+j,a+k,a+k,b+j,b+k)
+    j=k
+   }
+  }
  }
  function disc(rings,n,point){
+  const from=faces.length
   const hub=vertex(...point(0,0))
   for(let i=1;i<=rings;i++){
    const first=pos.length/3
@@ -39,6 +56,7 @@ export function schoolMesh(){
     else faces.push(a-n,a,b,b,b-n,a-n)
    }
   }
+  if(far)for(let k=from;k<faces.length;k++)far.push(faces[k])
  }
  function trunk(rows,nose,tail,rings=10,sculpt){
   const start=vertex(...nose)
@@ -48,16 +66,22 @@ export function schoolMesh(){
    vertex(x,y,sculpt?Math.sign(z)*sculpt(x,y,Math.abs(z)):z)
   }
   const end=vertex(...tail)
-  for(let j=0;j<rings;j++){
-   const a=start+1+j,b=start+1+(j+1)%rings
-   faces.push(start,a,b)
-   for(let k=0;k<rows.length-1;k++){
-    const i=a+rings*k,q=b+rings*k
-    if(j<rings/2)faces.push(i,i+rings,q,q,i+rings,q+rings)
-    else faces.push(q,i,q+rings,i,i+rings,q+rings)
+  function connect(index,step){
+   for(let j=0;j<rings;j+=step){
+    const next=j+step>=rings?0:j+step
+    const a=start+1+j,b=start+1+next
+    index.push(start,a,b)
+    for(let k=0;k<rows.length-1;k+=step){
+     const i=a+rings*k,q=b+rings*k
+     const stride=rings*min(step,rows.length-1-k)
+     if(j<rings/2)index.push(i,i+stride,q,q,i+stride,q+stride)
+     else index.push(q,i,q+stride,i,i+stride,q+stride)
+    }
+    index.push(end,end-rings+next,end-rings+j)
    }
-   faces.push(end,end-rings+(j+1)%rings,end-rings+j)
   }
+  connect(faces,1)
+  if(far)connect(far,2)
   // Surface of the same loft. Used to seat the lens and overlap the
   // edge of the operculum, even on a sharply sloping cheek.
   return (x,y)=>{
@@ -84,6 +108,14 @@ export function schoolMesh(){
   if(reshape)reshape(g.attributes.position)
   g.computeVertexNormals()
   g.computeBoundingBox()
+  if(far){
+   const low=new BufferGeometry().setIndex(far)
+   for(const [key,attr] of Object.entries(g.attributes))low.setAttribute(key,attr)
+   low.boundingBox=g.boundingBox
+   g.computeBoundingSphere()
+   low.boundingSphere=g.boundingSphere
+   distantMeshes.set(g,low)
+  }
   return g
  }
  return {patch,disc,trunk,fin,finish}

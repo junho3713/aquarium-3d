@@ -701,7 +701,10 @@ export class SwimSpace {
       if(b.reef&&b.started)dir.lerp(b.cruise,b.reef.silver?.48:.27)
       const speed=dir.length(),h=sqrt(dir.x*dir.x+dir.z*dir.z)
       const response=dt===this.dt?this.turnBlend:1-Math.exp(-16*dt)
-      const turn=b.resident||b.reef?smooth(.027,b.resident?.177:.105,h):
+      // A juvenile can cruise below the adult turn threshold. Scale the
+      // threshold below 25 cm while still ignoring tiny resting drifts.
+      const turn=b.resident?smooth(.027,.177,h/max(.2,min(1,4*b.length))):
+        b.reef?smooth(.027,.105,h):
         max(0,min(1,(h-.012)/min(.18,b.length*.47)))
       const dx=cos(b.yaw),dz=-sin(b.yaw)
       const angle=Math.atan2(dz*dir.x-dx*dir.z,dx*dir.x+dz*dir.z)
@@ -740,7 +743,7 @@ export class SwimSpace {
       }
       // Phase is integrated, so faster strokes never skip a tail beat.
       b.stroke.y+=((.13+.44*smooth(.006,.29,effort)+.48*effort)-b.stroke.y)*blend
-      // The two reef residents use an absolute tail phase. Their slower
+      // Reef residents use an absolute tail phase. Their slower
       // cadence cannot use the negative offset of a fast schooling fish.
       if(b.resident)b.stroke.x+=dt*(.58+4.27*b.stroke.y)
       else b.stroke.x+=dt*(b.stroke.y-1)*(b.reef?5:6)

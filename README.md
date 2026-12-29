@@ -4,6 +4,9 @@
 
 ## 새 관람 장면
 
+- [어린 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor-young)와 [다 자란 황제엔젤피시](https://junho3713.github.io/aquarium-3d/?view=emperor)는 산호 정원의 같은 암초에서 살아요. 왼쪽 위 버튼으로 두 개체를 번갈아 볼 수 있습니다. 어린 시절의 동심원과 성어의 줄무늬는 [호주박물관의 사진 자료](https://australian.museum/learn/animals/fishes/emperor-angelfish-pomacanthus-imperator/)를 참고했습니다.
+- [무늬를 따라](https://junho3713.github.io/aquarium-3d/?tour=patterns)는 황제엔젤피시부터 가오리까지 9장면을 2분 18초에 걸쳐 반복합니다. 도감에서 **황제** 또는 [옹달샘돔](https://fishillust.com/Pomacanthus_imperator)을 검색해 두 개체를 따로 찾아볼 수도 있습니다.
+
 - [시네마틱 관람](https://junho3713.github.io/aquarium-3d/?tour=cinema)은 가오리 수조에서 오로라 해안까지 8개 장면을 2분 24초에 걸쳐 반복합니다. T로 테마를 고르고 [ 또는 ] 키로 장면을 넘깁니다. 화면을 드래그하면 현재 구도를 이어서 직접 조작할 수 있습니다.
 - [숨은 생물 찾기](https://junho3713.github.io/aquarium-3d/?view=finds)는 H로 열 수 있습니다. 단서를 눌러 수조로 이동한 다음 생물을 선택하세요. 여덟 종의 발견 기록은 현재 브라우저에 저장됩니다.
 

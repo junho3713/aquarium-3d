@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3,Object3D} from 'three'
 import {reefResident} from '../src/reef-giants.js'
+import {emperorPane} from '../src/emperor-window.js'
 import {SwimSpace,smallBody} from '../src/swim-space.js'
 import {reefPilot,advancePilot,pilotPoint,joinPilot} from '../src/reef-behavior.js'
 
@@ -98,6 +99,34 @@ test('a passing shark interrupts a rest or a cruise and the shoal regroups',()=>
  }
 })
 
+test('a predator opens the shoal without kicking the outer members sideways',()=>{
+ for(const hz of [30,60,120])for(const kind of ['bannerfish','eel-catfish','sardine']){
+  // Same lag and lateral position isolate the formation's opening from
+  // the leader's acceleration, bank and independent vertical movement.
+  const g={kind,s0:42,x0:-5.8,y0:2,span:1.6,
+   members:[1,-1].map(i=>({u:0,x:0,y:i*.5,phase:1}))}
+  joinPilot(g,634)
+  const a=g.pilot,p=new Vector3(),q=new Vector3()
+  const o={visible:true,scale:{x:5},position:pilotPoint(a,0,new Vector3())}
+  const world={obstacles:[{o,predator:true,axis:new Vector3(0,0,1),radius:2}]}
+  const span=t=>pilotPoint(a,t,p,g.members[0]).y-pilotPoint(a,t,q,g.members[1]).y
+  const initial=span(0)
+  let last=initial,velocity=0,peak=initial
+  for(let i=1;i<=10*hz;i++){
+   const t=i/hz
+   o.visible=t<.5
+   advancePilot(a,t,world)
+   const gap=span(t),speed=(gap-last)*hz
+   assert.ok(Math.abs(speed-velocity)*hz<2,kind+' at '+hz+' Hz')
+   peak=Math.max(peak,gap)
+   velocity=speed;last=gap
+  }
+  assert.ok(peak>initial*1.18&&last<initial*1.1)
+  advancePilot(a,0)
+  assert.equal(a.spreadRate,0)
+ }
+})
+
 test('the near pane attracts resting reef species only on the visitor side',()=>{
  for(const kind of species){
   const left=create(kind),right=create(kind)
@@ -177,6 +206,37 @@ test('residents anticipate a sloping reef and never reverse a stroke when restin
    if(wasResting&&fish.travel.length()>.25)backInMotion=true
   }
   assert.ok(backInMotion)
+ }
+})
+
+test('young and adult angelfish follow their arcs without skating sideways or spinning at rest',()=>{
+ for(const id of ['emperor-young','emperor'])for(const hz of [30,120]){
+  const {station,offset,length,route,pilot}=emperorPane(id,7261)
+  const bed={at:()=>-5,sand:-6,columns:[]},world={bed,station,offset,eye:2}
+  const space=new SwimSpace(bed,50,.86,2.74,8.75,true)
+  const fish=smallBody(length,.253),o=new Object3D()
+  fish.resident=true
+  const dir=route(.045).sub(route(-.045)).normalize()
+  o.rotation.set(0,Math.atan2(-dir.z,dir.x),Math.asin(dir.y),'YZX')
+  let slip=0,moving=0,rests=0
+  for(let i=0;i<=45*hz;i++){
+   const t=i/hz
+   advancePilot(pilot,t,world)
+   o.position.copy(route(t))
+   space.begin(t);space.place(fish,o)
+   // With no obstacles, lateral drift must not accumulate over a turn.
+   assert.ok(fish.shift.length()<.005,id+' at '+hz+' Hz')
+   const speed=fish.travel.length()
+   if(speed>pilot.profile.pace*.5){
+    slip+=fish.travel.angleTo(fish.axis)
+    moving++
+   }else if(speed<.01&&pilot.action==='rest'){
+    assert.ok(Math.abs(fish.yawRate)<.19)
+    rests++
+   }
+  }
+  assert.ok(moving>10*hz&&rests>0)
+  assert.ok(slip/moving<.21)
  }
 })
 

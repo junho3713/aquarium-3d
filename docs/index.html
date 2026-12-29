@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-<link rel="preload" as="script" href="./scene.js?v=current117" fetchpriority="high">
+<link rel="preload" as="script" href="./scene.js?v=current118" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -326,7 +326,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 </style>
 <link rel="stylesheet" href="./album.css?v=5">
 <link rel="stylesheet" href="./discovery.css?v=2">
-<link rel="stylesheet" href="./guide.css?v=35">
+<link rel="stylesheet" href="./guide.css?v=36">
 <style>
  @media(min-width:606px) and (max-width:1060px){
   #photoTools{bottom:calc(124px + env(safe-area-inset-bottom))}
@@ -765,6 +765,21 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    <g fill="#ffdda2"><circle cx="12" cy="36" r="2"/><circle cx="23" cy="22" r="2"/><circle cx="39" cy="17" r="2"/><circle cx="47" cy="27" r="2"/></g>
   </svg>
  </button>
+ <button data-program="patterns">
+  <svg viewBox="0 0 76 76" aria-hidden="true" style="background:linear-gradient(158deg,#71e4de,#16648e 64%,#123665)">
+   <g transform="rotate(-12 39 35)">
+    <path fill="#ffca4a" d="M53 32Q66 26 70 29Q74 38 70 47Q63 48 53 41Z"/>
+    <path fill="#092855" d="M5 39Q16 13 37 14Q51 14 62 20L57 32Q64 43 54 54Q35 68 14 46Z"/>
+    <g fill="none" stroke="#ffd34c" stroke-width="2.5">
+     <path d="M27 18Q46 17 59 21M29 23Q49 22 58 26M32 28Q47 28 57 31M33 34Q47 34 58 36M34 40Q48 39 58 41M34 46Q49 44 57 46M34 52Q46 49 54 51M34 57Q41 55 48 55"/>
+    </g>
+    <path fill="#c0f3fb" d="M5 39 12 29Q14 39 24 52L14 46Z"/>
+    <path fill="#ffdc65" d="M12 29Q17 20 27 16Q23 24 23 30Z"/>
+    <path fill="none" stroke="#33c1f1" stroke-width="1.7" d="M23 26Q21 39 32 55M24 27Q30 25 32 32L35 46"/>
+    <circle cx="18" cy="33" r="2" fill="#b8f4ff"/>
+   </g>
+  </svg>
+ </button>
  <button data-program="pairs">
   <svg viewBox="0 0 76 76" aria-hidden="true">
    <path fill="#ddffef" opacity=".22" d="M16 0H29L0 58V42ZM40 0H45L9 76H4ZM65 0H80L39 76H33Z"/>
@@ -935,6 +950,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="film-drift">빛의 바다</option>
  <option value="film-night">밤의 수족관</option>
  <option value="film-reef">산호 정원</option>
+ <option value="film-patterns">무늬를 따라</option>
  <option value="film-pairs">함께 사는 바다</option>
  <option value="film-whales">고래와 나란히</option>
  <option value="film-polar">빙하 해안의 하루</option>
@@ -1093,6 +1109,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="flame">플레임 엔젤피시</option><option value="butterfly">노란 나비고기류</option>
  <option value="damsel">해포리고기</option><option value="anthias">금강바리</option>
  <option value="napoleon">나폴레옹피시</option><option value="giant-grouper">대왕바리</option>
+ <option value="emperor">황제엔젤피시</option><option value="emperor-young">어린 황제엔젤피시</option>
  <option value="sardine">정어리 떼</option><option value="bannerfish">두동가리돔</option><option value="eel-catfish">쏠종개 무리</option>
 </optgroup>
 <optgroup label="해저 터널 생물">
@@ -1193,4 +1210,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current117"></script></html>
+<script src="./scene.js?v=current118"></script></html>

@@ -176,6 +176,21 @@ export const programs=[
   ]
  },
  {
+  id:'patterns',title:'무늬를 따라',
+  description:'황제엔젤피시의 어린 시절과 다 자란 모습을 비교하고, 산호초에서 정어리 떼까지 이어지는 줄무늬와 점을 찾아봐요.',
+  shots:[
+   shot('emperor-young','꼬리 쪽으로 모이는 푸른 고리',16),
+   shot('emperor','다 자란 황제엔젤피시의 노란 줄무늬',16),
+   shot('bannerfish','검은 띠 위로 솟은 흰 깃발',14),
+   shot('eel-catfish','꼬리까지 이어지는 쏠종개의 두 줄',14),
+   shot('napoleon','나폴레옹피시의 눈가에 그려진 미로',17),
+   shot('giant-grouper','바위 그늘에 숨은 대왕바리의 얼룩',16),
+   shot('mackerel','고등어 등을 따라 흐르는 물결',14),
+   shot('sardine','정어리의 은빛 옆구리에 찍힌 점',15),
+   shot('eagle-ray','날개를 펼치면 보이는 흰 점',16)
+  ]
+ },
+ {
   id:'pairs',title:'함께 사는 바다',
   description:'고래상어의 배에 붙은 빨판상어와 곰치의 입을 닦는 새우를 만나고 왕펭귄 가족을 찾아가요.',
   shots:[

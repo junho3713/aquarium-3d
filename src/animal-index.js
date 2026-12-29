@@ -101,7 +101,9 @@ export const animals=[
  entry(1,'eel-catfish','쏠종개','Striped eel catfish',['물고기','산호초','무리'],'Plotosus lineatus'),
  entry(1,'giant-grouper','대왕바리','Giant grouper',['물고기','해적선','위장'],'Epinephelus lanceolatus','자이언트 그루퍼','대왕그루퍼'),
  entry(1,'napoleon','나폴레옹피시','Humphead wrasse',['물고기','산호초'],'Cheilinus undulatus','나폴레옹피쉬','Napoleon fish','Napoleon wrasse'),
- entry(1,'sardine','정어리','Pacific sardine',['물고기','무리'],'Sardinops sagax','정어리 떼')
+ entry(1,'sardine','정어리','Pacific sardine',['물고기','무리'],'Sardinops sagax','정어리 떼'),
+ entry(1,'emperor','황제엔젤피시','Emperor angelfish',['물고기','산호초'],'Pomacanthus imperator','황제엔젤피쉬','옹달샘돔','성어','노란 줄무늬'),
+ entry(1,'emperor-young','어린 황제엔젤피시','Juvenile emperor angelfish',['물고기','산호초'],'Pomacanthus imperator','황제엔젤피쉬','옹달샘돔','유어','치어','동심원')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
