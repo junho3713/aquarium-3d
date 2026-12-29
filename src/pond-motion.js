@@ -4,7 +4,7 @@ import {crossing} from './east-motion.js'
 import {pulse,wrap,ease} from './brook-kit.js'
 
 const {sin,cos,atan2,hypot,floor}=Math
-export const mealPeriod=42
+export const mealPeriod=42,mealHold=7.16
 export const feeding=t=>pulse(1.15,4.51,9.8,14.6,wrap(t,mealPeriod))
 export function koiInterest(t,j){
  const beat=wrap(t,mealPeriod),turn=j*Math.PI/5+floor(t/mealPeriod)*2.39
@@ -89,13 +89,16 @@ function sample(points,u,p,v){
  return b[3]-m*angle(a[3],b[3])+(h+r)*angle(b[3],c[3])+r*angle(c[3],d[3])
 }
 
+// A throw predicts a future bite on the unshifted route. Keep that
+// lookup from evicting a swimming fish's chosen excursion twice per drop.
 const routes=Array.from({length:10},()=>({}))
+const forecasts=Array.from({length:10},()=>({}))
 export function koiPose(t,o,j,agent){
  const plan=agent?.plan??0
  const now=t,previousX=o.position.x,previousZ=o.position.z
  const free=pulse(13,20,35,41,wrap(t,mealPeriod))
  if(agent)t+=free*agent.lag
- const side=j<5?1:-1,phase=(t-7.16)*knots/mealPeriod
+ const side=j<5?1:-1,phase=(t-mealHold)*knots/mealPeriod
  const meal=koiInterest(t,j),beat=phase*Math.PI*2/knots
  // Let the head settle at the food patch. The shallow part of the
  // phase curve is staggered so fish don't all set off on the same beat.
@@ -103,7 +106,7 @@ export function koiPose(t,o,j,agent){
  const lap=Math.round(phase/knots),local=phase-lap*knots
  const settle=ease(.62+.53*wait,3.62+.44*wait,Math.abs(local))
  const u=lap*knots+.21*sin(j*2.86)+settle*(local-.83*sin(beat)+.17*drift(.112*t,j))
- const route=routes[j],visit=floor(u/knots)
+ const route=(agent?routes:forecasts)[j],visit=floor(u/knots)
  if(route.visit!==visit||route.plan!==plan){
   route.plan=plan
   route.visit=visit
@@ -117,7 +120,9 @@ export function koiPose(t,o,j,agent){
   p.y+=.069*agent.up*free
  }
  const explore=1-meal
- const bow=.093*explore,curve=1.07*p.x+visit*2.399
+ // The path can cross its first knot before a late arrival has stopped
+ // swaying. Change the current only at the common, fully settled hold.
+ const bow=.093*explore,curve=1.07*p.x+floor(phase/knots)*2.399
  p.z+=bow*sin(curve)
  p.y+=.038*explore*sin(t*.62+j*1.18)+.009*sin(3.45*t+1.81*j)*meal
  // Each bank chooses a different bend after each meal. The shifted
@@ -169,6 +174,26 @@ export function koiPose(t,o,j,agent){
   }else agent.aim=facing
  }
  o.rotation.set(.055*(1-.84*meal)*sin(t*.92+j),facing,pitch,'YZX')
+}
+
+// Follow the two front lanes in turn. While the carp gather the whole
+// school stays in view, masking the handover even when seeking backwards.
+export function koiPortrait(t,out,tracking,swim,pose,lengths){
+ const group=pulse(.18,4.24,10.26,14.66,wrap(t,mealPeriod))
+ const j=wrap(floor((t-mealHold)/mealPeriod),2)?9:4
+ const width=lengths[j]*1.96
+ tracking[1]=width*.565+(2.61-width*.565)*group
+ tracking[2]=width+(4.96-width)*group
+ out.set(0,1.573,-2.598)
+ if(group===1)return out
+ swim(t,pose,j)
+ // Open the lens ahead of the pan. The near fish moves across the
+ // image faster than the distant bank during a change of focus.
+ const p=pose.position,follow=1-group*group
+ out.x=p.x*follow
+ out.y+=(p.y-out.y)*follow
+ out.z+=(p.z-out.z)*(1-group)
+ return out
 }
 
 // Goldfish forage in the lower water between the bank and the window.

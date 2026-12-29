@@ -6,7 +6,10 @@ const {sin,cos,sqrt,floor}=Math
 export const pelletCount=28
 const showerStart=2.137,spacing=6.41/pelletCount
 const dropHeight=2.74,fall=6.16,flight=sqrt(dropHeight/fall)
-const surface=1.831,centre=-2.604
+export const pondLevel=1.821
+const surface=pondLevel+.009,centre=-2.604
+const decay=.89
+export const rippleCount=Math.ceil(decay/spacing)
 const duration=1.91,jitter=.16,hiddenAfter=.143,closedAfter=.224
 const lifetime=duration+jitter+closedAfter
 const showerEnd=showerStart+spacing*(pelletCount-1)+lifetime
@@ -22,6 +25,7 @@ function mouth(out,o,length,bite){
 // each meal. Keep the throws independent of redraws and camera changes.
 export function pondFeeding(fish,bites){
  const pellets=Array.from({length:pelletCount},()=>new Vector4(0,0,0,0))
+ const rings=Array.from({length:rippleCount},()=>new Vector4(0,0,0,0))
  const throws=pellets.map((_,i)=>({
   start:showerStart+spacing*i,visit:null,landing:new Vector3()
  }))
@@ -39,11 +43,12 @@ export function pondFeeding(fish,bites){
    .applyQuaternion(aim.quaternion).add(aim.position)
  }
  let active=false
- function update(time){
+ function update(time,waterTime=time){
   const phase=wrap(time,mealPeriod)
   if(phase<showerStart||phase>showerEnd){
    if(active){
     for(const p of pellets)p.set(0,0,0,0)
+    for(const r of rings)r.set(0,0,0,0)
     bites.fill(0)
     active=false
    }
@@ -51,6 +56,7 @@ export function pondFeeding(fish,bites){
   }
   active=true
   bites.fill(0)
+  for(const r of rings)r.set(0,0,0,0)
   const visit=floor(time/mealPeriod)
   for(let i=0;i<pellets.length;i++){
    const group=throws[i],p=pellets[i],age=phase-group.start
@@ -63,16 +69,24 @@ export function pondFeeding(fish,bites){
    if(contact>=hiddenAfter)continue
    const {o,length}=fish[index]
    const radius=.017*length
-   if(age<flight){
+   const wet=age-flight
+   if(wet<0){
     const travel=.89*age/flight
     p.set(landing.x*travel,surface+dropHeight-fall*age*age,
      centre+(landing.z-centre)*travel,radius)
    }else{
-    const drift=(age-flight)/(duration-flight)
+    // A ring stays where its pellet struck, even as the food drifts
+    // towards the mouth. The slot expires before the next reuse.
+    if(wet<decay)rings[i%rippleCount].set(.89*landing.x,centre+.89*(landing.z-centre),
+     .018+.483*wet,.69*pulse(0,.049,.122,decay,wet))
+    const drift=wet/(duration-flight)
     const travel=1-.11*(1-drift)**3
-    p.set(landing.x*travel,surface+.006*sin(14*(age-flight)),
+    p.set(landing.x*travel,surface+.006*sin(14*wet),
      centre+(landing.z-centre)*travel,radius)
    }
+   // Follow the same surface as the petals, on the world clock.
+   // Ease into that height over the last part of the fall.
+   p.y+=ease(-.17,0,wet)*(.013*sin(4.3*p.x+3.7*p.z-1.72*waterTime)+.008*sin(5.1*p.z-2.36*waterTime))
    if(contact>-.317){
     const pull=ease(-.317,0,contact),swallow=ease(.014,hiddenAfter,contact)
     mouth(lip,o,length,bite)
@@ -83,5 +97,5 @@ export function pondFeeding(fish,bites){
    }
   }
  }
- return {pellets,update}
+ return {pellets,rings,update}
 }

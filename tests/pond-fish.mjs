@@ -48,6 +48,22 @@ test('feeding carp approach on separate bearings without crossing mouths or snap
  }
 })
 
+test('the lateral current changes only after the last koi has settled',()=>{
+ const o=new Object3D(),last=new Vector3(),v=new Vector3(),prev=new Vector3()
+ const hz=120
+ // Include early and late crossings of the first path knot, on both banks.
+ for(const visit of [1,2,3,7])for(let j=0;j<lengths.koi.length;j++){
+  for(let i=0;i<=8*hz;i++){
+   const t=visit*mealPeriod+3+i/hz
+   koiPose(t,o,j)
+   v.subVectors(o.position,last).multiplyScalar(hz)
+   if(i>1)assert.ok(v.distanceTo(prev)*hz<2,'koi '+j+' at '+t)
+   last.copy(o.position)
+   prev.copy(v)
+  }
+ }
+})
+
 // Count independent surfaces in the actual index buffer. The two caudal
 // sheets must remain separate even where the roots overlap the body.
 function surfaces(g,tag){
@@ -71,7 +87,7 @@ function surfaces(g,tag){
 for(const id of ['koi','goldfish']){
  const g=model(id),{position,normal,uv,tint}=g.attributes
  test(id+' has continuous lips, paired eyes and distinct appendages in a single draw',()=>{
-  assert.ok(position.count<7500&&g.index.count/3<13000)
+  assert.ok(position.count<6200&&g.index.count/3<11000)
   assert.equal(surfaces(g,2),id==='koi'?1:2)
   assert.equal(surfaces(g,4),2)
   assert.equal(surfaces(g,8),id==='koi'?4:0)

@@ -25,7 +25,9 @@ const fantail=[
 // bones, with a shallow scallop only at the unsupported trailing edge.
 // Tint carries the root-to-tip weight and spread through the instanced draw.
 function fin(k,part,root,edge,rays,side=0,camber=.007,fold=0){
- const n=3*rays,m=part===2?10:7
+ // One ridge and one valley per ray. The fragment shader filters the
+ // fine lines on distant fins from the same continuous ray coordinate.
+ const n=2*rays,m=part===2?10:7
  const raysAt=Array.from({length:n+1},(_,i)=>[section(root,i/n),section(edge,i/n)])
  const g=k.grid(n,m,(u,v)=>{
   const [[x,y,z=0],[a,b,d=0]]=raysAt[Math.round(n*u)]
@@ -152,9 +154,13 @@ const carpPattern=`
  }else if(gold){
   vermilion=vec3(1.152,.731,.092);
   if(individual==2.)red=.92+.047*mottling;
- }else if(individual==4.||individual==9.){
+ }else if(individual==4.){
+  // White shoulders with smaller islands of ink below the red cap.
+  red=1.-smoothstep(.826,.931,islands-1.31*fringe);
+  black=smoothstep(.606,.677,soot+.067*crest)*(1.-smoothstep(.222,.279,L.x));
+ }else if(individual==9.){
   red=1.-smoothstep(.28,.405,wash+.39*L.x);
-  if(individual==9.)black=max(black,1.-red);
+  black=max(black,1.-red);
  }else if(individual==6.){
   red=1.-smoothstep(1.049,1.131,min(head,shoulder)-1.32*fringe);
  }else if(individual==8.)red=0.;
@@ -180,7 +186,10 @@ const fantailPattern=`
   col=mix(vec3(1.122,.229,.045),cream,smoothstep(.89,1.05,cap-.54*(splashColor-.5)));
  }
  if(individual==4.||individual==7.){
-  float soot=smoothstep(.522,.626,splashColor+.125*crest+.106*(dust-.5));
+  // Turn the mottling around the cheek before the snout curves away.
+  float cheek=smoothstep(.272,.391,L.x);
+  float wash=mix(splashColor,fb(9.3*L.yz+region+.92*L.x),cheek);
+  float soot=smoothstep(.522,.626,wash+mix(.125*crest,.047,cheek)+.106*(dust-.5));
   col=mix(col,vec3(.136,.098,.079),soot);
  }
  col=mix(col,vec3(1.08,.838,.552),.75*smoothstep(.22,.93,-crest));
@@ -202,8 +211,30 @@ function pigment(koi){
   col*=.968+.084*(mottling-.5)+.059*(dust-.5)-.047*smoothstep(.34,1.,crest);
   col*=1.+flank*(tone-${koi?'.604':'.508'})*${koi?'.492':'.618'};
   col+=flank*vec3(.071,.098,.116)*smoothstep(.704,.925,tone);
-  float sideLine=abs(crest-.035+.076*cos(9.5*L.x));
+  float lateral=crest-.035+.076*cos(9.5*L.x);
+  float sideLine=abs(lateral);
   col*=1.-.085*flank*(1.-smoothstep(.008,.049,sideLine))*detail;
+  if(part==0.){
+   // Scales overlap toward the tail. Stagger alternate rows and let
+   // the silver edges fade before individual arcs become subpixel.
+   vec2 scalesAt=vec2(-L.x+.093*L.y,lateral)*${koi?'vec2(36.8,5.07)':'vec2(32.2,5.61)'};
+   scalesAt+=vec2(.081,.076)*(mottling-.5);
+   float footprint=length(fwidth(scalesAt));
+   float row=floor(scalesAt.y+.5);
+   float arc=scalesAt.y-row;
+   float lip=fract(scalesAt.x+.5*row+1.43*arc*arc)-.5;
+   float relief=flank*detail*(1.-smoothstep(.13,.49,footprint))*(1.-smoothstep(.67,.96,abs(crest)));
+   float seam=1.-smoothstep(.011,.092+.22*footprint,abs(lip));
+   float rim=1.-smoothstep(.013,.126+.26*footprint,abs(lip+.105));
+   col*=1.-relief*(.137*seam+.041*lip);
+   col+=vec3(.127,.141,.139)*rim*relief*(.26+.83*top+.44*tone);
+   // Paired nasal openings sit forward of the orbit, above the lips.
+   vec2 pore=(L.xy-${koi?'vec2(.425,.008)':'vec2(.402,.048)'})*${koi?'201.':'159.'};
+   float pit=length(vec2(.91*pore.x-.25*pore.y,1.16*pore.y));
+   float skin=1.-smoothstep(.34,1.29,fwidth(pit));
+   col*=1.-.73*skin*(1.-smoothstep(.16,.91,pit));
+   col+=vec3(.157,.119,.07)*skin*(1.-smoothstep(.11,.6,abs(pit-1.01)))*sat(pore.y+.43);
+  }
   float fold=abs(L.x-.266-.054*crest*crest);
   col*=1.-.17*exp(-88.*fold);
   if(part==6.)col*=.628;
@@ -227,7 +258,7 @@ function pigment(koi){
   ${koi?`
   vec3 bone=gold?vec3(1.03,.756,.298):vec3(.987,.895,.724);
   float fanMark=tricolor&&part==4.?1.-smoothstep(.21,.59,tip+.16*(mottling-.5)):0.;
-  if(individual==4.||individual==9.)bone=mix(bone,vec3(1.02,.433,.184),1.-smoothstep(.11,.66,tip));
+  if(individual==9.)bone=mix(bone,vec3(1.02,.433,.184),1.-smoothstep(.11,.66,tip));
   col=mix(bone,vec3(.551,.689,.638),.39+.238*tip-.274*leading);
   col=mix(col,vec3(.119,.111,.119),.81*fanMark);
   `:`
@@ -239,7 +270,8 @@ function pigment(koi){
   col=mix(amber,silk,tailWash);
   `}
   col*=.873+.132*mottling+.066*dust+.126*leading;
-  col+=vec3(.183,.168,.141)*ray*(.88-.4*fringe)+.052*fringe;
+  float fork=pow(.5+.5*cos(12.566*U.y),4.)*smoothstep(.33,.88,tip)*(1.-smoothstep(.08,.36,fwidth(U.y)));
+  col+=vec3(.183,.168,.141)*(ray*(.88-.54*fringe)+.44*fork)+.052*fringe;
   wet=.194+.069*ray;
  }
  ${eyeLight}

@@ -1,6 +1,6 @@
 import {MathUtils,Vector3} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
-import {koiInterest,mealPeriod} from './pond-motion.js'
+import {koiInterest,mealHold,mealPeriod} from './pond-motion.js'
 
 const {clamp,smoothstep}=MathUtils
 const {abs,exp,sin,cos,atan2,hypot,floor}=Math
@@ -154,7 +154,7 @@ export function freshwater(seed=9373){
    a.bias=clamp(a.drift+.61*crowd,-1,1)
    if(a.model==='discus'&&crowd&&!a.arrived)a.goal.x=clamp(a.goal.x+.018*crowd,a.home.x-.347,a.home.x+.347)
    if(a.model==='koi'){
-    const visit=floor((t+offset-7.16)/mealPeriod+.5)
+    const visit=floor((t+offset-mealHold)/mealPeriod+.5)
     // Plan the next bank excursion while feeding, never midway
     // through a pass. Curious carp take the longer glass-side trip.
     if(a.visit!==visit&&koiInterest(t+offset,a.index)>.96){

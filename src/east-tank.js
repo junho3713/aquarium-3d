@@ -1,8 +1,8 @@
 import {swimTime,trim} from './swim-rhythm.js'
 import {berth,walrusRest} from './walrus-rest.js'
 import {pondWalk,placeFeet,webbing} from './pond-walk.js'
-import {koiPose,goldfishPose,feeding,mealPeriod} from './pond-motion.js'
-import {pelletCount,pondFeeding} from './pond-feeding.js'
+import {koiPose,goldfishPose,koiPortrait,mealPeriod} from './pond-motion.js'
+import {pelletCount,pondFeeding,pondLevel,rippleCount} from './pond-feeding.js'
 export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
@@ -18,7 +18,7 @@ import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
 export {tide}
-const levels=[1.663,2.133,8.71,2.622,1.821]
+const levels=[1.663,2.133,8.71,2.622,pondLevel]
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
 export const lengths={
  archer:[archerLength,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
@@ -250,10 +250,7 @@ function windowLife(context,targets,area,clock,pelagic){
     }
     return out.copy(goldfish.place)
    }
-   if(id==='koi'){
-    swim(t,pose,0)
-    return out.set(...center).lerp(pose.position,1-feeding(t))
-   }
+   if(id==='koi')return koiPortrait(t,out,tracking,swim,pose,lengths.koi)
    swim(t,pose,0)
    if(id==='archer')return archerCamera(t,pose,out,tracking)
    if(longBody)return longBody(t,pose,out,tracking)
@@ -280,6 +277,7 @@ function windowLife(context,targets,area,clock,pelagic){
  }
 }
 const localX=new Vector3()
+const waterHeight='eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t)'
 function surface({k,level,material},i,ring,{span,depth},hunt){
  const {add,grid,flush}=k
  const uniforms={eastLevel:level,ring}
@@ -288,8 +286,26 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
  const o=flush(null,false,material(`
   vec2 q=L.xz;
   vec2 ripple=wave(q*2.81+vec2(t*.193,t*.05))*.35+wave(q*6.8-.287*t)*.147;
+  ${i===4?`
+  float rim=0.;
+  // Test the small feeding patch first. Only the narrow moving band
+  // around each impact needs a wave profile.
+  if(abs(q.x)<2.1&&abs(q.y+2.604)<2.){
+   for(int j=0;j<${rippleCount};j++){
+    vec4 drop=ring[j];
+    if(drop.w<=0.)continue;
+    vec2 offset=q-drop.xy+.024*ripple;
+    float d2=dot(offset,offset);
+    if(d2>.34)continue;
+    float radius=sqrt(d2),delta=radius-drop.z;
+    float band=1.-smoothstep(.004,.102,abs(delta));
+    float light=dot(offset,vec2(.61,.79))/max(.018,radius);
+    rim+=drop.w*(.39+.61*light*light)*band*cos(87.*delta);
+   }
+   ripple+=vec2(.086,.154)*rim;
+  }`:`
   float dist=length(q-ring.xy);
-  float rim=sin(87.*dist-ring.z*7.)*ring.w*exp(-8.*abs(dist-ring.z));
+  float rim=sin(87.*dist-ring.z*7.)*ring.w*exp(-8.*abs(dist-ring.z));`}
   ${hunt?`
   // A second front at the mouth can cross the insect's landing rings.
   if(archerWake.w>0.){
@@ -312,6 +328,7 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   vec2 lightRay=vec2(rd.x,-rd.z);
   vec2 sampleAt=q+vec2(.21,.28)*ripple;
   float mirror=smoothstep(.38,.86,lightRay.y)*(1.-smoothstep(.32,.91,abs(rd.y)));
+  mirror*=1.-.69*smoothstep(.01,.105,rd.y);
   float height=(sampleAt.y+6.52)*abs(rd.y)/max(.18,lightRay.y);
   float across=sampleAt.x+lightRay.x*(sampleAt.y+6.52)/max(.18,lightRay.y);
   float deck=height-(1.11-.084*across*across);
@@ -322,6 +339,11 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   float lamp=exp(-5.*abs(abs(across)-3.81)-1.6*abs(height-1.13));
   col+=vec3(1.1,.56,.112)*lamp*(.316+1.616*mood.y)*mirror;
   alpha+=mirror*(.214*reflection+.36*lamp);
+  // The leading lip of the wave catches the sky, the trough behind
+  // it reflects the dark bank. Keep the rest of the pond transparent.
+  col=mix(col,vec3(.981,1.02,.932),sat(1.49*rim));
+  col=mix(col,vec3(.071,.183,.108),sat(-1.34*rim));
+  alpha+=abs(rim)*(isOrthographic?.47:.41);
   if(q.y< -5.8&&abs(q.x)<1.7){
    float spray=length((q+vec2(.21,7.106)+ripple*.142)*vec2(.76,1.68));
    float foam=(1.-smoothstep(.036,.325,spray))*(.48+.41*n(q*84.-t*1.52));
@@ -335,14 +357,14 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   ${i===2?`alpha*=1.-smoothstep(9.6,14.49,-q.y);
   alpha*=1.-smoothstep(8.9,12.52,abs(q.x));`:''}
  `,`
-  p.y=eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t);
+  p.y=${waterHeight};
   ${hunt?`
   // Shelter the small patch under the branch so the insect rests on
   // the moving tide without waves cutting through its back or the jet.
   vec2 gap=vec2(max(0.,abs(p.x+.98)-.426),p.z+2.399);
   p.y=mix(eastLevel,p.y,smoothstep(.154,.45,length(gap)));`:''}
  `,{transparent:true,depthWrite:false,forceSinglePass:true},uniforms,
- hunt?'uniform vec4 ring,archerWake;':'uniform vec4 ring;','uniform float eastLevel;'))
+ i===4?`uniform vec4 ring[${rippleCount}];`:hunt?'uniform vec4 ring,archerWake;':'uniform vec4 ring;','uniform float eastLevel;'))
  o.frustumCulled=false
  o.renderOrder=2
 }
@@ -410,36 +432,54 @@ function strike({k,level,material,motion,group},clock,hunt,fish){
  })
 }
 
-function petals({k,material,motion,residents,koiBites},clock,ring){
+function petals({k,level,material,motion,residents,koiBites},clock,ring){
  const {oval}=sculpt(k)
  const food=pondFeeding(residents.filter(f=>f.model==='koi'),koiBites)
+ ring.value=food.rings
+ // A shallow cup with a notched tip. Keep petals and food in one draw.
+ function petal(u,v){
+  const s=2*v-1,tip=u*u*u
+  const w=.002+.024*sin(PI*u*.821)*(.7+.53*u)
+  return [.078*(u-.49)-.009*tip*(1-Math.abs(s)),.005*s*s+.003*tip,w*s]
+ }
  for(let i=0;i<84;i++){
-  oval(0,0,0,.047,.008,.026,[sin(i*17.1)*4.674,-3.27+2.227*cos(i*43.1),i/84],0,0,6,4)
+  k.add(k.grid(4,4,petal),[sin(i*17.1)*4.674,-3.27+2.227*cos(i*43.1),i/84],0,
+   (x,y,z,j)=>j%5*.25)
  }
  for(let i=0;i<pelletCount;i++){
   oval(0,0,0,1,.94,.87,[0,0,i],1,0,6,4)
  }
  const o=k.flush(null,false,material(`
-  col=(U.x<.5?vec3(1.,.596,.663):vec3(.79,.457,.141))*(.88+.312*top);
+  if(U.x<.5){
+   float fold=smoothstep(.001,.016,abs(L.z));
+   float blush=sat(.16+.66*U.y+.206*fold+.139*sin(114.*B.z));
+   col=mix(vec3(.816,.213,.339),vec3(1.11,.951,.946),blush)*(.83+.247*top);
+  }else col=vec3(.79,.457,.141)*(.88+.312*top);
  `,`
   if(U.x<.5){
    float a=fract(t*.078+B.z);
-   float h=max(0.,3.418-a*5.48);
-   float flap=sin(39.*a+B.x)*min(h*4.,1.);
-   p.y+=flap*p.x;
-   p+=vec3(B.x+1.27*a+.243*sin(17.*a+B.y),1.846+h+.011*sin(t*3.69+B.x),B.y+.29*sin(a*12.+B.x));
+   float flight=max(0.,.624-a);
+   float air=smoothstep(0.,.096,flight);
+   float flutter=1.39*sin(39.*a+B.x)*air;
+   float spin=13.*a+B.x+air*sin(28.*a+B.y);
+   mat2 roll=mat2(cos(flutter),sin(flutter),-sin(flutter),cos(flutter));
+   mat2 turn=mat2(cos(spin),sin(spin),-sin(spin),cos(spin));
+   p.xy=roll*p.xy;
+   norm.xy=roll*norm.xy;
+   p.xz=turn*p.xz;
+   norm.xz=turn*norm.xz;
+   p*=(.759+.237*cos(B.z*145.))*(1.-smoothstep(.928,1.,a));
+   p.xz+=B.xy+vec2(1.27*a+.243*sin(17.*a+B.y),.29*sin(a*12.+B.x));
+   p.y+=${waterHeight}+.004+flight*5.48;
   }else{
    vec4 pellet=pellets[int(B.z+.5)];
    p=pellet.xyz+pellet.w*p;
   }
- `,{},{pellets:{value:food.pellets}},'',`uniform vec4 pellets[${pelletCount}];`))
+ `,{},{eastLevel:level,pellets:{value:food.pellets}},'',`uniform float eastLevel; uniform vec4 pellets[${pelletCount}];`))
  o.frustumCulled=false
  motion.push(t=>{
   // Window motion runs first, so both lenses use this frame's live mouths.
-  food.update(t+clock.offset)
-  const p=wrap(t+clock.offset,mealPeriod)
-  const ripple=wrap(p-2.807,1.315)
-  ring.value.set(0,-2.604,.773*ripple,pulse(2.65,3.51,8.7,10.6,p)*pulse(0,.13,.44,1.312,ripple))
+  food.update(t+clock.offset,t)
  })
 }
 export function eastTank(area,targets,pelagic){

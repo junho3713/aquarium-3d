@@ -4,6 +4,7 @@ import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {freshwater} from '../src/freshwater.js'
 import {eastTank} from '../src/east-tank.js'
+import {mealHold,mealPeriod} from '../src/pond-motion.js'
 import {byRoom,eastStops} from '../src/east-route.js'
 
 // Build the actual pond so the portrait and instance batch share one pool.
@@ -45,6 +46,43 @@ test('a paused first visit has a real side profile before the first simulation f
   assert.ok(localAim('goldfish',t).distanceTo(subject.pos)<1e-8)
   assert.ok(localAim('goldfish',t,true).distanceTo(still)<1e-8)
  }
+})
+
+test('koi lens opens for feeding and passes between the two near lanes inside the glass',()=>{
+ const view=targets.get('koi'),fixed=localAim('koi',0,true)
+ const carp=residents.filter(f=>f.model==='koi')
+ const [,d,,,,lift]=eastStops(0).koi
+ const cam=new T.PerspectiveCamera(60,16/9,.02,30)
+ const last=new T.Vector3(),point=new T.Vector3()
+ let zoom
+ for(let n=0;n<30*3*mealPeriod;n++){
+  const t=n/30
+  frame(t)
+  const centre=localAim('koi',t),[,h,w]=view.tracking
+  cam.position.set(centre.x,1.58+lift,-d-group.position.z)
+  cam.lookAt(centre)
+  cam.updateMatrixWorld()
+  cam.zoom=2*Math.tan(Math.PI/6)*centre.distanceTo(cam.position)*Math.min(1/h,cam.aspect/w)
+  cam.updateProjectionMatrix()
+  if(n){
+   assert.ok(centre.distanceTo(last)*30<2.5,'pan '+t)
+   assert.ok(Math.abs(cam.zoom/zoom-1)*30<.56,'zoom '+t)
+  }
+  last.copy(centre)
+  zoom=cam.zoom
+  const subject=Math.floor((t-mealHold)/mealPeriod)%2?9:4
+  const meal=t%mealPeriod>=5&&t%mealPeriod<=9
+  if(t%mealPeriod>16)assert.ok(w<1.5&&centre.distanceTo(carp[subject].o.position)<1e-7)
+  if(meal)assert.ok(w>4.6&&centre.x===0)
+  for(const [j,{o}] of carp.entries()){
+   if(!meal&&j!==subject)continue
+   for(const [x,y,z] of [[.49,-.029,0],[-.49,.133,.1],[-.49,-.116,-.1],[.078,.19,0],[.11,-.13,.19]]){
+    point.set(x,y,z).applyMatrix4(o.matrix).project(cam)
+    assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<.96,'koi '+j+' at '+t)
+   }
+  }
+ }
+ assert.deepEqual(localAim('koi',3*mealPeriod,true),fixed)
 })
 
 test('planted feet stay fixed on the bed while the shell turns, even across pauses and seeking',()=>{
