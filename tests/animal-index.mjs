@@ -55,7 +55,8 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'andrias ayu damsel anthias mackerel discus',
   'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider',
   'archer mudskipper fiddler rockskipper island-turtle lagoon-ray hermit reef-pup',
-  'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell bannerfish eel-catfish'
+  'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell bannerfish eel-catfish',
+  'giant-grouper napoleon sardine'
  ].join(' ').split(' '))
 })
 
@@ -65,7 +66,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,19])
- assert.equal(animals.length,108)
+ assert.equal(animals.length,111)
  assert.deepEqual(ids('',7,'무리'),['piranha','discus'])
  assert.deepEqual(ids('디스커스'),['discus'])
  assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp'])

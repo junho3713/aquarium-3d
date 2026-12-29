@@ -7,6 +7,7 @@ const width=288,height=192,cols=6
 // [simulation seconds, crop magnification, centre x, centre y], origin top left.
 // The default is [0, 1, .5, .5], the whole frame.
 const shots={
+ 'giant-grouper':[0,1.2], napoleon:[0,1.2], sardine:[5.8,2.15],
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
  manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],
  white:[0,1.07], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
@@ -90,7 +91,7 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false
    if(![time,scale,x,y].every(Number.isFinite)||scale<1||Math.min(x,y,1-x,1-y)<edge)
     throw Error('사진 범위를 확인하세요 — '+id)
    await new Promise(requestAnimationFrame)
-   const cameraStop={whale:'whale-family',blue:'blue-close',white:'white-close',mega:'mega-close',damsel:'damsel-close',anthias:'anthias-close',bannerfish:'bannerfish-close','eel-catfish':'eel-catfish-close',mackerel:'mackerel-close'}
+   const cameraStop={whale:'whale-family',blue:'blue-close',white:'white-close',mega:'mega-close',damsel:'damsel-close',anthias:'anthias-close',bannerfish:'bannerfish-close','eel-catfish':'eel-catfish-close',mackerel:'mackerel-close',sardine:'sardine-close'}
    shoot(cameraStop[id]||id,time)
    // Copy immediately, while the default WebGL framebuffer is still valid.
    if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')

@@ -67,10 +67,11 @@ import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
 import {buildSunfish} from './sunfish.js'
 import {jackShelf,shelfPoint,schoolBank,baitWindow} from './shoal.js'
-import {selectSchool,stockShelves,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
+import {selectSchool,stockShelves,stockSardines,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolCentre,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
 import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
+import {reefResident,residentMesh,residentSkin,residentStroke} from './reef-giants.js'
 import {finWeb} from './reef-fins.js'
 import {reefPaddles,reefPaddleSkin,reefPaddleStroke} from './reef-paddles.js'
 import {coralGarden} from './coral-garden.js'
@@ -2293,6 +2294,14 @@ for(let group=0;group<2;group++){
 }
 
 const schools=[]
+const giantReef={}
+for(const id of ['giant-grouper','napoleon']){
+ const pane=reefResident(id,loc)
+ const model=[residentMesh(id),material(residentSkin(id),residentStroke)]
+ const info=swimmer(model,pane.length,pane.route,0,id,{home:pane.station,speed:0})
+ giantReef[id]=model
+ featuredReef.set(id,{...pane,info})
+}
 function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
  const group={s0,x0,y0,speed,span,depth,height,over,phase:range(0,tau),members:[]}
  for(let i=0;i<count;i++){
@@ -2373,6 +2382,7 @@ for(const [home,gap,y,count,size=.322,kind,visible] of [
 // Do not move a single existing animal or rock when adding local schools.
 const previousSchoolSeed=seed
 stockShelves(gather)
+stockSardines(gather)
 seed=previousSchoolSeed
 const cloud=schoolBatches(schools,material,atlas.tex,scene)
 const fishCloud=cloud.batches[0].mesh
@@ -2388,6 +2398,11 @@ function inView(point,radius){
 function viewBounds(lens=camera){
  lens.getWorldDirection(sight)
  frustum.setFromProjectionMatrix(clipMatrix.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse))
+}
+function aimSchool(point){
+ const dx=point.x-camera.position.x,dy=point.y-camera.position.y,dz=point.z-camera.position.z
+ yaw=tarYaw=Math.atan2(-dx,-dz)+s/R-.026
+ pitch=tarPitch=Math.atan2(dy,Math.hypot(dx,dz))-.17
 }
 const space=new SwimSpace(seabed,R,base,max(tubeRadius,2.69)+.045,8.75,true)
 const kinds=new Map([[moray,'moray'],[whaleShark,'whaleshark'],[dolphin,'dolphin'],[squid,'squid'],[jelly,'jelly'],[whiteShark,'shark'],[hammer,'shark'],[blacktip,'shark'],[ray,'ray'],[manta,'ray'],
@@ -2521,7 +2536,7 @@ for(const info of bySize){
 playFish.body.margin=0
 playFish.body.balls[0].r=.21*playFish.length
 playFish.body.balls[2].r=.196*playFish.length
-const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,manta,whale,blueWhale,orca,mega,liv,marlin,tuna].filter(Boolean).flatMap(([geometry])=>
+const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,manta,whale,blueWhale,orca,mega,liv,marlin,tuna,...Object.values(giantReef)].filter(Boolean).flatMap(([geometry])=>
  scene.children.filter(o=>o.geometry===geometry).map(o=>{
   const fast=geometry===tuna[0],predator=!!o.userData.attack
   const radius=fast?1.25:predator?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)
@@ -2566,7 +2581,7 @@ function schoolTime(g,t){
  return swimTime(t,g.phase,reef?(g.showcase?'graze':'school'):'glide')
 }
 function fieldPoint(g,f,now,out,raw=false,time=schoolTime(g,now)){
- if(g.showcase||g.patch){
+ if(g.showcase||g.patch||g.kind==='sardine'){
   schoolOrbit(g,f,time,out)
   if(!raw)steer(g,f,now,out)
   return
@@ -2754,6 +2769,14 @@ anim.push(time=>{
      const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
      if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
      space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt)
+     // In a close-up, collision avoidance can move the subject by more
+     // than the width of the entire frame. Re-aim on its actual pose
+     // before cutting the flanks of the school against the final lens.
+     if(watch?.tracking===g&&f===g.members[0]){
+       aimSchool(pose.position)
+       camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+       viewBounds()
+     }
      if(!f.heading)f.heading=pose.quaternion.clone()
      else f.heading.copy(pose.quaternion)
      if(!inView(pose.position,len*.72))continue
@@ -3372,9 +3395,10 @@ function draw(){
  intertidal.prepare(camera,t)
  if(watch?.tracking){
   const g=watch.tracking
-  const direction=schoolOrbit(g,g.members[0],schoolTime(g,t),one).sub(camera.position)
-  yaw=tarYaw=Math.atan2(-direction.x,-direction.z)+s/R-.026
-  pitch=tarPitch=Math.atan2(direction.y,Math.hypot(direction.x,direction.z))-.17
+  aimSchool(schoolOrbit(g,g.members[0],schoolTime(g,t),one))
+ }else if(!reduced&&watch?.schoolId==='sardine'){
+  const g=schoolPortraits.get('sardine')
+  aimSchool(schoolCentre(g,schoolTime(g,t),one,two))
  }
  if(watch?.shelf==='wrasse'&&!reduced){
   const d=intertidal.fish.position.clone().sub(camera.position)
@@ -3467,7 +3491,10 @@ const book=new Map([
  ['anthias',['금강바리','주황색 무리 사이에 자줏빛 수컷이 보여요. 눈 아래에서 가슴지느러미 쪽으로 이어진 줄도 찾아보세요.']],
  ['bannerfish',['두동가리돔','흑백 띠 위로 길게 늘어진 흰 깃발을 찾아보세요. 등지느러미의 일부로, 몸이 방향을 바꿀 때 뒤따라 휘어져요.']],
  ['eel-catfish',['쏠종개','어릴 때는 바닥 가까이 빽빽하게 무리를 지어요. 주둥이 주위에 네 쌍의 수염이 있고 꼬리까지 지느러미가 이어집니다.']],
+ ['sardine',['정어리','은빛 옆구리의 검은 점과 청록색 등을 찾아보세요. 앞쪽부터 시차를 두고 방향을 바꾸면 반짝임이 무리 전체로 퍼져요.']],
  ['mackerel',['고등어','등에는 짙은 물결무늬가 있고 배는 은빛이에요. 무리가 함께 방향을 틀 때마다 옆구리에 비친 빛이 달라져요.']],
+ [giantReef['giant-grouper'],['대왕바리','난파선이나 바위 그늘에 머무는 대형 바리예요. 가슴지느러미로 물을 밀며 제자리를 지킬 때 아가미 덮개가 여닫히는 모습도 보입니다.']],
+ [giantReef.napoleon,['나폴레옹피시','산호초를 누비는 대형 놀래기예요. 이마의 둥근 혹과 두꺼운 입술, 눈 주위로 이어지는 구불구불한 무늬가 특징이에요.']],
  ...school.map((model,i)=>[model,[reefSpecies[i].name,reefSpecies[i].fact]])
 ])
 book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 몸을 돌릴 때 네 개의 물갈퀴가 서로 다른 각도로 기울고 꼬리지느러미가 옆으로 휘는 모습을 살펴보세요. 피부색과 움직임은 상상해 복원했어요.','추정 복원'])
@@ -5355,11 +5382,11 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
     if(feature){
      const side=Math.sign(offset)
      // Frame the complete oval for visitors who prefer a still camera.
-     const mid=loc(s,side*3.94,floorY(s)+(pane.height??reefSpecies.find(q=>q.id===id).height))
+     const mid=loc(s,pane.lateral??side*3.94,floorY(s)+(pane.height??reefSpecies.find(q=>q.id===id).height))
      const d=mid.sub(viewerAt(s,offset))
      yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
      pitch=tarPitch=Math.atan2(d.y,Math.hypot(d.x,d.z))-.17
-     zoomGoal=watch.savedZoom=max(.6,Math.tan(camera.fov*PI/360)*min(2.4,camera.aspect*1.52))
+     zoomGoal=watch.savedZoom=max(.6,Math.tan(camera.fov*PI/360)*(pane.lateral?min(1.65,camera.aspect*1.24):min(2.4,camera.aspect*1.52)))
      watch.feature=true;watch.restingFish=info
     }else windowAim={info,point:p.clone()}
    }

@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,DoubleSide,Mesh,MeshBasicMaterial,Object3D,Raycaster,Vector3} from 'three'
-import {stockShelves,schoolOrbit} from '../src/tunnel-schools.js'
+import {stockShelves,stockSardines,schoolOrbit,schoolCentre} from '../src/tunnel-schools.js'
 import {anthiasBody} from '../src/anthias.js'
 import {bannerBody,catfishBody} from '../src/reef-schools.js'
+import {sardineBody} from '../src/sardines.js'
+import {residentMesh,reefResident} from '../src/reef-giants.js'
 import {CoursePose,sharkRoute} from '../src/large-swim.js'
 import {R,expansion,floorY,insideGate,zoneIndex} from '../src/course.js'
 
@@ -23,7 +25,7 @@ test('the portrait adds corneal domes, lips and gill margins on both cheeks',()=
 })
 
 test('portrait meshes stay behind the close lens and schools have a bounded cost',()=>{
- for(const build of [anthiasBody,bannerBody,catfishBody]){
+ for(const build of [anthiasBody,bannerBody,catfishBody,sardineBody]){
   const small=build(),large=build(true)
   assert.ok(small.index.count<=400*3)
   assert.ok(large.index.count>small.index.count*5&&large.index.count<9000*3)
@@ -32,6 +34,64 @@ test('portrait meshes stay behind the close lens and schools have a bounded cost
    assert.ok(b.max.x-b.min.x>=1&&b.max.x-b.min.x<1.2)
    for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite))
   }
+ }
+})
+
+test('sardines turn in sequence and the observation lens stays with the school',()=>{
+ const groups=[]
+ stockSardines((n,s0,x0,y0,speed,len,span,depth,height)=>{
+  const g={s0,x0,y0,speed,phase:2.3,members:Array.from({length:n},(_,i)=>{
+   const u=(2*i+1)/n-1,angle=2.399963*i,r=Math.sqrt(1-u*u)
+   return {u:u*span,x:depth*r*Math.cos(angle),y:height*r*Math.sin(angle),len,beat:7,phase:i*.33}
+  })}
+  groups.push(g)
+  return g
+ })
+ assert.equal(groups.reduce((n,g)=>n+g.members.length,0),280)
+ assert.equal(groups.filter(g=>g.showcase==='sardine').length,1)
+ const p=new Vector3(),q=new Vector3(),centre=new Vector3(),mean=new Vector3()
+ for(const g of groups){
+  let spread=0
+  const head=g.members[1],tail=g.members.at(-1)
+  for(let i=0;i<500;i++){
+   const t=i*.18
+   mean.set(0,0,0)
+   for(const f of g.members){
+    schoolOrbit(g,f,t,p)
+    assert.ok(Math.abs(R-Math.hypot(p.x-R,p.z))>3.15)
+    mean.add(p)
+   }
+   mean.multiplyScalar(1/g.members.length)
+   schoolCentre(g,t,centre,p)
+   assert.ok(centre.distanceTo(mean)<.19)
+   const direction=f=>schoolOrbit(g,f,t+.1,p).sub(schoolOrbit(g,f,t,q)).normalize().clone()
+   spread=Math.max(spread,direction(head).angleTo(direction(tail)))
+  }
+  assert.ok(spread>.8)
+ }
+})
+
+test('the two reef residents have exposed eyes, unbroken lips and a rest phase',()=>{
+ const loc=(s,x,y)=>new Vector3(R-(R-x)*Math.cos(s/R),y,-(R-x)*Math.sin(s/R))
+ for(const [id,x,y,mouth] of [['napoleon',.334,.042,-.066],['giant-grouper',.373,.034,-.041]]){
+  const g=residentMesh(id),o=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
+  const part=ray=>Math.floor(g.attributes.uv.getX(ray.intersectObject(o,false)[0].face.a))
+  assert.ok(g.index.count/3<21000)
+  for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite))
+  for(const sign of [-1,1]){
+   assert.equal(part(new Raycaster(new Vector3(x,y,sign),new Vector3(0,0,-sign))),7)
+   assert.equal(part(new Raycaster(new Vector3(1,mouth,.002*sign),new Vector3(-1,0,0))),8)
+  }
+  const {route,station}=reefResident(id,loc)
+  assert.ok(!insideGate(station,1.9))
+  let low=1,high=0
+  for(let i=0;i<1200;i++){
+   const t=i*.1,p=route(t),speed=p.distanceTo(route(t+.02))/.02
+   low=Math.min(low,speed)
+   high=Math.max(high,speed)
+   assert.ok(Math.abs(R-Math.hypot(p.x-R,p.z))>4)
+  }
+  assert.ok(low>0&&low<.02&&high>.3&&high<.85)
  }
 })
 

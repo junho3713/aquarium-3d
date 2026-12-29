@@ -98,7 +98,10 @@ export const animals=[
  entry(12,'strider','소금쟁이','Water strider',['무척추동물'],'곤충'),
  ...eastAnimals.map(a=>entry(a.room,a.id,a.name,a.english,a.tags,...(a.room===16?['가상 복원']:[]))),
  entry(1,'bannerfish','두동가리돔','Longfin bannerfish',['물고기','산호초','무리'],'Heniochus acuminatus','깃발고기'),
- entry(1,'eel-catfish','쏠종개','Striped eel catfish',['물고기','산호초','무리'],'Plotosus lineatus')
+ entry(1,'eel-catfish','쏠종개','Striped eel catfish',['물고기','산호초','무리'],'Plotosus lineatus'),
+ entry(1,'giant-grouper','대왕바리','Giant grouper',['물고기','해적선','위장'],'Epinephelus lanceolatus','자이언트 그루퍼','대왕그루퍼'),
+ entry(1,'napoleon','나폴레옹피시','Humphead wrasse',['물고기','산호초'],'Cheilinus undulatus','나폴레옹피쉬','Napoleon fish','Napoleon wrasse'),
+ entry(1,'sardine','정어리','Pacific sardine',['물고기','무리'],'Sardinops sagax','정어리 떼')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

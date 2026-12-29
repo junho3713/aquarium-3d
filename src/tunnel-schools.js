@@ -1,4 +1,5 @@
 import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,Vector3} from 'three'
+import {sardineBody,sardineSkin,sardinePoint} from './sardines.js'
 import {bannerBody,bannerSkin,bannerStroke,catfishBody,catfishSkin,catfishStroke} from './reef-schools.js'
 import {R,floorY,first,step,expansion} from './course.js'
 import {beat,buildShoal} from './shoal.js'
@@ -14,6 +15,7 @@ const reef={
  damsel:{panel:2,x:-4.83,y:2.77,length:.168,width:.835,period:15.6,body:damselBody,skin:damselSkin},
  bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,period:19,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
  'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,period:16,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
+ sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,period:21,body:sardineBody,skin:sardineSkin},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 export const schoolIds=Object.keys(reef)
@@ -40,9 +42,21 @@ export function selectSchool(g,kind,n,showcase=false){
   f.gold=1
  }
 }
-// The lower edge of a seated viewer's sight line is just above the
-// parapet. Stagger the short banks on alternate sides of the tunnel.
-// Panel numbers keep them out of the three opaque transition corridors.
+export function stockSardines(gather){
+ for(const [panel,n,side,y] of [[31,122,-1,1.37],[42,86,1,2.16],[16,72,-1,1.79]]){
+  const g=gather(n,first+(panel+.5)*step,side*6.34,y,0,reef.sardine.length,1.52,.805,.91,1)
+  selectSchool(g,'sardine',n,panel===31)
+  // A sparser leading edge leaves a clear sight line through the school.
+  if(g.showcase){
+   g.phase=0
+   const lead=g.members.reduce((a,b)=>b.x-.4*Math.abs(b.u)>a.x-.4*Math.abs(a.u)?b:a)
+   g.members.splice(g.members.indexOf(lead),1)
+   g.members.unshift(lead)
+  }
+ }
+}
+// Stagger short banks above the parapet on alternate sides of the
+// tunnel. Panel numbers keep them out of the opaque transition gates.
 export function stockShelves(gather){
  function bank(kind,i,side,count,height,showcase=false){
   const cats=kind==='eel-catfish'
@@ -84,6 +98,7 @@ function reefDrift(g,f,t,out){
  return out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 }
 export function schoolOrbit(g,f,t,out){
+ if(g.kind==='sardine')return sardinePoint(g,f,t,out)
  if(g.patch)return reefDrift(g,f,t,out)
  const a=reef[g.kind],w=a.width
  const theta=2*PI*t/a.period+f.angle+g.phase+.061*sin(.62*t+f.phase)
@@ -92,6 +107,13 @@ export function schoolOrbit(g,f,t,out){
  const x=g.x0+w*(.64*radius*sin(theta)+.126*f.y+.04*cos(.41*t))
  const y=g.y0+w*(.48*f.y+.175*sin(theta+.24*cos(.62*t))+.054*sin(f.phase+.85*t))
  return out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
+}
+// Only called in the dedicated school view. Keep the centre independent
+// of the frustum, including both sides as the shoal folds back on itself.
+export function schoolCentre(g,t,out,sample){
+ out.set(0,0,0)
+ for(const fish of g.members)out.add(schoolOrbit(g,fish,t,sample))
+ return out.multiplyScalar(1/g.members.length)
 }
 export const schoolDetail=id=>isSchool(id)?id+'-close':null
 export function schoolSubject(id){
@@ -145,7 +167,7 @@ export function schoolBatches(groups,material,texture,scene){
   begin(focus){
    for(const b of batches){
     b.mesh.count=0
-    if(!reef[b.kind]?.motion)continue
+    if(b.kind!=='sardine'&&!reef[b.kind]?.motion)continue
     // Both meshes share one instance stream, ID range and draw call.
     if(focus===b.kind&&!b.portrait){
      b.portrait=reef[b.kind].body(true)
