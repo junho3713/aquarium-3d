@@ -8,14 +8,58 @@ const {clamp}=MathUtils
 // Z increases away from the pane and Y is relative to the home layer.
 // Widths are half extents in metres, speeds in metres per second.
 const profiles={
- 'giant-grouper':{width:2.97,depth:1.48,radius:.654,rise:.72,pace:.46,rest:6,wait:10},
- napoleon:{width:3.36,depth:1.41,radius:.579,rise:.93,pace:.53,rest:2.7,wait:11},
+ 'giant-grouper':{length:1.72,width:2.85,depth:1.41,radius:.84,rise:.72,pace:.46,rest:6,wait:10},
+ napoleon:{length:1.36,width:3.26,depth:1.36,radius:.71,rise:.93,pace:.53,rest:2.7,wait:11},
  bannerfish:{width:1.7,depth:.81,radius:.298,rise:.43,pace:.306,rest:2.2,wait:7},
  'eel-catfish':{width:1.48,depth:.69,radius:.231,rise:.233,pace:.247,rest:3.4,wait:6},
- sardine:{width:3.36,depth:1.67,radius:.685,rise:1.13,pace:.782,rest:0,wait:0}
+ sardine:{width:3.36,depth:1.67,radius:.78,rise:1.13,pace:.782,rest:0,wait:0}
 }
 const hz=24,dt=1/hz,mask=63,stride=6
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+
+// The low wall by the wreck can be under the tail while the centre is
+// over open water. Bake a depth field once for each large resident, with
+// enough run-up to rise *before* any of its collision probes reach a crest.
+// The contact pass still has final authority over every rendered pose.
+function reefFloor(a,bed){
+ const {profile,station,x0,side}=a
+ const scale=4,nx=Math.ceil(profile.width*scale),nz=Math.ceil(profile.depth*scale)
+ const w=2*nx+1,h=2*nz+1
+ const heights=new Float32Array(w*h)
+ const reach=.4*profile.length,fall=.42/scale
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const u=(station+(i-nx)/scale)/R,r=R-x0-side*(j-nz)/scale
+  const x=R-r*cos(u),z=-r*sin(u)
+  let peak=bed.at(x,z)
+  for(let k=0;k<12;k++){
+   const angle=k*Math.PI/6
+   peak=max(peak,bed.at(x+reach*cos(angle),z+reach*sin(angle)))
+  }
+  heights[j*w+i]=peak+.4+.376*profile.length
+ }
+ // Limit the approach grade in either direction. A quadratic spline
+ // across the grid keeps velocity continuous over the cell boundaries.
+ for(let j=0;j<h;j++){
+  const row=j*w
+  for(let k=row+1;k<row+w;k++)heights[k]=max(heights[k],heights[k-1]-fall)
+  for(let k=row+w-2;k>=row;k--)heights[k]=max(heights[k],heights[k+1]-fall)
+ }
+ for(let k=w;k<w*h;k++)heights[k]=max(heights[k],heights[k-w]-fall)
+ for(let k=w*h-w-1;k>=0;k--)heights[k]=max(heights[k],heights[k+w]-fall)
+ return (x,z,y)=>{
+  const u=clamp(nx+x*scale,.5,w-1.501),v=clamp(nz+z*scale,.5,h-1.501)
+  const i=Math.round(u),j=Math.round(v),dx=u-i,dz=v-j
+  const left=.5*(.5-dx)**2,right=.5*(.5+dx)**2,mid=1-left-right
+  const back=.5*(.5-dz)**2,front=.5*(.5+dz)**2
+  let ledge=0
+  for(let l=-1;l<=1;l++){
+   const k=(j+l)*w+i
+   ledge+=(l<0?back:l>0?front:1-back-front)*(left*heights[k-1]+mid*heights[k]+right*heights[k+1])
+  }
+  const blend=max(0,.56-abs(ledge-y))
+  return max(ledge,y)+blend*blend/2.24
+ }
+}
 
 // Predators are the actual moving hulls from the previous completed frame.
 // Measure from a capsule, so the approach is visible well before the centre
@@ -23,13 +67,13 @@ const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/42949672
 function sense(a,world){
  const {p,station,side,x0,y0}=a
  const u=(station+p.x)/R,c=cos(u),s=sin(u),r=R-x0-side*p.z
- const x=R-r*c,z=-r*s
+ const x=R-r*c,z=-r*s,y=a.liftOver?a.liftOver(p.x,p.z,y0+p.y):y0+p.y
  let risk=0
  for(const item of world.obstacles){
   const {o,axis,predator}=item
   if(!predator||!o.visible)continue
   const len=o.scale.x
-  let dx=x-o.position.x,dy=y0+p.y-o.position.y,dz=z-o.position.z
+  let dx=x-o.position.x,dy=y-o.position.y,dz=z-o.position.z
   const lead=clamp(dx*axis.x+dy*axis.y+dz*axis.z,-.29*len,.55*len)
   dx-=lead*axis.x;dy-=lead*axis.y;dz-=lead*axis.z
   const reach=item.radius+(a.pack?2.45:1.72)
@@ -201,6 +245,7 @@ export function reefPilot(kind,station,x0,y0,seed=0){
 // Advance only once per simulation frame. A hunt, a camera and hundreds of
 // followers can query the same trail without consuming another decision.
 export function advancePilot(a,t,world){
+ if(!a.pack&&!a.liftOver&&world?.bed)a.liftOver=reefFloor(a,world.bed)
  if(t===a.last)return
  if(t<a.last){start(a,t);return}
  if(t-a.last>.5){
@@ -210,7 +255,18 @@ export function advancePilot(a,t,world){
   return
  }
  a.last=t
- while(a.frame<(t-a.origin)*hz)integrate(a,world)
+ while(a.frame+1e-8<(t-a.origin)*hz)integrate(a,world)
+}
+
+// Blend the incoming and outgoing chord at each sample. Sampling one
+// tick behind the pilot leaves both tangents available even at 144 Hz.
+function curve(h,i,j,w,edge){
+ if(edge||w>=1)return h[i]+(h[j]-h[i])*w
+ const first=h[i>=stride?i-stride:i+mask*stride]
+ const last=h[j<mask*stride?j+stride:j-mask*stride]
+ const rise=h[j]-h[i]
+ const a=.5*(h[j]-first)-rise,b=rise-.5*(last-h[i])
+ return h[i]+w*(rise+(1-w)*(a+w*(b-a)))
 }
 
 // Read a delayed position. The short forward extrapolation is only for
@@ -218,19 +274,19 @@ export function advancePilot(a,t,world){
 export function pilotPoint(a,t,out,f){
  const {silver,cats,station,x0,y0,side,trail}=a
  const delay=f?f.lag:0
- const frame=(t-a.origin-delay)*hz
+ const frame=(t-a.origin-delay)*hz-1
  const k=clamp(floor(frame),a.frame-mask,a.frame-1)
  const i=(k&mask)*stride,j=((k+1)&mask)*stride,w=clamp(frame-k,0,4)
- let x=trail[i]+(trail[j]-trail[i])*w
- let y=trail[i+1]+(trail[j+1]-trail[i+1])*w
- let z=trail[i+2]+(trail[j+2]-trail[i+2])*w
+ // Never wrap into old samples when a camera requests a future tangent.
+ const edge=k>=a.frame-1||k<=a.frame-mask
+ let x=curve(trail,i,j,w,edge),y=curve(trail,i+1,j+1,w,edge),z=curve(trail,i+2,j+2,w,edge)
  if(f){
   const spread=trail[i+3]+(trail[j+3]-trail[i+3])*w
   const flick=(trail[i+5]+(trail[j+5]-trail[i+5])*w)*f.pace+f.phase
   // Trail the turn actually taken. A fixed offset along the window would
   // subtract from the delay in one direction and compress the whole shoal.
   if(silver){
-   const turn=trail[i+4]+(trail[j+4]-trail[i+4])*w
+   const turn=curve(trail,i+4,j+4,w,edge)
    const dx=cos(turn),dz=-sin(turn)
    const along=f.lane+.045*sin(flick),cross=f.cross+.052*cos(flick*.83)
    x+=(along*dx-cross*dz)*spread
@@ -246,7 +302,7 @@ export function pilotPoint(a,t,out,f){
  }
  const s=station+x
  const r=R-x0-side*z
- return out.set(R-r*cos(s/R),y0+y,-r*sin(s/R))
+ return out.set(R-r*cos(s/R),a.liftOver?a.liftOver(x,z,y0+y):y0+y,-r*sin(s/R))
 }
 
 export function joinPilot(g,seed){
@@ -256,9 +312,9 @@ export function joinPilot(g,seed){
  const span=g.span??(a.silver?1.52:a.cats?.854:1.05)
  for(const f of g.members){
   const rank=clamp(f.u/span,-1,1)
-  f.lag=a.silver?.07+(1-rank)*1.18+.061*(1+sin(f.phase)):.54-.27*rank+.23*sin(f.phase)
-  f.lane=(a.silver?.18:.599)*rank*span
-  f.cross=f.x*(a.silver?-.76*Math.sign(cos(a.yaw)):.635)
+  f.lag=a.silver?.07+(1-rank)*1.123+.061*(1+sin(f.phase)):.54-.27*rank+.23*sin(f.phase)
+  f.lane=(a.silver?.116:.599)*rank*span
+  f.cross=f.x*(a.silver?-.65*Math.sign(cos(a.yaw)):.635)
   f.pace=(a.silver?1.19:a.cats?1.12:.89)+.23*sin(f.phase*7)
  }
 }

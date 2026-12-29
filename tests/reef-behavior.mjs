@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Vector3,Object3D} from 'three'
+import {reefResident} from '../src/reef-giants.js'
+import {SwimSpace,smallBody} from '../src/swim-space.js'
 import {reefPilot,advancePilot,pilotPoint,joinPilot} from '../src/reef-behavior.js'
 
 const species=['giant-grouper','napoleon','bannerfish','eel-catfish','sardine']
@@ -129,4 +131,63 @@ test('the delay lengthens a sardine school in either direction without collapsin
   assert.ok(along*forward>1.6)
  }
  assert.equal(directions.size,2)
+})
+
+test('a tangent on the newest frame never samples overwritten trail data',()=>{
+ const p=new Vector3(),q=new Vector3(),r=new Vector3()
+ for(const kind of species){
+  const a=create(kind)
+  for(let i=0;i<24*40;i++){
+   const t=i/24
+   advancePilot(a,t)
+   pilotPoint(a,t,p)
+   pilotPoint(a,t+.02,q)
+   pilotPoint(a,t-.02,r)
+   assert.ok(p.distanceTo(q)<.031,kind)
+   assert.ok(q.add(r).addScaledVector(p,-2).length()<.005,kind)
+  }
+ }
+})
+
+test('residents anticipate a sloping reef and never reverse a stroke when resting',()=>{
+ for(const id of ['giant-grouper','napoleon']){
+  const {station,length,route,pilot}=reefResident(id,58121)
+  const {x,z}=route(0)
+  // The footprint can straddle the bank while the centre is still clear.
+  const ledge=(a,b)=>.38+.68*(x-a)-.38*(b-z)
+  const bed={at:ledge,sand:-6,columns:[]}
+  const space=new SwimSpace(bed,50,.86,2.74,8.75,true)
+  const fish=smallBody(length,.253),o=new Object3D()
+  fish.resident=true
+  let wasResting=false,backInMotion=false,beat=-1
+  const world={bed,station,offset:0,eye:1.58}
+  for(let frame=0;frame<=3600;frame++){
+   const t=frame/60
+   advancePilot(pilot,t,world)
+   const p=route(t),dir=route(t+.045).sub(route(t-.045)).normalize()
+   o.position.copy(p)
+   o.rotation.set(0,Math.atan2(-dir.z,dir.x),Math.asin(dir.y),'YZX')
+   space.begin(t);space.place(fish,o)
+   assert.ok(fish.stroke.x>beat)
+   beat=fish.stroke.x
+   assert.ok(fish.clearance>=-1e-6)
+   assert.ok(fish.travel.length()<1.15)
+   assert.ok(fish.shift.length()<.06)
+   if(fish.started&&fish.travel.length()<.02&&pilot.action==='rest')wasResting=true
+   if(wasResting&&fish.travel.length()>.25)backInMotion=true
+  }
+  assert.ok(backInMotion)
+ }
+})
+
+test('the narrow shoals keep overlapping contact probes and a clear lane to their neighbours',()=>{
+ const standard=smallBody(.21)
+ for(const kind of ['sardine','eel-catfish']){
+  const a=create(kind),b=smallBody(.21,.235,a)
+  assert.ok(b.girth<standard.girth)
+  for(let i=1;i<b.balls.length;i++){
+   const p=b.balls[i-1],q=b.balls[i]
+   assert.ok(p.r+q.r>q.local.x-p.local.x)
+  }
+ }
 })

@@ -1,24 +1,27 @@
 import {schoolMesh,refine} from './school-mesh.js'
+import {schoolFace,schoolFaceSkin,schoolFaceMotion} from './school-face.js'
 
 // Heniochus acuminatus. Narrow snout, deep breast, sail and flexible
 // fourth dorsal ray. The banner is separate from the shorter yellow web.
 export function bannerBody(detail=false){
- const {trunk,fin,finish}=schoolMesh()
- const n=detail?3:1
- trunk(refine([
-  [.488,-.059,-.093,.014],[.444,-.044,-.103,.023],[.391,-.004,-.133,.041],
-  [.334,.093,-.164,.058],[.252,.183,-.203,.072],[.143,.254,-.25,.08],
+ const mesh=schoolMesh(),{trunk,fin,finish}=mesh
+ const n=detail?4:1
+ const skin=trunk(refine([
+  [.488,-.061,-.087,.016],[.439,-.053,-.098,.023],[.389,-.013,-.128,.04],
+  [.34,.089,-.16,.056],[.251,.173,-.217,.076],[.143,.236,-.253,.083],
   [.043,.284,-.264,.084],[-.057,.279,-.252,.076],[-.133,.223,-.205,.061],
   [-.202,.144,-.124,.042],[-.263,.072,-.076,.026],[-.32,.054,-.043,.02]
- ],n),[.5,-.076,0],[-.354,.004,0],detail?22:10)
+ ],n),[.5,-.076,0],[-.354,.004,0],detail?28:10)
+ if(detail)schoolFace(mesh,skin,{eye:[.305,.028,.035],plate:[.197,-.013,.146,2.58],
+  lips:[.496,-.076,.082,.017,.015]})
  fin(1,[
-  [.173,.217,0,.103,.34,0],[.089,.247,0,.034,.407,0],
+  [.181,.187,0,.129,.301,0],[.083,.211,0,.034,.407,0],
   [.006,.243,0,-.082,.358,.002],[-.029,.244,0,-.183,.324,.005],
   [-.098,.222,0,-.26,.275,.007],[-.151,.173,0,-.294,.212,.008],
   [-.206,.114,0,-.276,.139,.006],[-.25,.07,0,-.266,.071,0]
  ],1,n,n,.008)
  fin(6,[
-  [.134,.261,0,.022,.28,0],[.063,.381,0,-.016,.379,.003],
+  [.121,.248,0,.022,.264,0],[.063,.381,0,-.016,.379,.003],
   [-.048,.503,.003,-.098,.479,.009],[-.192,.586,.018,-.215,.56,.021],
   [-.345,.638,.035,-.36,.62,.038],[-.524,.727,.018,-.531,.717,.02],
   [-.613,.813,-.013,-.616,.811,-.01]
@@ -35,8 +38,8 @@ export function bannerBody(detail=false){
  ],1,n,n,.003)
  for(const side of [-1,1]){
   fin(4,[
-   [.204,-.033,.062,.002,.003,.14],[.188,-.048,.062,-.035,-.038,.146],
-   [.179,-.061,.061,-.018,-.08,.131],[.162,-.072,.061,.083,-.097,.107]
+   [.204,-.033,.062,.006,.007,.125],[.188,-.048,.062,-.049,-.035,.153],
+   [.179,-.061,.061,-.016,-.11,.147],[.162,-.072,.061,.08,-.106,.107]
   ],side,n+1,n,.018)
   fin(5,[
    [.205,-.185,.013,.074,-.306,.047],[.164,-.199,.012,.014,-.349,.056],
@@ -47,24 +50,29 @@ export function bannerBody(detail=false){
 }
 
 export const bannerStroke=`
- if(U.x>=6.){
+ ${schoolFaceMotion}
+ if(fin==6.){
   float streamer=smoothstep(.3,.82,L.y);
-  p.z+=streamer*(.11*sin(B.x+3.6*t-8.*L.y)+.06*stroke.z);
-  p.y+=streamer*.038*cos(B.x+3.6*t-8.*L.y);
+  float lag=B.x+2.95*t-9.5*L.y;
+  p.z+=streamer*(.109*sin(lag)+.24*stroke.z+.027*sin(1.63*lag));
+  p.y+=streamer*(.057*cos(lag)-.058*stroke.y);
+  p.x+=streamer*.043*sin(lag+.9);
  }
 `
 
 // Plotosus lineatus. The second dorsal and anal fins merge into a
 // single ribbon around the tapering tail. Four paired, tapered barbels.
 export function catfishBody(detail=false){
- const {trunk,fin,patch,finish}=schoolMesh()
- const n=detail?3:1
- trunk(refine([
-  [.485,.016,-.025,.04],[.447,.043,-.047,.063],[.386,.068,-.058,.074],
+ const mesh=schoolMesh(),{trunk,fin,patch,finish}=mesh
+ const n=detail?4:1
+ const skin=trunk(refine([
+  [.485,.019,-.025,.044],[.447,.054,-.046,.071],[.386,.068,-.057,.081],
   [.316,.077,-.064,.076],[.225,.071,-.069,.066],[.126,.063,-.061,.056],
   [.031,.054,-.05,.045],[-.082,.046,-.043,.036],[-.21,.032,-.031,.023],
   [-.321,.019,-.021,.012],[-.419,.009,-.011,.006],[-.477,.004,-.005,.002]
- ],n),[.5,-.006,0],[-.5,0,0],detail?20:8)
+ ],n),[.5,-.006,0],[-.5,0,0],detail?26:8,(x,y,z)=>z*(1+.084*Math.exp(-((x-.38)**2)/.009)))
+ if(detail)schoolFace(mesh,skin,{eye:[.405,.028,.0158],plate:[.3,.001,.053,5.26],
+  lips:[.496,-.011,.059,.016,.011]})
  fin(1,[
   [.268,.054,0,.237,.148,0],[.234,.052,0,.197,.137,0],
   [.19,.048,0,.147,.106,0],[.128,.047,0,.095,.067,0]
@@ -77,94 +85,114 @@ export function catfishBody(detail=false){
    [-.488,0,0,-.5,0,0]
   ],s,n,n,.002)
   fin(4,[
-   [.31,-.023,.052,.18,-.047,.146],[.295,-.034,.049,.173,-.063,.143],
+   [.31,-.019,.05,.159,-.051,.17],[.295,-.029,.049,.141,-.053,.156],
    [.273,-.041,.042,.145,-.069,.115],[.249,-.041,.033,.187,-.066,.071]
   ],s,n,n,.009)
   for(const [x,y,z,dx,dy,dz] of [
-   [.449,.021,.037,.069,.022,.041],[.456,-.011,.049,-.074,-.052,.093],
-   [.467,-.031,.028,.034,-.063,.037],[.455,-.032,.011,.015,-.065,.009]
+   [.456,.027,.046,.063,.027,.039],[.454,-.006,.056,-.099,-.06,.092],
+   [.462,-.024,.04,.02,-.082,.048],[.467,-.024,.013,.038,-.058,.01]
   ])patch(detail?9:3,detail?6:3,(u,v)=>{
-   const a=2*Math.PI*v,r=.0044*(1-.89*u)
-   return [x+u*dx+.018*Math.sin(u*3.14)+r*Math.cos(a),
+   const a=2*Math.PI*v,r=.0047*(1-.896*u)
+   return [x+u*dx+.021*Math.sin(u*3.14)-.024*u*u+r*Math.cos(a),
     y+u*dy-.009*u*u+r*Math.sin(a),s*(z+dz*u+.006*Math.sin(u*4)+r*Math.cos(a)),5+.8*u,u]
   })
  }
  return finish()
 }
 export const catfishStroke=`
- float tail=pow(max(0.,.34-p.x),1.37);
- float ripple=t*B.y+stroke.x+B.x-8.8*(.5-p.x);
- p.z+=.089*stroke.y*tail*sin(ripple);
- norm.x-=.78*stroke.y*tail*norm.z*cos(ripple);
- if(U.x>=5.)p.y+=.007*U.y*sin(3.*t+L.z*15.+B.x);
+ ${schoolFaceMotion}
+ float tail=pow(max(0.,.38-p.x),1.28);
+ float ripple=t*B.y+stroke.x+B.x-9.6*(.5-p.x);
+ p.z+=.114*stroke.y*tail*sin(ripple);
+ norm.x-=1.08*stroke.y*tail*norm.z*cos(ripple);
+ if(fin==5.){
+  float feel=3.12*t+L.z*17.+B.x-2.3*U.y;
+  p.y+=.011*U.y*U.y*sin(feel);
+  p.x+=.015*U.y*cos(feel);
+ }
 `
 const light=`
- float gloss=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.32,1.,.13)))),16.);
- float v=(U.x-fin)*1.25;
+ float v=clamp((U.x-fin)*1.25,0.,1.);
+ vec3 film=ns(112.*L.xy+B.x).rgb;
+ float relief=.07*(film.g-.5);
  if(fin>0.&&fin<5.){
   float ray=v*(fin==3.?18.:13.)+.14*U.y;
-  float rib=(1.-smoothstep(.011,.105+min(.22,fwidth(ray)),abs(fract(ray+.5)-.5)))*detail;
-  skin*=.79+.21*rib+.08*U.y;
-  skin+=vec3(.137,.138,.116)*detail*smoothstep(.932,1.,U.y);
+  float fork=.184*smoothstep(.48,.873,U.y);
+  float rib=(1.-smoothstep(.018,.106+min(.164,fwidth(ray)),abs(abs(fract(ray+.5)-.5)-fork)))*detail;
+  skin*=.758+.241*rib+.135*U.y;
+  skin+=vec3(.128,.151,.137)*detail*smoothstep(.923,1.,U.y);
+  relief+=.194*rib;
  }
  float r=length(lens);
- if(fin==0.&&r<1.21){
-  vec3 iris=mix(vec3(.078,.044,.036),vec3(.784,.583,.262),sat(.48-.67*lens.y));
-  vec3 eye=mix(vec3(.008,.014,.029),iris,smoothstep(.485,.58,r)*(1.-smoothstep(.78,.937,r)));
-  eye+=vec3(.659,.821,.981)*(1.-smoothstep(.025,.154,length(lens-vec2(.154,.216))));
-  skin=mix(skin,eye,1.-smoothstep(.967,1.13,r));
+ if(fin==0.&&r<1.45){
+  vec3 iris=mix(vec3(.078,.062,.046),irisTint,sat(.46-.51*lens.y));
+  vec3 eye=mix(vec3(.008,.014,.029),iris,smoothstep(.499,.568,r)*(1.-smoothstep(.762,.944,r)));
+  eye+=vec3(.559,.761,.853)*(1.-smoothstep(.025,.19,length(lens-vec2(.23,.246))));
+  skin=mix(skin*.73,eye,1.-smoothstep(.967,1.17,r));
  }
- vec3 film=ns(94.*L.xy+B.x).rgb;
- skin*=1.+.141*detail*(film.r-.5);
- col=skin*(.681+.28*top+.21*facing+.24*caustic(P,2.52));
- col+=vec3(.61,.89,.986)*(.31*gloss+.071*B.y+.056*detail*film.b);
+ ${schoolFaceSkin}
+ skin*=1.+.171*detail*(film.r-.5);
+ vec3 wet=reflect(rd,norm);
+ float gloss=pow(sat(dot(wet,normalize(vec3(-.32,1.,.13)))),22.);
+ float rim=pow(sat(1.+dot(rd,norm)),3.9);
+ float sky=smoothstep(.17,.8,wet.y);
+ col=skin*(.631+.279*top+.248*facing+.236*caustic(P,2.52)+relief);
+ col+=vec3(.61,.89,.986)*(.25*gloss+.079*B.y+.111*rim+.069*sky+.034*detail*film.b);
  col=mist(mix(col,bounceLight(col,norm,rd),.38),rd,max(.0,d-1.6));
 `
 export const bannerSkin=`
  float x=L.x,y=L.y;
- float detail=1.-smoothstep(.008,.05,fwidth(x)+fwidth(y));
- vec2 lens=(L.xy-vec2(.305,.028))/.043;
- float s=x-.244*y+.31*y*y;
- float band=1.-smoothstep(.069,.086,abs(s-.174));
- band=max(band,1.-smoothstep(.082,.104,abs(s+.125)));
- band=max(band,smoothstep(.299,.37,x)*(1.-smoothstep(.037,.089,abs(y+.067))));
- vec3 gold=vec3(.99,.726+.101*sin(B.x),.052);
- vec3 skin=mix(vec3(.848,.858,.798),vec3(.029,.039,.068),band);
- if(fin==1.)skin=mix(skin,gold,smoothstep(.183,.207,-s));
- if(fin==3.)skin=gold;
- if(fin==4.)skin=mix(skin,gold,.26+.145*U.y);
- if(fin==5.)skin=vec3(.041,.061,.077);
- if(fin==6.)skin=vec3(.879,.902,.866)*(.89+.09*sin(U.y*3.14));
+ float detail=1.-smoothstep(.006,.042,fwidth(x)+fwidth(y));
+ vec2 lens=(L.xy-vec2(.305,.028))/.035;
+ vec3 irisTint=vec3(.819,.698,.417),lipTint=vec3(.234,.243,.243);
+ vec2 grain=ns(vec2(93.,136.)*L.xy+B.x).xy-.5;
+ float s=x-.257*y+.284*y*y+.006*grain.y+.007*sin(23.*y+B.x);
+ float band=1.-smoothstep(.076,.092,abs(s-.167));
+ band=max(band,1.-smoothstep(.086,.119,abs(s+.135)));
+ band=max(band,smoothstep(.304,.393,x)*(1.-smoothstep(.047,.088,abs(y+.062))));
+ band=max(band,(1.-smoothstep(.014,.064,abs(x-.331+.51*y)))*smoothstep(-.027,.057,y));
+ vec3 gold=vec3(.957,.753+.054*sin(B.x),.094);
+ vec3 ivory=mix(vec3(.852,.862,.83),vec3(.718,.778,.77),smoothstep(.064,.234,y));
+ vec3 skin=mix(ivory,vec3(.021,.03,.061)+.023*grain.x,band);
+ if(fin==1.)skin=mix(skin,gold,smoothstep(.16,.216,-s));
+ if(fin==3.)skin=gold*(.899+.094*cos(U.x*7.85));
+ if(fin==4.)skin=mix(vec3(.665,.557,.343),ivory,.235+.18*U.y);
+ if(fin==5.)skin=vec3(.033,.044,.069);
+ if(fin==6.)skin=vec3(.845,.887,.839)*(.96+.113*sin(U.y*3.14)-.17*U.y);
  if(fin==0.){
-  skin*=1.-.36*(1.-smoothstep(.0001,.006,abs(y+.079+.14*(.5-x))))*smoothstep(.399,.473,x);
-  skin*=1.-.28*(1.-smoothstep(.002,.011,abs(x-.203-y*y*2.32)))*(1.-smoothstep(.058,.154,abs(y)));
-  float flank=1.-smoothstep(.111,.298,abs(y));
-  vec2 cell=vec2(x*52.,66.*(y+.27*x*x))+.196*ns(32.*L.xy).xy;
+  skin*=1.-.61*(1.-smoothstep(.0001,.006,abs(y+.076+.198*(.5-x))))*smoothstep(.403,.477,x);
+  float cover=x-.197-(y+.013)*(y+.013)*2.58;
+  skin*=1.-.322*(1.-smoothstep(.002,.012,abs(cover)))*(1.-smoothstep(.079,.16,abs(y)));
+  float flank=1.-smoothstep(.144,.313,abs(y));
+  vec2 cell=vec2(x*58.,73.*(y+.33*x*x))+.187*ns(32.*L.xy).xy;
   cell.x+=.5*mod(floor(cell.y),2.);
   vec2 scute=fract(cell)-.5;
   float seam=1.-smoothstep(.037,.21,abs(scute.x+.29-.98*scute.y*scute.y));
   float shine=1.-smoothstep(.06,.18,abs(scute.y+.36));
-  skin*=.78+.19*flank+.142*top-.16*band;
-  skin+=vec3(.136,.164,.187)*detail*flank*(.63*shine-.56*seam+.65*ns(floor(cell)).r);
+  skin*=.806+.137*flank+.112*top-.162*band;
+  skin+=vec3(.126,.149,.17)*detail*flank*(.44*shine-.311*seam+.51*ns(floor(cell)).r);
+  skin*=1.-.6*(1.-smoothstep(.001,.008,length(L.xy-vec2(.374,-.016))));
  }
  ${light}
 `
 export const catfishSkin=`
  float x=L.x,y=L.y;
- float detail=1.-smoothstep(.006,.05,fwidth(x)+fwidth(y));
- vec2 lens=(L.xy-vec2(.41,.027))/.0169;
- float k=smoothstep(-.487,.368,x),a=.006*sin(12.*x+B.x)*.12;
- float stripe=min(abs(y-.039*k-a),abs(y+.018*k+.002+a));
- float line=1.-smoothstep(.004*k,.009*k+.001,stripe);
- vec3 skin=mix(vec3(.084,.058,.051),vec3(.347,.273,.191),smoothstep(.038,.073,y));
+ float detail=1.-smoothstep(.004,.036,fwidth(x)+fwidth(y));
+ vec2 lens=(L.xy-vec2(.405,.028))/.0158;
+ vec3 irisTint=vec3(.676,.586,.368),lipTint=vec3(.415,.308,.241);
+ vec2 marbling=ns(vec2(46.,72.)*L.xy+B.x).xy-.5;
+ float k=smoothstep(-.49,.28,x),a=.0032*sin(12.*x+.24*B.x)+.0015*marbling.y;
+ float stripe=min(abs(y-.037*k-a+.018*smoothstep(.429,.516,x)),abs(y+.018*k+.002+a));
+ float line=1.-smoothstep(.0046*k,.0091*k+.0017,stripe);
+ vec3 skin=mix(vec3(.092,.059,.046),vec3(.311,.241,.171),smoothstep(.027,.082,y));
  if(fin==0.){
-  skin=mix(skin,vec3(.853,.748,.484),line*(smoothstep(-.483,-.205,x)*(.71+.26*k)));
-  skin=mix(skin,vec3(.921,.823,.661),smoothstep(-.422,.14,x)*(1.-smoothstep(-.058*k-.014,-.031*k-.01,y)));
-  skin*=.84+.16*smoothstep(.0,.048,abs(L.z));
-  skin+=vec3(.128,.101,.064)*detail*(.5-ns(L.xy*47.+B.x).r);
-  skin*=1.-.41*detail*(1.-smoothstep(.001,.006,abs(x-.306-y*y*5.26)));
-  skin*=1.-.83*smoothstep(.425,.499,x)*(1.-smoothstep(.001,.004,abs(y+.01+.18*(.5-x))));
- }else if(fin==5.)skin=mix(vec3(.224,.188,.138),vec3(.737,.625,.478),U.y);
- else skin=mix(skin,vec3(.601,.493,.311),.18+.49*smoothstep(.75,1.,U.y));
+  skin=mix(skin,vec3(.885,.798,.55),line*(smoothstep(-.464,-.196,x)*(.716+.24*k)));
+  skin=mix(skin,vec3(.872,.782,.659),smoothstep(-.422,.112,x)*(1.-smoothstep(-.047*k-.012,-.024*k-.009,y)));
+  skin*=.844+.177*smoothstep(.0,.048,abs(L.z));
+  skin+=vec3(.146,.122,.083)*detail*(.53*marbling.x+.29*marbling.y);
+  skin*=1.-.412*detail*(1.-smoothstep(.001,.006,abs(x-.30-y*y*5.26)));
+  skin*=1.-.831*smoothstep(.416,.489,x)*(1.-smoothstep(.001,.004,abs(y+.012+.224*(.5-x))));
+ }else if(fin==5.)skin=mix(vec3(.246,.215,.153),vec3(.685,.622,.491),U.y);
+ else if(fin<5.)skin=mix(skin,vec3(.482,.445,.338),.087+.408*smoothstep(.49,1.,U.y));
  ${light}
 `

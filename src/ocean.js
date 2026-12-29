@@ -2300,8 +2300,9 @@ const behaviorSeed=Math.floor(Math.random()*0x100000000)
 for(const id of ['giant-grouper','napoleon']){
  const pane=reefResident(id,behaviorSeed)
  pilots.push(pane.pilot)
- const model=[residentMesh(id),material(residentSkin(id),residentStroke)]
+ const model=[residentMesh(id),material(residentSkin(id),residentStroke(id))]
  const info=swimmer(model,pane.length,pane.route,0,id,{home:pane.station,speed:0})
+ info.reefResident=true
  giantReef[id]=model
  featuredReef.set(id,{...pane,info})
 }
@@ -2533,7 +2534,8 @@ const pod=bySize.filter(i=>i.model===orca)
 for(const info of bySize){
  const kind=kinds.get(info.model)
  const slender=info.model===school[2]||info.model===school[3]
- info.body=kind?bodyFor(info,kind):smallBody(info.length,slender?.25:.34)
+ info.body=kind?bodyFor(info,kind):smallBody(info.length,info.reefResident?.253:slender?.25:.34)
+ if(info.reefResident)info.body.resident=true
 }
 // The puffer's caudal fin stays narrow even when the belly is full.
 playFish.body.margin=0
@@ -2765,7 +2767,7 @@ anim.push(time=>{
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
      if(!f.body){
-       f.body=smallBody(f.len,g.kind==='bannerfish'?.36:g.kind==='damsel'?.274:.235)
+       f.body=smallBody(f.len,g.kind==='bannerfish'?.36:g.kind==='damsel'?.274:.235,g.pilot)
        f.body.school=true
      }
      // Only the intended prey may enter this predator's mouth during a catch.

@@ -174,8 +174,14 @@ function body(kind,balls,length){
   return b
 }
 const maxBurst=2.18
-export function smallBody(length,girth=.235){
-  const b=body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},length*(i===1?girth:max(.219,girth*.9))+.024)),length)
+export function smallBody(length,girth=.235,shoal=null){
+  // A slender sardine needs less lateral room than a bannerfish. Keep
+  // the three spheres overlapping along the full length of the spine.
+  const narrow=shoal&&(shoal.silver||shoal.cats)
+  const radius=i=>narrow?length*(i===1?.193:.177)+.008:
+    length*(i===1?girth:max(.219,girth*.9))+.024
+  const b=body('fish',[-.38,-.035,.31].map((x,i)=>ball({x:x*length,y:0,z:0},radius(i))),length)
+  b.reef=shoal
   b.burst=min(maxBurst,1.06+2.25*length)
   b.crowd=new Vector3()
   b.travel=new Vector3()
@@ -400,7 +406,9 @@ export class SwimSpace {
   // Larger bodies have right of way. Predict the closest approach in the
   // other swimmer's frame, including the width of a side-on crossing.
   encounter(b,a,p){
-    if(b===a||a.length<b.length*.46)return
+    // Cohorts already share a turn and yield pairwise in shareSpace.
+    // Predicting another detour around the same neighbour causes weaving.
+    if(b===a||a.length<b.length*.46||(b.reef&&b.reef===a.reef))return
     const same=b.partner===a
     // Once a pair commits, compare their intended paths. Using the turn
     // itself as evidence the way is clear makes them turn back too soon.
@@ -668,7 +676,7 @@ export class SwimSpace {
       b.pitch=Math.asin(max(-1,min(1,b.axis.y)))
       b.roll=o.rotation.x
       b.yawRate=b.pitchRate=0
-      b.stroke.set(0,1,0)
+      b.stroke.set(0,b.resident?.42:1,0)
     }else if(dt>0){
       const p=o.position,velocity=b.velocity
       const intended=this.step.subVectors(p,b.position).multiplyScalar(1/dt)
@@ -688,22 +696,27 @@ export class SwimSpace {
       intended.add(b.crowd)
       b.crowd.set(0,0,0)
       const dir=this.heading.copy(intended).lerp(velocity,.3)
+      // A brief cross-current or a neighbour touching a flank needn't
+      // redirect the whole fish. Blend towards the delayed leader tangent.
+      if(b.reef&&b.started)dir.lerp(b.cruise,b.reef.silver?.48:.27)
       const speed=dir.length(),h=sqrt(dir.x*dir.x+dir.z*dir.z)
       const response=dt===this.dt?this.turnBlend:1-Math.exp(-16*dt)
-      const turn=max(0,min(1,(h-.012)/min(.18,b.length*.47)))
+      const turn=b.resident||b.reef?smooth(.027,b.resident?.177:.105,h):
+        max(0,min(1,(h-.012)/min(.18,b.length*.47)))
       const dx=cos(b.yaw),dz=-sin(b.yaw)
       const angle=Math.atan2(dz*dir.x-dx*dir.z,dx*dir.x+dz*dir.z)
       // Once committed to a U-turn, keep the existing bank through the
       // atan2 seam. A small lateral wake must not reverse it every frame.
       const turningBack=abs(angle)>2.72&&abs(b.yawRate)>.38
-      const yaw=2.38*Math.tanh((turningBack?Math.sign(b.yawRate)*abs(angle):angle)*4.36)*turn
+      const rate=b.resident?1.34:b.reef&&!b.reef.silver?1.81:2.38
+      const yaw=rate*Math.tanh((turningBack?Math.sign(b.yawRate)*abs(angle):angle)*10.38/rate)*turn
       const pitch=.57*Math.tanh(Math.atan2(dir.y,h+.057)/.57)
       b.yawRate+=max(-13*dt,min(13*dt,(yaw-b.yawRate)*response))
       const climb=1.13*Math.tanh((pitch-b.pitch)*4.18)
       b.pitchRate+=max(-11*dt,min(11*dt,(climb-b.pitchRate)*response))
       b.yaw+=dt*b.yawRate
       b.pitch+=dt*b.pitchRate
-      const effort=min(1.35,speed/max(.16,b.length*1.85)+.21*abs(b.yawRate))
+      const effort=min(1.35,speed/max(.16,b.length*(b.resident?.78:1.85))+.21*abs(b.yawRate))
       const blend=dt===this.dt?this.bendBlend:1-Math.exp(-5*dt)
       b.roll+=(.55*o.rotation.x*turn-.108*b.yawRate-b.roll)*blend
       // Lose forward speed in a tight turn instead of sliding the centre
@@ -727,8 +740,11 @@ export class SwimSpace {
       }
       // Phase is integrated, so faster strokes never skip a tail beat.
       b.stroke.y+=((.13+.44*smooth(.006,.29,effort)+.48*effort)-b.stroke.y)*blend
-      b.stroke.x+=dt*(b.stroke.y-1)*6
-      b.stroke.z+=(-.135*b.yawRate-b.stroke.z)*blend
+      // The two reef residents use an absolute tail phase. Their slower
+      // cadence cannot use the negative offset of a fast schooling fish.
+      if(b.resident)b.stroke.x+=dt*(.58+4.27*b.stroke.y)
+      else b.stroke.x+=dt*(b.stroke.y-1)*(b.reef?5:6)
+      b.stroke.z+=(-(b.resident?.51:.135)*b.yawRate-b.stroke.z)*blend
     }
     o.rotation.set(b.roll,b.yaw,b.pitch,'YZX')
     b.axis.set(1,0,0).applyQuaternion(o.quaternion)

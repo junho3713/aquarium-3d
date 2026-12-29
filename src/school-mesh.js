@@ -40,11 +40,12 @@ export function schoolMesh(){
    }
   }
  }
- function trunk(rows,nose,tail,rings=10){
+ function trunk(rows,nose,tail,rings=10,sculpt){
   const start=vertex(...nose)
   for(const [x,high,low,w] of rows)for(let i=0;i<rings;i++){
    const a=2*PI*i/rings
-   vertex(x,.5*(high+low+(high-low)*cos(a)),w*sin(a))
+   const y=.5*(high+low+(high-low)*cos(a)),z=w*sin(a)
+   vertex(x,y,sculpt?Math.sign(z)*sculpt(x,y,Math.abs(z)):z)
   }
   const end=vertex(...tail)
   for(let j=0;j<rings;j++){
@@ -64,7 +65,8 @@ export function schoolMesh(){
    while(i<rows.length-1&&rows[i][0]>x)i++
    const a=rows[i-1],b=rows[i],u=min(1,max(0,(a[0]-x)/(a[0]-b[0])))
    const h=a[1]+(b[1]-a[1])*u,l=a[2]+(b[2]-a[2])*u
-   return (a[3]+(b[3]-a[3])*u)*sqrt(max(0,1-((2*y-h-l)/(h-l))**2))
+   const z=(a[3]+(b[3]-a[3])*u)*sqrt(max(0,1-((2*y-h-l)/(h-l))**2))
+   return sculpt?sculpt(x,y,z):z
   }
  }
  function fin(tag,rows,side=1,splits=1,span=1,camber=0){

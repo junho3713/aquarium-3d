@@ -1,5 +1,5 @@
 import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,Vector3} from 'three'
-import {sardineBody,sardineSkin} from './sardines.js'
+import {sardineBody,sardineSkin,sardineStroke} from './sardines.js'
 import {joinPilot,pilotPoint} from './reef-behavior.js'
 import {bannerBody,bannerSkin,bannerStroke,catfishBody,catfishSkin,catfishStroke} from './reef-schools.js'
 import {R,floorY,first,step,expansion} from './course.js'
@@ -16,7 +16,7 @@ const reef={
  damsel:{panel:2,x:-4.83,y:2.77,length:.168,width:.835,period:15.6,body:damselBody,skin:damselSkin},
  bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
  'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
- sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,body:sardineBody,skin:sardineSkin},
+ sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,body:sardineBody,skin:sardineSkin,motion:sardineStroke},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 export const schoolIds=Object.keys(reef)
@@ -162,7 +162,7 @@ export function schoolBatches(groups,material,texture,scene){
   begin(focus){
    for(const b of batches){
     b.mesh.count=0
-    if(b.kind!=='sardine'&&!reef[b.kind]?.motion)continue
+    if(!reef[b.kind]?.motion)continue
     // Both meshes share one instance stream, ID range and draw call.
     if(focus===b.kind&&!b.portrait){
      b.portrait=reef[b.kind].body(true)

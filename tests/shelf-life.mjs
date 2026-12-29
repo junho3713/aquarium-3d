@@ -28,6 +28,20 @@ test('the portrait adds corneal domes, lips and gill margins on both cheeks',()=
  }
 })
 
+test('the three shoal portraits have two raised eyes and a curved mouth',()=>{
+ for(const [build,x,y,lip] of [[bannerBody,.305,.028,-.076],[catfishBody,.405,.028,-.011],[sardineBody,.414,.009,.002]]){
+  const mesh=new Mesh(build(true),new MeshBasicMaterial({side:DoubleSide}))
+  const id=hit=>Math.floor(mesh.geometry.attributes.uv.getX(hit.face.a))
+  for(const z of [-1,1]){
+   const eye=new Raycaster(new Vector3(x,y,z),new Vector3(0,0,-z)).intersectObject(mesh,false)
+   assert.equal(id(eye[0]),7)
+   assert.ok(Math.abs(eye[0].point.z)>Math.abs(eye.find(hit=>id(hit)===0).point.z))
+   const mouth=new Raycaster(new Vector3(1,lip,z*.001),new Vector3(-1,0,0)).intersectObject(mesh,false)
+   assert.equal(id(mouth[0]),8)
+  }
+ }
+})
+
 test('portrait meshes stay behind the close lens and schools have a bounded cost',()=>{
  for(const build of [anthiasBody,bannerBody,catfishBody,sardineBody]){
   const small=build(),large=build(true)
