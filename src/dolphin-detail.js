@@ -181,28 +181,33 @@ const skin=`
  float edge=B.z,soft=max(.00016,.52*fwidth(edge));
  float tag=B.x;
  bool lens=abs(tag-6.)<.5;
- vec3 slate=vec3(.133,.159,.181);
- vec3 silver=vec3(.448,.479,.491);
- vec3 ivory=vec3(.762,.741,.703);
+ vec3 slate=vec3(.126,.153,.169);
+ vec3 silver=vec3(.465,.486,.488);
+ vec3 ivory=vec3(.798,.747,.691);
  if(tag<.5||tag>8.5){
   // Pigment follows the elliptical section into the narrow tailstock.
   float h=tag<.5?B.y:(y-.005)*14.;
   float dip=exp(-102.*(x-.215)*(x-.215));
-  float cape=.21+.18*cos(10.2*x+.36)-.21*dip+.051*clouds;
-  float saddle=smoothstep(-.32,.29,h-cape);
+  float cape=.21+.18*cos(10.2*x+.36)-.21*dip+.076*clouds;
+  float saddle=.68*smoothstep(-.32,.29,h-cape)+.32*smoothstep(-.105,.14,h-cape);
   float throat=smoothstep(.255,.369,x);
   float belly=1.-smoothstep(-.81,-.279,h-.148*throat+.08*cos(17.*x)+.064*clouds);
   col=mix(mix(silver,slate,saddle),ivory,belly);
-  col+=vec3(.059,.056,.052)*exp(-abs(h-cape+.26)*6.3)*(1.-throat);
+  // The paler streak under the dorsal cape tapers into a charcoal
+  // peduncle. Vary its edge with the same pigment as the shoulder.
+  float streak=h-cape+.19+.14*cos(11.*x)+.047*q.y;
+  col+=vec3(.094,.087,.076)*exp(-abs(streak)*6.3)*(1.-throat);
+  col*=1.-.21*(1.-smoothstep(-.29,-.055,x))*exp(-abs(h+.17+.037*m.y)*5.);
 
   // A soft bridle runs from the socket toward the pectoral insertion.
   vec2 orbit=(L.xy-vec2(.326,-.007))/vec2(.023,.011);
-  float bridle=y+.007-.29*(x-.326)+.002*m.x;
+  float bridle=y+.007-.29*(x-.326)+.0015*m.x;
   float width=.008+.009*smoothstep(.018,.128,.326-x);
   float mask=exp(-bridle*bridle/(width*width))*smoothstep(.181,.247,x)*(1.-smoothstep(.334,.38,x));
-  col*=1.-.51*exp(-dot(orbit,orbit))-.218*mask;
+  col*=1.-.37*exp(-dot(orbit,orbit))-.29*mask;
+  col+=vec3(.092,.09,.082)*mask*smoothstep(.12,.81,bridle/width);
   vec2 joint=vec2(x-.213,y+.037+.19*(.213-x))/vec2(.061,.019);
-  col*=1.-.21*exp(-dot(joint,joint));
+  col*=1.-.31*exp(-dot(joint,joint));
   if(tag<.5){
    // The very tip of the mandible extends beyond the dark upper bill.
    float mouth=smoothstep(.34,.358,x);
@@ -211,7 +216,7 @@ const skin=`
    vec3 jaw=mix(vec3(.78,.714,.654),vec3(.256,.286,.302),smoothstep(-.002,.003,edge));
    jaw*=1.-.31*smoothstep(.469,.499,x);
    col=mix(col,jaw,chin);
-   col*=1.-mouth*(.65*crease+.155*exp(-abs(edge)*188.));
+   col*=1.-mouth*(.54*crease+.132*exp(-abs(edge)*188.));
    col+=vec3(.075,.05,.04)*mouth*exp(-abs(edge+.003)*451.);
    col*=1.-.26*exp(-length((L.xy-vec2(.421,-.007))*vec2(125.,167.)));
 
@@ -223,15 +228,15 @@ const skin=`
     col+=mark*.092*exp(-940.*(y-.005)*(y-.005));
    }
   }else{
-   col*=.43+.57*smoothstep(.035,.51,B.y);
-   col+=.026*exp(-abs(B.y-.183)*19.)*(1.+B.z);
+   col*=.45+.55*smoothstep(.035,.51,B.y);
+   col+=.071*exp(-abs(B.y-.183)*16.)*(1.-.57*B.z);
   }
  }else if(lens){
   vec2 iris=B.yz*vec2(1.31,.88);
   float radius=length(iris);
   float ring=smoothstep(.48,.72,radius)*(1.-smoothstep(.77,1.,radius));
   float lid=1.-smoothstep(.4,.93,B.z);
-  col=vec3(.009,.015,.017)+vec3(.104,.062,.029)*ring*(.56+grain*.23)*lid;
+  col=vec3(.009,.015,.017)+vec3(.141,.087,.045)*ring*(.56+grain*.23)*lid;
  }else if(tag<2.5&&tag>1.5){
   col=vec3(.049,.055,.061);
  }else{
@@ -242,7 +247,12 @@ const skin=`
   col+=.025*(1.-span)-.031*smoothstep(.68,1.,B.z);
   col*=1.-.19*smoothstep(.927,.998,-cos(6.283185*U.y));
  }
- if(!lens)col*=1.+.136*clouds+.052*grain+.036*q.x;
+ if(!lens){
+  float close=1.-smoothstep(.002,.011,pixel);
+  float flecks=smoothstep(.18,.48,q.x+.31*m.y+.28*grain);
+  col*=1.+.205*clouds+.102*grain+.059*q.x;
+  col+=vec3(.031,.030,.029)*flecks*close;
+ }
  float wet=sat(dot(reflect(rd,norm),sun));
  float rim=pow(sat(1.-abs(dot(norm,rd))),3.);
  float light=caustic(P,1.57);
@@ -251,7 +261,8 @@ const skin=`
   +vec3(.055,.108,.119)*pool+light*(.146+.65*facing);
  if(lens){
   float shine=sat(dot(reflect(rd,norm),normalize(vec3(.24,.96,-.17))));
-  col+=vec3(.49,.72,.78)*(.047*rim+.51*pow(shine,26.)+.17*pow(wet,52.));
+  float sky=smoothstep(.04,.67,reflect(rd,norm).y)*(1.-smoothstep(.45,.93,B.z));
+  col+=vec3(.49,.72,.78)*(.047*rim+.103*sky+.51*pow(shine,26.)+.17*pow(wet,52.));
  }else{
   float sheen=.19*pow(wet,38.)+.063*pow(wet,8.);
   col+=vec3(.53,.71,.81)*(sheen+.137*rim)*(.41+.59*top);

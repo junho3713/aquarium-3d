@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {pufferSkin} from '../src/puffer-play.js'
+import {shadowLOD} from '../src/mesh-lod.js'
 import {pufferAtlas as atlas,pufferRelief,pufferFace,pufferSections as outline,pufferCols as cols,pufferRows as rows,pufferWindow,pufferFins} from '../src/puffer-detail.js'
 
 // The same loft and UV mapping as the aquarium.
@@ -29,6 +30,62 @@ function body(){
 const source=body(),shape=pufferSkin(source),g=shape.geometry
 const {position:p,uv,tint}=g.attributes
 const count=source.attributes.position.count
+test('spine placement tests a fraction of the hull and keeps the first hit of a full ray scan',()=>{
+ let checks=0
+ const intersect=T.Ray.prototype.intersectTriangle
+ let skin
+ try{
+  T.Ray.prototype.intersectTriangle=function(...args){
+   checks++
+   return intersect.apply(this,args)
+  }
+  skin=pufferSkin(source)
+ }finally{
+  T.Ray.prototype.intersectTriangle=intersect
+ }
+ skin.update(1)
+ const {position,uv}=skin.geometry.attributes
+ const sides=7,stride=4*sides,spines=(position.count-count)/stride
+ assert.equal(spines,134)
+ assert.ok(checks>0&&checks<spines*source.index.count/3*.15,'triangle tests: '+checks)
+ const ray=new T.Ray(new T.Vector3(.078,0,0)),tri=new T.Triangle(),hit=new T.Vector3()
+ const point=new T.Vector3(),root=new T.Vector3(),idx=source.index.array
+ for(let i=count;i<position.count;i+=stride){
+  root.set(0,0,0)
+  for(let k=0;k<sides;k++)root.add(point.fromBufferAttribute(position,i+k))
+  root.divideScalar(sides)
+  ray.direction.subVectors(root,ray.origin).normalize()
+  let j=0
+  for(;j<idx.length;j+=3){
+   tri.setFromAttributeAndIndices(position,idx[j],idx[j+1],idx[j+2])
+   if(ray.intersectTriangle(tri.a,tri.b,tri.c,false,hit))break
+  }
+  assert.ok(j<idx.length)
+  assert.ok(root.addScaledVector(ray.direction,.009).distanceTo(hit)<1e-6)
+  assert.equal(uv.getX(i),uv.getX(idx[j]))
+  assert.equal(uv.getY(i),uv.getY(idx[j]))
+ }
+})
+
+test('folded spines leave the draw range and each raised tip has one triangle per side',()=>{
+ const {geometry,update}=pufferSkin(source)
+ const {index,attributes:{position}}=geometry
+ const bodyCount=source.index.count,spines=(position.count-count)/(4*7)
+ assert.equal(index.count,bodyCount+spines*7*5*3)
+ assert.deepEqual(index.array.slice(0,bodyCount),source.index.array)
+ for(const amount of [0,.13,.14,1,.13,0,1]){
+  update(amount)
+  assert.equal(geometry.drawRange.start,0)
+  assert.equal(geometry.drawRange.count,amount>.13?index.count:bodyCount)
+  assert.equal(shadowLOD(geometry),geometry)
+ }
+ const tri=new T.Triangle()
+ for(let j=bodyCount;j<index.count;j+=3){
+  tri.setFromAttributeAndIndices(position,index.getX(j),index.getX(j+1),index.getX(j+2))
+  assert.ok(tri.getArea()>1e-9)
+ }
+})
+
 test('the lips close along the sagittal plane and the observing fish cruises at eye level',()=>{
  const {route,station,offset}=pufferWindow((a,x,y)=>new T.Vector3(a,y,x))
  for(let j=0;j<=rows;j++){

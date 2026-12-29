@@ -51,7 +51,7 @@ const {sin,cos,PI,abs,pow,sqrt,exp,max,min}=Math, tau=2*PI,V=T.Vector3, v=(...a)
 let seed=113
 const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296),range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],mul=(a,f)=>a.map(x=>x*f),lerp=(a,b,t)=>a+(b-a)*t,clamp=(a,b,x)=>max(a,min(b,x))
 import {R,C,first,step,gates,gateHalf,halls,zones,zoneIndex,wrap,distance,insideGate,openStation,depth01,floorY,expansion,walkHalfWidth} from './course.js'
-import {inflation,playView,playWindow,playfulRoute,pufferRoute,posePuffer,pufferSkin} from './puffer-play.js'
+import {inflation,playEnd,playSide,playStart,playView,playWindow,playZoom,playfulRoute,pufferRoute,posePuffer,pufferSkin} from './puffer-play.js'
 import {tunaCourse,tunaWindow,tunaFormation} from './tuna.js'
 import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
@@ -3108,6 +3108,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(watch?.play)return min(.5,.9*camera.aspect)
  if(wing?.lens)return wing.lens.floor
  if(watch?.windowId==='blue'||watch?.windowId==='whale')return whaleZoomFloor(camera.aspect)
  if(isCrabShot(wing?.view))return .36
@@ -3234,6 +3235,10 @@ function resize(){
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
+ if(watch?.play&&lastAspect!==camera.aspect){
+  offset=playSide(camera.aspect)
+  zoom=zoomGoal=playPower()
+ }
  if(watch?.canyon==='canyon-shoal'&&lastAspect!==camera.aspect){
   const ratio=zoomGoal/watch.savedZoom
   watch.savedZoom=canyonZoom(camera.aspect,camera.fov)
@@ -3871,6 +3876,10 @@ function showInfo(info){
   const close=watch?.specimen===info
   focus.textContent=close?'유적 전체 보기':'위장색 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'ruin':'octopus')
+ }else if(info.model===puffer){
+  const close=watch?.study&&(watch.specimen===info||watch.restingFish===info)
+  focus.textContent=close?'돌고래와 만나는 장면 보기':watch?.encounter?'평소 모습 가까이 보기':'가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'play':'puff')
  }else if(info.model===orca||info.model===dolphin){
   const followed=watch?.family===info.model&&watch.specimen===info
   focus.textContent=followed?(info.model===orca?'무리 전체 보기':'복어와 만나는 장면 보기'):'이 개체 따라보기'
@@ -4103,7 +4112,11 @@ graphicsMode.onchange=()=>{
  if(pointerChoice)graphicsMode.blur()
  hints()
 }
+function playPower(){
+ return clamp(baseZoom(),zoomLimit(),playZoom(t,camera.aspect,camera.fov,reduced)*watch.playRatio)
+}
 function zoomLimit(){
+ if(watch?.play)return 5.18
  if(wing?.lens)return wing.lens.limit
  if(watch?.schoolId)return 30
  if(watch?.sub)return 14
@@ -4550,6 +4563,7 @@ function magnify(ratio){
  if(watch?.rays)watch.rays.freeLens=true
  if(wing)wing.freeLens=true
  zoomGoal=clamp(baseZoom(),zoomLimit(),zoomGoal*ratio)
+ if(watch?.play)watch.playRatio=zoomGoal/playZoom(t,camera.aspect,camera.fov,reduced)
  dirty=true;hints()
 }
 let keys=new Set(),fingers=new Map()
@@ -4802,6 +4816,13 @@ function captureView(){
  if(watch?.pan&&Object.hasOwn(pelagicGroups,view.subject)){
   view.pelagicIndex=pelagicGroups[view.subject].indexOf(watch.specimen)
  }
+ if(view.subject==='play'){
+  view.playTime=t
+  view.playRatio=watch.playRatio
+ }
+ if(view.subject==='dolphin'||view.subject==='orca-close'){
+  view.podSlot=(view.subject==='dolphin'?dolphins:pod).indexOf(watch.specimen)
+ }
  if(riverViews.has(view.subject)){
   if(wing.riverSlot!=null)view.riverSlot=wing.riverSlot
   if(wing.shoalSlot!=null)view.shoalSlot=wing.shoalSlot
@@ -4881,7 +4902,8 @@ function revisit(view){
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
   let individual=null
-  if(riverViews.has(id))individual=view
+  if(riverViews.has(id)||id==='play')individual=view
+  else if((id==='dolphin'||id==='orca-close')&&Number.isInteger(view.podSlot))individual=(id==='dolphin'?dolphins:pod)[view.podSlot]
   else if(id==='white-close'&&Number.isInteger(view.sharkIndex))individual=whiteIndividuals[view.sharkIndex]
   else if(Number.isInteger(view.pelagicIndex)&&Object.hasOwn(pelagicGroups,id))individual=pelagicGroups[id][view.pelagicIndex]
   lookAtAnimal(id,true,individual)
@@ -5039,6 +5061,7 @@ addEventListener('keydown',e=>{
  if(e.code==='Digit0'){
   if(upper.deck){themes.stop();upper.reset();deckControls();return}
   if(watch?.sub){watch.sub.reset();dirty=true}
+  else if(watch?.play){watch.playRatio=1;zoomGoal=playPower();dirty=true}
   else magnify(baseZoom()/zoomGoal)
  }
  if(e.code==='KeyG')walk(!auto)
@@ -5386,8 +5409,8 @@ function aimAtFish(info){
   const dir=point.sub(camera.position)
   yaw=tarYaw=Math.atan2(-dir.x,-dir.z)+s/R-.026
   pitch=tarPitch=Math.atan2(dir.y,Math.hypot(dir.x,dir.z))-.17
-  if(t>10.3)zoomGoal=min(zoomGoal,lerp(watch.zoom,1,eased(10.3,13.1,t)))
-  if(t>=13.1)watch={still:true,openWater:true,family:dolphin,encounter:true}
+  zoomGoal=playPower()
+  if(t>=playEnd)watch={still:true,openWater:true,family:dolphin,encounter:true,savedZoom:zoomGoal}
  }else if(watch.podHunt){
   const d=loc(podStation,12.4,3.43).sub(camera.position)
   yaw=tarYaw=Math.atan2(-d.x,-d.z)+s/R-.026
@@ -5623,13 +5646,16 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  }
  if(id==='play'){
   clearHunts()
-  t=3.53
+  const age=preferred?.playTime
+  t=Number.isFinite(age)&&age>=playStart&&age<playEnd?age:playStart
   nextHunt=t+15
   // Look diagonally through the pane, clear of the near reef patrol.
   s=playWindow-1.36
-  offset=camera.aspect<.87?.3:1.6
-  watch={specimen:playFish,play:true,family:dolphin,encounter:true,openWater:true}
-  watch.zoom=zoomGoal=clamp(1,zoomLimit(),Math.tan(camera.fov*PI/360)*min(3.85,camera.aspect/(camera.aspect<.87?.303:.388)))
+  offset=playSide(camera.aspect)
+  const playRatio=Number.isFinite(preferred?.playRatio)?clamp(.05,16,preferred.playRatio):1
+  watch={specimen:playFish,play:true,playRatio,family:dolphin,encounter:true,openWater:true}
+  camera.zoom=zoom=zoomGoal=playPower()
+  camera.updateProjectionMatrix()
   setPaused(false);dirty=true;hints();return
  }
  if(Object.hasOwn(pelagicModels,id)){

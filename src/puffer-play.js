@@ -78,10 +78,23 @@ export function pufferRoute(time){
  return swim.lerp(afloat,ease(.3,4.2,t)*ease(16,10.1,t))
 }
 
-// Lead each nudge gently, then let the departing calf swim out of frame.
+// Frame the approach, drift closer to the second tap and make room for
+// the dive. Width limits the portrait lens, height the landscape one.
+export const playStart=3.53,playEnd=13.1
+export const playSide=aspect=>.3+1.3*ease(.75,1.24,aspect)
+const detail=t=>(.58*ease(playStart,5.32,t)+.42*ease(5.32,7.14,t))*ease(9.64,7.48,t)
+export function playZoom(t,aspect,fov,quiet=false){
+ const focus=quiet?0:detail(t)
+ const width=1.93+(2.92+.91*ease(1.06,.62,aspect))*focus
+ const fit=min(3.18+3.44*focus,aspect*width)
+ return 1+(Math.tan(fov*PI/360)*fit-1)*ease(playEnd,10.3,t)
+}
+
 export function playView(t){
  const a=ease(3.1,5.8,t),b=ease(5.3,7.35,t),d=ease(7.24,9.82,t)
- return local(-1.23-.34*ease(8.8,7.35,t)+.38*a+.70*b+1.58*d,5.4+.12*b+.25*d,2.79-.17*a+.36*b+1.08*d)
+ const lead=.36*detail(t)-.25*ease(5.32,playStart,t)+.12*ease(5.27,5.96,t)*ease(7.3,5.96,t)
+ const dip=.66*ease(7.59,9.32,t)*ease(12.47,9.8,t)
+ return local(-1.23-.34*ease(8.8,7.35,t)+.38*a+.70*b+1.58*d+lead,5.4+.12*b+.25*d,2.79-.17*a+.36*b+1.08*d-dip)
 }
 
 export const inflation=time=>ease(4,5.12,phase(time))*ease(11.15,8.89,phase(time))
@@ -122,13 +135,18 @@ export function pufferSkin(source){
  const {spikes,lift}=spineMesh(source,shape)
  const g=mergeGeometries([source,spikes])
  lift(g,0)
+ g.setDrawRange(0,source.index.count)
  g.computeBoundingSphere()
  g.boundingSphere.radius=.75
  let previous=0
  return {geometry:g,update(amount){
   if(amount===previous)return
+  // All spines are folded below the first lift threshold. Collapse them
+  // once on deflation and submit only the body and fins while folded.
+  const raised=amount>.13
+  if(raised!==(previous>.13))g.setDrawRange(0,raised?g.index.count:source.index.count)
+  if(raised||previous>.13)lift(g,raised?amount:0)
   previous=amount
-  lift(g,amount)
   for(const name of ['position','normal']){
    const attr=g.attributes[name],a=source.attributes[name].array,b=shape.attributes[name].array
    for(let i=0;i<a.length;i++)attr.array[i]=a[i]+(b[i]-a[i])*amount
@@ -144,6 +162,19 @@ function spineMesh(source,shape){
  const ray=new Ray(center,direction),hit=new Vector3(),weights=new Vector3()
  const {position:full,tint}=shape.attributes,{position:rest,uv}=source.attributes
  const idx=shape.index.array,roots=[],indices=[],tags=[],coords=[]
+ // Each ray stays in one octant. Keep the source order and include a
+ // triangle in both halves wherever it touches or straddles a centre plane.
+ const octants=Array.from({length:8},()=>[])
+ for(let j=0;j<idx.length;j+=3){
+  const a=idx[j],b=idx[j+1],c=idx[j+2]
+  if(tint.getX(a)!==0)break
+  const {a:p,b:q,c:r}=triangle.setFromAttributeAndIndices(full,a,b,c)
+  const x0=+(min(p.x,q.x,r.x)>center.x),x1=+(max(p.x,q.x,r.x)>=center.x)
+  const y0=+(min(p.y,q.y,r.y)>center.y),y1=+(max(p.y,q.y,r.y)>=center.y)
+  const z0=+(min(p.z,q.z,r.z)>center.z),z1=+(max(p.z,q.z,r.z)>=center.z)
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)
+   octants[x+2*y+4*z].push(a,b,c)
+ }
  const sides=7,stations=4
  for(let i=0;i<268;i++){
   const x=1-2*(i+.5)/268,r=Math.sqrt(1-x*x),angle=i*2.399963+.064*sin(i*17)
@@ -151,9 +182,9 @@ function spineMesh(source,shape){
   if(x>.54||x<-.69)continue
   if(x>-.38&&x<.34&&Math.abs(direction.y)<.34)continue
   if(x<-.24&&Math.abs(direction.z)<.18)continue
-  for(let j=0;j<idx.length;j+=3){
-   const a=idx[j],b=idx[j+1],c=idx[j+2]
-   if(tint.getX(a)!==0)break
+  const faces=octants[(x>=0?1:0)+(direction.y>=0?2:0)+(direction.z>=0?4:0)]
+  for(let j=0;j<faces.length;j+=3){
+   const a=faces[j],b=faces[j+1],c=faces[j+2]
    triangle.setFromAttributeAndIndices(full,a,b,c)
    if(!ray.intersectTriangle(triangle.a,triangle.b,triangle.c,false,hit))continue
    triangle.getBarycoord(hit,weights)
@@ -170,7 +201,9 @@ function spineMesh(source,shape){
     coords.push(uv.getX(a),uv.getY(a))
     if(!row)continue
     const u=n+(row-1)*sides+k,v=n+(row-1)*sides+(k+1)%sides
-    indices.push(u,v,u+sides,v,v+sides,u+sides)
+    indices.push(u,v,u+sides)
+    // The tip has a single position, with one normal for each side.
+    if(row<stations-1)indices.push(v,v+sides,u+sides)
    }
    break
   }
@@ -180,7 +213,7 @@ function spineMesh(source,shape){
  spikes.setAttribute('tint',new Float32BufferAttribute(tags,3))
  spikes.setAttribute('uv',new Float32BufferAttribute(coords,2))
  for(const key of ['position','normal'])spikes.setAttribute(key,new Float32BufferAttribute(new Float32Array(tags.length),3))
- const root=new Vector3(),arm=new Vector3(),across=new Vector3(),edge=new Vector3()
+ const root=new Vector3(),arm=new Vector3(),across=new Vector3(),edge=new Vector3(),norm=new Vector3()
  const base=rest.count
  const rings=[[0,.018],[.19,.014],[.64,.006],[1,0]]
  const radial=Array.from({length:sides},(_,k)=>[cos(k*2*PI/sides),sin(k*2*PI/sides)])
@@ -193,15 +226,17 @@ function spineMesh(source,shape){
    const angle=1.41-1.28*up
    arm.copy(axis).multiplyScalar(cos(angle)).addScaledVector(lean,sin(angle))
    across.crossVectors(side,arm)
-   for(const [span,radius] of rings){
-    const reach=span*length*up,width=radius*up
-    for(const [c,s] of radial){
-     edge.copy(across).multiplyScalar(c).addScaledVector(side,s)
-     position.setXYZ(i,root.x+arm.x*reach+edge.x*width,root.y+arm.y*reach+edge.y*width,root.z+arm.z*reach+edge.z*width)
-     edge.addScaledVector(arm,.18).normalize()
-     normal.setXYZ(i++,edge.x,edge.y,edge.z)
+   // All rings on one side share a radial direction and a normal.
+   for(let k=0;k<sides;k++){
+    edge.copy(across).multiplyScalar(radial[k][0]).addScaledVector(side,radial[k][1])
+    norm.copy(edge).addScaledVector(arm,.18).normalize()
+    for(let row=0;row<stations;row++){
+     const j=i+row*sides+k,reach=rings[row][0]*length*up,width=rings[row][1]*up
+     position.setXYZ(j,root.x+arm.x*reach+edge.x*width,root.y+arm.y*reach+edge.y*width,root.z+arm.z*reach+edge.z*width)
+     normal.setXYZ(j,norm.x,norm.y,norm.z)
     }
    }
+   i+=sides*stations
   }
  }
  return {spikes,lift}
