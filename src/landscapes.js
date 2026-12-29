@@ -12,7 +12,7 @@ import {wreckLife} from './wreck-life.js'
 const {PI,sin,cos,max,min,abs}=Math
 const vec=(...a)=>new T.Vector3(...a)
 const site={wreck:first+9.5*step,canyon:first+38.5*step}
-export const pointsOfInterest=Object.keys(site)
+export const pointsOfInterest=[...Object.keys(site),'canyon-shoal']
 const ease=(a,b,v)=>{const x=max(0,min(1,(v-a)/(b-a)));return x*x*(3-2*x)}
 export const hideReef=s=>abs(s-site.wreck)<9.4||abs(s-site.canyon)<15.6
 function frame(s){
@@ -36,10 +36,18 @@ export function wreckZoom(aspect,fov){
  return min(1,aspect*Math.tan(fov*PI/360)/.5)
 }
 export function viewScene(id){
+ if(id==='canyon-shoal'){
+  const station=site.canyon
+  return {station,side:-1.71,target:frame(station).point(-.18,-3.08,-10.31)}
+ }
  const station=site[id],w=id==='wreck'
  const side=w?-.96:-1.71
  const target=frame(station).point(w?.05:.2,w?2.74:-2.27,w?-13.4:-14)
  return {station,side,target}
+}
+// Keep the front turn and the silver flanks within the same pane.
+export function canyonZoom(aspect,fov){
+ return Math.tan(fov*PI/360)*Math.min(5.16,aspect*4.03)
 }
 
 // The cut is in the actual sand mesh. Its coordinates agree with the

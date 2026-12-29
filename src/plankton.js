@@ -1,16 +1,19 @@
 import * as T from 'three'
 
-// The silversides and their disturbed water use the same current.
+// A turn travels from the first row to the last. Resolve the tangent of
+// the moving path, including the rise of the whole shoal. The luminous
+// plankton samples precisely this path a little earlier, behind each tail.
 export const current=`
- vec3 silverPosition(float u,float t,out vec3 f){
-  float seed=u*813.;
-  float a=.422*t+2.09*(u-.5)+.068*sin(t*.51+seed)+.26*sin(.435*t+u*4.4);
-  float shoal=.46+.54*sin(3.14159*u);
-  float width=1.47+.29*sin(seed*2.76)*shoal;
-  float reach=2.64+.328*sin(seed*.87+.29*t);
-  f=normalize(vec3(width*cos(a),-.84*sin(a)+1.12*cos(2.*a+.532*t),-reach*sin(a)));
-  return vec3(width*sin(a)-.19,-3.23+.846*cos(a)+.51*sin(2.*a+.532*t)
-   +shoal*(.374*sin(seed)+.24*cos(3.147*seed)+.19*sin(seed+.68*t)),-10.31+reach*cos(a));
+ vec3 silverPosition(float u,vec2 lane,float t,out vec3 f){
+  float phase=.56*t+u*3.1;
+  float a=.412*t+2.85*(u-.5)+.154*sin(phase);
+  float speed=.412+.08624*cos(phase);
+  float wave=2.*a+.33*t;
+  float lift=.71*t+u*813.;
+  float x=1.34+lane.x,z=2.55+lane.x;
+  float dh=-.732*sin(a)*speed+.36*cos(wave)*(2.*speed+.33)+.02272*cos(lift);
+  f=normalize(vec3(x*cos(a)*speed,dh,-z*sin(a)*speed));
+  return vec3(x*sin(a)-.18,-2.98+.732*cos(a)+.36*sin(wave)+lane.y+.032*sin(lift),-10.31+z*cos(a));
  }
 `
 const fragmentShader=`
@@ -49,20 +52,23 @@ function lights(uniforms,motion){
    }`,fragmentShader})
 }
 export function canyonGlow(school,seeds,k){
- const geo=new T.BufferGeometry(),p=[],ph=[]
- for(const u of seeds)for(let j=0;j<13;j++){
+ const geo=new T.BufferGeometry(),p=[],ph=[],lanes=[]
+ for(const [u,offset,lift,length] of seeds)for(let j=0;j<13;j++){
+  lanes.push(offset,lift,length)
   p.push(u,k.rnd(),.38+k.rnd()*.9)
   ph.push(k.roll(0,6.28),j===0?112:k.roll(8,29),k.roll(0,90))
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
  geo.setAttribute('phase',new T.Float32BufferAttribute(ph,3))
+ geo.setAttribute('lane',new T.Float32BufferAttribute(lanes,3))
  geo.boundingSphere=school.geometry.boundingSphere.clone()
  const mat=lights(school.material.uniforms,current+`
+  attribute vec3 lane;
   float drift(inout vec3 p){
    float age=fract(p.y+t*.81);
    vec3 f;
-   vec3 center=silverPosition(p.x,t-1.21*age,f);
-   p=center-f*.128+(.023+.19*age)*p.z*vec3(cos(phase.x),sin(phase.x),sin(phase.z));
+   vec3 center=silverPosition(p.x,lane.xy,t-age/.81,f);
+   p=center-f*(.464*lane.z)+(.023+.19*age)*p.z*vec3(cos(phase.x),sin(phase.x),sin(phase.z));
    return age;
   }`)
  mat.uniforms.scale=k.scale

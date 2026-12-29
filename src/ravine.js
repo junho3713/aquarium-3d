@@ -147,46 +147,84 @@ function scenicReef({grid,add,V,rod,line,blob,pick,roll,rnd,tint,colony,flush},f
  flush()
 }
 
-// The small silversides thread along a continuous current in the rift.
-// One dynamic batch. Local coordinates are in body lengths. UV holds
-// the length and a phase seed for each individual, not a per-frame buffer.
+// Seven fish in each of eleven staggered lanes. Tint carries the two
+// offsets and a fin flag, UV carries the phase and body length.
+function silverLane(i,seed){
+ const lane=i*5%11,row=Math.floor(lane/3)
+ return [(lane%3-1)*.225+.03*(row%2)+.016*sin(321*seed),
+  (row-1.5)*.284+.043*cos(73*seed)+.04*(lane%3-1)]
+}
+
 function silversides(k){
  const {add,grid,V,material,roll,flush}=k,seeds=[]
  flush()
+ // A narrow caudal peduncle, deep shoulder, sloping forehead and
+ // short lower jaw. Sections are x, half height, half width, rise.
+ const sections=[
+  [-.356,0,0,0],[-.322,.021,.014,0],[-.246,.029,.02,0],
+  [-.147,.047,.031,.001],[-.022,.071,.042,.001],[.104,.086,.051,.001],
+  [.214,.091,.054,-.002],[.295,.08,.049,.003],[.365,.057,.039,.009],
+  [.423,.03,.024,.009],[.456,0,0,.004]
+ ]
  for(let i=0;i<77;i++){
-  const u=i/76, scale=roll(.196,.36),seed=u+.004*roll(-1,1)
-  seeds.push(seed)
-  add(grid(12,8,(u,v)=>{
-   const a=v*PI*2
-   const r=Math.pow(max(0,sin(PI*u)),.61)*(.43+.76*u)+.123*(1-u)**3
-   return V(.79*u-.35,r*.113*cos(a),r*.076*sin(a))
-  }),(x,y,z)=>{
-   const light=y>.055?.43:y<-.035?.8:1
-   return [.59*light,.77*light,.848*light]
-  },seed,scale)
+  const scale=roll(.196,.36),u=i/76+.004*roll(-1,1)
+  const [offset,lift]=silverLane(i,u)
+  seeds.push([u,offset,lift,scale])
+  const body=grid(10,8,(s,v)=>{
+   const [x,h,w,y]=sections[Math.round(s*10)],a=2*PI*v
+   return V(x,y+h*cos(a),w*sin(a))
+  })
+  // Close the dorsal highlight and give the collapsed end rings
+  // a direction even at a grazing angle.
+  const n=body.attributes.normal
+  for(let row=0;row<=8;row++){
+   n.setXYZ(11*row,1,0,0)
+   n.setXYZ(11*row+10,-1,0,0)
+  }
+  for(let j=1;j<10;j++){
+   const normal=V().fromBufferAttribute(n,j).add(V().fromBufferAttribute(n,88+j)).normalize()
+   n.setXYZ(j,...normal);n.setXYZ(88+j,...normal)
+  }
+  add(body,[offset,lift,0],u,scale)
+  const fin=(n,shape)=>add(grid(n,1,shape),[offset,lift,1],u,scale)
   for(const side of [-1,1]){
-   add(grid(2,1,(q,v)=>{
-    const tip=q*(.109+.072*q)
-    return V(-.344-v*(.074+tip),side*q*(.027+v*.144),0)
-   }),[.72,.691,.354],seed,scale)
+   fin(3,(q,v)=>V(-.308-.064*v-q*(.031+.14*v),
+    side*(q*(.017+.108*v)),0))
+   fin(2,(q,v)=>V(.202-.063*q-v*(.107+.027*q),-.011-.015*q-.016*v,side*(.046+.046*v)))
+  }
+  for(const [x,y,side] of [[.059,.066,1],[-.096,.045,1],[-.051,-.052,-1]]){
+   fin(3,(q,v)=>V(x-.126*q-.06*v,y-side*.028*q+side*v*(.061-.029*q+.013*cos(5*q)),0))
   }
  }
  const mat=material(`
-  float iris=1.-smoothstep(.015,.024,distance(L.xy,vec2(.309,.024)));
-  float shine=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.3,.9,.2)))),5.);
-  float silvery=sin(U.x*190.+t*3.21);
-  col=B*(.61+.33*top+.18*facing+.153*silvery+.39*shine)*vec3(.71,1.,1.04);
-  col+=vec3(.089,.22,.22)*smoothstep(.61,.99,silvery);
-  col*=1.-iris*.93;
+  float back=smoothstep(.012,.064,L.y);
+  vec3 scaleColor=mix(vec3(.72,.83,.81),vec3(.047,.179,.216),back);
+  float streak=1.-smoothstep(.009,.023,abs(L.y-.009+.012*L.x));
+  float shine=pow(sat(dot(reflect(rd,norm),normalize(vec3(-.28,.92,.27)))),6.);
+  float sideLight=pow(sat(dot(norm,-rd)),3.);
+  scaleColor+=vec3(.43,.55,.59)*streak*sideLight;
+  col=scaleColor*(.61+.29*top+.25*facing+.23*sideLight)+vec3(.74,.91,1.)*shine;
+  if(B.z>.5)col=vec3(.26,.38,.37)*(.89+.42*top)+.33*shine;
+  else{
+   float eye=distance(L.xy,vec2(.344,.022));
+   col=mix(col,vec3(.64,.68,.55),1.-smoothstep(.026,.033,eye));
+   col=mix(col,vec3(.009,.021,.025),1.-smoothstep(.016,.024,eye));
+  }
   col=mist(col,rd,d)+rays(rd,d)*.42;
  `,`
   float u=U.x,seed=u*813.;
   vec3 f;
-  vec3 center=silverPosition(u,t,f);
+  vec3 center=silverPosition(u,B.xy,t,f);
   vec3 r=normalize(cross(f,vec3(0.,1.,0.))),up=cross(r,f);
-  mat3 axis=mat3(f,up,r);
-  float wave=sin(seed+12.4*t+6.*p.x);
-  p.z+=.18*pow(.5-p.x,2.)*wave;
+  // Roll the narrow silver band through the skylight in a travelling
+  // sweep. Keep the snout still and bend the normals with the tail.
+  float roll=.29*sin(.824*t+5.7*u)+.065*cos(t*1.57+seed);
+  float cs=cos(roll),sn=sin(roll);
+  mat3 axis=mat3(f,up*cs+r*sn,r*cs-up*sn);
+  float aft=max(0.,.32-p.x);
+  float beat=seed+(16.1-9.*U.y)*t+6.*p.x;
+  p.z+=.156*aft*aft*sin(beat);
+  norm.x-=.156*aft*(6.*aft*cos(beat)-2.*sin(beat))*norm.z;
   p=center+axis*p*U.y;
   norm=axis*norm;
  `,{},{},'',current)

@@ -27,6 +27,7 @@ import {megaSections,megaBody,megaFins,megaTone,megaFace} from './mega-detail.js
 import {pelagicWindow,PelagicLens} from './pelagic-window.js'
 import {sceneryCulling} from './view-culling.js'
 import {seafloorView} from './seafloor-view.js'
+import {ravineView} from './ravine-view.js'
 import {reefIndices} from './reef-indices.js'
 import {reefCulling} from './reef-culling.js'
 import {antler,foliose,plateAnchor,rockBuilder} from './reef-colonies.js'
@@ -64,7 +65,7 @@ import {macroFocus} from './macro-focus.js'
 import {wildLife} from './wildlife.js'
 import {architecture} from './architecture.js'
 import {windowLight,waterShadow,waterMesh,waterUV,waterQuality,compileTarget} from './window-light.js'
-import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,wreckZoom,passWreck,bottomShade} from './landscapes.js'
+import {landscapes,kit,seaFloor,hideReef,pointsOfInterest,viewScene,canyonZoom,wreckZoom,passWreck,bottomShade} from './landscapes.js'
 import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
 import {buildSunfish} from './sunfish.js'
@@ -1951,6 +1952,7 @@ const bubbleScale={value:1}
 let canyonWake
 const wreckResidents=new Map()
 const dens=landscapes({mesh,material,grid,seabed,anim,camera,residents:wreckResidents,scale:bubbleScale,onGlow:g=>canyonWake=g})
+const cullRavine=ravineView(scene.children)
 const intertidal=reefWindow({grid,mesh,material,seabed,loc})
 {
  const garden=emperorGarden(material,loc)
@@ -2855,6 +2857,7 @@ anim.push(time=>{
  // A tracked school may have adjusted the final lens after avoidance.
  cullScenery(camera.position,frustum,!!upper.deck)
  cullFloor(camera.position,frustum,!!upper.deck)
+ cullRavine(frustum)
 })
 
 anim.push(plankton(scene,nightSwimmers,uniforms,bubbleScale,canyonWake))
@@ -3222,6 +3225,11 @@ function resize(){
  zoom=clamp(baseZoom(),zoomLimit(),zoom)
  zoomGoal=watch?.reef?reefZoom():atBase?baseZoom():clamp(baseZoom(),zoomLimit(),zoomGoal)
  if(watch?.dial)zoomGoal=armillaryZoom(camera.aspect,camera.fov)
+ if(watch?.canyon==='canyon-shoal'&&lastAspect!==camera.aspect){
+  const ratio=zoomGoal/watch.savedZoom
+  watch.savedZoom=canyonZoom(camera.aspect,camera.fov)
+  zoom=zoomGoal=clamp(baseZoom(),zoomLimit(),ratio*watch.savedZoom)
+ }
  if(atDeep)zoom=zoomGoal=abyssZoom()
  if(watch?.shelf&&lastAspect!==camera.aspect){
   const ratio=zoomGoal/watch.savedZoom
@@ -4093,6 +4101,7 @@ function zoomLimit(){
  if(wing?.shoalSlot!=null&&riverViews.has(wing.view)||wing?.view==='saved'&&section(wing)===7)return 15
  if(wing?.view==='arowana')return 7.5
  if(watch?.windowId==='manta')return 8
+ if(watch?.canyon==='canyon-shoal')return 10
  if(watch?.shelf)return 36
  if(watch?.manualWindow||watch?.family&&!watch.encounter)return 5.18
  if(brookViews.includes(wing?.view))return 24
@@ -4301,6 +4310,7 @@ diveWatch.onclick=()=>{
   return lookAtAnimal(id)
  }
  if(upper.deck?.label)return lookAtAnimal(caseViews[upper.deck.key]||upper.deck.key)
+ if(watch?.canyon)return lookAtAnimal(watch.canyon==='canyon'?'canyon-shoal':'canyon')
  if(watch?.schoolId)return lookAtAnimal(watch.tracking?watch.schoolId:schoolDetail(watch.schoolId))
  if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0],false,watch.specimen??watch.shark)
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
@@ -4425,7 +4435,7 @@ function updateArea(){
   if(waiting)diveWatch.setAttribute('aria-disabled','true')
   else diveWatch.removeAttribute('aria-disabled')
  }
- const atPool=partners||dragonet||watch?.growth||watch?.schoolId||pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const atPool=partners||dragonet||watch?.growth||watch?.canyon||watch?.schoolId||pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-(t+annex.diveClock.offset)%divePeriod+divePeriod)%divePeriod
@@ -4434,6 +4444,7 @@ function updateArea(){
   const text=partners?partners.label:
    dragonet?(dragonet.canFeed?'먹이 주기':dragonet.time-dragonet.lastDrop<1.4?'먹이가 내려와요':'먹이 주기 · '+Math.ceil(dragonet.cooldown)+'초'):
    watch?.growth?watch.growth.label+' ↗':
+   watch?.canyon?(watch.canyon==='canyon'?'은빛 물고기 떼 ↗':'협곡 전체 보기'):
    watch?.schoolId?(watch.tracking?'무리 전체 보기 ↗':'한 마리 따라보기 ↗'):dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
    pelagic?pelagic[1]+' ↗':
@@ -4708,6 +4719,7 @@ canvas.onpointermove=e=>{
   // Let go of the animal without changing focal length on the first
   // drag or the next one. Movement and Escape restore the walking lens.
   if(watch?.family&&!watch.encounter)watch={still:true,manualWindow:true,clear:watch.clear}
+  else if(watch?.canyon==='canyon-shoal')watch={still:true,savedZoom:zoomLimit()}
   else if(!watch?.manualWindow)watch=null
   entering=false;trip=null;joining=false
   const f=1.94/(innerHeight*zoom)
@@ -4730,6 +4742,7 @@ addEventListener('pointermove',hints)
 function photoSubject(){
  if(watch?.sub)return watch.sub.id
  if(watch?.shelf)return watch.shelf
+ if(watch?.canyon)return watch.canyon
  if(watch?.bait)return watch.tracking?schoolDetail(watch.schoolId):watch.schoolId??'bait'
  const preset=wing?.view
  if(isCloseView(preset))return preset
@@ -4758,6 +4771,7 @@ function captureView(){
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
  const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
+  watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):
   wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
   (watch?.sub?.lens instanceof FilterLens?$('nearby').textContent+' 먹이 시간':$('nearby').textContent||area)
@@ -4887,7 +4901,9 @@ function revisit(view){
    }
   }
   portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
-  if(!wing&&!dive&&view.manualWindow===true){
+  if(!wing&&!dive&&(id==='canyon'||id==='canyon-shoal')){
+   watch=canyonWatch(id)
+  }else if(!wing&&!dive&&view.manualWindow===true){
    watch={still:true,manualWindow:true,clear:true}
   }else if(!wing&&!dive&&(view.zoom>zoomLimit()||view.zoom<baseZoom())){
    watch={still:true,savedZoom:clamp(.4,36,view.zoom)}
@@ -5002,7 +5018,7 @@ addEventListener('keydown',e=>{
    return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0],false,watch.specimen)
   }
   if(wing&&card.hidden&&help.hidden){lookAtAnimal('ring-return');return}
-  if(dive&&card.hidden&&help.hidden)lookAtAnimal('canyon')
+  if((dive||watch?.canyon==='canyon-shoal')&&card.hidden&&help.hidden)return lookAtAnimal('canyon')
   if(trip&&insideGate(s,.5)){s=openStation(s);dirty=true}
   trip=null;watch=null;showInfo(null);showHelp(false)
  }
@@ -5410,6 +5426,10 @@ function followFish(id){
  dirty=true;hints()
 }
 let windowAim=null
+function canyonWatch(id){
+ const close=id==='canyon-shoal'
+ return {still:true,canyon:id,quiet:close,savedZoom:close?canyonZoom(camera.aspect,camera.fov):1}
+}
 function lookAtAnimal(id,fromPhoto=false,preferred=null){
  leaveDeck()
  if(id==='penguin-dive'&&!fromPhoto){
@@ -5683,6 +5703,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   const view=viewScene(id)
   s=view.station;offset=view.side;target=view.target
   if(id==='wreck')zoomGoal=baseZoom()
+  else{
+   watch=canyonWatch(id)
+   zoomGoal=watch.savedZoom
+  }
  }else if(id==='ruin'||id==='armillary'){
   s=6;target=v(-10.6,id==='ruin'?1.94:2.33,-7.19);offset=-1.51
   if(id==='armillary'){
