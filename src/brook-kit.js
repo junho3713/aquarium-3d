@@ -83,6 +83,9 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
  shape(sculpt(k))
  const template=k.flush(null,false,shader)
  template.removeFromParent()
+ // Share the animation envelope with both the instance batch and
+ // the per-member camera test in mesh-lod.
+ if(context.animatedReach)template.geometry.boundingSphere=new T.Sphere(new T.Vector3(),context.animatedReach)
  return instanceColony(context,model,lengths,template.geometry,shader,move,seconds,rootHeight,clock)
 }
 

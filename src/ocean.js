@@ -3166,6 +3166,9 @@ function habitatZoom(){
  if(wing.view==='adelie')return max(baseZoom(),adelieZoom(camera.aspect,camera.fov,reduced))
  if(annex.targets.has(wing.view)){
   const target=annex.targets.get(wing.view)
+  if(target.flightZoom&&!reduced&&wing.focusRange){
+   return clamp(baseZoom(),zoomLimit(),target.flightZoom(t,wing.focusRange,camera.aspect,camera.fov))
+  }
   if((target.meadow||target.glide)&&!reduced)return bayZoom()
   const [distance,height,width]=reduced?target.still:target.tracking
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
@@ -4189,7 +4192,10 @@ function watchBloom(){
  tarYaw=branchYaw+Math.atan2(dx,dd)
  const dy=p.y-eye-(wing.lift||0)
  tarPitch=Math.atan2(dy,Math.hypot(dx,dd))-.17
- if(target.info.room===12)wing.focusRange=Math.hypot(dx,dy,dd)
+ if(target.info.room===12){
+  wing.focusRange=Math.hypot(dx,dy,dd)
+  if(target.flightZoom&&!wing.freeLens&&!reduced)zoomGoal=habitatZoom()
+ }
  if((target.meadow||target.glide)&&!reduced){
   wing.focusRange=Math.hypot(dx,dy,dd)
   if(!wing.freeLens)zoomGoal=bayZoom()

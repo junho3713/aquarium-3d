@@ -42,7 +42,20 @@ function grove({k,material}){
   trees*=1.03+.16*foliage-.34*rim;
   trees+=vec3(.172,.198,.173)*glow*(.83+.2*foliage);
   col=mix(vec3(.036,.134,.116),trees,smoothstep(1.52,2.97,L.y));
- `),'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
+ `)+`
+  // The fallen cedar runs behind the kingfisher. Keep the long
+  // bark fissures under the moss visible from the close lens.
+  if(U.x>59.5&&U.x<60.5){
+   vec2 grain=L.xy+vec2(.61,.42)*L.z;
+   float knot=fb(grain*vec2(7.,19.));
+   float fibre=fb(grain*vec2(8.,143.)+vec2(knot,3.8*knot));
+   float pits=n(grain*327.+.75*fibre);
+   float crack=1.-smoothstep(.19,.43,fibre+.147*pits);
+   float patina=smoothstep(.481,.76,knot+.129*pits+.174*top-.094*crack);
+   col=mix(col,vec3(.219,.315,.104)*(.47+.61*pits)*(.68+.59*top),patina*.84);
+   col*=.41+.633*fibre+.469*pits-.293*crack;
+  }
+ `,'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
 }
 
@@ -106,6 +119,7 @@ export function streamTank(targets,night,seed=0,eye,extension=0){
   const pair=jumpingAyu({...context,motion:moves})
   brookFish(context,targets)
   brookBed(context,targets,ground)
+  context.perchShade=context.k.V(1,1,0)
   brookShore(context,targets)
   const birdClocks=brookBirds({...context,motion:flights},targets)
   brookWeather(context,birdClocks)

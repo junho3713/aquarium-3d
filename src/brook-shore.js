@@ -7,19 +7,27 @@ const islands=[[5.19,1.828,-4.564],[-5.57,1.874,-4.654],[1.52,1.794,-4.592]]
 const twig=[-2.893,2.532,-4.198]
 const ebony=[.062,.047,.024],moss=[.299,.472,.089]
 
-function perches({k,material,motion}){
+function perches({k,material,motion,perchShade}){
  const frogs=islands.map(()=>k.V())
  motion.push(t=>frogs.forEach((p,i)=>frogPose(t,p,i)))
  const {oval,line,add,grid}=sculpt(k)
  const wood=[.341,.247,.153]
  line([[-2.72,1.363,-5.27,2.31],[-2.516,1.801,-4.645,1.98],[-2.51,2.343,-3.75,1.23],
-  [-1.988,2.567,-3.172,.918],[-1.62,2.622,-3,.61],[-1.283,2.641,-2.773,.11]],.054,wood,1,12,4)
+  [-1.988,2.567,-3.172,.918],[-1.62,2.622,-3,.61],[-1.512,2.628,-2.941,.57],
+  [-1.446,2.64,-2.914,.47],[-1.357,2.63,-2.876,.381],[-1.324,2.632,-2.847,.293],
+  [-1.315,2.636,-2.841,.013]],.054,wood,1,12,4)
+ // A split tip and a smaller, crooked spur beyond the landing strip.
+ line([[-1.492,2.63,-2.939],[-1.452,2.672,-2.911,.83],[-1.417,2.688,-2.888,.58],
+  [-1.382,2.7,-2.882,.472],[-1.379,2.703,-2.882,.014]],.016,wood,1,8,3)
+ line([[-1.393,2.63,-2.877],[-1.355,2.609,-2.853,.641],[-1.321,2.61,-2.849,.063]],.009,wood,1,6,3)
  line([[-2.46,2.369,-3.687],[-2.27,2.385,-3.481,.7],[-2.134,2.46,-3.301,.27],[-1.981,2.454,-3.222,.01]],.029,wood,1,8,3)
  line([[-2.515,2.041,-4.111],[-2.797,2.297,-4.288,.73],[-2.876,2.501,-4.188,.15],[-2.954,2.53,-4.185,.04]],.064,wood,1,8,3)
  // Irregular wet granite with a raised shelf and overhanging fronds.
  for(const [x,y,z] of [[4.248,1.935,-4.59],...islands]){
   for(const [dx,dz,w,h,b] of [[0,0,.397,.861,.389],[-.284,-.152,.27,.71,.271],[.236,-.053,.243,.592,.208]]){
-   const rock=oval(x+dx,y-.86,z+dz,w,h,b,[.314,.353,.318],2,0,25,26)
+   // Only the central stone needs a dense, level landing shelf.
+   // The two smaller outcrops are mostly embedded below it.
+   const rock=oval(x+dx,y-.86,z+dz,w,h,b,[.314,.353,.318],2,0,dx?16:25,dx?15:26)
    const p=rock.attributes.position
    for(let j=0;j<p.count;j++){
     const u=p.getX(j)-x,v=p.getZ(j)-z,r=p.getY(j)
@@ -33,11 +41,11 @@ function perches({k,material,motion}){
   // Short tapered moss around the perimeter softens the rock
   // silhouette, leaving the two landing patches clear.
   for(let j=0;j<130;j++){
-   const a=2.4*j,r=.128+.093*sin(j*5.13)**2
+   const a=2.4*Math.floor(j/4)+.069*sin(j*1.98),r=.124+.087*sin(.71*j)**2
    const px=x+cos(a)*r,pz=z-.062+.98*r*sin(a)
-   const h=.013+.012*sin(j*3.49)**4
-   add(grid(1,2,(u,v)=>[px+(u-.5)*.0037*(1.-v)+.62*h*v*v*cos(a),
-    y-.013+v*h,pz+(u-.5)*.003*(1.-v)+.72*h*v*v*sin(a)]),
+   const h=.014+.016*sin(j*3.49)**4,lean=a+.98*sin(j*3.76)
+   add(grid(1,2,(u,v)=>[px+(u-.5)*.0047*(1.-v)+.62*h*v*v*cos(lean),
+    y-.013+v*h,pz+(u-.5)*.003*(1.-v)+.72*h*v*v*sin(lean)]),
     (x,y,z,i)=>[.16,.314,.036].map(n=>n*(.79+.32*Math.floor(i/2)+.29*sin(j))),4)
   }
   for(let i=0;i<14;i++){
@@ -54,17 +62,23 @@ function perches({k,material,motion}){
   float patches=fb(L.xy*19.7+L.z*11.);
   float pores=n(L.xy*173.+L.z*78.);
   if(U.x<1.5){
-   vec2 barkUV=vec2(21.*L.x+6.*L.z,391.*(L.z-.64*L.x+.74*L.y));
-   float fiber=fb(barkUV+patches*3.7);
-   float crack=smoothstep(.47,.76,fiber+.22*pores);
-   col=mix(vec3(.158,.108,.078),vec3(.357,.263,.169),crack);
-   col*=.53+.32*patches+.37*pores+.31*n(L.xy*682.+L.z*282.);
-   col+=.113*smoothstep(.69,.83,fb(L.xz*114.+L.y*62.));
-   col*=1.-.56*exp(-179.*dot(L.xz-vec2(-1.62,-3.),L.xz-vec2(-1.62,-3.)));
+   vec3 q=L-vec3(-1.62,2.622,-3.);
+   vec2 barkUV=vec2(22.*q.x+7.*q.z,172.*(q.z-.62*q.x+.63*q.y));
+   float fiber=fb(barkUV+patches*2.3);
+   float crack=smoothstep(.48,.694,fiber+.128*pores);
+   col=mix(vec3(.169,.108,.071),vec3(.442,.319,.224),crack);
+   float grit=n(L.xy*654.+L.z*282.);
+   col*=.57+.32*patches+.31*pores+.32*grit;
+   float bark=fb(L.xz*101.+L.y*67.);
+   float bloom=smoothstep(.547,.761,.64*bark+.28*patches+.18*pores+.116*top);
+   col=mix(col,vec3(.367,.442,.263)*(.51+.48*grit+.312*patches),.847*bloom);
+   float split=smoothstep(.292,.306,q.x+.021*(pores-.47));
+   col=mix(col,vec3(.673,.471,.297)*(.69+.41*grit),split);
+   col*=1.-perchShade.x*.67*exp(-266.*dot(q.xz,q.xz));
   }else if(U.x<2.5){
    vec2 uv=L.xz+L.y*vec2(.467,.731);
    vec2 face=L.xy+L.z*vec2(-.821,.264);
-   float sand=n(896.*face);
+   float sand=n(612.*uv+236.*face+1.78*patches);
    float buds=.53*fb(196.*uv+pores*.55)+.47*fb(267.*face);
    float lichen=smoothstep(.436,.767,.31*fb(46.*uv)+.23*patches+.301*buds+.216*top)*smoothstep(1.593,1.81,L.y);
    vec3 leaf=mix(vec3(.074,.136,.029),vec3(.312,.448,.089),smoothstep(.244,.841,buds));
@@ -79,9 +93,11 @@ function perches({k,material,motion}){
    float slab=1.-smoothstep(.13,.37,length(shadow)+.094*(patches-.5));
    vec3 granite=mix(vec3(.234,.218,.198),vec3(.676,.659,.581),
     smoothstep(.201,.817,.24*patches+.19*pores+.34*buds+.23*sand));
-   granite*=.78+.43*sand+.12*sin(174.*face.y+55.*patches);
+   granite*=.81+.293*sand+.17*patches;
    col=mix(col,granite,slab*(1.-.43*lichen));
-   col*=1.-.61*exp(-dot(shadow,shadow)*146.);
+   vec2 toes=(shadow+vec2(.01,-.001))*vec2(18.,61.);
+   float contact=exp(-toes.x*toes.x-pow(abs(abs(toes.y)-1.49),2.));
+   col*=1.-perchShade.y*(.53*exp(-dot(shadow,shadow)*146.)+.351*contact);
   }else if(U.x<3.5){
    float spine=abs(B.y-.5);
    float vein=1.-smoothstep(.008,.047,spine);
@@ -93,7 +109,7 @@ function perches({k,material,motion}){
   col*=.54+.39*top+.22*facing;
   col+=vec3(.109,.134,.151)*pow(sat(dot(reflect(rd,norm),sun)),21.);
   if(L.y<1.65)col=mix(col*vec3(.46,.811,.829),vec3(.032,.207,.197),.36);
- `,'',{},{frogs:{value:frogs}},'uniform vec3 frogs[3];'))
+ `,'',{},{frogs:{value:frogs},perchShade:{value:perchShade}},'uniform vec3 frogs[3];uniform vec3 perchShade;'))
 }
 // A single contour from the pelvis through the throat to the tip of
 // the nose. The orbital crests share the same skin as the cheek.

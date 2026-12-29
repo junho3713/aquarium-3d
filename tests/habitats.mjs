@@ -1305,7 +1305,15 @@ test('stream spray coincides with both crossings per bird and the rain fades in 
   assert.ok(bird.position.distanceTo(new T.Vector3(x,stream.water,z))<.014)
  }
  for(const id of ['kingfisher','dipper']){
-  const {leap}=targets.get(id)
+  const {leap,info:{o}}=targets.get(id)
+  assert.ok(o.frustumCulled)
+  // A wing opens from the stored fan around a joint less than .22
+  // body lengths from the origin. Include wrist sweep and camber.
+  const {uv,tint}=o.geometry.attributes
+  for(let i=0;i<uv.count;i++)if(uv.getX(i)===4){
+   const reach=Math.hypot(Math.abs(tint.getY(i))+.089,.186,tint.getZ(i))
+   assert.ok(reach+.44<o.boundingSphere.radius)
+  }
   let crossings=0
   for(let i=0;i<=leap.period*60;i++){
    const wings=birdPose(i/60,bird,id==='kingfisher')

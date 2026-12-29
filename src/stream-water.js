@@ -50,13 +50,17 @@ export function creekSurface({k,material},ripple){
   }
   float glitter=pow(sat(sparkle+.48*riffle.y),5.);
   col=mix(mirror,vec3(.916,1.,.98),sat(foam+glitter+.036*rings));
-  alpha=sat(.239+.575*grazing+.64*foam+.25*glitter);
+  // Retain the surface and white water in a close view, but soften
+  // the reflected canopy so the bill stays visible through a strike.
+  alpha=sat((.239+.575*grazing)*canopyReflection+.64*foam+.25*glitter);
  `,`
   ${distances}
+  canopyReflection=isOrthographic?1.:1.-.626*smoothstep(4.,11.,projectionMatrix[1][1]);
   p.y+=.008*sin(p.x*4.6-p.z*3.61-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t)
     +(.012+.027*smoothstep(.04,.38,r))*exp(-1.54*r)*sin(27.*r-5.42*t);
  `,{transparent:true,depthWrite:false,forceSinglePass:true,defines:ripple?{DRIFT:1}:{}},
-  ripple?{leafRing:{value:ripple}}:{},'uniform sampler2D cedarShade; uniform vec4 leafRing;'))
+  ripple?{leafRing:{value:ripple}}:{},'uniform sampler2D cedarShade; uniform vec4 leafRing; varying float canopyReflection;',
+  'varying float canopyReflection;'))
  surface.renderOrder=2
 }
 

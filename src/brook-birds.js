@@ -6,6 +6,7 @@ import {fisher as fisherForm,dipper as dipperForm} from './brook-forms.js'
 import {eye,eyeLight} from './east-sculpt.js'
 const {sin,PI}=Math
 const dark=[.061,.047,.034]
+const dipperLean=.196
 
 // Time, x, y, z, pitch, yaw and wing extension. Each bird has its own
 // clock so following a strike doesn't reset other animals or the rain.
@@ -28,27 +29,38 @@ const dipper=[
  [9.98,4.293,2.201,-4.522,.17,PI*1.62,.77],[10.4,4.248,1.991,-4.59,.12,PI,0],
  [29,4.248,1.991,-4.59,.12,PI,0]
 ]
+// Share the same velocity across a key even when the two strokes
+// have very different durations. Bound it by both adjacent slopes
+// so a landing, turn or folded wing cannot overshoot its stop.
+function velocities(keys){
+ return keys.map((p,i)=>p.map((value,k)=>{
+  const l=keys[i-1],r=keys[i+1]
+  if(!k||!l||!r)return 0
+  const a=(value-l[k])/(p[0]-l[0]),b=(r[k]-value)/(r[0]-p[0])
+  if(a*b<=0)return 0
+  const mid=(r[k]-l[k])/(r[0]-l[0])
+  return Math.sign(mid)*Math.min(Math.abs(mid),2*Math.abs(a),2*Math.abs(b))
+ }))
+}
+const fisherSpeed=velocities(fisher),dipperSpeed=velocities(dipper)
 export function birdPose(t,o,isFisher){
- const keys=isFisher?fisher:dipper
+ const keys=isFisher?fisher:dipper,speed=isFisher?fisherSpeed:dipperSpeed
  const a=wrap(t,keys.at(-1)[0])
  let i=0
  while(keys[i+1][0]<a)i++
- const left=keys[i],right=keys[i+1],before=keys[i-1]||left,after=keys[i+2]||right
+ const left=keys[i],right=keys[i+1]
  const span=right[0]-left[0],u=(a-left[0])/span
+ const mix=u*u*(3-2*u),slope=span*u*(1-u)
+ const m=slope*(1-u),n=slope*u
  function value(k){
-  const d=right[k]-left[k]
-  // Limit tangents at perches and changes of direction.
-  const m=(left[k]-before[k])*d>0?span*(right[k]-before[k])/(right[0]-before[0]):0
-  const n=(after[k]-right[k])*d>0?span*(after[k]-left[k])/(after[0]-left[0]):0
-  const limit=v=>Math.sign(d)*Math.min(Math.abs(v),2*Math.abs(d))
-  return left[k]+u*u*(3-2*u)*d+u*(1-u)*((1-u)*limit(m)-u*limit(n))
+  return left[k]+mix*(right[k]-left[k])+m*speed[i][k]-n*speed[i+1][k]
  }
  const seat=perched(a,isFisher)
- const yaw=value(5)+seat*(isFisher?1.09:.515)
+ const yaw=value(5)+seat*(isFisher?1.09:.204)
  // Keep planted toes still. Scanning and the dipper's curtsey are
  // articulated above the hocks, not a translation of the whole bird.
  o.position.set(value(1),value(2)+seat*(isFisher?.0008:.043),value(3))
- o.rotation.set(.024*sin(t*3.2)*(1-seat),yaw,value(4)*(1-seat),'YZX')
+ o.rotation.set(.024*sin(t*3.2)*(1-seat),yaw,value(4)*(1-seat)-(isFisher?0:dipperLean*seat),'YZX')
  return value(6)
 }
 function perched(a,f){
@@ -65,10 +77,10 @@ function plumes(k,f,s,shape){
   k.surface(8,4,(u,b)=>{
    const spread=Math.pow(Math.max(.003,sin(PI*u)),.22)
    const t=(u+.54*u**6*(1-u))*(1-(f?.101:.061)*a*a)
-   const h=(f?.006:.011)*spread*sin(b)-(f?.021:.028)*a*a
-   const z=s*(a*(.046+.032*u)+(f?.015:.019)*spread*Math.cos(b))
+   const h=(f?.006:.009)*spread*sin(b)-(f?.021:.024)*a*a
+   const z=s*(a*(f?.046+.032*u:.057+.031*u)+(f?.015:.019)*spread*Math.cos(b))
    return f?k.V(-.127-.082*t-h,-.132-.259*t+.2*h,z)
-    :k.V(-.206-.271*t,.061+.158*t+h+.014*t*t,z)
+    :k.V(-.193-.335*t,.057+.108*t+h-.016*t*t,z)
   },f?[.023,.472-.176*a,.742-.209*a]:[.127,.107,.114],7)
  }
 }
@@ -100,7 +112,7 @@ function feet(k,f,s){
  }
 }
 
-const reference={kingfisher:[.162,.342,.0164],dipper:[.316,.275,.0115]}
+const reference={kingfisher:[.162,.342,.0164],dipper:[.316,.275,.013]}
 function bird(k,f){
  const {sweep,oval}=k
  const [ex,ey,r]=reference[f?'kingfisher':'dipper']
@@ -183,7 +195,7 @@ const feathers=`
    vec2 down=vec2(52.*x-21.*y,72.*(y-.236*x+.43*z)+1.72*mottling);
    float tuft=n(down+.36*tufts);
    float silk=n(vec2(101.*(x+.262*z),373.*(y-.193*x+.473*z))+tuft*1.98);
-   col*=.642+.19*tuft+.216*silk+.266*dust;
+   col*=.692+.142*tuft+.212*silk+.197*dust;
    // Broken scallops under the throat follow the fall of the breast.
    vec2 covert=vec2(46.*(x+.34*z),51.*(y-.34*x-.16*z))+.45*tuft;
    covert.x+=.51*floor(covert.y);
@@ -191,15 +203,17 @@ const feathers=`
    col*=1.+(.114*exp(-hem*9.)-.135*exp((hem-1.)*8.))*(1.-head);
    col+=vec3(.024,.021,.019)*smoothstep(.39,.95,tuft);
    col+=vec3(.034,.042,.061)*back*silk;
-   vec2 pearl=vec2(x*86.+z*47.,y*88.+z*51.);
-   float dew=smoothstep(.87,.997,n(floor(pearl)))*(1.-smoothstep(.026,.132,length(fract(pearl)-.5)));
-   col+=vec3(.55,.62,.65)*dew*smoothstep(.085,.22,y)*top;
    col+=vec3(.046,.027,.011)*chest*tuft;
-   col*=.971-.24*head-.518*(1.-smoothstep(.003,.015,abs(cheek-.256)))*smoothstep(.203,.307,x);
+   // The chocolate hood continues down the throat. A cooler strip
+   // of guard feathers catches light along the shoulder and nape.
+   float hood=smoothstep(.129,.281,y+.257*x+.34*fuzz);
+   col*=mix(vec3(1.),vec3(.66,.596,.611),hood);
+   col+=vec3(.037,.04,.043)*back*(1.-hood)*tufts;
+   col*=.989-.431*(1.-smoothstep(.003,.015,abs(cheek-.256)))*smoothstep(.203,.307,x);
    col*=.739+.23*smoothstep(-.199,.021,y)+.148*tufts;
    col+=vec3(.014,.024,.039)*smoothstep(.183,.301,x)*(1.-smoothstep(.011,.032,abs(cheek-.266)));
   }
-  col*=grain*(.83+.24*daylight)*(.23+.77*B.x);
+  col*=mix(1.,grain,fisher?1.:.49)*(.83+.24*daylight)*(.23+.77*B.x);
   col+=vec3(.118,.149,.167)*edgeLight*(.25+.84*fluff);
  }else if(part==4.||part==7.||part==8.){
   vec2 wp=fisher?vec2(.475,.88):vec2(.99,.145);
@@ -232,8 +246,11 @@ const feathers=`
    float silk=n(vec2(68.*u,602.*(v+.401*z))+.74*fluff+.71*mottling);
    vec3 darkWing=mix(vec3(.094,.084,.09),vec3(.221,.172,.145),covert);
    darkWing+=vec3(.042,.051,.077)*top;
-   col=mix(col,darkWing,.298+.39*covert);
-   col*=.39+.299*tufts+.323*silk+.327*fluff+.121*grain;
+   col=mix(col,darkWing,.476+.339*covert);
+   col*=.51+.184*tufts+.314*silk+.213*fluff+.147*grain;
+   float web=1.-smoothstep(.33,.96,abs(U.y));
+   if(part==4.)col+=vec3(.038,.052,.072)*web*silk;
+   if(part==7.)col*=.76+.28*silk;
    col+=vec3(.061,.068,.097)*rim;
    col+=flap*vec3(.06,.073,.114)*(.4+.6*top);
    if(part==4.)col+=flap*vec3(.078,.087,.106)*smoothstep(.62,.97,abs(U.y));
@@ -244,7 +261,7 @@ const feathers=`
   col*=.68+.12*dust+.27*top;
   if(fisher)col=mix(col,vec3(.671,.444,.368),.44*(1.-smoothstep(.267,.321,x)));
   col+=vec3(.167,.203,.261)*smoothstep(.38,1.,top);
-  if(!fisher)col+=vec3(.04,.066,.092)*(.24+.41*daylight);
+  if(!fisher)col=col*.714+vec3(.046,.068,.091)*(.18+.49*daylight);
  }else if(part==5.){
   col*=.866+.293*dust+.087*sin(573.*(x-y)+7.*mottling);
   col+=vec3(.145,.185,.235)*top;
@@ -253,12 +270,28 @@ const feathers=`
  }
  col*=.94+.205*daylight;
  col+=vec3(.09,.099,.121)*rim*(.29+.42*dust);
+ // Water beads stay attached to the plumage after a dive. Break
+ // up the reflection at feather edges and let it dry over the perch.
+ if(part==0.||part==4.||part==8.){
+  float ageWet=mod(age,fisher?23.:29.);
+  float fresh=fisher?smoothstep(3.74,4.11,ageWet)*(1.-smoothstep(6.3,14.,ageWet)):
+    smoothstep(4.61,4.96,ageWet)*(1.-smoothstep(11.,21.,ageWet));
+  float damp=(fisher?.037:.126)+fresh*.851;
+  vec2 pearl=vec2(77.*x+31.*z,68.*y+52.*z);
+  vec2 drop=fract(pearl)-.5+.48*(ns(floor(pearl)).xy-.5);
+  float aa=clamp(.61*length(fwidth(pearl)),.029,.39);
+  float bead=smoothstep(.726,.979,n(floor(pearl)))*(1.-smoothstep(.08-aa,.128+aa,length(drop)));
+  float sheen=pow(sat(shineDir.y),6.)*(.17+.57*fluff+.39*tufts);
+  col*=1.-.163*fresh;
+  col+=vec3(.612,.729,.805)*damp*(.114*sheen+bead*(.28+.67*top));
+  wet+=.116*damp;
+ }
  ${eyeLight}
  if(part==21.){
-  vec2 uv=(L.xy-(fisher?vec2(.162,.342):vec2(.316,.275)))/(fisher?.0164:.0115);
+  vec2 uv=(L.xy-(fisher?vec2(.162,.342):vec2(.316,.275)))/(fisher?.0164:.013);
   float reflection=length((uv-vec2(.181,.291))*vec2(1.,1.143));
-  col+=vec3(.78,.718,.67)*(1.-smoothstep(.046,.144,reflection));
-  col+=vec3(.068,.127,.151)*smoothstep(.035,.61,uv.y)*(1.-smoothstep(.461,.787,U.y));
+  col+=vec3(.842,.877,.901)*(1.-smoothstep(.045,.167,reflection));
+  col+=vec3(.084,.134,.174)*smoothstep(.012,.59,uv.y)*(1.-smoothstep(.461,.787,U.y));
   float blink=1.-smoothstep(.011,.073,abs(mod(age,5.67)-2.29));
   float closure=smoothstep(.75,.987,abs(uv.y)+blink);
   col=mix(col,fisher?vec3(.033,.081,.112):vec3(.19,.142,.119),closure*(1.-smoothstep(.84,1.29,U.y)));
@@ -273,8 +306,15 @@ const flight=`
   float tip=fisher?1.-smoothstep(-.392,-.157,p.y):1.-smoothstep(-.476,-.235,p.x);
   p.z*=1.+flap*(fisher?.56:.34);
   if(!fisher)p.x-=tip*.048*launch;
-  p.y+=tip*(fisher?.012*sin(6.*age):.023*sin(5.*age)-.224*launch);
+  p.y+=tip*(fisher?.012*sin(6.*age):.009*sin(5.*age)+.047*seat*pulseDown-.158*launch);
  }else if(part==5.){
+  // Hold the toes on the rock as the breast leans over the feet.
+  if(!fisher){
+   float rock=${dipperLean}*seat*(1.-smoothstep(-.31,-.131,p.y));
+   mat2 brace=mat2(cos(rock),sin(rock),-sin(rock),cos(rock));
+   p.xy=brace*p.xy;
+   norm.xy=brace*norm.xy;
+  }
   float tuck=launch*(1.-smoothstep(fisher?-.207:-.35,-.137,p.y));
   p.y+=(fisher?.069:.236)*tuck;
   p.x-=(fisher?.106:.246)*tuck;
@@ -337,9 +377,28 @@ const flight=`
  float crouch=seat*(part==5.?smoothstep(-.352,-.156,p.y):1.);
  if(!fisher){
   p.y-=crouch*.044*pulseDown;
-  if(part==0.)p.y+=launch*.049*(1.-smoothstep(-.163,.074,p.y));
+  // Draw the belly up behind the breast and carry the folded
+  // secondaries back towards the rump without moving the shoulder.
+  if(part==0.){
+   float keel=1.-smoothstep(-.21,.058,p.y);
+   p.y+=keel*(.038+.017*launch+.039*(1.-smoothstep(-.244,.091,p.x)));
+  }
+  if(part==4.||part==8.){
+   float sweep=(1.-flap)*(1.-smoothstep(-.341,.132,p.x));
+   p.x-=.048*sweep;
+   p.y+=.029*sweep;
+  }
  }
 `
+// Open the frame before takeoff, with enough space for the extended
+// primaries and the spray. Ease in only after the claws have settled.
+export function flightZoom(age,f,range,aspect,fov){
+ const action=f?pulse(1.92,3.1,5.79,6.83,age):pulse(2.99,3.87,10.16,11.27,age)
+ const h=f?.356+.278*action:.298+.253*action
+ const w=f?.449+.223*action:.43+.237*action
+ return 2*range*Math.tan(fov*PI/360)*Math.min(1/h,aspect/w)
+}
+
 export function brookBirds(context,targets){
  const clocks=[]
  for(const f of [true,false]){
@@ -348,28 +407,30 @@ export function brookBirds(context,targets){
   const seat={value:1},bow={value:0},pulseDown={value:0}
   const glance={value:0},flap={value:0},grip={value:0}
   const hunt=clock.hunt=birdHunt(context.brook,f,clock,birdPose)
-  const birdContext={...context,skinDecl:(context.skinDecl??"")+"uniform float flap;"}
+  // The stored mesh has folded wings. Enclose the extended fan and
+  // its rotating shoulder, so the opposite bank can be culled safely.
+  const birdContext={...context,animatedReach:1.31,skinDecl:(context.skinDecl??"")+"uniform float flap;"}
   const info=colony(birdContext,id,[f?.258:.267],k=>bird(k,f),(t,o)=>{
    flap.value=birdPose(t,o,f)
    const a=wrap(t,clock.period)
    seat.value=perched(a,f)
+   context.perchShade[f?'x':'y']=seat.value
    const down=pulse(1.1,1.37,1.47,1.86,wrap(t,f?5.73:3.864))
    pulseDown.value=down
-   bow.value=seat.value*(.046*sin(2.8*t)-.209*down-.057*sin(1.633*t))
+   bow.value=seat.value*(.046*sin(2.8*t)-.209*down-.057*sin(1.633*t)+(f?0:.12))
    glance.value=seat.value*((f?.718:.037)+.174*sin(1.013*t)+.111*Math.tanh(3*sin(t*1.75)+sin(3.11*t)))
    const held=hunt.track(t,o,seat.value,bow.value,glance.value,down)
    const strike=f?3.91:7.08
    const open=hunt.target?pulse(strike-.19,strike-.046,strike+.02,strike+.146,a):0
    grip.value=held+(1.32-held)*open
   },'bool fisher='+f+';'+feathers,'bool fisher='+f+';'+flight,clock,{seat,bow,pulseDown,glance,flap,grip})
-  info.o.frustumCulled=false
   clocks.push(clock)
   portrait(context,targets,info,f?[3.79,.376,.547]:[5.021,.298,.424],f?[-.982,2.109,-2.89]:[3.592,1.392,-4.11],{
    clock,still:f?[3.75,1.944,2.1]:[4.24,1.89,2.18],
-   track(t,out){
-    return out.copy(info.o.position)
-   }
+   track:hunt.focus
   })
+  targets.get(id).flightZoom=(t,range,aspect,fov)=>
+   flightZoom(wrap(t+clock.offset,clock.period),f,range,aspect,fov)
  }
  return clocks
 }

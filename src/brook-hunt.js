@@ -54,7 +54,9 @@ export function birdHunt(pool,f,clock,pose){
  const state={target:null,carried:null,tip,contact:Infinity}
  const splashes=clock.splashes=new Map()
  for(const [i,t,x,z] of strikes)if(i===(f?0:1))splashes.set(t,new Vector3(x,1.65,z))
- const weight=a=>f?pulse(3.02,hit,hit,5.28,a):pulse(4.63,hit,hit,8.89,a)
+ const launch=f?3.02:seek
+ let chaseFrom=launch
+ const weight=a=>pulse(chaseFrom,hit,hit,f?5.28:8.89,a)
  let last,cycle,stalked,locked,heading=0,grab=0,havePrev=false
  function finishMeal(){
   if(state.carried)pool.consumed(state.carried)
@@ -65,7 +67,23 @@ export function birdHunt(pool,f,clock,pose){
   state.contact=Infinity
   shift.set(0,0,0)
   heading=0
+  chaseFrom=launch
   stalked=locked=havePrev=false
+ }
+ function offset(p,a){
+  const follow=weight(a)
+  p.x+=follow*shift.x
+  p.z+=follow*shift.z
+  p.y+=(f?pulse(3.71,hit,hit,4.15,a):follow)*shift.y
+  return follow
+ }
+ // The camera runs before the habitat update. Sample this frame's
+ // flight without starting a hunt or advancing the prey a second time.
+ state.focus=(t,out)=>{
+  pose(t,approach,f)
+  out.copy(approach.position)
+  if(t>=last&&t-last<=.38&&Math.floor(t/clock.period)===cycle)offset(out,wrap(t,clock.period))
+  return out
  }
  function track(t,bird,seat,bow,glance,down){
   const dt=t-last,a=wrap(t,clock.period),lap=Math.floor(t/clock.period)
@@ -75,6 +93,7 @@ export function birdHunt(pool,f,clock,pose){
    stalked=true
    const prey=state.target=nearest(pool,f,lap)
    if(prey){
+    chaseFrom=max(launch,a)
     aim.copy(prey.p)
     pose(hit,approach,f)
     approach.scale.copy(bird.scale)
@@ -96,11 +115,8 @@ export function birdHunt(pool,f,clock,pose){
    else shift.y+=.14*prey.size
    if(a>=commit){locked=true;pool.startle(prey)}
   }
-  const follow=weight(a)
+  const follow=offset(bird.position,a)
   if(follow){
-   bird.position.x+=follow*shift.x
-   bird.position.z+=follow*shift.z
-   bird.position.y+=(f?pulse(3.71,hit,hit,4.15,a):follow)*shift.y
    bird.rotation.y+=heading*follow
    if(!f)bird.rotation.z-=.55*pulse(6.17,hit,hit,7.62,a)
   }
