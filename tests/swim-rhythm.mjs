@@ -1,9 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Object3D} from 'three'
-import {swimTime,finDrive} from '../src/swim-rhythm.js'
+import {swimTime,finDrive,shoalClock} from '../src/swim-rhythm.js'
 import {brookLife} from '../src/brook-life.js'
 import {koiPose} from '../src/pond-motion.js'
+
+test('shared shoal times match direct samples for the centre and both sides of a turn',()=>{
+ for(const kind of ['glide','school'])for(const seed of [.14,2.419,5.91]){
+  const clock=shoalClock(seed,kind)
+  for(const t of [0,1/60,5,72.48,1124,0,1/59,-6]){
+   for(let i=0;i<9;i++)for(const d of [0,0,.15,-.15]){
+    assert.equal(clock(t+d),swimTime(t+d,seed,kind))
+   }
+  }
+ }
+})
 
 test('a quiet interval brakes and releases continuously, never reversing or catching up',()=>{
  const gait={}

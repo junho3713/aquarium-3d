@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {loadGraphics,saveGraphics,renderRatio,graphicsTrial} from './graphics.js'
-import {swimTime} from './swim-rhythm.js'
+import {swimTime,shoalClock} from './swim-rhythm.js'
 import {Overlook,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
@@ -26,6 +26,7 @@ import {buildLivyatan} from './livyatan.js'
 import {megaSections,megaBody,megaFins,megaTone,megaFace} from './mega-detail.js'
 import {pelagicWindow,PelagicLens} from './pelagic-window.js'
 import {sceneryCulling} from './view-culling.js'
+import {seafloorView} from './seafloor-view.js'
 import {reefIndices} from './reef-indices.js'
 import {reefCulling} from './reef-culling.js'
 import {antler,foliose,plateAnchor,rockBuilder} from './reef-colonies.js'
@@ -122,7 +123,7 @@ import {floatingOtter,otterFrame,otterZoom,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
 import {plankton} from './plankton.js'
 import {attack,bait,podStation,period} from './pod-hunt.js'
-const loc=(s,x,y)=>v(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
+const loc=(s,x,y,out=v())=>out.set(R-(R-x)*cos(s/R),y,-(R-x)*sin(s/R))
 function grid(n,m,fn){
  const count=(n+1)*(m+1),geo=new T.BufferGeometry()
  const xyz=new Float32Array(3*count),uv=new Float32Array(2*count)
@@ -1310,6 +1311,9 @@ function swimPitch(size,y){
  const limit=2.45/size
  return limit*Math.tanh(angle/limit)
 }
+// The shoal routes copy their samples into the current mesh before
+// the next swimmer is visited. Tracked animals still own their paths.
+const swimHere=v(),swimNext=v(),swimPrev=v()
 function swimmer(model,size,route,tilt=0,name='',lane=null){
  let o=mesh(...model)
  if(model===orca)o.geometry=podShape(o.geometry,passes.orcas.indexOf(route))
@@ -1343,6 +1347,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
   route=time=>info.hunt?pursuit(info.hunt,time):basePath(time)
  }
  info.route=route
+ const anchor=lane?.anchor,reuse=lane?.reuse
  o.userData.pickId=individuals.push(info)-1
  if(name)landmarks[name]=route
  anim.push(t=>{
@@ -1350,7 +1355,11 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  // the viewing pane. Ordinary swimming and free look keep all lanes.
  // School lanes stay within 2.4 m of their nominal ring station. A
  // 44 m arc still clears the 28 m viewing radius on the inside bend.
- if((lane&&!wing&&abs(distance(s,lane.home+lane.speed*(lane.clock?lane.clock(t):t)))>44)||
+ // Clownfish and jellies stay within a metre of a fixed home. Check
+ // that entire volume first, except when a subject directs the camera.
+ if((anchor&&!watch?.specimen&&!watch?.family&&
+     (anchor.distanceToSquared(camera.position)>29*29||!inView(anchor,4.9)))||
+    (lane&&!anchor&&!wing&&abs(distance(s,lane.home+lane.speed*(lane.clock?lane.clock(t):t)))>44)||
     ((watch?.specimen?.portrait||watch?.quiet)&&model!==moray&&watch.specimen?.o!==o&&watch.companion!==info)||
     (watch?.family&&watch.family!==model&&!(watch.encounter&&info===playFish))||
     (watch?.openWater&&!watch.family&&size<1.12&&model!==(watch.specimen?.model||watch.keep))||
@@ -1358,7 +1367,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
   o.visible=false
   return
  }
- let p=route(t)
+ const p=reuse?route(t,swimHere):route(t)
  if(info.jaw)strikeMotion(info,t)
  // Offshore cameras are positioned after the animals. Don't cull their
  // subjects against the visitor's previous location inside the tunnel.
@@ -1417,7 +1426,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
   return
  }
  const sample=model===dolphin?.32:size<1?.15:.045
- let dp=route(t+sample).sub(route(t-sample))
+ const dp=reuse?route(t+sample,swimNext).sub(route(t-sample,swimPrev)):route(t+sample).sub(route(t-sample))
  const speed=model===dolphin?dp.length()/(2*sample):0
  dp.normalize()
  let bank=.067*sin(.72*t+size*27)
@@ -1530,7 +1539,7 @@ function reefCircuit(home,side,height,phase,slow=false){
  const width=slow?.57:.73+.09*sin(phase)
  const rate=(slow?.192:.29)*(1+.13*sin(phase*5))
  const gap=slow?3.94:4.19
- return time=>{
+ return (time,out)=>{
   time=swimTime(time,phase,slow?'shelter':'graze')
   const beat=rate*time+phase
   const stroke=2*beat+phase*.87
@@ -1538,7 +1547,7 @@ function reefCircuit(home,side,height,phase,slow=false){
   const s=home+length*sin(a)+.18*sin(a*.71+phase)
   const x=side*(gap+width*sin(2*a+.18)+.11*cos(a+phase))
   const y=height+.32*cos(a+.31)+.16*sin(2*a+phase)+.036*sin(1.27*time+phase)
-  return skirtTurtles(loc(s,x,passWreck(wrap(s),x,y)),height)
+  return skirtTurtles(loc(s,x,passWreck(wrap(s),x,y),out),height)
  }
 }
 const swelling=pufferSkin(puffer[0])
@@ -1561,7 +1570,7 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  if(id===3)count=Math.ceil(count*.26)
  if(id===2)count=Math.ceil(count*.8)
  let common=rnd()*6
- const clock=t=>swimTime(t,common,id===2||id===3?'glide':'school')
+ const clock=shoalClock(common,id===2||id===3?'glide':'school')
  for(let i=0;i<count;i++){
  let ph=i*2.39996+common,a=sqrt(i/count),dl=range(-.34,.34)
  let z=spread*(.9*cos(ph)*a+dl),y=spread*(.77*sin(ph)*a+.48*dl),ds=spread*(i/count-.5)*5.3
@@ -1575,10 +1584,10 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  }
  if((id===0||id===1||id===4||id===5)&&i%4!==3){
   const home=s0+ds*.58
-  swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph),'',{home,speed:0})
+  swimmer(school[id],size,reefCircuit(home,side,clamp(1.35,3.58,h+y),ph),.06*sin(ph),'',{home,speed:0,reuse:true})
   continue
  }
- swimmer(school[id],size,t=>{
+ swimmer(school[id],size,(t,out)=>{
  t=clock(t)
  let local=t*.47+ph
  let s=s0+ds+speed*t+.41*sin(.43*t+common)+.113*sin(.96*t+ph)
@@ -1591,8 +1600,8 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let waterline=h+y+lane*(h+y>3.15?1.39:-1.47)
  if(x<0)waterline+=max(bell((arc-75)/5),bell((min(arc,C-arc))/7))*(h+y>2.3?1.12:-1.24)
  const depth=max(.64,waterline)+.31*sin(curve*1.46+common)+.156*sin(.88*local)+.038*sin(1.84*t+ph)
- return skirtTurtles(loc(s,x,passWreck(arc,x,depth)),h+y)
- },.06*sin(ph),'',{home:s0+ds,speed,clock})
+ return skirtTurtles(loc(s,x,passWreck(arc,x,depth),out),h+y)
+ },.06*sin(ph),'',{home:s0+ds,speed,clock,reuse:true})
  }
  // Keep the random stream for subsequent reefs and routes unchanged.
  for(let i=count;i<slots;i++){rnd();rnd()}
@@ -1865,7 +1874,7 @@ const court=courtLight(ruins,renderer)
 relief.courtMask.value=court.target.texture
 const reefDetail=reefIndices(reefWindows.concat(ruins.map(batch=>({batch,bounds:new T.Box3().setFromObject(batch)}))))
 const cullReef=reefCulling(reefWindows)
-const cullScenery=sceneryCulling(scene.children.filter(o=>o.material===relic||o.material===hard||o.material===glass),sky.geometry.parameters.radius)
+const cullScenery=sceneryCulling(scene.children.filter(o=>o.material===relic||o.material===hard||o.material===glass),sky.geometry.parameters.radius,glass)
 blocks.length=shafts.length=0
 let octopusPerch
 for(const {x,z,y,h,r} of pillars){
@@ -1957,6 +1966,7 @@ const burrow=burrowWindow({scene,material,loc})
 seabed.add(burrow.batch)
 anim.push(time=>burrow.update(time,camera,watch))
 seabed.add(bed)
+const cullFloor=seafloorView(bed,mesh,sky.geometry.parameters.radius)
 const field=floorField(seabed)
 sandMat.uniforms.seabedMask={value:field.tex}
 sandMat.uniforms.seabedUV={value:field.uv}
@@ -2280,9 +2290,9 @@ for(let i=0;i<24;i++){
  const station=i?189+sin(a)*(2.9+.35*i):188
  const offset=i?6.95+cos(a)*2.15:5.31
  const y=i?2.29+2.4*sin(8.73*i):1.39
- swimmer(jelly,i?.47+.29*cos(13.1*i):1.07,time=>
+ swimmer(jelly,i?.47+.29*cos(13.1*i):1.07,(time,out)=>
   loc(station+.48*sin(.31*time+a),offset+.37*sin(.29*time+i),
-      y+.5*cos(time*.48+i)+.086*sin(time*2.31+a)),0,i?'':'jelly')
+      y+.5*cos(time*.48+i)+.086*sin(time*2.31+a),out),0,i?'':'jelly',{anchor:loc(station,offset,y),reuse:true})
 }
 
 const [clown,marlin,tuna]=galleryFish(grid,material,fishSkin.tex)
@@ -2297,7 +2307,7 @@ for(const [i,{center,side,ledge}] of nests.entries()){
   if(dist<=13**2)family.update(time,!i&&watch?.sub?.lens instanceof NestLens?Infinity:visitors)
  })
  for(const [j,route] of family.routes.entries()){
-  const member=swimmer(clown,route.size,route,route.tilt,!i&&!j?'clown':'')
+  const member=swimmer(clown,route.size,route,route.tilt,!i&&!j?'clown':'',{anchor:center,reuse:true})
   if(!i&&!j)firstNest.fish=member
  }
 }
@@ -2749,7 +2759,6 @@ anim.push(time=>{
   item.axis.set(1,0,0).applyQuaternion(item.o.quaternion)
   visibleObstacles.push(item)
  }
- cullScenery(camera.position,frustum)
  // Along the tunnel, the station is a cheap proxy for the window.
  // A camera out at sea can be closer to a reef than to its station.
  const offshore=!!watch?.sub||!!upper.deck
@@ -2843,6 +2852,9 @@ anim.push(time=>{
    }
  }
  cloud.finish()
+ // A tracked school may have adjusted the final lens after avoidance.
+ cullScenery(camera.position,frustum,!!upper.deck)
+ cullFloor(camera.position,frustum,!!upper.deck)
 })
 
 anim.push(plankton(scene,nightSwimmers,uniforms,bubbleScale,canyonWake))

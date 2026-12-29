@@ -44,9 +44,10 @@ export function viewScene(id){
 
 // The cut is in the actual sand mesh. Its coordinates agree with the
 // escarpments even as the bent walkway passes the head of the gorge.
+export const floorColumns=850
 export function seaFloor(grid,loc){
  const depths=[-50,-36,-28,-24,-20,-17,-15,-12,-10,-8,-6,-4,-3,-2,0,1,2,2.8,3.3,3.7,4.1,4.6,5.15,5.8,6.5,7.25,8.2,9.4,10.7,12,14,16,19,22,25,28,32,37,44,50,59,69]
- return grid(850,depths.length-1,(u,w)=>{
+ return grid(floorColumns,depths.length-1,(u,w)=>{
   const s=C*u,b=(s-site.canyon)/R,d=depths[Math.round(w*(depths.length-1))]
   const z=(R+d)*cos(b)-R,x=(R+d)*sin(b)
   const cut=ease(3.15,6.4,z)*ease(44,34,z)*ease(14,6.5,abs(x-1.4*sin(.33*z)))

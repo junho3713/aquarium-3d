@@ -41,7 +41,7 @@ export function clownfishMotion(center,side,index){
   const phase=offset+index*2.47
   // The engine samples the route on both sides of the current time for
   // steering. Only update() advances the shared response to passing animals.
-  const route=time=>{
+  const route=(time,out=new Vector3())=>{
    const base=phase+rate*time+.18*sin(time*.226+phase)
    // Spend the slow part of a visit low in the tentacles. Keep
    // enough sideways drift to establish a bearing when already hidden.
@@ -51,9 +51,9 @@ export function clownfishMotion(center,side,index){
    // components in quadrature preserves a heading even at minimum speed.
    const turn=angle+sin(a)*(swing*(.63+.37*step)*roam+.034*hidden[j])
    const reach=rest+(range-rest)*activity-.006*ca*hidden[j]
-   const along=sin(turn)*reach,out=-cos(turn)*reach*side
+   const along=sin(turn)*reach,radial=-cos(turn)*reach*side
    const y=low+(high-low)*activity+.003*sin(a+.47)+.016*activity*sin(.86*time+phase)
-   return new Vector3(center.x+along*s+out*c,center.y+y,center.z-along*c+out*s)
+   return out.set(center.x+along*s+radial*c,center.y+y,center.z-along*c+radial*s)
   }
   route.size=size
   route.tilt=.018*cos(phase)

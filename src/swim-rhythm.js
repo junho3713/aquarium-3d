@@ -45,6 +45,22 @@ export function swimTime(t,seed,kind,gait){
  return t-(1-minimum)*(k*span+lost)
 }
 
+// A travelling shoal uses one clock for culling, position and both
+// tangent samples. Match the exact timestamp so seeking, pausing or
+// switching a viewing window cannot carry over an old position.
+export function shoalClock(seed,kind){
+ const times=new Float64Array(3).fill(NaN),values=new Float64Array(3)
+ let next=0
+ return t=>{
+  for(let i=0;i<3;i++)if(times[i]===t)return values[i]
+  const value=swimTime(t,seed,kind)
+  times[next]=t
+  values[next]=value
+  next=(next+1)%3
+  return value
+ }
+}
+
 // Settle the shoulders as a fish takes station. The path tangent still
 // gives a well-defined facing, even when the drift is just millimetres.
 export function trim(o){

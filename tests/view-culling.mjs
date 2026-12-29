@@ -3,6 +3,19 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,Frustum,Group,Matrix4,Mesh,PerspectiveCamera,Vector3} from 'three'
 import {sceneryCulling} from '../src/view-culling.js'
 
+test('only fully transparent acrylic disappears before the sky sphere',()=>{
+ const glass=new Mesh().material
+ const far=new Mesh(new BoxGeometry(4,4,2),glass),edge=far.clone(),opaque=new Mesh(far.geometry)
+ far.position.z=opaque.position.z=-41
+ edge.position.z=-39.99
+ const cull=sceneryCulling([far,edge,opaque],60,glass)
+ const eye=new Vector3(),view=cameraAt(eye)
+ cull(eye,view,false)
+ assert.ok(edge.visible&&opaque.visible&&!far.visible)
+ cull(eye,view,true)
+ assert.ok(edge.visible&&opaque.visible&&far.visible)
+})
+
 function cameraAt(eye,angle=0,aspect=16/9,zoom=1){
  const camera=new PerspectiveCamera(60,aspect,.035,85)
  camera.position.copy(eye)

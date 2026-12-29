@@ -19,6 +19,21 @@ const center=station(home)
 const colony=()=>clownfishMotion(center,1,0)
 const direction=(route,t)=>route(t+.15).sub(route(t-.15)).multiplyScalar(1/.3)
 
+test('scratch samples stay within the home bound and never overwrite a saved location',()=>{
+ const family=colony(),scratch=vec()
+ for(let i=0;i<480;i++){
+  const t=i/12
+  family.update(t,Math.sin(t)>.1?1:4)
+  for(const route of family.routes){
+   const saved=route(t)
+   assert.equal(route(t,scratch),scratch)
+   assert.ok(scratch.equals(saved)&&scratch.distanceTo(center)<1)
+   route(t+.15,scratch)
+   assert.ok(saved.equals(route(t)))
+  }
+ }
+})
+
 function grid(n,m,point){
  const g=new T.PlaneGeometry(1,1,n,m),{position,uv}=g.attributes,index=[]
  for(let i=0;i<position.count;i++){
