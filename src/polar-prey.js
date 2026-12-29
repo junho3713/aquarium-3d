@@ -7,31 +7,41 @@ const count=13
 // the tail on the GPU, including during the last burst before capture.
 function baitMesh({k,material,group},time){
  const {grid,V,add,flush}=k
- const rings=[[-.331,.019,.013],[-.258,.042,.023],[-.132,.074,.043],
-  [.051,.091,.052],[.177,.087,.049],[.289,.067,.037],[.358,.049,.029],[.414,.019,.017],[.427,.002,.001]]
+ const rings=[[-.331,.016,.012],[-.254,.032,.021],[-.132,.068,.042],
+  [.051,.088,.052],[.177,.085,.049],[.286,.066,.041],[.352,.048,.031],[.404,.023,.015],[.427,.002,.001]]
  add(grid(10,rings.length-1,(u,v)=>{
   const [x,h,w]=rings[Math.round(v*(rings.length-1))]
   return V(x,h*cos(u*2*PI),w*sin(u*2*PI))
  }),[0,0,0])
  for(const side of [-1,1]){
-  add(grid(3,3,(u,v)=>V(-.289-(.121+.119*v)*u,side*(.016*(1-u)*v+(.016+.096*v)*u),.005*sin(u*PI))),[0,0,0],1)
-  add(grid(2,2,(u,v)=>V(.227-.131*u,.009+(.02-.052*v)*u,side*(.042+.042*u))),[0,0,0],1)
+  add(grid(3,3,(u,v)=>V(-.294-(.095+.162*v*v)*u,side*(.016*(1-u)*v+(.122*v+.011*sin(PI*v))*u),.005*sin(u*PI))),[0,0,0],1)
+  add(grid(2,2,(u,v)=>V(.224-(.119+.04*v)*u,-.008+(.016-.034*v)*(1-.61*u),side*(.041+.039*u))),[0,0,0],2)
  }
  add(grid(3,2,(u,v)=>V(.04-.107*u-.072*v,.061+.071*v*(1-.69*u),.003*sin(PI*u))),[0,0,0],1)
  const skin=material(`
   if(picking>.5)discard;
-  float stripe=1.-smoothstep(.002,.019,abs(L.y-.009+.017*L.x));
+  float line=L.y-.004+.028*L.x;
+  float stripe=1.-smoothstep(.002,.014,abs(line));
   float flank=smoothstep(-.062,.037,L.y);
   vec3 back=vec3(.071,.208,.246);
   col=mix(vec3(.81,.918,.931),back,flank*flank);
   float glint=pow(sat(dot(reflect(rd,norm),normalize(vec3(.11,.92,-.31)))),17.);
   float flecks=n(vec2(83.*L.x+19.*L.y,106.*L.y));
-  col+=vec3(.56,.835,.913)*(.42*stripe+.33*glint+.126*flecks);
-  float r=length(L.xy-vec2(.319,.012));
-  col=mix(col,vec3(.798,.774,.569),1.-smoothstep(.018,.026,r));
-  col*=.081+.919*smoothstep(.011,.016,r);
-  col*=1.-.46*smoothstep(.221,.34,L.x)*(1.-smoothstep(.002,.006,abs(L.y+.012)));
-  if(U.x>.5)col=vec3(.234,.427,.49)*(.82+.28*flecks+.24*glint);
+  col+=vec3(.56,.835,.913)*(.34*stripe+.37*glint+.137*flecks);
+  if(U.x>.5){
+   float spokes=sin(231.*L.y+53.*L.x);
+   col=mix(vec3(.23,.42,.48),col,U.x>1.5?.52:.23)*(.79+.28*flecks+.28*glint+.127*spokes);
+  }else if(L.x>.16){
+   float gill=L.x-.221-11.*L.y*L.y;
+   float plate=1.-smoothstep(.04,.067,abs(L.y));
+   col*=1.-.39*plate*(1.-smoothstep(.0,.007,abs(gill)));
+   col+=vec3(.153,.176,.184)*plate*exp(-abs(gill-.016)*88.);
+   float r=length(L.xy-vec2(.316,.011));
+   col=mix(col,vec3(.682,.718,.624),1.-smoothstep(.014,.022,r));
+   col*=.067+.933*smoothstep(.009,.014,r);
+   float lip=L.y+.017-.127*(L.x-.321);
+   col*=1.-.54*smoothstep(.303,.391,L.x)*(1.-smoothstep(.001,.005,abs(lip)));
+  }
   col*=.79+.361*top+.42*caustic(P,1.67);
   col=mix(col,vec3(.08,.393,.521),.19*smoothstep(2.,7.,d));
  `,`

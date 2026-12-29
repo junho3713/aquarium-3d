@@ -115,7 +115,7 @@ import {divePeriod,splashAt} from './penguins.js'
 import {diveCue} from './penguin-path.js'
 import {polarFrame} from './penguin-window.js'
 import {crabFrame} from './crab-window.js'
-import {frontSeal,breathPeriod} from './seal-time.js'
+import {frontSeal,breathPeriod,sealFrame,sealZoom,sealLift} from './seal-time.js'
 import {riverPeriod} from './pirarucu.js'
 import {riverTarget,selectRiverFish,riverSubject,riverAction,shoalZoom} from './river-camera.js'
 import {floatingOtter,otterFrame,otterZoom,coveX,coveD} from './otter-cove.js'
@@ -3172,6 +3172,9 @@ function habitatZoom(){
  }
  const factor=annexStops[wing.view]?.[4]
  if(!factor)return baseZoom()
+ if(wing.view==='seal-close'&&!reduced&&sealLens.range){
+  return max(baseZoom(),sealZoom(sealLens,camera.aspect,camera.fov))
+ }
  if(wing.shoalSlot!=null&&wing.focusRange)return max(baseZoom(),shoalZoom(wing,camera.fov,camera.aspect))
  if(wing.view==='arowana'&&wing.focusRange){
   const fit=wing.focusRange*Math.tan(camera.fov*PI/360)*min(1.47,1.18*camera.aspect)
@@ -4098,7 +4101,7 @@ const wreckLinks=$('wreckLinks'),wreckStation=viewScene('wreck').station
 const sideDoor=$('sideDoor'),wingMap=$('wingMap'),wingRoutes=$('wingRoutes')
 const guideMap=$('visitorMap')
 const diveWatch=$('diveWatch')
-const sealPoint=new Float64Array(11)
+const sealPoint=new Float64Array(11),sealLens={}
 const otterPoint=new Float64Array(5),otterLens={}
 const bloomPoint=v()
 const streamLabels={
@@ -4212,6 +4215,14 @@ function watchPenguin(){
 function watchSeal(){
  const p=frontSeal(t,sealPoint)
  const dx=wing.x-p[1],dd=extension+p[3]-wing.d
+ if(!reduced){
+  wing.lift=sealLift(t)
+  sealFrame(t,p,dx,dd,p[2]-eye-wing.lift,sealLens)
+  tarYaw=branchYaw+sealLens.yaw
+  tarPitch=sealLens.pitch-.17
+  if(!wing.freeLens)zoomGoal=habitatZoom()
+  return
+ }
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(p[2]+.251*sin(p[5])-eye-(wing.lift||0),Math.hypot(dx,dd))-.17
 }

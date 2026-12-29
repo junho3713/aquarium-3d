@@ -8,17 +8,21 @@ export const blink=(time,period)=>exp(-((time%period-period*.53)**2)/.006)
 // upright, look out through the window, then lift just its nose for air.
 // Seconds, x, height, depth, unwrapped heading, pitch, roll, effort.
 export const breathPeriod=32
+export const leadSize=1.32,leadSeed=.093
+// Raise the viewpoint just above the water before the head emerges.
+const surface=t=>pulse(t%breathPeriod,3.41,6.75,9.15,12.48)
+export const sealLift=t=>.605+.492*surface(t)
 const keys=[
  [0,27.82,1.29,38.78,-1.06,.23,-.21,.36],
  [1.33,28.22,1.46,38.29,-1.41,.117,.06,.16],
  [2.61,28.31,1.49,38.21,-1.57,.036,.19,.038],
  [4.2,28.39,1.42,38.24,-1.84,.175,-.32,.058],
- [5.44,28.31,1.48,38.33,-1.63,.779,-.12,.21],
- [6.58,28.25,1.88,38.49,-1.5,1.28,.074,.14],
- [7.1,28.26,2.012,38.55,-1.42,1.39,.11,.061],
- [8.04,28.32,1.99,38.57,-1.458,1.348,.184,.046],
- [8.85,28.4,2.03,38.53,-1.259,1.316,.174,.067],
- [9.58,28.55,1.85,38.52,-.62,.79,.388,.29],
+ [5.44,28.31,1.48,38.33,-1.63,.779,.126,.21],
+ [6.58,28.25,1.88,38.49,-1.31,1.28,.782,.14],
+ [7.1,28.26,2.012,38.55,-1.12,1.39,1.031,.061],
+ [8.04,28.32,1.99,38.57,-1.078,1.348,1.148,.046],
+ [8.85,28.4,2.03,38.53,-.954,1.316,1.081,.067],
+ [9.58,28.55,1.85,38.52,-.62,.79,.801,.29],
  [10.52,29.06,1.47,38.48,-.096,-.497,.448,.68],
  [12.18,30.81,.863,38.38,-.033,-.081,.076,.56],
  [13.95,32.75,1.18,38.42,.082,.217,-.196,.46],
@@ -69,4 +73,29 @@ export function frontSeal(t,out){
  out[9]=.22*sin(phase*turn/4)+.48*pulse(phase,2.1,2.93,3.24,4.49)
  out[10]=max(blink(t,7.9),pulse(phase,9.15,9.27,9.35,9.49))
  return out
+}
+
+// Leave headroom for the snout, and room below for the feet as the
+// swimmer tips upright. Range compensation tails off near the end panes.
+export function sealFrame(t,p,dx,dd,dy,lens){
+ const up=sin(p[5]),rise=up*up,lead=(.103-.074*rise)*cos(p[5])
+ dx-=lead*cos(p[4])
+ dd+=lead*sin(p[4])
+ dy+=.042+.052*up
+ const ground=Math.hypot(dx,dd)
+ lens.yaw=Math.atan2(dx,dd)
+ lens.pitch=Math.atan2(dy,ground)
+ lens.range=Math.hypot(dy,ground)
+ // Anticipate the dive instead of inheriting the quick turn of the hips.
+ const air=surface(t)
+ lens.height=1.253+.629*air
+ lens.width=1.918-.232*pulse(t%breathPeriod,4.16,6.75,8.82,10.47)
+ return lens
+}
+
+export function sealZoom(lens,aspect,fov){
+ const fit=2*Math.tan(fov*PI/360)*lens.range
+ const h=lens.height,w=lens.width/aspect
+ const z=2*fit/(h+w+Math.hypot(h-w,.146))
+ return z<4?z:4+.89*Math.tanh((z-4)/.89)
 }

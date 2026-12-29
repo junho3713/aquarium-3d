@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {buildRingedSeal,sealCatch} from '../src/ringed-seal.js'
-import {breathPeriod,frontSeal} from '../src/seal-time.js'
+import {breathPeriod,frontSeal,leadSeed,leadSize,sealFrame,sealZoom,sealLift} from '../src/seal-time.js'
+import {sealWake,waterAt,headPoint} from '../src/seal-contact.js'
 
 function scene(){
  const grid=(n,m,fn)=>{
@@ -16,7 +17,8 @@ function scene(){
  const material=(_,__,opts,uniforms)=>new T.ShaderMaterial({uniforms})
  const k=kit({grid,mesh:(g,m)=>new T.Mesh(g,m),material},group,1972)
  const spawn=buildRingedSeal({k,group,residents,material})
- const {o,pose}=spawn(1.32,.093),other=spawn(1.417,.547)
+ const wake=sealWake()
+ const {o,pose}=spawn(leadSize,leadSeed,wake),other=spawn(1.417,.547)
  const sample=new Float64Array(11)
  function at(t){
   const p=frontSeal(t,sample)
@@ -26,8 +28,80 @@ function scene(){
   other.pose(t)
   return o.material.uniforms.sealBite.value
  }
- return {o,other:other.o,at,prey:group.children.find(mesh=>mesh.isInstancedMesh)}
+ return {o,other:other.o,at,prey:group.children.find(mesh=>mesh.isInstancedMesh),wake:wake.uniforms}
 }
+
+test('the moving eyelid meets the cornea around both eyes, including at full closure',()=>{
+ const {o}=scene(),{position,uv,tint}=o.geometry.attributes
+ const eyes=[],lids=[]
+ for(let i=0;i<uv.count;i++){
+  if(uv.getX(i)===2&&uv.getY(i)===1)eyes.push(i)
+  if(uv.getX(i)===3&&uv.getY(i)===0)lids.push(i)
+ }
+ assert.equal(eyes.length,lids.length)
+ assert.ok(eyes.length>=64)
+ for(let j=0;j<eyes.length;j++){
+  const a=eyes[j],b=lids[j]
+  for(const attr of [position,tint])for(const read of ['getX','getY','getZ']){
+   assert.equal(attr[read](a),attr[read](b))
+  }
+  assert.equal(tint.getZ(a),1)
+ }
+})
+
+test('each wake starts at the real nose crossing, even after seeking directly to the dive',()=>{
+ const {o,other,at,wake}=scene(),nose=new T.Vector3()
+ const drive=o.material.uniforms.sealDrive.value
+ const up=wake.sealUp.value,down=wake.sealDown.value,collar=wake.sealCollar.value
+ for(const lap of [4,0,1,12,3,7,19,0]){
+  const start=lap*breathPeriod
+  at(start+9.62)
+  assert.ok(up.z>5.9&&up.z<6.91&&down.z>9.11&&down.z<9.89)
+  for(const ring of [up,down]){
+   const t=start+ring.z
+   at(t)
+   headPoint(.5,.059,drive,nose).multiply(o.scale).applyQuaternion(o.quaternion).add(o.position)
+   assert.ok(Math.abs(waterAt(nose.x,nose.z,t)-nose.y)<.001)
+   assert.ok(Math.hypot(nose.x-ring.x,nose.z-ring.y)<.001)
+   assert.equal(drive.w,0)
+  }
+  at(start+7.76)
+  assert.ok(drive.w>.46&&collar.w>.99)
+  assert.equal(other.material.uniforms.sealDrive.value.w,0)
+  at(start+13)
+  assert.equal(drive.w+collar.w,0)
+ }
+})
+
+test('the tracking lens keeps the nose and hind flippers visible through the turn, breath and catch',()=>{
+ const p=new Float64Array(11),lens={},axis=new T.Euler(),point=new T.Vector3()
+ for(const aspect of [390/844,1,16/9]){
+  const camera=new T.PerspectiveCamera(60+Math.max(0,1.18-aspect)*24,aspect,.01,30)
+  let last=0
+  for(let i=0;i<=breathPeriod*60*2;i++){
+   const t=i/60
+   frontSeal(t,p)
+   camera.position.set(28.36,1.58+sealLift(t),-35.72)
+   sealFrame(t,p,28.36-p[1],p[3]-35.72,p[2]-camera.position.y,lens)
+   camera.rotation.set(lens.pitch,lens.yaw,0,'YXZ')
+   camera.zoom=sealZoom(lens,aspect,camera.fov)
+   assert.ok(camera.zoom<=5&&(!last||Math.abs(camera.zoom/last-1)<.007))
+   last=camera.zoom
+   camera.updateProjectionMatrix()
+   camera.updateMatrixWorld()
+   axis.set(p[6],p[4],p[5],'YZX')
+   let nose
+   for(const side of [0,1,-1]){
+    point.set(side?-.5:.5,side?-.01:.059,side*.111).multiplyScalar(leadSize).applyEuler(axis)
+    point.x+=p[1];point.y+=p[2];point.z-=p[3]
+    point.project(camera)
+    assert.ok(Math.abs(point.x)<.88&&Math.abs(point.y)<.85&&Math.abs(point.z)<1)
+    if(!side)nose=point.x
+    else if(t===sealCatch)assert.ok(Math.abs(nose-point.x)>1)
+   }
+  }
+ }
+})
 
 test('only the front swimmer opens its jaws, takes a fish and swallows',()=>{
  const {o,at,other,prey}=scene()

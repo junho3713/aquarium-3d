@@ -2,14 +2,16 @@ import {flow,drift} from './habitat-motion.js'
 import {iceFjord} from './ice-fjord.js'
 import {buildRingedSeal} from './ringed-seal.js'
 
-import {frontSeal,breathPeriod,blink,ease} from './seal-time.js'
+import {frontSeal,breathPeriod,blink,ease,leadSize,leadSeed} from './seal-time.js'
+import {sealWake} from './seal-contact.js'
 const {PI,sin,cos,hypot,atan2}=Math,turn=2*PI,rate=turn/breathPeriod
 
 export function arctic(options){
  const {residents,motion}=options
- iceFjord(options)
+ const wake=sealWake()
+ iceFjord(options,wake.uniforms)
  const spawn=buildRingedSeal(options)
- const {o,pose}=spawn(1.32,.093)
+ const {o,pose}=spawn(leadSize,leadSeed,wake)
  residents.at(-1).featuredSeal=true
  const sample=new Float64Array(11)
  // Visit the middle of the glass while the surfacing seal is away at

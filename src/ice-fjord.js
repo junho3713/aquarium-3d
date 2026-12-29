@@ -3,6 +3,8 @@ import {glacier} from './ice-detail.js'
 // Coordinates are relative to the gallery, with d along the viewing axis.
 const {PI,cos,sin,abs,max,min,pow}=Math
 import {breathPeriod} from './seal-time.js'
+import {sealWake} from './seal-contact.js'
+import {trimBuriedStones} from './pond-culling.js'
 import {polarLighting,polarSky,polarLight} from './polar-night.js'
 const tau=PI*2,level=2.42
 const mid=28.76
@@ -119,7 +121,7 @@ const swell=`
  float sea=.029*sin(.913*p.x+1.477*t+.727*p.z)+.017*sin(1.7*p.z-1.519*t+.796*p.x);
 `
 const pack=swell+`
- if(U.x>3.5){
+ if(U.x==4.){
   p.y+=sea;
   p.x+=.021*sin(1.33*t+.617*p.z);
  }
@@ -138,15 +140,17 @@ const water=`
  col=mix(sea,horizon,.264+.44*rim)+vec3(.41,.533,.543)*streak;
  col+=vec3(.163,.216,.231)*U.x;
  alpha=.184+.103*ridge+.286*streak+.26*U.x;
- // Two narrow rings spread from the snout on surfacing and submersion.
+ // Each crest stays at its own contact point after the animal moves on.
  float breath=mod(t,${breathPeriod}.);
- float r=length(L.xz-vec2(28.41,-38.423))+.018*ridge;
  float foam=0.;
- for(int k=0;k<2;k++){
-  float age=breath-(k==0?6.56:9.18);
-  float crest=r-.157-max(0.,age)*.43;
-  float wake=smoothstep(-.09,.12,age)*(1.-smoothstep(.28,2.27,age));
-  foam+=wake*(exp(-abs(crest)*35.)+.42*exp(-abs(crest+.156)*54.));
+ if(breath>5.8&&breath<12.&&abs(L.x-28.49)<1.83&&L.z> -39.86){
+  vec3 ring=breath<9.?sealUp:sealDown;
+  float age=breath-ring.z;
+  float crest=length(L.xz-ring.xy)+.023*(ridge-.5)-.067-max(0.,age)*.43;
+  float wake=smoothstep(-.04,.09,age)*(1.-smoothstep(.28,2.27,age));
+  foam=wake*(exp(-abs(crest)*35.)+.42*exp(-abs(crest+.156)*54.));
+  float contact=length(L.xz-sealCollar.xy)-sealCollar.z+.037*(ridge-.5);
+  foam+=sealCollar.w*exp(-abs(contact)*22.)*(.43+.31*ridge);
  }
  col+=foam*vec3(.42,.527,.616);
  alpha=min(1.,(isOrthographic?.29:1.)*alpha+foam*.33);
@@ -173,13 +177,14 @@ function ridge(k){
  box(mid,6.114,-41.598,14.119,.047,8.692,snow,2)
  box(mid,3.057,-45.943,14.118,6.141,.039,snow,2)
  for(const x of [21.726,35.794])box(x,3.057,-41.598,.038,6.141,8.694,snow,2)
- add(grid(61,39,(u,v)=>{
+ const terrain=grid(61,39,(u,v)=>{
   const x=21.711+14.098*u,d=37.267+8.681*v
   return V(x,bottom(x,d),-d)
- }),silt,1)
+ })
+ add(terrain,silt,1)
 
  function boulder(zone,x,y,d,w,h,l,shade,detail){
-  const g=blob(x,y,-d,w,h,l,shade,0,detail)
+  const g=blob(x,y,-d,w,h,l,shade,zone===0?15:0,detail)
   const pos=g.attributes.position,pt=V()
   for(let i=0;i<pos.count;i++){
    margin(pt.fromBufferAttribute(pos,i),zone)
@@ -286,6 +291,7 @@ function ridge(k){
   const h=roll(.129,.49),r=.53*h
   slab(s,mid+6.789*s,37.698+.297*i,level-h*.641,r,r*1.501,h,4,0,i)
  }
+ return terrain
 }
 
 function surfaceAndSnow(k,material,params){
@@ -313,14 +319,16 @@ function surfaceAndSnow(k,material,params){
  const surface=flush(null,false,material(
   'if(U.x>1.5){'+powder+'}else{'+water+'}',
   'if(U.x>1.5){'+drift+'}else{'+ripple+'}',
-  {transparent:true,depthWrite:false,forceSinglePass:true},params,sky+polarLight))
+  {transparent:true,depthWrite:false,forceSinglePass:true},params,
+  sky+polarLight+'uniform vec3 sealUp,sealDown; uniform vec4 sealCollar;'))
  surface.renderOrder=2
 }
 
-export function iceFjord({k,material,annexYaw=0}){
+export function iceFjord({k,material,annexYaw=0},wake=sealWake().uniforms){
  const params={fjordAxis:{value:[cos(annexYaw),sin(annexYaw)]},...polarLighting()}
- ridge(k)
+ const terrain=ridge(k)
  glacier(k,true)
- k.flush(null,false,material(shore,pack,{},params,coast))
- surfaceAndSnow(k,material,params)
+ const land=k.flush(null,false,material(shore,pack,{},params,coast))
+ trimBuriedStones(land.geometry,terrain,61)
+ surfaceAndSnow(k,material,{...params,...wake})
 }

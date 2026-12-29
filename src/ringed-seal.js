@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {breathPeriod,ease} from './seal-time.js'
 import {polarPrey} from './polar-prey.js'
+import {stroke,headPoint} from './seal-contact.js'
 
 const {PI,cos,sin,abs,min,max,sqrt,exp}=Math,tau=2*PI
 const bell=x=>exp(-x*x)
@@ -17,9 +18,9 @@ const sections=[
  [-.266,-.005,.054,.066],[-.203,-.004,.081,.087],[-.131,-.003,.105,.108],
  [-.034,-.002,.122,.126],[.076,.001,.129,.129],[.164,.004,.122,.122],
  [.235,.009,.109,.106],[.291,.021,.091,.09],[.332,.031,.078,.08],
- [.357,.038,.076,.077],[.383,.045,.078,.078],[.406,.048,.075,.075],
- [.424,.05,.067,.068],[.437,.051,.057,.061],[.448,.048,.048,.053],
- [.456,.045,.039,.048],[.466,.043,.032,.043],[.478,.043,.027,.036],
+ [.357,.038,.076,.077],[.383,.044,.077,.079],[.406,.047,.073,.075],
+ [.424,.049,.066,.068],[.437,.05,.057,.061],[.448,.048,.046,.053],
+ [.456,.045,.040,.048],[.466,.043,.035,.043],[.478,.043,.029,.036],
  [.487,.044,.019,.025],[.49,.046,.008,.014],[.491,.045,0,0]
 ]
 function row(u){
@@ -35,7 +36,7 @@ function hide(section,a){
  const [x,cy,h,w]=section
  const c=cos(a),s=sin(a),y=cy+h*c,z=w*s
  const orbit=bell((x-.432)/.016)*bell((y-.069)/.013)
- const brow=bell((x-.424)/.021)*bell((y-.085)/.008)
+ const brow=bell((x-.422)/.024)*bell((y-.083-.15*(x-.424))/.008)
  const pad=bell((x-.473)/.023)*bell((y-.044)/.016)
  const lip=lipHeight(z)
  const fold=bell((y-lip)/.0028)*bell((x-.472)/.026)
@@ -43,7 +44,7 @@ function hide(section,a){
  const neck=.0033*bell((x-.309+.024*c)/.022)*(1-.58*c)
  const contour=shoulder-neck
  return [x+.005*pad*bell((abs(z)-.019)/.013)-.0022*fold,y+c*contour,
-  z+s*(.0036*brow-.005*orbit+.0047*pad-.0028*fold+contour),c,s,0]
+  z+s*(.0048*brow-.004*orbit+.0047*pad-.0028*fold+contour),c,s,0]
 }
 
 // Reserve six edges on each cheek for the folded mouth lining. They
@@ -110,10 +111,11 @@ function sealGeometry({grid}){
  // The two oblique nostrils are carved into a shared wet pad. At the
  // outer rim the surface turns back and disappears inside the muzzle.
  loft(20,19,60,(u,a)=>{
-  const h=.0116*u*cos(a),z=.0188*u*sin(a)*(1+14*h)
-  const slit=bell((abs(z)-.007-.44*h)/.00235)*bell(h/.0072)
-  const rim=bell((abs(z)-.0103-.44*h)/.0022)*bell(h/.0086)
-  const x=.5-.007*u*u-.019*u**6-.39*max(h,0)-.0036*slit+.0012*rim
+  const h=.0123*u*cos(a),z=.0197*u*sin(a)*(1+23*h)
+  const gap=abs(z)-.0071-.54*h-12*h*h
+  const slit=bell(gap/.00235)*bell(h/.0087)
+  const rim=bell((gap-.0032)/.0024)*bell(h/.0094)
+  const x=.5-.007*u*u-.019*u**6-.38*max(h,0)-.0041*slit+.0015*rim
   return [x,.059+h,z,slit,rim,u]
  })
  for(const side of [-1,1]){
@@ -121,24 +123,27 @@ function sealGeometry({grid}){
   // moving edge of the lid and the cornea share the same boundary.
   function eye(x,y,z,weight){
    return [.432+.836*x-.119*y+.535*z,
-    .069+.976*y+.217*z,side*(.0605-.548*x-.181*y+.816*z),x,y,weight]
+    .069+.976*y+.217*z,side*(.058-.548*x-.181*y+.816*z),x,y,weight]
   }
-  loft(2,11,32,(u,a)=>eye(.0137*u*cos(a),.01055*u*sin(a),.003+.005*(1-u*u),1))
+  function aperture(u,a,rim=0){
+   const c=cos(a),x=(.0141+.013*rim)*c*u
+   return [x,(.0093+.012*rim)*u*sin(a)*(1-.32*c*c)+.125*x-.0015*c*c*u*u]
+  }
+  loft(2,10,32,(u,a)=>eye(...aperture(u,a),.0019+.0047*(1-u*u),1))
   loft(3,9,32,(u,a)=>{
-   const h=.0035*bell((u-.28)/.21)*sin(PI*u)*(1+.26*sin(a))
-   return eye((.0137+.017*u)*cos(a),(.01055+.014*u)*sin(a),
-    .003+h-.017*u*u,(1-u)*(1-u)*(1+2*u))
+   const h=.00275*bell((u-.23)/.188)*sin(PI*u)*(1+.57*sin(a))
+   return eye(...aperture(1,a,u),.0019+h-.011*u*u,(1-u)*(1-u)*(1+2*u))
   })
   // Vibrissae start on the actual padded cheek. Each row sweeps back
   // differently and tapers from a dark follicle to a silver tip.
   for(let j=0;j<4;j++)for(let i=0;i<6;i++){
    const f=i/5,seed=3.67*i+8.3*j+side*.72
-   const origin=hide(row(18.42+1.81*f+.085*cos(seed)),side*(1.317+.214*j+.032*sin(seed)))
-   const reach=.061+.025*(1-f)+.014*cos(seed*1.7)
+   const origin=hide(row(18.32+1.92*f+.114*cos(seed)),side*(1.244+.222*j+.043*sin(seed)))
+   const reach=.057+.022*(1-f)+.014*cos(seed*1.7)
    loft(4,8,4,(u,a)=>{
-    const r=(.00077+.00057*bell((u-.1)/.094))*(1-.87*u)
-    const x=origin[0]+(.013+.022*f)*u-(.045-.019*f)*u*u+r*cos(a)
-    const y=origin[1]+(.013*(1.5-j)+.009*sin(seed))*u-.012*u*u+r*sin(a)
+    const r=(.00053+.00028*bell((u-.054)/.052))*(1-.85*u)
+    const x=origin[0]+(.032+.017*f)*u-(.065-.025*f+.008*cos(seed))*u*u+r*cos(a)
+    const y=origin[1]+(.013*(1.3-j)+.012*sin(seed))*u-(.023+.009*sin(seed*2.7))*u*u+r*sin(a)
     const z=origin[2]+side*(reach*u-.0035)
     return [x,y,z,u,cos(seed),0]
    })
@@ -189,6 +194,7 @@ const joints=`
  uniform vec4 sealPose;
  uniform vec3 sealState;
  uniform vec3 sealBite;
+ uniform vec4 sealDrive;
  varying float sealHeight;
  mat2 hinge(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
  void steer(inout vec3 p,inout vec3 norm,float joint,float a){
@@ -199,9 +205,9 @@ const joints=`
 `
 const swim=`
  float id=floor(U.x+.5);
- float bend=sealPose.x,power=sealPose.y,look=sealPose.z,blink=sealPose.w;
+ float bend=sealPose.x,power=sealPose.y,blink=sealPose.w;
  float time=sealState.x,side=sign(L.z);
- float phase=time*4.28+.42*sin(time*1.24)+sealState.y*3.92;
+ float phase=sealDrive.x;
  float push=.085+.915*power;
  if(id==1.){
   float jaw=B.z*smoothstep(.418,.45,L.x);
@@ -219,8 +225,12 @@ const swim=`
   p+=vec3(-.119,.976,-.181*side)*shift;
   if(id==2.)p-=vec3(.535,.217,.816*side)*weight*.0052*(1.-U.y*U.y);
  }
+ if(id==20.){
+  p.x-=.0035*B.x*sealDrive.w;
+  p.z+=side*.0028*B.y*sealDrive.w;
+ }
  if(id==4.){
-  p.x-=.008*power*B.x*B.x;
+  p.x+=(.022*sealBite.x-.013*power)*B.x*B.x;
   p.y+=.0018*B.x*sin(phase*1.6+3.*B.y);
  }
  if(id==5.||id==7.){
@@ -247,8 +257,8 @@ const swim=`
  steer(p,norm,-.122,-smoothstep(.016,.235,aft)*(.22*bend+.191*push*sin(phase-.46)));
  steer(p,norm,.043,-smoothstep(-.091,.15,aft)*(.15*bend+.088*push*sin(phase)));
  float head=smoothstep(.184,.365,L.x);
- steer(p,norm,.290,head*(.396*look+.027*push*sin(phase+.21)));
- mat2 nod=hinge(head*(.039*sin(.97*time+.7*sealState.y)-.036*power));
+ steer(p,norm,.290,head*sealDrive.y);
+ mat2 nod=hinge(head*sealDrive.z);
  vec2 neck=vec2(.301,.021);
  p.xy=neck+nod*(p.xy-neck);norm.xy=nod*norm.xy;
  sealHeight=sealState.z+dot(vec3(modelMatrix[0].y,modelMatrix[1].y,modelMatrix[2].y),p)-2.42;
@@ -259,11 +269,12 @@ const swim=`
 // shoulders and flanks and stays put through every stroke.
 const pelage=`
  uniform sampler2D plumage;
+ uniform vec4 sealDrive;
  uniform vec4 sealPose;
  uniform vec3 sealState;
  varying float sealHeight;
  vec2 rosettes(vec2 p,float grain){
-  p+=.48*vec2(fb(1.64*p),fb(1.64*p+vec2(7.54,1.63)))-.24;
+  p+=.56*vec2(fb(1.64*p),fb(1.64*p+vec2(7.54,1.63)))-.28;
   vec2 cell=floor(p),q=fract(p),pattern=vec2(0.);
   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
    vec2 offset=vec2(float(i),float(j));
@@ -271,11 +282,11 @@ const pelage=`
    vec2 v=q-offset-.5+.68*(pick.rg-.5);
    v.y+=v.x*(pick.a-.5)*.77;
    v.x*=.67+.59*pick.b;
-   float radius=.176+.274*pick.a;
-   float dist=length(v)+.036*grain;
-   float inside=1.-smoothstep(.52*radius,radius,dist);
-   float edge=(1.-smoothstep(.021,.093,abs(dist-radius)))*(.36+.55*pick.b+.18*grain);
-   pattern=max(pattern,vec2(inside,edge)*smoothstep(.08,.39,pick.g));
+   float radius=.185+.308*pick.a;
+   float dist=length(v)+.129*grain;
+   float inside=1.-smoothstep(.54*radius,1.13*radius,dist);
+   float edge=(1.-smoothstep(.023,.157,abs(dist-radius)))*(.41+.5*pick.b+.27*grain);
+   pattern=max(pattern,vec2(inside,edge)*smoothstep(.01,.27,pick.g));
   }
   return pattern;
  }
@@ -283,7 +294,7 @@ const pelage=`
 const coat=`
  float id=floor(U.x+.5);
  float x=L.x,y=L.y,z=abs(L.z);
- float arc=id==1.?atan(B.y,B.x):8.2*(L.y+.25*L.z);
+ float arc=id==1.?atan(B.y,B.x):id==3.?atan(L.z,L.y-.05):8.2*(L.y+.25*L.z);
  float seed=sealState.y;
  vec2 q=vec2(x,.109*arc);
  vec2 flow=vec2(q.y*6.1,.162-4.31*x)+seed;
@@ -292,32 +303,36 @@ const coat=`
  vec3 textureRGB=texture(plumage,vec2(.512,.012)+.476*mirrored).rgb;
  float fibres=valueOf(textureRGB)-.833;
  float detail=1.-smoothstep(.001,.006,length(fwidth(L)));
- float fuzz=detail*(n(q*vec2(489.,1423.))-.5);
+ float fuzz=detail*(n(q*vec2(501.,1794.)+.75*flow)-.5);
  float cloud=fb(q*28.+seed);
  float grain=fb(q*157.)-.5;
  float fur=id==1.||id==3.||id==5.||id==6.?1.:0.;
- norm=microNormal(P,norm,fur*(.00136*fibres+.00036*grain+.000088*fuzz));
- vec3 slate=vec3(.251,.269,.273)+.109*(cloud-.5)+.034*sin(seed*4.7);
- vec3 silver=vec3(.786,.782,.723)+.089*(cloud-.5);
+ norm=microNormal(P,norm,fur*(.00108*fibres+.00043*grain+.000136*fuzz));
+ vec3 slate=vec3(.268,.276,.274)+.148*(cloud-.5)+.034*sin(seed*4.7);
+ vec3 silver=vec3(.782,.758,.678)+.109*(cloud-.5);
  float shine=.142;
  if(id==1.){
   float edge=B.x+.017*sin(45.*x)+.23*(cloud-.5)+.093*grain;
-  float belly=1.-smoothstep(-.64,.16,edge);
-  vec2 patches=rosettes(vec2(13.32*x,1.62*arc)+vec2(seed*7.1,3.9),grain);
-  float field=smoothstep(-.71,-.01,edge)*(1.-smoothstep(.18,.34,x));
+  float belly=1.-smoothstep(-.77,.18,edge);
+  float field=smoothstep(-.78,-.09,edge)*(1.-smoothstep(.194,.371,x));
   col=mix(slate,silver,belly);
-  col*=1.-patches.x*(.315+.086*grain)*field;
-  col=mix(col,silver,.73*field*patches.y);
+  if(field>0.){
+   vec2 patches=rosettes(vec2(18.97*x,2.47*arc)+vec2(seed*7.1,3.9),grain);
+   col*=1.-patches.x*(.42+.137*grain)*field;
+   col=mix(col,silver,.576*field*patches.y);
+  }
   // A paler hood with darker tear markings sweeping back from the eye.
   float hood=smoothstep(.266,.399,x);
-  col=mix(col,mix(slate*1.36,silver,.13+.81*belly),hood);
+  col=mix(col,mix(slate*1.12,silver,.102+.74*belly),hood);
   // Loose skin gathers under the chin, tapering towards the nape.
   float neck=x+.024*B.x+.005*grain;
   float crease=(1.-smoothstep(-.33,.91,B.x))*smoothstep(.17,.36,abs(B.y));
   col*=1.-crease*(.195*exp(-abs(neck-.309)*128.)+.105*exp(-abs(neck-.276)*158.));
-  vec2 orbit=(L.xy-vec2(.432,.069))*vec2(33.,54.);
-  float mask=exp(-dot(orbit,orbit))*smoothstep(.017,.059,z);
-  col*=1.-.61*mask;
+  vec2 orbit=(L.xy-vec2(.432,.069))*vec2(29.,54.);
+  orbit.y-=.32*orbit.x;
+  float mask=exp(-dot(orbit,orbit))*smoothstep(.017,.048,z);
+  float brow=exp(-2.1*(orbit.y-1.04)*(orbit.y-1.04)-.72*orbit.x*orbit.x);
+  col*=1.-.57*mask+.235*brow;
   float ear=length((L.xy-vec2(.367,.052))*vec2(313.,249.));
   col*=1.-.7*exp(-ear*ear);
   col+=.062*exp(-8.*(ear-1.41)*(ear-1.41));
@@ -325,11 +340,14 @@ const coat=`
   if(x>.389){
    float mouth=smoothstep(.428,.467,x);
    float lip=y-(.029+.003*exp(-z*z/.000121)-.003*exp(-pow(abs(z-.023)/.012,2.)));
-   col=mix(col,silver*1.071,mouth*(1.-smoothstep(.044,.077,y)));
-   col*=1.-mouth*(.76*exp(-lip*lip/.0000022)+.18*exp(-abs(lip)*129.));
-   col*=1.-.47*exp(-z*z/.0000025)*smoothstep(.031,.036,y)*(1.-smoothstep(.048,.056,y));
-   float freckle=smoothstep(.66,.87,n(L.yz*496.+x*123.));
-   col*=1.-.34*freckle*smoothstep(.439,.468,x);
+   float pad=1.-smoothstep(.024,.069,y+.009*grain);
+   col=mix(col,silver*.96,mouth*pad);
+   col*=1.-mouth*(.61*exp(-lip*lip/.0000016)+.173*exp(-abs(lip)*121.));
+   float cleft=exp(-z*z/.0000032)*smoothstep(.031,.036,y)*(1.-smoothstep(.048,.056,y));
+   float bridge=exp(-z*z/.00053-1359.*(y-.061)*(y-.061));
+   col*=1.-.46*cleft-.47*bridge*mouth;
+   float freckle=smoothstep(.712,.912,n(L.yz*674.+x*117.));
+   col*=1.-.25*freckle*smoothstep(.439,.468,x);
    float lining=smoothstep(.64,.71,U.y)*smoothstep(.013,.143,B.z)*(1.-smoothstep(.857,.987,B.z));
    float tongue=smoothstep(.53,.81,B.z);
    vec3 tissue=mix(vec3(.102,.043,.047),vec3(.373,.178,.153),tongue);
@@ -338,31 +356,39 @@ const coat=`
   }
  }else if(id==2.){
   // Dark, wet cornea with a thin iris. Its reflections follow the view.
-  float r=length(B.xy*vec2(74.,99.));
-  float iris=smoothstep(.58,.83,r)*(1.-smoothstep(.83,.99,r));
-  col=vec3(.008,.013,.016)+vec3(.134,.096,.063)*iris;
-  col+=vec3(.057,.101,.123)*smoothstep(.36,.86,reflect(rd,norm).y);
-  shine=.86*(1.-sealPose.w);
+  float r=length(B.xy*vec2(76.,82.));
+  float iris=smoothstep(.52,.72,r)*(1.-smoothstep(.82,1.03,r));
+  col=vec3(.009,.013,.016)+vec3(.089,.064,.043)*iris;
+  float gleam=reflect(rd,norm).y;
+  col+=vec3(.076,.113,.128)*smoothstep(.41,.77,gleam)*(1.-smoothstep(.8,1.,U.y));
+  shine=.59*(1.-sealPose.w);
  }else if(id==3.){
-  col=mix(vec3(.052,.048,.043),slate,smoothstep(.08,.77,U.y));
-  col*=.64+.37*smoothstep(.0,.57,U.y);
+  float hood=smoothstep(.002,.017,B.y-.22*B.x);
+  float crease=exp(-abs(U.y-.365)*28.)*(.14+.31*hood);
+  col=mix(vec3(.069,.061,.056),slate*(.68+.65*hood),smoothstep(.008,.54,U.y));
+  col*=.79+.31*smoothstep(.0,.54,U.y)-crease;
  }else if(id==4.){
   // The finest tips fall below a pixel at the back of the pool.
   float strand=(.94+.116*B.y)*(.98-.525*smoothstep(1.84,6.72,d));
-  col=mix(vec3(.128,.121,.11),silver*strand,smoothstep(.05,.26,B.x));
+  col=mix(vec3(.178,.161,.132),silver*strand,smoothstep(.029,.174,B.x));
   shine=.087;
  }else if(id==20.){
-  col=vec3(.112,.106,.097)*(.79+.55*cloud+.69*B.y-.85*B.x);
-  shine=.29*(1.-B.x);
+  float nostril=smoothstep(.38-.31*sealDrive.w,.91-.52*sealDrive.w,B.x);
+  col=vec3(.147,.133,.114)*(.68+.56*cloud+.52*B.y+.32*grain+.26*fuzz);
+  col=mix(col,vec3(.009,.007,.005),nostril);
+  col=mix(col,slate,.64*smoothstep(.51,.862,U.y));
+  shine=.218*(1.-nostril);
  }else if(id==7.||id==8.){
   col=mix(vec3(.112,.089,.069),vec3(.516,.442,.331),B.z);
  }else{
   float digit=.5+.5*cos(13.963*B.y);
-  col=mix(slate*.83,slate*1.5,digit*(.35+.45*B.x));
-  col*=1.-.31*B.x*B.x;
+  col=mix(slate*.86,slate*1.21,digit*(.24+.39*B.x));
+  col*=1.-.27*smoothstep(.48,.99,B.x)*(1.-smoothstep(.0,.148,digit));
+  col=mix(col,silver*.59,(1.-smoothstep(.0,.19,B.x))*.41);
+  col*=1.-.28*B.x*B.x;
   col+=.034*sin(136.*L.x+6.*grain)*smoothstep(.3,.86,B.x);
  }
- col*=1.+fur*(.48*fibres+.167*grain+.099*fuzz);
+ col*=1.+fur*(.59*fibres+.235*grain+.225*fuzz);
  vec3 key=normalize(vec3(-.46,1.,.27));
  float light=sat(dot(norm,key));
  float sky=sat(.5+.5*norm.y);
@@ -384,24 +410,20 @@ const coat=`
  col+=mood.y*water*vec3(.087,.146,.114)*light*ca;
 `
 
-// Match the shader's steering and nod before transforming the lip midpoint
-// into tank space. Both the feeding path and the seal can be time-scrubbed.
+// Transform the moving lip midpoint into tank space.
 function capture(o,feed,bite){
  const mouth=new T.Vector3(),forward=new T.Vector3()
- return (time,variation,power,look)=>{
+ return (time,drive)=>{
   const delta=time-sealCatch
   const age=delta-breathPeriod*Math.floor(delta/breathPeriod+.5)
   const gape=ease((age+.51)/.26)*(1-ease((age-.07)/.215))
   const swallow=ease((age-.104)/.17)*(1-ease((age-.539)/.34))
   bite.set(gape,swallow,mix(.42,.228,ease((age-.114)/.785)))
-  const phase=time*4.28+.42*sin(time*1.24)+variation*3.92
-  const yaw=.396*look+.027*(.085+.915*power)*sin(phase+.21)
-  const nod=.039*sin(.97*time+.7*variation)-.036*power
+  const yaw=drive.y,nod=drive.z
   const angle=opening*gape
   const reach=(.486-hingeX)*.5
   const jawX=hingeX+reach*(1+cos(angle)),jawY=hingeY-reach*sin(angle)
-  const x=.29+cos(yaw)*(jawX-.29)-.301,y=jawY-.021
-  mouth.set(.301+x*cos(nod)-y*sin(nod),.021+x*sin(nod)+y*cos(nod),sin(yaw)*(jawX-.29))
+  headPoint(jawX,jawY,drive,mouth)
   mouth.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position)
   forward.set(cos(yaw)*cos(nod),cos(yaw)*sin(nod),sin(yaw)).applyQuaternion(o.quaternion)
   feed(time,age,mouth,forward)
@@ -412,10 +434,12 @@ export function buildRingedSeal({k,material,group,residents}){
  const geometry=sealGeometry(k)
  const feed=polarPrey({k,material,group,residents},'seal')
  let front=true
- return function spawn(length,variation=0){
+ return function spawn(length,variation=0,wake){
   const sealPose=new T.Vector4(0,0,0,0),sealState=new T.Vector3(0,variation,0)
-  const sealBite=new T.Vector3()
-  const skin=material(coat,swim,{},{sealPose:{value:sealPose},sealState:{value:sealState},sealBite:{value:sealBite}},pelage,joints)
+  const sealBite=new T.Vector3(),drive=new T.Vector4()
+  const skin=material(coat,swim,{},{
+   sealPose:{value:sealPose},sealState:{value:sealState},sealBite:{value:sealBite},sealDrive:{value:drive}
+  },pelage,joints)
   const o=new T.Mesh(geometry,skin)
   o.scale.setScalar(length)
   group.add(o)
@@ -423,8 +447,10 @@ export function buildRingedSeal({k,material,group,residents}){
   const eat=front?capture(o,feed,sealBite):null
   front=false
   function pose(time,bend=0,effort=0,look=0,blink=0){
+   stroke(time,variation,effort,look,drive)
    if(eat){
-    eat(time,variation,effort,look)
+    wake?.update(time,o,drive)
+    eat(time,drive)
     blink=max(blink,.44*sealBite.y)
    }
    sealPose.set(bend,effort,look,blink)
