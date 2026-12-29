@@ -148,7 +148,8 @@ function face(add,parts,spec,profile){
    const scale=nostril?1:2.31
    const i=scale*a*sqrt(1-.5*b*b),j=scale*b*sqrt(1-.5*a*a)
    const r=Math.hypot(i,j)
-   const x=cx+rx*(nostril?i+.39*j-.27*j*j:i)
+   const slope=spec===species.tip?.81:.39
+   const x=cx+rx*(nostril?i+slope*j-.27*j*j:i)
    // The transverse skull narrows rapidly above and below the lateral
    // orbit. Turn the outer skirt inward before it reaches the edge.
    const tuck=spec===species.hammer?ramp(.9,2.6,r):0
@@ -156,7 +157,7 @@ function face(add,parts,spec,profile){
    let h
    if(nostril){
     h=ry*(.082+.32*bell((i+.29)/.24)+.21*bell((i-.35)/.23)-.65*r**4)
-   }else if(spec===species.white){
+   }else if(spec===species.white||spec===species.tip){
     h=ry*orbitalRelief(i,j)
    }else{
     const lens=.931-.436*r*r
@@ -345,6 +346,34 @@ export const lamnidEye=`
  col=mix(skin,lens,aperture);
 `
 
+// Match the vertical pupil and broken olive iris in the reef shark
+// plate. A single shadow follows the upper lid across both materials.
+const reefEye=`
+ vec2 axis=B.yz;
+ float y=axis.y+.068*axis.x;
+ float r=length(vec2(axis.x,(1.03-.109*y)*y));
+ float aa=clamp(.43*fwidth(r),.021,.155);
+ float edge=smoothstep(.83-aa,.83+aa,r);
+ vec2 q=vec2(axis.x+.026,y-.018);
+ float pupil=length(q*vec2(1.74+.42*smoothstep(-.29,.25,-y),1.));
+ float amber=smoothstep(.474-aa,.49+aa,pupil)*(1.-smoothstep(.651,.843,r));
+ vec2 fibre=q/max(.07,length(q));
+ float streak=sin(34.*fibre.x+22.*fibre.y+grain*4.)*sin(17.*fibre.y-29.*fibre.x+fine);
+ float shade=smoothstep(-.67,.15,y);
+ vec3 iris=mix(vec3(.119,.103,.081),vec3(.319,.29,.183),shade);
+ iris*=.71+.4*grain+.095*streak;
+ vec3 lens=vec3(.009,.014,.017)+iris*amber;
+ vec3 surface=reflect(rd,dome);
+ float arc=y+.36-.48*q.x*q.x+.063*surface.y;
+ vec2 point=(q-vec2(.144-.19*surface.x,-.28+.095*surface.y))*vec2(6.1,8.4);
+ float sheen=.127*exp(-51.*arc*arc-4.5*q.x*q.x)+.041*pow(sat(surface.y),4.);
+ lens+=vec3(.65,.79,.91)*(sheen+.32*exp(-dot(point,point)));
+ float lid=exp(-abs(r-.921)*13.);
+ vec3 skin=col*(.69+.31*smoothstep(.78,1.14,r));
+ skin+=vec3(.082,.078,.067)*lid*shade;
+ col=mix(lens,skin,edge);
+`
+
 // Keep one shader for both animals on the twin plate. Reproject only the
 // occluded shoulders and the extension of the hammerhead. Transparent
 // pixels in the photograph never trim the silhouette of a solid blade.
@@ -383,6 +412,8 @@ function coat(tip){
   if(nose)belly=.58;
   if(lens)belly=-.21;
   float lip=B.x<.5?max(0.,B.y):0.;
+  // On the small reef shark only the centre of the closed fold is dark.
+  if(blacktip)lip*=.79*lip;
   float cover=mix(.68,.304,shoulder);
   cover=mix(cover,.46,thigh);
   pale=smoothstep(cover-.139,cover+.028,belly+.102*(clouds-.5)+.051*(grain-.5));
@@ -391,6 +422,12 @@ function coat(tip){
   // flipper on the photograph, and continue the white field underneath.
   float pad=smoothstep(.21,.68,belly)*shoulder;
   float chin=smoothstep(.355,.416,L.x)*smoothstep(.34,.94,belly);
+  // The side photograph runs out of pixels at the underside of the
+  // snout. Carry the warm underside around it before shading the seam.
+  if(blacktip&&B.x<.5){
+   float turn=smoothstep(.396,.465,L.x)*smoothstep(.28,.8,belly);
+   base=mix(base,ivory,.95*turn);
+  }
   base=mix(base,relief,.64*pad);
   pale=max(pale,chin*(1.-lip));
   base=mix(base,ivory,.93*pale);
@@ -426,16 +463,26 @@ function coat(tip){
   if(nose){
    float slot=abs(B.y-(blacktip?.053*sin(5.*B.z):.204*sin(4.86*B.z+.33)));
    float aperture=(1.-smoothstep(.08,.38,slot))*(1.-smoothstep(.53,.815,abs(B.z)));
-   if(!blacktip)aperture*=.43+.52*smoothstep(.043,.267,abs(B.z+.052));
+   float flap=smoothstep(.043,.267,abs(B.z+.052));
+   aperture*=blacktip?.28+.47*flap:.43+.52*flap;
    base=mix(base,vec3(.036,.042,.039),aperture);
    height-=.0028*aperture;
   }
   vec2 pores=(L.xy+vec2(.34,.29)*L.z)*(blacktip?347.:324.);
+  if(blacktip)pores.y=347.*(L.y*.76+abs(L.z)*.84);
   float dotR=length(fract(pores+.41*grain)-.5);
   float mask=smoothstep(.414,.487,L.x)*(1.-smoothstep(.085,.51,dotScale));
   float pit=mask*(1.-smoothstep(.06,.204,dotR));
   height-=.00077*pit;
-  base*=1.-.33*pit;
+  base*=1.-(blacktip?.19:.33)*pit;
+  if(blacktip&&(lens||B.x<.5&&x<224.)){
+   // Borrow cheek colour just behind the eye at the same height.
+   // Replace the painted outline on the head as well as on the lid.
+   vec2 off=(pixel-vec2(185.,405.))/vec2(20.3,18.7);
+   float orbit=length(off);
+   vec3 skin=texture(pattern,vec2((243.+off.x*7.)/2172.,U.y)).rgb;
+   base=mix(skin,base,smoothstep(1.04,1.56,orbit));
+  }
   if(!hammer&&!blacktip&&B.x<.5&&x<179.){
    // Remove the baked eye on the cheek as well as the corneal patch.
    // Otherwise the old outline encircles the new, lower lens.
@@ -447,7 +494,7 @@ function coat(tip){
    // Erase the original iris below the smaller opening with adjacent
    // skin. Never sample the second animal on the shared plate.
    if(!blacktip&&!hammer)base=mix(.89*relief,base,smoothstep(.973,1.431,lensDist));
-   else base=mix(vec3(.11,.089,.069),base,eyelid);
+   else if(hammer)base=mix(vec3(.11,.089,.069),base,eyelid);
    height*=eyelid;
   }
  }else if(B.x<2.5){
@@ -494,7 +541,9 @@ function coat(tip){
   // One continuous aperture over both flanks with no opaque black disk.
   vec3 dome=normalize(N);
   if(dot(dome,rd)>0.)dome=-dome;
-  if(!blacktip&&!hammer){
+  if(blacktip){
+   ${reefEye}
+  }else if(!hammer){
    ${lamnidEye}
   }else{
    vec3 halfRay=(sun-rd)/max(.001,length(sun-rd));
@@ -504,11 +553,10 @@ function coat(tip){
    float arc=exp(-41.*(waterline.y-.471)*(waterline.y-.471));
    vec3 cornea=vec3(.487,.727,.881)*(.737*glint+.183*window+.073*arc+.073*rim);
    float r=lensDist;
-   vec2 pup=blacktip?vec2(B.y*2.33,B.z):B.yz;
-   float pupil=smoothstep(.46,.583,length(pup));
+   float pupil=smoothstep(.46,.583,r);
    float iris=pupil*(1.-smoothstep(.77,.94,r));
    float fibre=.81+.169*grain+.115*sin(51.*B.z+2.*grain)*sin(58.*B.y);
-   vec3 pigmentEye=blacktip?vec3(.445,.328,.159):vec3(.166,.135,.096);
+   vec3 pigmentEye=vec3(.166,.135,.096);
    vec3 lens=vec3(.007,.013,.018)+pigmentEye*fibre*iris*(.74+.53*sat(dot(dome,sun)));
    float ring=exp(-abs(r-1.19)*7.);
    vec3 lid=mix(vec3(.036,.035,.033),vec3(.165,.142,.122),ring);

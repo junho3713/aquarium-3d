@@ -151,7 +151,7 @@ for(const [name,length,limit,reference,axis,gills] of limits){
    for(const a of rows[0])for(const b of rows[1])assert.ok(a.distanceTo(b)*length>2.7)
   }
  })
- if(name==='whiteShark')test('white shark corneas sit low in the orbit at both detail levels',()=>{
+ if(name!=='hammer')test(name+' corneas sit low in the orbit at both detail levels',()=>{
   const distant=new T.Mesh(shadowLOD(g),m)
   for(const open of [0,.48,1]){
    pose(open)
@@ -165,7 +165,8 @@ for(const [name,length,limit,reference,axis,gills] of limits){
      assert.equal(b.getX(hits[0].face.a),3)
      const cheek=hits.find(h=>b.getX(h.face.a)===0)
      const depth=cheek.distance-hits[0].distance
-     assert.ok(depth>.0012&&depth<.0032)
+     if(name==='blacktip')assert.ok(depth>.0025&&depth<.0056)
+     else assert.ok(depth>.0012&&depth<.0032)
     }
    }
   }
