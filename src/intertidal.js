@@ -46,12 +46,13 @@ function canopy(k,plant){
    }
   }
  }
- plant({...k,leaf})
+ const hosts=plant({...k,leaf})
  const g=new BufferGeometry()
  g.setAttribute('position',new Float32BufferAttribute(xyz,3))
  g.setIndex(indices)
  gridNormals(g)
  k.add(g,(x,y,z,i)=>pigment[i],9,(x,y,z,i)=>flex[i])
+ return hosts
 }
 
 // Each leaf curls along its midrib. Fold the edges down to leave a
@@ -113,7 +114,8 @@ function plantBeach(k){
    else rosette(k,x,y-.061,z,roll(.33,.85),11,j%3===0)
   }
  }
- // Loose coral heads break up the transition from sand to the channel.
+ // Retain the cap meshes until their coral sockets have been placed.
+ const shelves=[]
  for(const side of [-1,1])for(let j=0;j<12;j++){
   const x=.38+side*roll(1.49,4.21),z=roll(-7.41,-5.11)
   const y=sandbar(x,z,.25),w=roll(.171,.457)
@@ -121,12 +123,13 @@ function plantBeach(k){
   // Widen the foot down to the channel floor. The downhill side is
   // visible from below as well as through the glass on the front.
   const peak=y+.66*w
-  k.add(k.grid(13,7,(u,v)=>{
+  k.add(k.grid(11,5,(u,v)=>{
    const a=u*tau,lip=ease(.76,1,v)
    const r=w*(1.69-.719*v+.11*cos(5*a+j)+.064*sin(3*a+24*v))*(1-lip)
    return [x+r*cos(a),.063+(peak-.063)*v+.14*r*cos(3*a)*v,z+r*sin(a)*.809]
   }),[.531,.486,.344],1,(x,h)=>.51+.49*ease(.16,peak,h))
-  k.blob(x,peak-.161*w,z,w,.347*w,w*.879,[.613,.553,.387],1,1)
+  const rock=k.blob(x,peak-.161*w,z,w,.347*w,w*.879,[.613,.553,.387],1,1)
+  shelves.push({rock,x,z,w})
  }
  // A sun-bleached, half-buried limb washed up along the berm.
  const {line}=sculpt(k),drift=[.611,.509,.369]
@@ -145,6 +148,7 @@ function plantBeach(k){
   const x=roll(3.98,6.47)*(j%2?1:-1)
   rosette(k,x,.209,roll(-4.91,-.76),roll(.146,.289),8,true)
  }
+ return shelves
 }
 
 // Mudflats have an uneven, gently eroded lip around a level feeding
@@ -327,10 +331,26 @@ export const tidalShade=`
   col*=.824+.326*smoothstep(.23,.784,canopy);
 `
 export const beachShade=`
-  if(type==1.)col*=.841+.422*U.y;
+  if(type==1.){
+   // Pink encrusting patches interrupt the algae on the sunlit rock.
+   float reef=.53*noiseA+.33*patina+.14*grain+.09*speck;
+   float growth=smoothstep(.581,.705,reef)*sub;
+   vec3 encrusted=mix(vec3(.607,.197,.231),vec3(.841,.439,.344),grain);
+   col=mix(col,encrusted*(.42+.29*noiseA+.49*lit),.76*growth);
+   col+=vec3(.128,.146,.039)*smoothstep(.31,.61,patina)*top;
+   col*=mix(.841+.422*U.y,.32+.951*U.y,sub);
+  }
   if(type==0.){
    // Cross-lit fine sand in the channel, gradually coarser on the bank.
    float flats=1.-smoothstep(.448,1.34,L.y);
+   // Angular cuts in the submerged limestone bank break up the smooth
+   // sand slope. Keep the palm beach and the wet line above it intact.
+   float bank=sub*smoothstep(.29,.72,L.y)*(1.-smoothstep(1.77,2.1,L.y));
+   float cut=L.y*13.7+L.x*3.1+1.12*patina+noiseA*1.97;
+   float seam=smoothstep(.58,.99,sin(cut));
+   float pockets=smoothstep(.36,.67,noiseA+.174*grain-.137*seam);
+   col*=mix(vec3(1.),vec3(.417,.564,.512)+vec3(.59,.45,.29)*pockets,bank);
+   col*=mix(U.y,1.,.3*bank)*(1.-.25*seam*bank);
    float bar=L.z*19.+L.x*3.31+3.43*sin(L.x*1.51+L.z*.97)+.87*patina;
    float swash=sin(bar)*.071+.043*sin(2.*bar-.917)+.025*sin(bar*2.97+grain);
    col*=mix(vec3(1.),vec3(1.223,1.147,1.006),flats)*(1.+flats*swash);

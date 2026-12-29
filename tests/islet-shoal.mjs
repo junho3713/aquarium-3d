@@ -39,11 +39,19 @@ test('one moving bound wraps the entire school even after a seek',()=>{
  }
  const group=new Group(),motion=[]
  const k=kit({grid,mesh(g,m){const o=new Mesh(g,m);group.add(o);return o}},null,2)
- isletShoal({k,group,motion,material:()=>new ShaderMaterial()})
+ isletShoal({k,group,motion,material:(f,v,opts,uniforms)=>new ShaderMaterial({uniforms})})
  assert.equal(group.children.length,1)
  const [fish]=group.children
  assert.ok(fish.isInstancedMesh&&fish.count===chromisCount)
  assert.ok(fish.geometry.index.count*fish.count/3<11500)
+ const {uv,normal}=fish.geometry.attributes
+ const parts=new Set()
+ const n=new Vector3()
+ for(let i=0;i<uv.count;i++){
+  parts.add(uv.getX(i))
+  assert.ok(n.fromBufferAttribute(normal,i).lengthSq()>.99)
+ }
+ assert.deepEqual(parts,new Set([0,1,2,3,4]))
  const p=new Vector3(),o=new Object3D()
  for(const t of [5,81,-7,512,40.06,31]){
   motion[0](t)
@@ -55,7 +63,13 @@ test('one moving bound wraps the entire school even after a seek',()=>{
  }
  motion[0](51)
  const prior=fish.instanceMatrix.array.slice()
+ const turn=fish.material.uniforms.sweep.value
+ const curve=turn.slice()
+ assert.equal(turn.length,chromisCount)
+ assert.ok(turn.every(x=>x>0&&x<=.32))
  motion[0](300)
+ assert.notDeepEqual(turn,curve)
  motion[0](51)
+ assert.deepEqual(turn,curve)
  assert.deepEqual(fish.instanceMatrix.array,prior)
 })

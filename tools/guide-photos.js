@@ -35,7 +35,7 @@ const shots={
  remora:[6.8,1.2,.5,.52], 'anemone-shrimp':[1.1,1.18],
  andrias:[2.2], ayu:[.9], 'river-shrimp':[1.78,1.72],
  archer:[9,1.49,.517,.51], mudskipper:[.4,1.062], rockskipper:[.6,1.036],
- fiddler:[1.08,1.073], hermit:[.2], 'lagoon-ray':[2,1.095], 'island-turtle':[2,1.028],
+ fiddler:[1.08,1.073], hermit:[.2], 'lagoon-ray':[2,1.095], 'island-turtle':[1.32,1.165],
  'mosa-pass':[16.5,1.155], elasmo:[17.35,1.16], archelon:[.82,1.26,.48,.52],
  beluga:[1.5,1.17], narwhal:[17.25,1.082], walrus:[.82,1.08]
 }

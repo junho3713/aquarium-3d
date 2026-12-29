@@ -36,13 +36,37 @@ test('the islet keeps one indexed shore batch with clear channels for the swimme
  const n=new Vector3()
  for(let i=0;i<position.count;i++)if(live(i)){
   const {x,y,z}=point(i)
-  assert.ok(Math.abs(x)>2.3&&Math.abs(x)<area.span/2-.22)
+  // The inner colonies sit behind the chromis, whose rearmost centre
+  // reaches z=-5.674. Keep the full former clearance at the sides.
+  assert.ok((Math.abs(x)>2.3||z< -5.91)&&Math.abs(x)<area.span/2-.22)
   assert.ok(z<-.25&&y>0&&y<2.133)
   if(z>-4.8&&Math.abs(x)<5.5)assert.ok(y<.48)
   assert.ok(Math.abs(n.fromBufferAttribute(normal,i).length()-1)<1e-5)
   sides[+(x>0)]++
  }
  assert.ok(sides.every(n=>n>4000))
+})
+
+test('the two back shelves carry rooted coral while the sandy passage stays open',()=>{
+ const sides=[0,0]
+ let occluded=0,open=0
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),z=position.getZ(i)
+  if(live(i)&&Math.abs(x)<2.3){
+   assert.ok(z< -5.91)
+   sides[+(x>0)]++
+  }
+  if(uv.getX(i)!==0)continue
+  const light=uv.getY(i)
+  assert.ok(light>.3&&light<=1)
+  if(light<.78)occluded++
+  if(Math.abs(x)<.96&&z> -4){
+   assert.equal(light,1)
+   open++
+  }
+ }
+ assert.ok(sides.every(n=>n>150))
+ assert.ok(occluded>450&&open>300)
 })
 
 // A closed section starts with its lower cap. Trace a non-axial ray

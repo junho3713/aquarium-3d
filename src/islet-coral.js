@@ -43,9 +43,28 @@ function seat(rock,x,z){
  return height
 }
 
-export function isletCoral(k){
+// Bake the occlusion once into the regular sand grid, including the
+// downhill edge where the channel exposes the feet of the outcrops.
+export function shoreShadow(terrain,columns){
+ const {position:p,uv}=terrain.attributes,stride=columns+1,rows=p.count/stride
+ const dx=p.getX(1)-p.getX(0),dz=p.getZ(stride)-p.getZ(0)
+ return (x,z,w,d)=>{
+  const u=(x-p.getX(0))/dx,v=(z-p.getZ(0))/dz
+  const a=(1.42*w+.082)/dx,b=(1.42*d+.082)/abs(dz)
+  for(let j=max(0,Math.ceil(v-b));j<rows&&j<=v+b;j++){
+   for(let i=max(0,Math.ceil(u-a));i<=columns&&i<=u+a;i++){
+    const q=((i-u)/a)**2+((j-v)/b)**2
+    if(q>=1)continue
+    const id=j*stride+i
+    uv.setY(id,min(uv.getY(id),1-min(.67,w*1.91)*min(1,(1-q)*1.58)))
+   }
+  }
+ }
+}
+
+export function isletCoral(k,shelves,shade){
  const xyz=[],tone=[],growth=[],faces=[]
- const {roll}=k
+ let {roll}=k
  // All sections have welded angular seams and a single vertex at each cap.
  // The rings run clockwise looking down the axis from the growing end.
  function vertex(x,y,z,colour,light,age){
@@ -113,7 +132,8 @@ export function isletCoral(k){
     const tilt=.674+.163*sin(3.1*i+1.91*j)
     const bend=new Vector3(foot.x+tilt*dx,foot.y+.511*h,foot.z+tilt*dz)
     const end=new Vector3(foot.x+dx,foot.y+h,foot.z+dz)
-    shoot(foot,bend,end,r*roll(.044,.069)*(table?1:1.196),colour,true)
+    // Short inner shoots stay in the shade of the taller rim.
+    shoot(foot,bend,end,r*roll(.044,.069)*(table?1:1.196),colour,true,j<4?4:5)
    }
   }
  }
@@ -137,7 +157,7 @@ export function isletCoral(k){
    vertex(cx,cy+h,cz,colour,1,.71)
    close(start,n,m)
   }
-  lobe(x,y+.067*r,z,.89*r,.716*r,15,8)
+  lobe(x,y+.067*r,z,.89*r,.716*r,r<.21?10:14,r<.21?5:7)
   const phase=roll(0,tau)
   for(let j=0;j<4;j++){
    const a=phase+j*2.4,f=r*roll(.245,.46)
@@ -145,9 +165,26 @@ export function isletCoral(k){
   }
  }
 
- for(const group of [tables,thickets,heads])for(const [x,depth,h,r,colour] of group){
-  const z=-depth,w=min(.592,1.062*r+.127)
-  const rock=k.blob(x,.234,z,w,h,.819*w,[.513,.474,.406],1,h>.29?2:1)
+ // Each overlapping plate has a rooted stem, an uneven lip and a
+ // concave upper face. Edge colour follows the contour on both sides.
+ function plate(x,y,z,r,colour,lean){
+  const start=growth.length,phase=roll(0,tau),n=18
+  vertex(x,y-.096*r,z,colour,.39,.02)
+  for(const [span,h,light,age] of [[.19,.139,.44,.12],[.961,.359,.72,.711],
+   [1,.446,1.09,1],[.64,.371,.944,.47]]){
+   for(let i=0;i<n;i++){
+    const a=i*tau/n,s=sin(a),c=cos(a)
+    const l=span*(1+.109*cos(3*a+phase)+.079*sin(7*a)+.066*sin(4*a+phase))
+    const ripple=.12*cos(3*a+phase)+.051*sin(7*a)+.216*s+.12*c
+    vertex(x+r*(l*c+lean*span),y+r*(h+ripple*span),z+r*l*s*.86,
+     colour,light+.081*cos(5*a+phase),age)
+   }
+  }
+  vertex(x,y+r*.271,z,colour,.761,.39)
+  close(start,n,4)
+ }
+
+ function socket(rock,x,z,r){
   const y=seat(rock,x,z)
   // Contact shadow on the host follows the colony, not the nominal rock cap.
   const {position:p,uv}=rock.attributes
@@ -155,8 +192,34 @@ export function isletCoral(k){
    const dx=(p.getX(i)-x)/r,dz=(p.getZ(i)-z)/r
    uv.setY(i,uv.getY(i)*(1-.554*max(0,1-dx*dx-dz*dz)))
   }
+  return y
+ }
+ for(const group of [tables,thickets,heads])for(const [x,depth,h,r,colour] of group){
+  const z=-depth,w=min(.592,1.062*r+.127)
+  const rock=k.blob(x,.234,z,w,h,.819*w,[.513,.474,.406],1,h>.29?2:1)
+  shade(x,z,w,.819*w)
+  const y=socket(rock,x,z,r)
   if(group===heads)porites(x,y,z,r,colour)
   else acropora(x,y,z,r,colour,group===tables)
+ }
+ // The inner pass is used by the chromis. Grow only behind its turning
+ // envelope or out on the far shoulder of the right bank.
+ let seed=138
+ roll=(a,b)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ for(const {rock,x,z,w} of shelves){
+  shade(x,z,1.57*w,1.33*w)
+  if(w<.22||z> -6.1&&abs(x)<2.78)continue
+  const r=min(.316,.89*w)
+  if(z< -7||x>2.5&&z< -6){
+   acropora(x,socket(rock,x,z,r),z,r,x<0?honey:rose,false)
+  }else{
+   const colour=x<0?clay:x>3?sage:rose
+   for(let j=0;j<3;j++){
+    const u=x+r*(j-1)*.501,v=z+r*(j===1?-.309:.186)
+    const size=r*(j===1?1.08:.691)
+    plate(u,socket(rock,u,v,size),v,size,colour,(j-1)*.37)
+   }
+  }
  }
  const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(xyz,3)).setIndex(faces)
  gridNormals(g)
@@ -168,7 +231,10 @@ export function isletCoral(k){
 // Resolve the tiny, recessed corallite cups only at close range.
 export const isletCoralShade=`
   float growth=smoothstep(.651,.973,U.y+.132*(patina-.5));
-  col=mix(B*vec3(1.21,1.06,1.),vec3(.984,.884,.728),growth*.71);
+  float stipple=.53*noiseA+.32*grain+.15*speck;
+  col=mix(B*vec3(1.29,1.09,1.),vec3(1.08,.961,.804),growth*.69);
+  col*=.72+.54*stipple;
+  col+=vec3(.172,.098,.081)*smoothstep(.6,.78,stipple)*top;
   col*=(.713+.249*top+.267*lit+.169*noiseA)*(.866+.226*grain+.127*speck);
   col+=vec3(.058,.046,.028)*growth*(.62+.64*lit);
   float closeReef=1.-smoothstep(.0014,.0068,length(fwidth(L)));

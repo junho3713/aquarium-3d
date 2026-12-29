@@ -4,7 +4,7 @@ import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface
 import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import {isletShoal} from './islet-shoal.js'
-import {isletCoral,isletCoralShade} from './islet-coral.js'
+import {isletCoral,isletCoralShade,shoreShadow} from './islet-coral.js'
 import {trimBuriedStones} from './pond-culling.js'
 import * as T from 'three'
 import {tau} from './brook-kit.js'
@@ -117,11 +117,13 @@ export function landscape(context,i,area){
   const beachHeight=deep?.32:depth+.064
   return [x,bedHeight(x,z)+bank*(beachHeight-.25+.066*sin(x*3)),z]
  }),bed[i],0)
+ const shade=beach&&shoreShadow(terrain,columns)
  for(let j=0;j<175;j++){
   const x=roll(-edge+.09,edge-.09),z=roll(-back+.5,-.41)
   if((Math.abs(x)<4.14&&z> -4.74)||((i===4||beach)&&z< -4.79))continue
   const a=roll(.059,.584),h=roll(.082,.28)
   k.blob(x,.22,z,a,ice&&z> -5.43?h*.58:h,a*.743,rock,1,deep&&a<.34?0:1)
+  if(beach)shade(x,z,a,a*.743)
  }
  if(deep){
   chalkReef(k)
@@ -153,7 +155,7 @@ export function landscape(context,i,area){
    }),bed[i],0)
   }
  }
- if(beach)coralBeach(k)
+ const shelves=beach&&coralBeach(k)
  if(ice){
   // A level haul-out shelf with a broken ice edge and soft contact shadow.
   add(grid(48,26,(u,v)=>{
@@ -169,7 +171,7 @@ export function landscape(context,i,area){
   })
   iceField(k)
  }
- if(beach)isletCoral(k)
+ if(beach)isletCoral(k,shelves,shade)
  if(i===4)context.pondHeight=garden(k,terrain,columns)
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
@@ -295,7 +297,7 @@ export function landscape(context,i,area){
   col*=mix(1.,.759+.53*raysA,sub);
   col*=.73+.27*smoothstep(.13,.434,L.y);
   col=mix(col,col*vec3(.748,.968,1.033),sub);
-  col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+.357*smoothstep(2.,9.7,d)));
+  col=mix(col,vec3(${seas[i]}),sub*(type==2.?.091:.049+${beach?'.236':'.357'}*smoothstep(2.,9.7,d)));
   ${i<4?`col+=mood.y*vec3(.061,.119,.149)*(.23+.57*lit+.43*top)*(.63+.64*noiseA);`:''}
   }
  `,ice?iceDrift:i<2?breeze:i===4?gardenCurrent:'',{}, {eastLevel:level,bedShadows:{value:context.shadows},

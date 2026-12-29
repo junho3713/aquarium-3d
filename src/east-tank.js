@@ -214,7 +214,7 @@ function windowLife(context,targets,area,clock,pelagic){
   const start=pose.position.clone()
   const near=routes[id],body=size*({
    hermit:1.213,archelon:1.412,walrus:1.032,goldfish:1.239,elasmo:1.216,'mosa-pass':1.077,
-   narwhal:1.22,'lagoon-ray':1.821,softshell:.885
+   narwhal:1.22,'lagoon-ray':1.821,'island-turtle':1.232,softshell:.885
   }[id]??1)
   const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
   const h=id==='archer'?2.217:id==='koi'?2.14:body*.816
@@ -251,6 +251,8 @@ function windowLife(context,targets,area,clock,pelagic){
    swim(t,pose,0)
    if(id==='archer')return archerCamera(t,pose,out,tracking)
    out.copy(pose.position)
+   // The near flipper passes below the plastron on the downstroke.
+   if(id==='island-turtle')out.y-=.065
    if(id==='archelon')out.y-=.148
    if(id==='elasmo')out.y+=.038
    if(id==='hermit')out.y+=.036
