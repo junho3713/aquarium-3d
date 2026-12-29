@@ -53,7 +53,7 @@ import {inflation,playView,playWindow,playfulRoute,pufferRoute,posePuffer,puffer
 import {tunaCourse,tunaWindow,tunaFormation} from './tuna.js'
 import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
-import {SquidPose,jetTime} from './squid-motion.js'
+import {SquidPose,squidRoute} from './squid-motion.js'
 import {reefLife,cleanerPose,cleaning} from './reef-life.js'
 import {clownfishMotion} from './clownfish-motion.js'
 import {NestLens,nestViews,nestFrame,shrimpLength} from './anemone-window.js'
@@ -2240,17 +2240,6 @@ swimmer(whale,13,passes.second,.072)
 swimmer(mola,1.32,orbit(270.5,-5.98,3.02,1.14,5.31,-.091,2.62,1.05),-.037)
 swimmer(ribbon,4.76,orbit(158,-8.95,4.86,2.15,6.11,-.098,1.05,.59),.081)
 
-// Distinct currents shift each pass in depth and along the glass.
-function excursion(home,side,gap,run,wide,depth,rate,phase){
- return time=>{
-  const a=phase+rate*time+.18*sin(.055*time+phase)
-  const drift=sin(.039*time+home)
-  const arc=home+(run+.94*drift)*sin(a)+1.17*sin(.071*time+home)
-  const x=side*(gap+wide*(1-cos(a))+.67*sin(.081*time+.4*home))
-  const h=depth+.72*sin(1.87*a+phase)+.36*sin(.135*time+home)
-  return loc(arc,x,h)
- }
-}
 const filterFeeder=swimmer(whaleShark,10.6,passes.whaleshark,-.052,'whaleshark')
 const mantaRay=swimmer(manta,1.18,passes.manta,.02,'manta')
 const food=filterPlankton(scene,bubbleScale)
@@ -2259,8 +2248,7 @@ for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
  swimmer(dolphin,size,i===4?playfulRoute():dolphinRoute(i),.035*sin(i),i?'':'dolphin')
 }
 swimmer(mosa,14.2,passes.mosa,-.041,'mosa')
-const squidCourse=excursion(190,-1,7.27,10.6,6.9,1.36,.088,-.37)
-const giantSquid=swimmer(squid,10.1,time=>squidCourse(jetTime(time)),0,'squid')
+const giantSquid=swimmer(squid,10.1,squidRoute,0,'squid')
 const resident=swimmer(moray,1.92,()=>loc(morayHome,4.55,2.29),0,'moray')
 for(const [id,den] of dens){
  const eel=swimmer(moray,den.length,()=>den.origin,0,id)
@@ -2450,7 +2438,8 @@ const [remoraFar]=sharksucker({grid,material,coarse:true})
 const escorts=makeHitches(filterFeeder.o,remora,mesh)
 for(const {info} of escorts.riders)info.o.userData.pickId=individuals.push(info)-1
 const pelagicModels={white:whiteShark,hammer,tip:blacktip,squid}
-const whiteIndividuals=bySize.filter(f=>f.model===whiteShark)
+const pelagicGroups=Object.fromEntries(Object.entries(pelagicModels).map(([id,model])=>[id,bySize.filter(f=>f.model===model)]))
+const whiteIndividuals=pelagicGroups.white
 const studyModels=new Map([['turtle',turtle],['puff',puffer],['mola',mola],['oar',ribbon],['jelly',jelly]])
 for(const [id,{info}] of featuredReef)studyModels.set(id,info.model)
 const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
@@ -3060,6 +3049,7 @@ const viewerAt=(station,side)=>loc(station,side,floorY(station)+eye)
 let offset=0,t=0,s=0,yaw=0,pitch=0
 let zoom=1,zoomGoal=1
 function baseZoom(){
+ if(wing?.lens)return wing.lens.floor
  if(watch?.windowId==='blue'||watch?.windowId==='whale')return whaleZoomFloor(camera.aspect)
  if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
@@ -3074,7 +3064,7 @@ function baseZoom(){
   return .41
  }
  if(wing?.view==='eagle-ray')return max(.45,min(1,camera.aspect*1.16))
- if(watch?.family&&!watch.encounter)return .54
+ if(watch?.manualWindow||watch?.family&&!watch.encounter)return .54
  if(wing?.view==='flower-pool')return clamp(.51,.925,camera.aspect*1.56)
  if(wing?.view==='spirals')return clamp(.352,.862,camera.aspect*.567)
  if(spiralWindows.includes(wing?.view))return clamp(.37,.989,camera.aspect*.873)
@@ -4035,13 +4025,14 @@ graphicsMode.onchange=()=>{
  hints()
 }
 function zoomLimit(){
+ if(wing?.lens)return wing.lens.limit
  if(watch?.schoolId)return 30
  if(watch?.sub)return 14
  if(wing?.shoalSlot!=null&&riverViews.has(wing.view)||wing?.view==='saved'&&section(wing)===7)return 15
  if(wing?.view==='arowana')return 7.5
  if(watch?.windowId==='manta')return 8
  if(watch?.shelf)return 36
- if(watch?.family&&!watch.encounter)return 5.18
+ if(watch?.manualWindow||watch?.family&&!watch.encounter)return 5.18
  if(brookViews.includes(wing?.view))return 24
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
  if(dive)return 14
@@ -4483,8 +4474,9 @@ function walk(state){
  themes.stop()
  entering=false
  if(wing){wing.showDive=false;wing.moon=null}
- if(state&&inRiverLens()){wing.view=null;zoomGoal=baseZoom()}
- if(state&&isCloseView(wing?.view)){wing.view=null;zoomGoal=baseZoom()}
+ if(state&&(wing?.lens||inRiverLens()||isCloseView(wing?.view))){
+  wing.view=null;wing.lens=null;zoomGoal=baseZoom()
+ }
  if(state&&(wing?.view==='seal-close'||wing?.view==='otter-close'))wing.view=null
  if(state&&dive)lookAtAnimal('canyon')
  if(state&&wing){wing.next=nextStop(wing);wing.shelf=null}
@@ -4551,7 +4543,9 @@ function inRiverLens(){
  return riverViews.has(wing?.view)||wing?.view==='saved'&&section(wing)===7
 }
 function travel(f,r){
- if(inRiverLens()||isCloseView(wing?.view))zoomGoal=baseZoom()
+ if(wing?.lens||inRiverLens()||isCloseView(wing?.view)){
+  wing.lens=null;zoomGoal=baseZoom()
+ }
  if(wing){wing.showDive=false;wing.view=null;wing.moon=null}
  if(dive){tarYaw-=r*.69;tarPitch=clamp(-1.66,1.34,tarPitch+f*.61);dirty=true;return}
  if(wing){
@@ -4626,10 +4620,19 @@ canvas.onpointermove=e=>{
    wing.showDive=false;wing.moon=null;wing.shelf=null
    if(wing.view==='seal-close')wing.view='seals'
    if(wing.view==='otter-close')wing.view='otters'
-   if(riverViews.has(wing.view)){wing.view='saved';wing.freeLens=true}
-   if(isCloseView(wing.view))wing.view='saved'
+   // A drag releases the animal but keeps the lens, including a wide
+   // portrait framing or a zoom beyond the walking camera's 5x limit.
+   if(riverViews.has(wing.view)||isCloseView(wing.view)){
+    wing.lens={floor:baseZoom(),limit:zoomLimit()}
+    wing.view='saved'
+   }
+   wing.freeLens=true
   }
-  entering=false;trip=null;watch=null;joining=false
+  // Let go of the animal without changing focal length on the first
+  // drag or the next one. Movement and Escape restore the walking lens.
+  if(watch?.family&&!watch.encounter)watch={still:true,manualWindow:true,clear:watch.clear}
+  else if(!watch?.manualWindow)watch=null
+  entering=false;trip=null;joining=false
   const f=1.94/(innerHeight*zoom)
   tarYaw+=dx*f;tarPitch=clamp(-1.66,1.34,tarPitch+dy*f)
  }
@@ -4690,10 +4693,15 @@ function captureView(){
  }
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
+ if(wing?.lens)view.annexLens=wing.lens
+ if(watch?.manualWindow)view.manualWindow=true
+ if(view.subject&&(wing?.freeLens||watch?.pan?.freeLens))view.manualZoom=true
+ if(watch?.pan&&Object.hasOwn(pelagicGroups,view.subject)){
+  view.pelagicIndex=pelagicGroups[view.subject].indexOf(watch.specimen)
+ }
  if(riverViews.has(view.subject)){
   if(wing.riverSlot!=null)view.riverSlot=wing.riverSlot
   if(wing.shoalSlot!=null)view.shoalSlot=wing.shoalSlot
-  if(wing.freeLens)view.manualZoom=true
  }
  if(view.subject==='penguin-dive')view.diveTime=(t+annex.diveClock.offset)%divePeriod
  const leap=annex.targets.get(view.subject)?.leap
@@ -4769,9 +4777,14 @@ function revisit(view){
    const age=view.meadowTime
    annex.meadowClock.offset=(Number.isFinite(age)&&abs(age)<1e9?age:annex.targets.get(id).cue)-t
   }
-  lookAtAnimal(id,true,riverViews.has(id)?view:id==='white-close'&&Number.isInteger(view.sharkIndex)?whiteIndividuals[view.sharkIndex]:null)
-  if(riverViews.has(id)&&view.manualZoom===true){
-   wing.freeLens=true
+  let individual=null
+  if(riverViews.has(id))individual=view
+  else if(id==='white-close'&&Number.isInteger(view.sharkIndex))individual=whiteIndividuals[view.sharkIndex]
+  else if(Number.isInteger(view.pelagicIndex)&&Object.hasOwn(pelagicGroups,id))individual=pelagicGroups[id][view.pelagicIndex]
+  lookAtAnimal(id,true,individual)
+  const lens=wing||watch?.pan
+  if(lens&&view.manualZoom===true){
+   lens.freeLens=true
    zoomGoal=clamp(baseZoom(),zoomLimit(),view.zoom)
   }
   if(id==='remora'&&Number.isFinite(view.rideTime))escorts.clock.offset=view.rideTime%hitchPeriod-t
@@ -4785,9 +4798,21 @@ function revisit(view){
  }else{
   s=view.s;offset=view.offset
   dive=Object.hasOwn(deepViews,view.dive)?view.dive:null
-  wing=!dive&&view.wing?{...view.wing,view:'saved',freeLens:true}:null
+  wing=!dive&&view.wing?{...view.wing,view:'saved',freeLens:true,lens:null}:null
+  if(wing){
+   const lens=view.annexLens
+   if(Number.isFinite(lens?.floor)&&Number.isFinite(lens.limit)){
+    wing.lens={floor:clamp(.27,1,lens.floor),limit:clamp(1,24,lens.limit)}
+   }else if(view.zoom<baseZoom()||view.zoom>zoomLimit()){
+    // Older photos contain the selected magnification only.
+    const z=clamp(.27,24,view.zoom)
+    wing.lens={floor:min(baseZoom(),z),limit:max(zoomLimit(),z)}
+   }
+  }
   portal.textContent=dive?'협곡으로 ↑':'심해로 ↓'
-  if(!wing&&!dive&&(view.zoom>zoomLimit()||view.zoom<baseZoom())){
+  if(!wing&&!dive&&view.manualWindow===true){
+   watch={still:true,manualWindow:true,clear:true}
+  }else if(!wing&&!dive&&(view.zoom>zoomLimit()||view.zoom<baseZoom())){
    watch={still:true,savedZoom:clamp(.4,36,view.zoom)}
   }
   yaw=tarYaw=view.yaw;pitch=tarPitch=view.pitch
@@ -5013,7 +5038,7 @@ function frame(now){
  }
  if(abs(zoomGoal-zoom)>.00001){
   // Release the long lens immediately when leaving a wreck portrait.
-  const leaving=zoom>5&&!inRiverLens()&&!dive&&!watch?.schoolId&&!watch?.sub&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
+  const leaving=zoom>5&&zoomLimit()<=5&&!inRiverLens()&&!dive&&!watch?.schoolId&&!watch?.sub&&!watch?.shelf&&!watch?.specimen?.portrait&&!watch?.study&&!nearCase()&&!(wing&&section(wing)>=9)
   zoom=lerp(zoom,zoomGoal,reduced||leaving?1:1-exp(-dt*13))
   camera.zoom=zoom;camera.updateProjectionMatrix();dirty=true
  }
@@ -5218,12 +5243,12 @@ function aimAtFish(info){
   }
  }else if(watch.pan){
   const firstPass=watch.growth?watch.pan.aspect!==camera.aspect:
-   watch.pan.last===null&&(watch.pan instanceof PelagicLens||watch.pan.whale&&whaleZoomFloor(camera.aspect)<1)
+   watch.pan.last===null&&watch.pan.whale&&whaleZoomFloor(camera.aspect)<1
   const pan=watch.pan.update(info,camera.position,t,camera.fov,camera.aspect)
   yaw=tarYaw=pan.yaw+s/R-.026
   pitch=tarPitch=clamp(-1.43,1.34,pan.pitch-.17)
   if(!pan.freeLens)zoomGoal=pan.zoom
-  if(firstPass&&!pan.freeLens){
+  if((firstPass||pan.reframe)&&!pan.freeLens){
    zoom=camera.zoom=pan.zoom
    camera.updateProjectionMatrix()
   }
@@ -5497,12 +5522,13 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   setPaused(false);dirty=true;hints();return
  }
  if(Object.hasOwn(pelagicModels,id)){
-  const model=pelagicModels[id],candidates=id==='white'?whiteIndividuals:bySize.filter(f=>f.model===model)
-  const pane=pelagicWindow(candidates,t,viewerAt,seabed,camera.aspect,preferred,field)
+  const model=pelagicModels[id],candidates=pelagicGroups[id]
+  const continuous=!reduced&&!themes.selecting
+  const pane=pelagicWindow(candidates,t,viewerAt,seabed,camera.aspect,preferred,field,continuous)
   if(pane){
    const {info}=pane
    s=pane.station;offset=pane.offset
-   watch={specimen:info,family:model,clear:true,openWater:true,windowId:id==='white'?id:null,pan:new PelagicLens(t,reduced)}
+   watch={specimen:info,family:model,clear:true,openWater:true,windowId:id==='white'?id:null,pan:new PelagicLens(t,reduced,continuous)}
    dirty=true;hints();return
   }
  }

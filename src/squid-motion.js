@@ -1,4 +1,5 @@
 import {Vector3,DynamicDrawUsage} from 'three'
+import {R} from './course.js'
 
 const {sin,cos,PI,abs,max,min}=Math
 const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u)
@@ -9,6 +10,17 @@ const cycle=t=>omega*t+.23*sin(.46*t)-1.48
 export function jetTime(t){
  const a=cycle(t)-.67
  return t+(.62*sin(a)+.072*sin(2*a))/omega
+}
+// Rise into the light before the mantle reaches the eastern buttress.
+// Let the arms clear it on the glide, then sink along the open wall.
+// The jet clock drives all three axes together, including on a seek.
+export function squidRoute(t){
+ const time=jetTime(t),a=-.37+.088*time+.18*sin(.055*time-.37)
+ const arc=190+(10.6+.94*sin(.039*time+190))*sin(a)+1.17*sin(.071*time+190)
+ const radius=R+7.27+4.05*(1-cos(a))+.67*sin(.081*time+76)
+ const shelf=.5+.5*cos(a-.24)
+ const y=4.05+2.99*cos(a-2.05)+.98*shelf**6+.16*sin(1.87*a-.37)+.18*sin(.135*time+190)
+ return new Vector3(R-radius*cos(arc/R),y,-radius*sin(arc/R))
 }
 export function stroke(t){
  const a=cycle(t)

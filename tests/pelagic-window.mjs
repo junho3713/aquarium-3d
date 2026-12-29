@@ -4,7 +4,7 @@ import {Box3,Ray,BoxGeometry,Mesh,Object3D,PerspectiveCamera,SphereGeometry,Vect
 import {R,first,step,floorY,walkHalfWidth,insideGate} from '../src/course.js'
 import {pelagicWindow,PelagicLens} from '../src/pelagic-window.js'
 import {sharkRoute,CoursePose} from '../src/large-swim.js'
-import {jetTime,SquidPose} from '../src/squid-motion.js'
+import {squidRoute,SquidPose} from '../src/squid-motion.js'
 import {bodyFor,SwimSpace,Seabed} from '../src/swim-space.js'
 import {floorField} from '../src/coastal-light.js'
 
@@ -53,12 +53,7 @@ function swim({o,route,body},t,space=water){
  space.place(body,o)
 }
 
-const squid=specimen(t=>{
- const time=jetTime(t),a=-.37+.088*time+.18*sin(.055*time-.37)
- const arc=190+(10.6+.94*sin(.039*time+190))*sin(a)+1.17*sin(.071*time+190)
- return location(arc,-7.27-6.9*(1-cos(a))-.67*sin(.081*time+76),
-  1.36+.72*sin(1.87*a-.37)+.36*sin(.135*time+190))
-},10.1,true)
+const squid=specimen(squidRoute,10.1,true)
 const shark=(s,length,rate,phase,seed,white)=>specimen(sharkRoute(s,length,rate,phase,seed,1.6,white),length)
 const schools={
  white:[shark(-3.75,4.64,1,-.202,0,true),shark(77.43,4.15,1,-.202+2*PI/3,2.97,true),shark(152.8,3.79,1,-.202+4*PI/3,5.36,true)],
@@ -106,6 +101,54 @@ for(const [id,group] of Object.entries(schools)){
  })
 }
 
+test('a visitor who stays at the glass sees the entire return pass on phone and desktop',()=>{
+ const camera=new PerspectiveCamera(),point=new Vector3()
+ // The hammerhead returns above a pane and the squid approaches the
+ // narrowest window on the next lap, well after the first 14 seconds.
+ for(const [id,group] of Object.entries(schools)){
+  for(const [start,aspect] of [[0,16/9],[id==='squid'?24:84,.43]]){
+   const {info,station,offset}=pelagicWindow(group,start,viewer,empty,aspect,null,null,true)
+   const lens=new PelagicLens(start,false,true),eye=viewer(station,offset)
+   camera.aspect=aspect;camera.fov=fov(aspect);camera.position.copy(eye)
+   for(let frame=0;frame<=1800;frame++){
+    const t=start+frame/20
+    swim(info,t)
+    const {yaw,pitch,zoom}=lens
+    lens.update(info,eye,t,camera.fov,aspect)
+    assert.ok(!lens.done)
+    if(frame){
+     assert.ok(Math.abs(lens.yaw-yaw)<.361/20)
+     assert.ok(Math.abs(lens.pitch-pitch)<.291/20)
+     assert.ok(Math.abs(lens.zoom/zoom-1)<.531/20)
+    }
+    camera.rotation.set(lens.pitch,lens.yaw,0,'YXZ')
+    camera.zoom=frame?camera.zoom+(lens.zoom-camera.zoom)*(1-Math.exp(-13/20)):lens.zoom
+    camera.updateMatrixWorld();camera.updateProjectionMatrix()
+    for(const b of info.body.balls){
+     point.copy(info.o.position).add(b.offset).project(camera)
+     assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<1,
+      id+' out of frame at '+t+' with aspect '+aspect)
+    }
+   }
+   assert.ok(camera.position.equals(eye))
+  }
+ }
+})
+
+test('return from the overhead deck frames the current pose without chasing a stale bearing',()=>{
+ const fish=schools.white[0],eye=viewer(1.31,0)
+ const lens=new PelagicLens(0,false,true)
+ swim(fish,0)
+ lens.update(fish,eye,0,60,1.7)
+ swim(fish,29)
+ const args=[fish,eye,29,60,1.7]
+ const {yaw,pitch,zoom}=new PelagicLens(29).update(...args)
+ assert.equal(lens.update(...args).reframe,true)
+ assert.deepEqual([lens.yaw,lens.pitch,lens.zoom],[yaw,pitch,zoom])
+ assert.equal(lens.update(...args).reframe,false)
+ assert.equal(new PelagicLens(0,true,true).update(...args).done,true)
+})
+
 test('a chosen individual takes precedence, but a menu selection avoids a blocked pane',()=>{
  const route=a=>t=>location(a+t*.38,6.41,2.3)
  const front=specimen(route(7),4.14),other=specimen(route(55),4.14)
@@ -117,19 +160,20 @@ test('a chosen individual takes precedence, but a menu selection avoids a blocke
 
 test('a ridge below the squid changes placement and the lens follows that lift without moving the animal',()=>{
  const bed=new Seabed(-4.6,R)
+ const time=62 // crossing the lower shelf on the return
  const rock=new Mesh(new BoxGeometry(4,8,7))
- rock.position.copy(squid.route(10));rock.position.y=-.7
+ rock.position.copy(squid.route(time));rock.position.y=-.7
  bed.add(rock)
  const field=floorField(bed)
  bed.bake()
  const space=new SwimSpace(bed,R,.96,2.735,8.75,true)
- const p=squid.route(10)
- swim(squid,10,space)
+ const p=squid.route(time)
+ swim(squid,time,space)
  assert.ok(squid.o.position.y>p.y+2)
  const actual=squid.o.position.clone(),verts=squid.o.geometry.attributes.position.version
- const {station,offset}=pelagicWindow([squid],10,viewer,bed,1.6,null,field)
+ const {station,offset}=pelagicWindow([squid],time,viewer,bed,1.6,null,field)
  const eye=viewer(station,offset)
- const pan=new PelagicLens(10,true).update(squid,eye,10,60,1.6)
+ const pan=new PelagicLens(time,true).update(squid,eye,time,60,1.6)
  assert.ok(pan.done)
  assert.ok(pan.pitch>Math.atan2(p.y-eye.y,Math.hypot(p.x-eye.x,p.z-eye.z)))
  assert.equal(verts,squid.o.geometry.attributes.position.version)

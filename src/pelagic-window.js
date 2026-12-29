@@ -7,12 +7,14 @@ const clamp=(lo,hi,x)=>max(lo,min(hi,x))
 const arc=(x,z)=>R*atan2(-z,R-x)
 const wrap=x=>atan2(sin(x),cos(x))
 const weights=[3.6,2.8,2.2,2,1.8,1.5,1.3,1.1,.9,.64]
+const approachTimes=[0,.85,1.9,3.25,4.8,6.3,8,9.55,11.2,12.85]
+const returnTimes=Array.from({length:24},(_,i)=>16+i*3)
 
 // The squid skirts the canyon. Its normal movement solver can raise
 // the whole body several metres to clear a ridge underneath the arms.
 // Predict that lift without mutating the live solver or its animation.
-function approach({length,route,body},time,terrain,squid){
- return [0,.85,1.9,3.25,4.8,6.3,8,9.55,11.2,12.85].map(dt=>{
+function approach({length,route,body},time,terrain,squid,times=approachTimes){
+ return times.map(dt=>{
   const t=time+dt,at=route(t),span=squid?.94:.36
   const dir=route(t+span).sub(route(t-span)).normalize()
   const back=at.clone().sub(route(t-(squid?4.8:1.8))).normalize()
@@ -74,13 +76,18 @@ function shadow(eye,p,terrain,margin,field){
 // Choose one stationary vantage point for the complete pass. Prefer
 // a quartering view into the face, followed by a broadside. Keep room
 // for the return turn, particularly for a portrait-format camera.
-export function pelagicWindow(candidates,time,viewer,terrain,aspect,preferred,field){
+export function pelagicWindow(candidates,time,viewer,terrain,aspect,preferred,field,continuous=false){
  let best=Infinity,choice
  const line=new Vector3()
  for(const info of candidates){
   if(preferred&&preferred!==info)continue
   const squid=!!info.o.userData.jet,L=info.length
   const path=approach(info,time,terrain,squid)
+  // A visitor staying at the glass sees the other side of the loop too.
+  // Sample it once on entry. The squid needs its actual lift over the
+  // canyon, but for a shark only the horizontal course matters here.
+  const lap=!continuous?null:squid?approach(info,time,terrain,true,returnTimes).map(p=>p.at):
+   returnTimes.map(dt=>info.route(time+dt))
   const p=path[2].at
   const pane=first+step*(Math.floor((arc(p.x,p.z)-first)/step)+.5)
   function evaluate(station,offset){
@@ -113,6 +120,18 @@ export function pelagicWindow(candidates,time,viewer,terrain,aspect,preferred,fi
     cost+=weights[j]*score
     if(cost>=best)return
    }
+   if(lap){
+    let closest=Infinity
+    for(const p of lap){
+     closest=min(closest,(p.x-eye.x)**2+(p.z-eye.z)**2)
+     if(squid)cost+=4*shadow(eye,p,terrain,.14,field)
+    }
+    // Avoid a return directly over the lens, where a small sideways
+    // displacement would otherwise turn the whole view upside down.
+    const clearance=squid?(aspect<.72?L:.72*L):max(2.9,.85*L)
+    cost+=5*max(0,clearance-Math.sqrt(closest))**2
+    if(cost>=best)return
+   }
    best=cost
    choice={info,station,offset}
   }
@@ -136,9 +155,9 @@ export function pelagicWindow(candidates,time,viewer,terrain,aspect,preferred,fi
 // Fit these in the camera's tangent plane, even on high overhead turns.
 // The collision volumes include padding, so avoid counting it twice.
 export class PelagicLens{
- constructor(start,reduced=false){
-  this.start=start
+ constructor(start,reduced=false,continuous=false){
   this.reduced=reduced
+  this.end=continuous?Infinity:start+14
   this.last=null
   this.front=new Vector3()
   this.right=new Vector3()
@@ -167,11 +186,13 @@ export class PelagicLens{
   const yaw=atan2(-front.x,-front.z),pitch=atan2(front.y,hypot(front.x,front.z))
   const fit=tan(fov*PI/360)*min(.727*aspect/halfW,.68/halfH)
   const zoom=clamp(.54,5.18,fit*(this.reduced?.82:1))
-  const age=time-this.start
-  if(this.last===null||time<this.last||aspect!==this.aspect){
+  // When returning from the overhead deck the animal may be halfway
+  // around its circuit. Acquire it before displaying the tunnel again.
+  this.reframe=this.last===null||time<this.last||time-this.last>.3||aspect!==this.aspect
+  if(this.reframe){
    this.yaw=yaw;this.pitch=pitch;this.zoom=zoom
   }else{
-   const dt=min(.1,time-this.last),u=clamp(0,1,(14-age)/2.6)
+   const dt=min(.1,time-this.last),u=clamp(0,1,(this.end-time)/2.6)
    const gain=u*u*(3-2*u),turn=1-exp(-dt*9.7)
    this.yaw+=gain*clamp(-.36*dt,.36*dt,wrap(yaw-this.yaw)*turn)
    this.pitch+=gain*clamp(-.29*dt,.29*dt,(pitch-this.pitch)*turn)
@@ -180,7 +201,7 @@ export class PelagicLens{
   }
   this.aspect=aspect
   this.last=time
-  this.done=this.reduced||age>=14
+  this.done=this.reduced||time>=this.end
   return this
  }
 }

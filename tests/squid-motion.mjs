@@ -1,7 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3, Quaternion, SphereGeometry} from 'three'
-import {SquidPose, jetTime, stroke} from '../src/squid-motion.js'
+import {SquidPose, jetTime, squidRoute, stroke} from '../src/squid-motion.js'
+import {R} from '../src/course.js'
+
+test('the squid glides clear of the canyon ledge then sinks on the return without a speed jump',()=>{
+ const rock=squidRoute(28)
+ assert.ok(rock.y>6.3&&Math.hypot(rock.x-R,rock.z)-R<15)
+ assert.ok(squidRoute(62).y<2)
+ let before=squidRoute(0),velocity
+ for(let i=1;i<=9000;i++){
+  const p=squidRoute(i/30),v=p.clone().sub(before).multiplyScalar(30)
+  assert.ok(p.y>.6&&p.y<7.5)
+  assert.ok(v.length()>.12&&v.length()<3&&Math.abs(v.y)<.7)
+  if(velocity)assert.ok(v.distanceTo(velocity)<.1)
+  before=p;velocity=v
+ }
+})
 
 test('the jet accelerates the squid without a pause, reversal or clock jump',()=>{
  let min=Infinity,max=0
