@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
-import {buildPenguins,familyPeriod} from '../src/penguins.js'
+import {buildPenguins,familyPeriod,gentooPeriod} from '../src/penguins.js'
 import {extension,stops} from '../src/annex-route.js'
 import {polarFrame} from '../src/penguin-window.js'
 
@@ -48,6 +48,55 @@ test('the upper ledge stays clear behind the diver and the family at every walki
   }
  }
  update(0)
+})
+
+test('nest partners exchange bows and alternate the first raised bill every round',()=>{
+ const pair=residents.slice(5,7).map(({o})=>o.material.uniforms)
+ const sample=()=>pair.map(({birdPose,bodyPose,birdMeal,birdCycle})=>
+  [birdPose.value.y,birdPose.value.z,bodyPose.value.z,birdMeal.value.x,birdCycle.value.y])
+ for(let r=0;r<2;r++){
+  const first=[null,null],bow=[null,null]
+  let previous
+  for(let i=0;i<=gentooPeriod*60;i++){
+   const t=r*gentooPeriod+i/60
+   update(t)
+   const state=sample()
+   state.forEach(([spread,look,nod,gape,preen],j)=>{
+    if(nod<-.56&&!bow[j])bow[j]=t
+    if(gape>.21){
+     if(!first[j])first[j]=t
+     assert.ok(nod>.48&&spread>.13&&gape<.82)
+     assert.equal(preen,0)
+    }
+    if(previous)for(let k=0;k<5;k++)assert.ok(Math.abs(state[j][k]-previous[j][k])<.09)
+   })
+   previous=state
+  }
+  for(const times of [bow,first])assert.ok(Math.abs(times[1-r]-times[r]-.59)<.04)
+  update(r*gentooPeriod+5.13)
+  const moment=sample()
+  update(87.13)
+  update(r*gentooPeriod+5.13)
+  assert.deepEqual(sample(),moment)
+ }
+ update(0)
+})
+
+test('the pebble cup is part of the opaque shore and leaves a clear strip for both pairs of feet',()=>{
+ const shore=group.children.find(o=>o.isMesh&&!o.material.transparent&&!o.material.uniforms.birdPose)
+ const {position:p,uv}=shore.geometry.attributes
+ const rim=new Set()
+ let high=0,centre=0
+ for(let i=0;i<p.count;i++){
+  if(uv.getX(i)!==4)continue
+  const dx=p.getX(i)-33.68,dz=p.getZ(i)+16.67,y=p.getY(i)
+  const r=Math.hypot(dx,dz)
+  assert.ok(r<.31&&Math.abs(dz)<.299&&y<2.225)
+  if(r<.095)centre=Math.max(centre,y)
+  if(r>.16&&y>2.165)rim.add(Math.floor(8+8*Math.atan2(dz,dx)/Math.PI))
+  high=Math.max(high,y)
+ }
+ assert.ok(rim.size>=13&&centre>2.14&&centre<high-.008)
 })
 
 // Measure the actual bill endpoints in the same articulated frame as
@@ -143,6 +192,9 @@ function cheek(o,swim,pitch,preen,look){
  const kind=o.material.uniforms.bodyPose.value.w
  const pivot=V(.064,kind===3?.9:.889,0)
  const shift=V(-.064*swim+.022*preen,.022*swim-.046*preen,.021*preen+.028*look)
+ const display=kind===0?(1-swim)*T.MathUtils.smoothstep(pitch,.17,.82):0
+ shift.x-=.039*display
+ shift.y+=.055*display
  const nod=V(0,0,1),yaw=V(0,-1,0)
  const samples=[],tip=new T.Box3()
  const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
@@ -157,6 +209,7 @@ function cheek(o,swim,pitch,preen,look){
    const turn=pitch*skull*(1-swim)*(1-.94*ruff)
    a.sub(pivot).applyAxisAngle(nod,turn).add(pivot)
    a.x-=.444*Math.sin(turn)*(1-skull)*skull
+   a.x-=.055*display*Math.max(0,-tint.getX(i))*ease(.58,.731,h)*(1-ease(.81,.887,h))
    if(kind===3&&pitch>0&&a.x<0&&h<.85)assert.ok(Math.abs(a.y-h)<.017,'down retains its volume as the chick looks up')
    a.x=T.MathUtils.lerp(a.x,.064*skull+(a.x-uv.getY(i))*(.739+.261*neck),swim)
    a.z*=1-.099*swim*(1-neck)
@@ -199,6 +252,10 @@ test('pupils stay exposed and orbital rims stay embedded during preening and swi
    cheek(o,0,.878,0,-.33)
   }
   if(name==='king-penguin')cheek(o,0,-.298,0,0)
+  if(name==='penguin'){
+   cheek(o,0,.861,0,.086)
+   cheek(o,0,-.702,0,-.04)
+  }
   if(name!=='king-chick')cheek(o,1,1.572,0,0)
  }
 })

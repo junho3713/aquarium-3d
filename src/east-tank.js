@@ -208,7 +208,7 @@ function windowLife(context,targets,area,clock,pelagic){
   const start=pose.position.clone()
   const near=routes[id],body=size*({
    hermit:1.213,archelon:1.412,walrus:1.184,goldfish:1.239,elasmo:1.216,'mosa-pass':1.077,
-   narwhal:1.324,'lagoon-ray':1.821
+   narwhal:1.324,'lagoon-ray':1.821,softshell:.885
   }[id]??1)
   const w=id==='archer'?2.171:id==='koi'?4.989:body*1.466
   const h=id==='archer'?2.217:id==='koi'?2.14:body*.816
@@ -220,7 +220,19 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
   if(id==='hermit'||id==='softshell')still[2]+=.322
   const tracking=[1-center[2],h,w]
+  let goldfish
   portrait(context,targets,info,tracking,center,{clock:acting,still,track(t,out){
+   if(id==='goldfish'&&life){
+    // Prefer a large fish near the glass, turned slightly towards us.
+    // Keep that individual through turns, pauses and changes of lens.
+    if(!goldfish){
+     const score=a=>3*a.length+.135*a.place.z-Math.abs(sin(a.yaw)+.35)
+     goldfish=life.byModel.goldfish.reduce((a,b)=>score(a)>=score(b)?a:b)
+     tracking[1]=h*goldfish.length/size
+     tracking[2]=w*goldfish.length/size
+    }
+    return out.copy(goldfish.place)
+   }
    if(id==='koi'){
     swim(t,pose,0)
     return out.set(...center).lerp(pose.position,1-feeding(t))
@@ -231,6 +243,7 @@ function windowLife(context,targets,area,clock,pelagic){
    if(id==='archelon')out.y-=.148
    if(id==='elasmo')out.y+=.038
    if(id==='hermit')out.y+=.036
+   if(id==='softshell')out.y-=.018
    if(id==='walrus')out.y+=.172
    if(id==='fiddler')out.y+=.038
    if(id==='narwhal')out.addScaledVector(localX.set(1,0,0).applyQuaternion(pose.quaternion),.478)

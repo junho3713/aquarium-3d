@@ -4,6 +4,9 @@
 
 ## 새 관람 장면
 
+- [젠투펭귄의 맞인사](https://junho3713.github.io/aquarium-3d/?view=gentoo-pair)에서는 자갈 둥지 양쪽에 선 두 마리가 고개를 숙였다가 잠시 부리를 치켜듭니다. 다음에는 반대쪽 펭귄이 먼저 움직입니다. [영국 남극조사단의 둥지 설명](https://legacy.bas.ac.uk/about_antarctica/wildlife/birds/penguins/gentoo.php)과 [뉴질랜드 조류학회의 젠투펭귄 행동 자료](https://www.nzbirdsonline.org.nz/assets/95597/1691727492-042_gentoo-20penguin.pdf#page=7)를 참고해 관람용으로 연출했습니다.
+- 황금빛 연못의 [금붕어](https://junho3713.github.io/aquarium-3d/?view=goldfish)는 유리 가까이에서 옆얼굴이 잘 보이는 한 마리를 골라 따라갑니다. [자라](https://junho3713.github.io/aquarium-3d/?view=softshell)는 모래 가까이 시점을 낮춰 긴 코와 물갈퀴를 관찰할 수 있습니다.
+
 - [산호섬의 푸른점가오리](https://junho3713.github.io/aquarium-3d/?view=lagoon-ray)는 조금 높은 시점에서 등과 꼬리를 함께 볼 수 있습니다. [플로리다박물관의 눈과 꼬리 사진](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/bluespotted-ribbontail-ray/)과 [호주박물관의 설명](https://australian.museum/learn/animals/fishes/bluespotted-fantail-ray-taeniura-lymma-forsskal-1775/)을 참고했습니다.
 - [산호섬 바다거북](https://junho3713.github.io/aquarium-3d/?view=island-turtle) 뒤쪽 물길에서 청록색 물고기들이 무리 지어 돌아 나옵니다. [오리건 코스트 수족관의 크로미스 자료](https://aquarium.org/animals/blue-green-chromis/)와 산호 사진 [Acropora millepora](https://www.coralsoftheworld.org/species_factsheets/species_factsheet_images/acropora-millepora/), [Porites lobata](https://www.coralsoftheworld.org/species_factsheets/species_factsheet_summary/porites-lobata/)를 참고했습니다.
 

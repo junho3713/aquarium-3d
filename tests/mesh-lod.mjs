@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {galleryFish} from '../src/gallery-fish.js'
@@ -108,6 +110,57 @@ function group(types){
  const update=fishLOD([null,...fish],models)
  return {fish,camera,root,update}
 }
+
+test('photographs resolve the frozen pose at export size then restore the exact preview',()=>{
+ const code=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
+ const source=code.slice(code.indexOf('function captureFrame('),code.indexOf('function revisit('))
+ const camera=new T.PerspectiveCamera(90,1,.035,85),root=new T.Group(),o=new T.Mesh(...clown)
+ o.position.z=-1.77 // 169 px at preview size, inside the 183 px hysteresis band.
+ const batch=new T.InstancedMesh(grid(38,24),new T.MeshBasicMaterial(),1)
+ batch.position.z=10
+ root.add(o,batch)
+ const target={o:batch,batch,length:1,annex:true}
+ const individuals=[null,{o,model:clown,length:1},target]
+ const fishDetail=fishLOD(individuals,models)
+ fishDetail(camera,600)
+ const low=o.geometry,culled=batch.geometry,canvas={height:600},bubbleScale={value:.7}
+ assert.ok(low!==clown[0]&&batch.count===0)
+ const ctx={camera,individuals,fishDetail,canvas,bubbleScale,watch:{specimen:target},upper:{},dive:false,
+  min:Math.min,clamp:(lo,hi,x)=>T.MathUtils.clamp(x,lo,hi),devicePixelRatio:2,innerWidth:800,innerHeight:600,
+  renderer:{getPixelRatio:()=>1,setDrawingBufferSize(w,h,r){canvas.height=h*r}},
+  jellyDetail(lens,height,focus){assert.equal(lens,camera);assert.equal(height,1200);assert.equal(focus,target)},
+  exposeScene(photo){assert.ok(o.geometry===(photo?clown[0]:low))},
+  photograph(){
+   assert.equal(canvas.height,1200)
+   assert.equal(bubbleScale.value,1200/900)
+   assert.equal(batch.count,1)
+   return Promise.resolve()
+  },
+  warmup:0,hints(){}}
+ const capture=runInNewContext(source+'\ncaptureFrame',ctx)
+ function restored(){
+  assert.ok(o.geometry===low&&batch.geometry===culled&&batch.count===0)
+  assert.equal(canvas.height,600)
+  assert.equal(bubbleScale.value,.7)
+ }
+ capture({})
+ restored()
+ const wing=new T.Group()
+ wing.add(root);wing.visible=false
+ ctx.upper={deck:{room:19,group:root},camera:new T.OrthographicCamera(-2,2,2,-2,.01,100)}
+ ctx.photograph=()=>{throw Error('copy failed')}
+ assert.throws(()=>capture({}),/copy failed/)
+ restored()
+ ctx.fishDetail=ctx.jellyDetail=()=>assert.fail('unnecessary detail pass')
+ ctx.photograph=ctx.exposeScene=()=>{}
+ ctx.upper.deck.room=6
+ capture({})
+ restored()
+ ctx.upper.deck=null
+ ctx.devicePixelRatio=1
+ capture({})
+ restored()
+})
 
 test('distant models share all vertex buffers, motion metadata and culling bounds',()=>{
  const types=[ray,clown,marlin,tuna,...school,anemone,clown]

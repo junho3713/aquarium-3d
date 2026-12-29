@@ -57,7 +57,7 @@ export function eastStops(extension){
   stops[a.id]=a.room===16?[a.x,extension+47.57,0,-.048,.777,1.69]:
    [a.x,extension+47.73,0,-.087-lift*.148,1,lift]
   for(const b of a.animals)stops[b.id]=[a.x+b.x,extension+(b.id==='elasmo'?53.32:53.04),0,0,1,
-   ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':.265,softshell:-.61,
+   ({archer:-.222,fiddler:.609,hermit:-.61,'lagoon-ray':.265,softshell:-1.04,
     'mosa-pass':2.34,elasmo:4.94,archelon:.87,narwhal:-.496,beluga:.34,
     walrus:2.031,mudskipper:.731,rockskipper:.785})[b.id]??.004]
  }

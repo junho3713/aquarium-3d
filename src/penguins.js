@@ -3,7 +3,7 @@ import {glacier} from './ice-detail.js'
 import * as T from 'three'
 import {polarLighting,polarSky,polarLight} from './polar-night.js'
 
-import {polarShelf,polarRock} from './polar-shelf.js'
+import {polarShelf,polarRock,outcrops} from './polar-shelf.js'
 import {swimmerAt} from './penguin-window.js'
 import {penguinWake,wakeSurface} from './penguin-wake.js'
 import {polarPrey} from './polar-prey.js'
@@ -327,6 +327,10 @@ const deform=`
   float bow=max(-pitch,0.);
   vec3 shift=vec3(-.064*swim+.022*preen,.022*swim-.046*preen,.021*preen+.028*look);
   if(kind==0.||kind==2.)shift.xy+=(1.-swim)*vec2(.014+.026*bow,-tuck*(.85+.15*sin(.74*clockBird))+.029*bow);
+  // Extend the neck as the pair lifts its bills. The cheek, eye and
+  // mandibles share the translation, with a fuller nape below the skull.
+  float display=kind==0.?(1.-swim)*smoothstep(.17,.82,pitch):0.;
+  shift.xy+=vec2(-.039,.055)*display;
   if(part==1.){
    // Settle the short crown feathers over the brow. In swimming pose
    // this part of the profile becomes the leading edge of the face.
@@ -343,6 +347,7 @@ const deform=`
    // Translate the lower nape as it turns to keep the back from
    // bulging outward and the throat from collapsing into the breast.
    p.x-=.444*neckTurn[0].y*(1.-skull)*skull;
+   p.x-=.055*display*max(0.,-B.x)*smoothstep(.58,.731,h)*(1.-smoothstep(.81,.887,h));
    norm.xy=neckTurn*norm.xy;
    float neck=smoothstep(.521,.83,h);
    p.x=mix(p.x,.064*skull+(p.x-U.y)*(.739+.261*neck),swim);
@@ -705,7 +710,7 @@ const tide=`
 `
 function shore(k,material,wakeTime){
  const {V,grid,add,box,blob,roll,flush,tint}=k
- const slate=[.276,.314,.352],snow=[.826,.927,.985],charcoal=[.163,.192,.219]
+ const slate=[.276,.314,.352],snow=[.826,.927,.985]
  const middle=-18.95
  box(35.75,.01,middle,10.995,.12,20.04,slate)
  box(35.75,7.11,middle,11,.08,20.04,snow,2)
@@ -725,22 +730,13 @@ function shore(k,material,wakeTime){
   blob(x-.63,2.25,z,1.16,roll(.32,.71),.83,snow,3,1)
  }
  polarShelf(k,slate)
+ outcrops(k,slate)
  for(const side of [-1,1]){
-  for(let i=0;i<21;i++){
-   const off=roll(.05,9.96)
-   // The rocks rise towards the two ends of the pool.
-   const x=38.57-.72*off*.107
-   const h=roll(.19,.48)+.044*off
-   blob(x,2.47,middle+side*off,roll(.68,1.24),h,roll(.44,1.02),i%4?slate:snow,i%4?1:3,2)
-  }
   for(let i=0;i<15;i++){
    const x=30.89+i*.59,z=middle+side*9.83
    blob(x,.89,z,.745,1.17,.43,slate,1,1)
-   blob(x,1.93,z,.731,.69+.073*i,.568,snow,3,2)
-  }
-  for(let i=0;i<12;i++){
-   const x=roll(36.96,37.58),z=middle+side*roll(3.19,9.29)
-   blob(x,2.36,z,.66,roll(.11,.44),.58,tint(i%2?slate:charcoal,roll(.65,1.09)),1,1)
+   const height=.79+.06*i+.198*sin(i*1.41+side)+.136*cos(i*2.51)
+   blob(x,1.93,z,.731,.89*height,.568,snow,3,2)
   }
  }
  for(let i=0;i<230;i++){
@@ -785,6 +781,27 @@ function family(t,i,x,z,h,yaw,place){
  place(t,x,ledge+h*.46,z,face+watch*((i?2.215:-2.13)-face),
   tilt+bow*((i?-.081:-.087)-tilt),0,0,0,pitch,
   glance*(1-watch),(i?.54:.64)*bow)
+}
+
+// A bow at the scrape, an answering stretch and a second, shorter
+// bow. Change the initiator every encounter without resetting the pose.
+export const gentooPeriod=16.8
+function greet(t,i,x,z,h,yaw,place){
+ const round=Math.floor(t/gentooPeriod),side=i===5?1:-1
+ const lead=(round&1)===(i-5)
+ const age=t-round*gentooPeriod-(lead?0:.59)
+ const watch=ease(.46,1.83,age)-ease(9.24,11.69,age)
+ const bow=ease(1.36,2.47,age)-ease(2.77,3.81,age)
+ const rise=ease(3.74,4.91,age)-ease(6.43,7.72,age)
+ const reply=ease(7.39,8.33,age)-ease(8.38,9.46,age)
+ const call=ease(4.57,4.92,age)-ease(6.19,6.57,age)
+ const bill=call*(.64+.091*sin(8.17*age)+.051*sin(12.14*age))
+ const nod=.092*sin(1.45*t+i)-.086
+ const pitch=nod*(1-watch)+watch*(-.132-.57*bow+rise*(.94+.053*sin(5.46*age))-.47*reply)
+ const look=(.34*sin(.924*t+i)+.218*cos(1.231*t+i))*(1-watch)+side*watch*(.086-.126*bow)
+ const incline=-.055+.021*sin(t*1.16+i)-.195*bow+.12*rise-.144*reply
+ const face=yaw+.085*sin(.73*t+i)*(1-watch)+side*.082*watch
+ place(t,x,2.14+h*.46,z,face,incline,0,0,0,pitch,look,0,watch,bill,rise)
 }
 
 // Average the two rotating lip tips, then apply the diver's nod, head
@@ -841,10 +858,11 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
    patch=usedShadow?shadow.clone():shadow;usedShadow=true
    group.add(patch)
   }
-  return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0,gaze=null,bend=0)=>{
+  return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0,gaze=null,bend=0,attention=0,open=0,raise=0)=>{
    const a=t+phase,stroke=sin(a*9.1+.81*sin(a*2.1)),rest=1-swim
    const clock=t+size*113
-   cycle.set(clock,diving||!rest?0:rest*ease(.921,.998,cos(clock*.271)))
+   cycle.set(clock,diving||!rest?0:(1-attention)*rest*ease(.921,.998,cos(clock*.271)))
+   if(!diving)meal.x=open
    let turn=.52*sin(a*1.24)+.26*sin(a*2.32)
    let swoop=rest*(.081*sin(a*1.16)+.17*abs(step))
      +swim*(.19*stroke-.405*(1-ease(3.3,5.3,abs(z+18.95))))
@@ -859,7 +877,7 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
     swoop+=.71*(ease(3.32,3.95,age)-ease(4.01,4.48,age))
       +.45*(ease(12.66,13.16,age)-ease(13.39,13.98,age))
    }
-   pose.set(swim,swoop,gaze??rest*turn,step)
+   pose.set(swim,swoop+.315*raise,gaze??rest*turn,step)
    // On land the unused stroke channel carries the adult neck bend.
    const pitch=gaze===null?rest*(.115*sin(a*2.16)-.036+nod)+swim*.046*sin(a*3.):nod
    body.set(y,swim?stroke:bend,pitch,kind)
@@ -909,16 +927,17 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
    motion.push(t=>family(t,i,x,z,h,yaw,place))
    return
   }
+  if(i===5||i===6){
+   motion.push(t=>greet(t,i,x,z,h,yaw,place))
+   return
+  }
   if(i===4)residents.at(-1).featuredAdelie=true
   motion.push(t=>{
-   // Preserve the pair's greeting while staggering the other turns.
-   t=flow(t,i===6?5:i,.83)
+   t=flow(t,i,.83)
    const a=t*.68+i,walk=travel?sin(t*10+i)*abs(cos(a)):0
    const turn=travel>.1?-PI+1.32*Math.tanh(4*cos(a)):yaw+.127*sin(a)
-   const greeting=i===5||i===6?Math.pow(Math.max(0,cos(t*.418+i*.35)),14):0
-   const tilt=.026*sin(2*a)-.047-.19*greeting
-   const nod=-.412*greeting
-   place(t,x+.027*walk,y+h*.46+.017*abs(walk),z+travel*sin(a),turn,tilt,0,walk,0,nod)
+   const tilt=.026*sin(2*a)-.047
+   place(t,x+.027*walk,y+h*.46+.017*abs(walk),z+travel*sin(a),turn,tilt,0,walk)
   })
  })
  // A winding course with two wide turns and occasional climbs to the surface.

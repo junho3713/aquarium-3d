@@ -4689,18 +4689,37 @@ function captureView(){
   }
   if(nestViews.includes(view.subject))view.nestTime=watch.sub.lens.age(t)
  }
+ return captureFrame({created:Date.now(),title,zone,view})
+}
+function captureFrame(metadata){
  const ratio=min(devicePixelRatio,Math.sqrt(4000000/(innerWidth*innerHeight)))
  const normal=renderer.getPixelRatio()
- const originalScale=bubbleScale.value
+ const originalScale=bubbleScale.value,preview=[]
  try{
   if(normal<ratio){
    renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio)
    bubbleScale.value=clamp(.7,1.65,innerHeight*ratio/900)
+   const deck=upper.deck
+   if(deck?deck.room!==6:!dive){
+    // Reuse the displayed pose. LOD hysteresis means a second pass at
+    // preview resolution would not necessarily restore the same meshes.
+    for(const info of individuals){
+     const o=info?.o
+     if(o?.visible&&o.geometry)preview.push([o,o.geometry,o.count])
+    }
+    const lens=deck?upper.camera:camera,focus=deck?null:watch?.specimen
+    fishDetail(lens,canvas.height,deck?null:focus??annex.targets.get(wing?.view)?.info,deck?.group)
+    if(!deck||deck.room===1)jellyDetail(lens,canvas.height,focus)
+   }
   }
   exposeScene(true)
-  return photograph(canvas,{created:Date.now(),title,zone,view})
+  return photograph(canvas,metadata)
  }finally{
   if(normal<ratio){
+   for(const [o,geometry,count] of preview){
+    o.geometry=geometry
+    if(o.isInstancedMesh)o.count=count
+   }
    renderer.setDrawingBufferSize(innerWidth,innerHeight,normal)
    bubbleScale.value=originalScale
    exposeScene()

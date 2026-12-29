@@ -24,6 +24,15 @@ function agent({o,model,length},index,seed){
   side:0,sideSpeed:0,up:0,rise:0,turn:0,pitch:0,speed:0,plan:0,visit:null}
 }
 
+function startAtHome(a){
+ const gold=a.model==='goldfish'
+ a.place.copy(a.home)
+ a.place.y+=(a.bold-.54)*(gold?.21:.38)
+ a.place.z+=(a.pick()-.5)*(gold?2.19:.26)
+ a.place.x+=(a.pick()-.5)*.382
+ a.yaw=a.pick()*Math.PI*2
+}
+
 function choose(a,t,eye,gap,surprise,threat,away){
  const {pos:p,bold,pick,model}=a
  const notice=near(abs(p.x-eye),3.6)*near(gap,7.9)*near(-p.z,4.8)
@@ -112,6 +121,8 @@ export function freshwater(seed=9373){
     a.home=gold?new Vector3((a.index-4.5)*1.352,.724,-2.086):r.refuge
     const pool={x:a.home.x,width:gold?.511:.377,back:gold?-3.94:-.68,front:gold?-.315:-.251}
     Object.assign(a,arcState(a.length*(gold?.79:.684),pool))
+    // A paused camera can aim before the first visible simulation tick.
+    if(gold)startAtHome(a)
    }
   }
   for(const pack of packs)if(pack.length)leaders.push(pack[7])
@@ -188,12 +199,7 @@ export function freshwater(seed=9373){
     a.plan=0
     if(a.home){
      a.lift=a.helm=a.bend=0
-     if(a.yaw!=null&&t>0)continue
-     a.place.copy(a.home)
-     a.place.y+=(a.bold-.54)*(a.model==='goldfish'?.21:.38)
-     a.place.z+=a.model==='goldfish'?(a.pick()-.5)*2.19:(a.pick()-.5)*.26
-     a.place.x+=(a.pick()-.5)*.382
-     a.yaw=a.pick()*Math.PI*2
+     if(a.model==='discus'&&(a.yaw==null||t===0))startAtHome(a)
     }
    }
   }
