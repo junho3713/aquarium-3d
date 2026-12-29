@@ -7,6 +7,7 @@ export {feeding,koiInterest} from './pond-motion.js'
 import {flow,drift} from './habitat-motion.js'
 import {crossing} from './east-motion.js'
 import {crossingLens} from './cretaceous-window.js'
+import {skipperPose,landingRipple} from './skipper-motion.js'
 import {Mesh,Object3D,Sphere,Vector3,Vector4,ShaderMaterial} from 'three'
 import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
 import {archerLength,archerPose,archerCamera,ArcherHunt,tide,arc,flight,launch,cutoff} from './archer-hunt.js'
@@ -77,6 +78,7 @@ export function eastPose(id,t,o,j=0,floor=bedHeight){
  if(id==='koi')return koiPose(t,o,j)
  if(id==='goldfish')return goldfishPose(t,o,j)
  const school=id.charCodeAt(0)*.41+id.length*1.91,seed=school+j*1.73
+ if(id==='mudskipper'||id==='rockskipper')return skipperPose(t,o,j,id==='mudskipper',lengths[id][j],seed)
  const p=o.position
  if(routes[id]){
   const [cx,y,z,w,d,f,start,rise]=routes[id]
@@ -108,18 +110,9 @@ export function eastPose(id,t,o,j=0,floor=bedHeight){
   trim(o)
   return
  }else if(id==='fiddler'){
-  p.set([3.273,2.693,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.166,-3.185,-2.58][j]+.068*sin(1.72*a))
+  // Keep the small crab behind the right-hand landing lane.
+  p.set([3.273,3.508,-2.983,-3.699][j],1.782+.063*lengths.fiddler[j],[-2.176,-2.464,-3.185,-2.58][j]+.068*sin(1.72*a))
   yaw=-1.193+.126*sin(a)
- }else if(id==='mudskipper'||id==='rockskipper'){
-  const sign=id==='mudskipper'?1:-1
-  const local=wrap(t+j*5.13+(sign<0?3.7:0)+.95*drift(t*.082,seed),12)
-  const hop=pulse(2.4,2.99,7.5,8.09,local)
-  p.set(sign*(2.411+(sign===1?0:.693)+.251*hop+j*(sign===1?.385:.293)),1.782+.101*lengths[id][j]+.168*sin(PI*hop),sign===1?-2.41-.169*j:-2.705-.304*j)
-  pitch=.082*sin(2*PI*hop)
-  // Both banks face the channel on the return. Pivot through the front
-  // of the display before taking off, with the nose leading each hop.
-  const back=pulse(6.385,7.43,10.7,11.53,local)
-  yaw=-.241-(PI-.482)*(sign===1?back:1-back)
  }else if(id==='hermit'){
   const [cx,cz]=hermitPatches[j],angle=.222*a+.537+j*1.473
   const radius=.253+.021*sin(seed),depth=(j%2?-.167:.173)
@@ -161,6 +154,12 @@ function windowLife(context,targets,area,clock,pelagic){
   const stride=id==='hermit'?new Float32Array(lengths[id].length):null
   const bend=id==='lagoon-ray'?new Float32Array(lengths[id].length):null
   const feet=id==='softshell'?webbing(lengths[id].length):null
+  const skipper=id==='mudskipper'||id==='rockskipper'
+  const fins=skipper?{
+   skipCurl:{value:new Float32Array(lengths[id].length)},
+   skipLift:{value:new Float32Array(lengths[id].length)},
+   skipSail:{value:new Float32Array(lengths[id].length)}
+  }:null
   function swim(t,o,j){
    if(id==='koi')return koiPose(t,o,j,life?.byModel.koi?.[j])
    eastPose(id,t,o,j,context.pondHeight)
@@ -168,6 +167,13 @@ function windowLife(context,targets,area,clock,pelagic){
   }
   const move=(t,o,j)=>{
    swim(t,o,j)
+   if(skipper){
+    const {curl,lift,sail}=o.userData
+    fins.skipCurl.value[j]=curl
+    fins.skipLift.value[j]=lift
+    fins.skipSail.value[j]=sail
+    landingRipple(t+clock.offset,o,context.landings[j+(id==='mudskipper'?0:2)])
+   }
    if(id==='walrus')context.haul.sample(t)
    if(feet)placeFeet(o,j,lengths[id][j],feet,context.contacts,context.pondHeight)
    if(bend){
@@ -176,7 +182,7 @@ function windowLife(context,targets,area,clock,pelagic){
     context.rayShadows[j].set(x+.16*y,z-.058*y,o.rotation.y,1/lengths[id][j])
    }
    if(cast){
-    const r=lengths[id][j]*(id==='mudskipper'||id==='rockskipper'?.331:.513)
+    const r=lengths[id][j]*(skipper?.331:.513)
     context.shadows[first+j].set(o.position.x,o.position.z,r,
      Math.max(0,1-Math.max(0,o.position.y-1.82)*6))
     if(context.axes){
@@ -193,7 +199,10 @@ function windowLife(context,targets,area,clock,pelagic){
       if(stride)stride[j]=drive
       axes.z=1+pair*Math.abs(pair)*(.68+.32*sin(1.314*age+j))*drive
       axes.w=stride ? .057*drive*sin(phase):0
-     }else axes.z=-1
+     }else{
+      axes.z=-1
+      axes.w=o.userData.lift
+     }
     }
    }
   }
@@ -207,6 +216,7 @@ function windowLife(context,targets,area,clock,pelagic){
    if(id==='koi')tail.biteDrive={value:context.koiBites}
    if(stride)tail.hermitStride={value:stride}
    if(feet)Object.assign(tail,feet)
+   if(fins)Object.assign(tail,fins)
    if(id==='walrus')tail.restPose={value:context.haul.pose}
    if(id==='archer'){
     tail.archerSpit={value:0}
@@ -229,13 +239,18 @@ function windowLife(context,targets,area,clock,pelagic){
   if(id==='archer')center.splice(0,3,-1.083,1.996,-2.399)
   if(id==='koi')center.splice(0,3,0,1.32,-2.598)
   if(id==='walrus')center[1]+=.172
-  if(id==='mudskipper'||id==='rockskipper')still[2]+=.493
+  if(skipper){
+   center[0]=pose.userData.origin+.5*pose.userData.step
+   center[1]+=.086
+   still.splice(1,2,.431,.81)
+  }
   if(id==='hermit')still[2]+=.322
   if(id==='softshell'){
    center.splice(0,3,-2.115,.329,-1.072)
    still.splice(0,3,2.03,1.17,1.94)
   }
   const tracking=[1-center[2],h,w]
+  if(skipper)tracking.splice(1,2,.267+.246*size,.154+1.25*size)
   const longBody=id==='elasmo'||id==='mosa-pass'?crossingLens(id,size,h,w):null
   let goldfish
   portrait(context,targets,info,tracking,center,{clock:acting,still,track(t,out){
@@ -252,6 +267,7 @@ function windowLife(context,targets,area,clock,pelagic){
    }
    if(id==='koi')return koiPortrait(t,out,tracking,swim,pose,lengths.koi)
    swim(t,pose,0)
+   if(skipper)return out.set(pose.userData.focusX,pose.userData.focusY,pose.position.z)
    if(id==='archer')return archerCamera(t,pose,out,tracking)
    if(longBody)return longBody(t,pose,out,tracking)
    out.copy(pose.position)
@@ -278,10 +294,13 @@ function windowLife(context,targets,area,clock,pelagic){
 }
 const localX=new Vector3()
 const waterHeight='eastLevel+.013*sin(4.3*p.x+3.7*p.z-1.72*t)+.008*sin(5.1*p.z-2.36*t)'
-function surface({k,level,material},i,ring,{span,depth},hunt){
+function surface({k,level,material,landings},i,ring,{span,depth},hunt){
  const {add,grid,flush}=k
  const uniforms={eastLevel:level,ring}
- if(hunt)uniforms.archerWake={value:hunt.wake}
+ if(hunt){
+  uniforms.archerWake={value:hunt.wake}
+  uniforms.landings={value:landings}
+ }
  add(grid(117,59,(u,v)=>[(u-.5)*(span-.424),0,-(depth-.13)*v]),[1,1,1])
  const o=flush(null,false,material(`
   vec2 q=L.xz;
@@ -311,6 +330,17 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   if(archerWake.w>0.){
    float delta=length(q-archerWake.xy+.016*ripple)-archerWake.z;
    rim+=archerWake.w*cos(71.*delta)*(1.-smoothstep(.0,.132,abs(delta)));
+  }
+  if(eastLevel>1.78&&abs(q.y+2.71)<.79&&abs(abs(q.x)-3.)<1.09){
+   int bank=q.x>0.?0:2;
+   for(int j=0;j<2;j++){
+    vec4 landing=landings[bank+j];
+    if(landing.w<=0.)continue;
+    vec2 offset=q-landing.xy+.012*ripple;
+    float delta=length(offset*vec2(.893,1.083))-landing.z;
+    float wake=landing.w*(1.-smoothstep(.011,.105,abs(delta)));
+    rim+=wake*cos(94.*delta)*(.64+.35*sin(offset.x*19.+ripple.y));
+   }
   }`:''}
   vec3 face=normalize(vec3(ripple.x,1.,ripple.y+rim*.41));
   float edge=pow(1.-abs(dot(rd,face)),4.);
@@ -320,7 +350,10 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   ${hunt?`
   // Soft sky reflections above the sheltered water. Preserve both ripple fronts.
   float shelter=1.-smoothstep(.38,1.72,length(q+vec2(1.06,2.399)));
-  alpha*=1.-.47*shelter*(1.-sat(1.58*abs(rim)));`:''}
+  vec2 bankGap=vec2(abs(q.x)-(q.x>0.?2.86:3.4),q.y+(q.x>0.?2.36:2.89));
+  float shoal=1.-smoothstep(.68,1.21,length(bankGap*vec2(.74,1.)));
+  alpha*=1.-max(.47*shelter,.636*shoal)*(1.-sat(1.58*abs(rim)));
+  col+=vec3(.413,.486,.461)*shoal*max(0.,rim);`:''}
   if(isOrthographic)alpha*=.46;
   ${i===4?`
   // Project the bridge and lanterns onto the rippled surface. The
@@ -364,7 +397,7 @@ function surface({k,level,material},i,ring,{span,depth},hunt){
   vec2 gap=vec2(max(0.,abs(p.x+.98)-.426),p.z+2.399);
   p.y=mix(eastLevel,p.y,smoothstep(.154,.45,length(gap)));`:''}
  `,{transparent:true,depthWrite:false,forceSinglePass:true},uniforms,
- i===4?`uniform vec4 ring[${rippleCount}];`:hunt?'uniform vec4 ring,archerWake;':'uniform vec4 ring;','uniform float eastLevel;'))
+ i===4?`uniform vec4 ring[${rippleCount}];`:hunt?'uniform float eastLevel; uniform vec4 ring,archerWake,landings[4];':'uniform vec4 ring;','uniform float eastLevel;'))
  o.frustumCulled=false
  o.renderOrder=2
 }
@@ -497,6 +530,7 @@ export function eastTank(area,targets,pelagic){
   if(i===1)context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
   if(i===3)context.haul=walrusRest()
   if(i===4)context.contacts=Array.from({length:4*lengths.softshell.length},()=>new Vector4())
+  if(i===0)context.landings=Array.from({length:4},()=>new Vector4())
   landscape(context,i,area)
   surface(context,i,ring,area,hunt)
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)

@@ -225,7 +225,8 @@ export function landscape(context,i,area){
      float edge=length(r)/size;
      float stones=smoothstep(.538,.841,seed.x+.31*patina);
      float pebble=stones*(1.-smoothstep(.59,1.25,edge));
-     float pores=n(q*3.91)*.71+n(q*8.27)*.29;
+     vec4 mineral=ns(q*3.91);
+     float pores=mineral.r*.71+n(q*8.27)*.29;
      float clay=fb(q*.56);
      float delta=pores*.412+clay*.569-.49;
      float glint=.261*smoothstep(.71,.868,pores)*smoothstep(.49,.719,clay);
@@ -233,6 +234,16 @@ export function landscape(context,i,area){
      vec3 soil=col*(1.+delta)+glint;
      soil*=1.-.43*stones*(1.-smoothstep(.83,1.63,length(r+vec2(.063,-.037))/size));
      soil=mix(soil,grit*(.86+.34*r.x/size),.76*pebble);
+     ${i===0?`
+     // Reuse the fine sand sample to darken wet silt and catch a few
+     // glints from grains without adding a texture lookup on the bank.
+     if(L.y>1.49){
+      float puddle=smoothstep(.51,.713,.52*noiseA+.31*grain+.17*speck);
+      float chips=smoothstep(.711,.849,mineral.g*.72+mineral.b*.28);
+      soil*=.816+.324*mineral.b-.288*puddle;
+      soil+=vec3(.059,.081,.091)*puddle*smoothstep(.34,.79,speck);
+      soil+=vec3(.172,.149,.116)*chips*(.39+.74*grain);
+     }`:''}
      col=mix(col,soil,nearBed);
     }
     for(int j=0;j<${context.shadows.length};j++){
@@ -246,9 +257,10 @@ export function landscape(context,i,area){
       if(axis.z<0.){
        vec2 belly=local*vec2(.69,1.82);
        vec2 foot=vec2(local.x-.427,abs(local.y)-.559);
-       float shade=.49*(1.-smoothstep(.0,1.,dot(belly,belly)));
-       shade+=.48*(1.-smoothstep(.0,.091,dot(foot,foot)));
-       col*=1.-shade*footprint.w;
+       float height=axis.w;
+       float shade=.49*(1.-smoothstep(.0,1.+.69*height,dot(belly,belly)));
+       shade+=.51*(1.-smoothstep(.0,.091,dot(foot,foot)))*(1.-smoothstep(.0,.17,height));
+       col*=1.-shade*(1.-.69*height);
       }else{
        // Project the nearest walking toe into local body lengths. Work
        // only inside the animal footprint instead of scanning every leg.
@@ -333,7 +345,7 @@ export function landscape(context,i,area){
   (ice?'uniform sampler2D plumage;uniform vec4 ivoryTips[2];':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
- if(i===4||beach)trimBuriedStones(land.geometry,terrain,columns)
+ if(i===4||beach||i===0)trimBuriedStones(land.geometry,terrain,columns)
  if(beach)isletShoal(context)
  if(deep)silverSchool(context)
 }

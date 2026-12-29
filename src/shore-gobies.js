@@ -45,8 +45,10 @@ function orbit(k,s,blue,c,flank){
  const lens=k.surface(n,m,(u,a)=>{
   const i=Math.round(u*n),r=rings[i],edge=max(0,r-.84)
   const notch=blue&&i<4?.154*max(0,1-abs(cos(a))*2.91)*max(0,sin(a)):0
-  const dx=.012+radius*((r+.31*edge)*cos(a)+.068*sin(a))
-  const dy=(blue?.028:.024)+radius*(r*.943*sin(a)-notch-.105*edge)
+  // Turn the lens toward the snout. Ease the outer lid back under
+  // the curved ridge so that the seam stays buried at the front.
+  const dx=.034-.009*edge+radius*(r*cos(a)+.068*sin(a))
+  const dy=(blue?.025:.021)+radius*(r*.943*sin(a)-notch-.32*edge)
   const rim=i>=8&&i<=9?.103*max(0,sin(a)):0
   return k.V(x+dx,y+dy,s*(ridge(dx,dy)+radius*(depth[i]+rim)))
  },(_x,_y,_z,i)=>{
@@ -58,7 +60,7 @@ function orbit(k,s,blue,c,flank){
  // projecting orbit retracts. Its root is buried below the cheek.
  const cup=[]
  for(let i=0;i<=12;i++){
-  const u=i/12,dx=.012+.044*(2*u-1),dy=.019-.018*sin(PI*u)
+  const u=i/12,dx=.034+.041*(2*u-1),dy=.016-.018*sin(PI*u)
   const rim=max(flank(x+dx,y+dy),ridge(dx,dy))
   cup.push([x+dx,y+dy,s*(rim-.002),.0005+.0054*sin(PI*u)])
  }
@@ -69,7 +71,7 @@ function orbit(k,s,blue,c,flank){
 // A continuous corrugated sheet, with a concave edge between rays.
 // Pectoral rays curve down into the sediment along the outer arc.
 function fan(k,base,edge,tag,c,rays,s=0){
- const n=rays*(tag===3?5:3),web=tag===4
+ const n=rays*(tag===3?4:2),web=tag===4
  const g=k.grid(n,6,(u,v)=>{
   const [x,y,z=0]=section(base,u),[tx,ty,tz=0]=section(edge,u)
   const rib=cos(tau*u*rays)
@@ -141,10 +143,11 @@ function pigment(blue){
   vec3 cell=fract((seed.xxy+seed.yzz)*seed.zyx);
   vec2 chip=fract(grid)-.5-.529*(cell.xy-.5);
   float width=min(.34,.56*length(fwidth(grid)));
-  float radius=.087+.119*cell.z;
-  float spots=(1.-smoothstep(radius-width,radius+width+.043,length(chip)))
+  float radius=.066+.118*cell.z;
+  float fleck=length(chip*vec2(.91,1.09));
+  float spots=(1.-smoothstep(radius-width,radius+width+.039,fleck))
       *(1.-smoothstep(.083,.311,width))*smoothstep(.21,.63,cell.z);
-  vec3 pebble=${blue?'vec3(.263,.719,.837)':'vec3(.795,.738,.546)'};
+  vec3 pebble=${blue?'mix(vec3(.118,.451,.657),vec3(.463,.921,.899),cell.x)':'vec3(.795,.738,.546)'};
   if(flesh){
    float band=sin(51.*L.x-11.*L.y+1.95*mottling+1.16*individual);
    float bars=smoothstep(.03,.86,band)*(1.-smoothstep(.208,.367,L.x));
@@ -152,22 +155,38 @@ function pigment(blue){
    vec3 hide=${blue?'mix(dermis,vec3(tone)*vec3(.754,.862,.726),.461)':'vec3(1.117,1.011,.813)*tone'};
    col=mix(B,hide,.654)*(.74+.27*mottling+.18*dust-.33*bars);
    col=mix(col,vec3(.764,.707,.551),belly*.761);
-   col=mix(col,pebble*(.716+.32*dust+.146*edgeLight),spots*(1.-belly)*${blue?'.913':'.534'});
+   float mask=length((L.xy-${blue?'vec2(.389,.116)':'vec2(.396,.102)'})*vec2(17.,28.));
+   float socket=1.-smoothstep(.43,1.277,mask);
+   float halo=1.-smoothstep(.028,.077+width,abs(fleck-radius));
+   col*=1.-.274*socket-.197*halo*spots;
+   col=mix(col,pebble*(.711+.33*dust+.203*edgeLight),spots*(1.-belly)*(1.-socket)*${blue?'.943':'.597'});
+   float jaw=1.-smoothstep(.021,.07,L.y+.28*(.414-L.x));
+   float cheek=smoothstep(.29,.431,L.x);
+   col=mix(col,vec3(.682,.574,.362)*(.61+.36*tone+.19*mottling),.401*jaw*cheek);
+   col+=vec3(.134,.152,.137)*smoothstep(.762,.917,shineDir.y)*(.26+.74*tone);
    if(arm)col*=.61+.46*smoothstep(-.082,-.029,L.y);
    wet=.632;
   }else if(blade){
    float line=pow(.5+.5*cos(6.283185*U.y),4.);
-   float ray=(line-.347)*(1.-smoothstep(.26,1.,fwidth(U.y)));
+   float ray=(line-.347)*(1.-smoothstep(.21,.72,fwidth(U.y)));
    col*=.742+.203*mottling+.127*dust+.351*ray;
    if(part==3.){
-    col=mix(col,vec3(.119,.183,.147),.8*smoothstep(.071,.138,L.y));
-    col+=vec3(.137,.113,.084)*ray;
+    float rim=smoothstep(.081,.137,L.y+.034*mottling);
+    col=mix(col,vec3(.076,.146,.161)*(.72+.42*tone),.87*rim);
+    col+=vec3(.173,.151,.104)*ray;
+    col+=vec3(.046,.087,.108)*smoothstep(.36,.742,tone)*rim;
    }
    if(part==4.)col*=.68+.338*smoothstep(-.109,-.081,L.y);
    col=mix(col,pebble,spots*(part==3.?.86:.574));
    wet=.368;
   }
   ${eyeLight}
+  if(part==21.){
+   float glass=1.-smoothstep(.49,.907,U.y);
+   float sky=smoothstep(.364,.912,shineDir.y);
+   col+=vec3(.073,.123,.147)*glass*sky;
+   col*=1.-.154*smoothstep(.894,1.19,U.y);
+  }
  `
 }
 
@@ -176,15 +195,28 @@ const motion=`
  float planted=smoothstep(-.084,-.012,p.y);
  p.y+=.0028*planted*breath;
  p.z*=1.+.032*planted*breath*exp(-pow(abs(19.*(p.x-.26)),2.));
- float tail=smoothstep(.087,.509,-p.x);
- p.z+=.028*tail*sin(1.638*age+6.46*p.x);
- if(part==3.)p.z+=.023*smoothstep(.068,.178,p.y)*sin(1.95*age);
+ float lift=skipLift[gl_InstanceID];
+ if(p.x<.04){
+  // Sweep the tail through the turn, then release the bend on takeoff.
+  float tail=smoothstep(.0,.549,.04-p.x);
+  float bend=tail*(skipCurl[gl_InstanceID]+.044*sin(1.638*age+6.46*p.x));
+  mat2 arc=mat2(cos(bend),-sin(bend),sin(bend),cos(bend));
+  p.xz=arc*(p.xz-vec2(.04,0.))+vec2(.04,0.);
+  norm.xz=arc*norm.xz;
+  p.y+=tail*.038*lift;
+ }
+ if(part==3.){
+  // The sail folds down towards the tail about its sloping base.
+  float weight=smoothstep(.013,.088,L.y-.246*L.x);
+  float fold=weight*skipSail[gl_InstanceID];
+  mat2 furl=mat2(cos(fold),sin(fold),-sin(fold),cos(fold));
+  vec2 hinge=vec2(.148,.048);
+  p.xy=hinge+furl*(p.xy-hinge);
+  norm.xy=furl*norm.xy;
+  p.z+=.012*weight*sin(1.95*age);
+ }
  if(part==4.){
-  // Use the same height as the instanced pose, including the second
-  // fish's time offset. No separate oscillator can lift a grounded fin.
-  float span=length(modelMatrix[0].xyz)*length(instanceMatrix[0].xyz);
-  float lift=rootHeight+(mat3(modelMatrix)*instanceMatrix[3].xyz).y-1.782-.101*span;
-  float fold=smoothstep(.002,.138,lift)*smoothstep(.068,.149,abs(p.z));
+  float fold=smoothstep(.012,.812,lift)*smoothstep(.068,.149,abs(p.z));
   float angle=sign(p.z)*.472*fold;
   mat2 tuck=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
   vec2 pivot=vec2(.223,.07*sign(p.z));

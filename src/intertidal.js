@@ -178,8 +178,9 @@ function wrack(k){
     const rib=sin(PI*u),width=(v-.5)*(.36+.069*cos(i*5))*rib**.65
     const dx=cx+len*((u-.5)*c-(.087*rib+width)*s)
     const dz=cz+len*((u-.5)*s+(.087*rib+width)*c)
-    const curl=.0086*width**2+.025*abs(width)+.016*(v-.5)*(u-.5)
-    const h=.0012+rib*len*(.018+.172*abs(width))+.009*u**6+curl
+    // Both blade margins meet at the curled tip and the buried stem.
+    const curl=width*(u-.5)*.084*sin(i*4.7)+.021*abs(width)
+    const h=.0004+len*(rib*(.009+.186*abs(width))+(.046+.028*cos(i))*u**5)+curl
     return [x+dx,mudflat(dx,dz)+h,z+dz]
    })
    k.add(blade,(x,y,z,j)=>k.tint(ochres[(i+(turn>0?2:0))%4],.721+.31*(j%9)/8),11,
@@ -309,7 +310,9 @@ export const tidalShade=`
   if(type==11.){
    float ridge=1.-smoothstep(.012,.061+fwidth(U.y),abs(U.y));
    float veins=sin(321.*L.x+133.*L.z-4.*abs(U.y)+noiseA*4.);
-   col*=.679+.37*grain+.147*noiseA+.216*ridge+.071*veins*nearBed;
+   float dry=smoothstep(.774,.984,abs(U.y)+.27*speck);
+   col*=.58+.42*grain+.147*noiseA+.312*ridge+.143*veins*nearBed;
+   col+=vec3(.142,.071,.013)*dry*grain;
    col*=.814+.149*smoothstep(.0,.818,patina);
   }
   if(type==3.){
