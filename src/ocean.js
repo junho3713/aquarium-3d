@@ -950,17 +950,31 @@ function coat(map,kind){
  col+=vec3(.08,.17,.23)*(.24+.37*top);
  ${kind==='reef'?reefSkin+reefFace:kind==='puff'?pufferFace:''}
  float dist=max(.0,d-3.);
+ #ifdef KELP_SHOAL
+ // In the shallow gallery the pane is close. Retain the gold stripes
+ // against the surface and the blue glint of the lower school.
+ vec3 clearWater=vec3(.024,.269,.264)+vec3(.115,.182,.123)*sat(.5+rd.y);
+ col=mix(col*vec3(1.04,1.02,.982),clearWater,1.-exp(-.041*dist));
+ col+=vec3(.089,.139,.133)*flank*(pool+.72*ribbon);
+ #else
  vec3 att=exp(-vec3(.088,.057,.041)*dist);
   col=bounceLight(col,norm,rd);
  col=col*att+water(rd)*(1.-att)+rays(rd,d)*.62;
+ #endif
  `,`
  float len=length(modelMatrix[0].xyz);
+ #ifdef KELP_SHOAL
+ len*=length(instanceMatrix[0].xyz);
+ vec3 beatStroke=vec3(0.,kelpPose[gl_InstanceID]);
+ #else
+ vec3 beatStroke=stroke;
+ #endif
  float phase=t*${freq.toFixed(2)}*(.92+.12*sin(44.*len))+len*188.+.37*sin(t*.99+len*22.);
  ${kind==='reef'?reefBreath:''}
  float u=.5-p.x;
  float arg=phase-u*5.5;
  float amp=${amplitude.toFixed(3)};
- arg+=stroke.x; amp*=stroke.y;
+ arg+=beatStroke.x; amp*=beatStroke.y;
  #ifdef COURSE_POSE
  arg+=swimMotion.x; amp*=swimMotion.y;
  #endif
@@ -969,8 +983,8 @@ function coat(map,kind){
  float grad=amp*(2.*max(.0,u-.125)*sin(arg)-5.5*w*cos(arg));
  p.z+=sw;norm.x+=norm.z*grad;
  float trail=min(0.,p.x);
- p.z+=stroke.z*trail*trail;
- norm.x-=2.*stroke.z*trail*norm.z;
+ p.z+=beatStroke.z*trail*trail;
+ norm.x-=2.*beatStroke.z*trail*norm.z;
  ${kind==='reef'?reefPaddleStroke:`
  if(B.r<2.5){
   p.z+=B.g*sin(phase-.54*B.g)*.046;
@@ -2158,11 +2172,7 @@ function greenTurtle(){
  float seed=length(modelMatrix[0].xyz)*21.;
  float cycle=t*(1.86+.093*cos(seed))+seed;
  float effort=.08+.92*smoothstep(-.79,.33,sin(cycle*.296+.8));
- #ifdef KELP_FOREST
-  const float rudder=0.;
- #else
-  float rudder=stroke.x;
- #endif
+ float rudder=stroke.x;
  if(B.x>2.5&&B.x<4.5){
   float side=sign(p.z),q=B.z;
   float phase=cycle+.106*side+.18*sin(cycle*.51);
@@ -3652,7 +3662,7 @@ for(let info of individuals.slice(1)){
    o.material.uniforms.stroke.value.copy(info.body.stroke)
    o.material.uniformsNeedUpdate=true
   }
-  if(info.turtlePose){
+  if(info.turtlePose||o.userData.turtleTurn!=null){
    o.material.uniforms.stroke.value.x=o.userData.turtleTurn??0
    o.material.uniformsNeedUpdate=true
   }

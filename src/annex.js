@@ -511,7 +511,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    const o=animal(...args)
    if(args[0]===turtle){
     const {vertexShader,fragmentShader,side,uniforms,defines}=o.material
-    o.material=new T.ShaderMaterial({vertexShader,fragmentShader,side,uniforms,defines:{...defines,KELP_FOREST:1}})
+    o.material=new T.ShaderMaterial({vertexShader,fragmentShader,side,defines:{...defines,KELP_FOREST:1},
+     uniforms:{...uniforms,stroke:{value:V()},pickKey:{value:0}}})
    }
    group.add(o)
    return o

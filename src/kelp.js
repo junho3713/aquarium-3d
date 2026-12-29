@@ -1,4 +1,6 @@
-import {swimTime,trim} from './swim-rhythm.js'
+import {ShaderMaterial} from 'three'
+import {swimTime} from './swim-rhythm.js'
+import {instanceColony} from './brook-kit.js'
 import {flow,shoalTime,forage} from './habitat-motion.js'
 import {farCanopy} from './marine-detail.js'
 import {relief} from './habitat-detail.js'
@@ -235,41 +237,103 @@ function forest(k){
  bed.finish()
 }
 
-// The turtle and each shoal pick a new outer stipe to turn beside.
-// Some traversals double back through the middle, others skirt the glass.
-// Keep the height wave on the same clock as the horizontal glide.
-function traverse(o,t,seed,a,width,depth,y,rise){
- const p=o.position
- const yaw=forage(p,a,seed,width,.322,depth)
- const h=t*.413+seed
- p.set(center+p.x,y+rise*(.71*sin(h)+.29*cos(a)),p.z-26.28)
- o.rotation.set(.148*sin(a+h*.4),yaw,.177*cos(h)-.064*sin(a),'YZX')
+// Sample the turtle first so the school can clear the moving shell even
+// when returning from a different room or seeking a still photograph.
+function turtlePass(o,motion){
+ const pass={position:o.position,vx:0,vy:0}
+ const clock=t=>flow(swimTime(t,17,'glide'),17,.81)
+ function move(t){
+  const u=clock(t),rate=.227,a=rate*u+1.57,h=u*.413+17
+  const p=o.position,yaw=forage(p,a,17,2.246,.322,.741,pass)
+  p.set(center+p.x,2.35+.452*(.71*sin(h)+.29*cos(a)),p.z-26.28)
+  const drive=(clock(t+.001)-u)/.001
+  const lift=.452*(.71*.413*cos(h)-.29*rate*sin(a))
+  pass.vx=cos(yaw)*rate*pass.speed*drive
+  pass.vy=lift*drive
+  const turn=-Math.tanh(2.1*pass.turn*rate)
+  const pitch=.294*Math.tanh(Math.atan2(lift,rate*pass.speed)/.294)
+  o.userData.turtleTurn=turn
+  o.rotation.set(.19*turn+.024*sin(h),yaw,pitch,'YZX')
+ }
+ move(0)
+ motion.push(move)
+ return pass
 }
 
-export function buildKelp({k,material,animal,school,turtle,motion}){
+function traverse(o,t,seed,a,width,depth,y,rise,steering,pass){
+ const p=o.position
+ const yaw=forage(p,a,seed,width,.322,depth,steering)
+ const h=t*.413+seed
+ p.set(center+p.x,y+rise*(.71*sin(h)+.29*cos(a)),p.z-26.28)
+ const {rate,speed,drive}=steering
+ const travel=rate*speed*drive
+ let lift=rise*(.71*.413*cos(h)-.29*rate*sin(a))*drive
+ if(pass){
+  // Let the snapper descend through the sunbeam, rising in a wave as
+  // the turtle comes alongside. Hold full clearance over both flippers.
+  const span=4.6,drop=.545,response=.585
+  const dx=p.x-pass.position.x,s=min(1,max(0,(Math.abs(dx)-1.4)/span))
+  const near=1-s*s*s*(10+s*(6*s-15)),arc=drop-response*(2.802-pass.position.y)
+  p.y+=near*arc-drop
+  // Include the derivative of the avoidance wave in the heading. Its
+  // first and second derivatives vanish at the edge of the safe lane.
+  const ds=Math.sign(dx)*(travel*cos(yaw)-pass.vx)/span
+  lift+=near*response*pass.vy-30*s*s*(1-s)*(1-s)*ds*arc
+ }
+ const pitch=Math.atan2(lift,travel)
+ const turn=steering.turn*rate
+ const bank=.038*sin(a+h*.4)-.176*turn
+ o.rotation.set(bank*(.12+.88*drive),yaw,max(-.66,min(.66,pitch))*min(1,drive*3.2),'YZX')
+}
+
+const upperCount=11
+function kelpSchool(context,pass){
+ const upper=!!pass
+ const {school,k}=context
+ const model=school[upper?2:3],count=upper?upperCount:6
+ const [geometry,source]=model
+ if(!geometry.boundingBox)geometry.computeBoundingBox()
+ const modelSpan=geometry.boundingBox.max.x-geometry.boundingBox.min.x
+ const lengths=Array.from({length:count},()=>k.roll(.312,.46))
+ const seconds={value:0},pose=new Float32Array(2*upperCount)
+ const shader=new ShaderMaterial({
+  side:source.side,alphaToCoverage:source.alphaToCoverage,
+  defines:{EXHIBIT_SCHOOL:1,KELP_SHOAL:1},
+  uniforms:{...source.uniforms,pickKey:{value:0},exhibitTime:seconds,kelpPose:{value:pose}},
+  vertexShader:'uniform float exhibitTime; uniform vec2 kelpPose['+upperCount+'];\n'+source.vertexShader,
+  fragmentShader:source.fragmentShader
+ })
+ const seed=upper?8:4,rate=upper?.346:.318
+ const steering={rate,drive:1,speed:0,turn:0}
+ let time=0
+ function move(t,fish,j,length){
+  if(!j)time=swimTime(t,seed,upper?'glide':'graze',steering)
+  const rank=Math.floor(j/3),row=j%3
+  const clock=shoalTime(time,seed,rank,upper?j:j+upperCount)
+  // The lower trio follows a little farther behind its leaders. Keep
+  // their highest row below the outer flipper on the downstroke.
+  const u=time+.41*(clock-time)-rank*(upper?1.68:1.89)-row*.39
+  const y=upper?3.71+.311*row:.674+.212*row
+  traverse(fish,u,seed,rate*u+(upper?3.29:5.08),
+   2.52-.132*row,1.066-.084*row,y,upper?.176:.066,steering,pass)
+  // Beat less while holding station, and sweep the tail into the arc
+  // as the head rounds a stipe. No last-frame state after a camera cut.
+  const pace=steering.speed*rate*steering.drive/length
+  pose[2*j]=.156+.884*min(1,pace*.68)
+  pose[2*j+1]=-.35*steering.turn*rate*(.16+.84*steering.drive)
+ }
+ instanceColony({...context,modelSpan},model,lengths,geometry,shader,move,seconds)
+}
+
+export function buildKelp(context){
+ const {k,material,animal,turtle,motion}=context
  forest(k)
  farCanopy(k)
  k.flush(null,false,material(underCanopy,current))
  // The flippers have their own unobstructed lane, below the first shoal
  // and in front of the nearest blades, even at full extension.
  const green=animal(turtle,1.64,center,2.35,26.34)
- motion.push(t=>{
-  const u=flow(swimTime(t,17,'glide'),17,.81)
-  traverse(green,u,17,.227*u+1.57,2.246,.741,2.35,.452)
- })
- for(let i=0;i<17;i++){
-  const upper=i<11,j=upper?i:i-11
-  const row=j%3
-  const fish=animal(school[upper?2:3],k.roll(.312,.46),center,upper?4:.8,26.34)
-  const schoolId=upper?8:4,rank=Math.floor(j/3)
-  const y=upper?3.71+.311*row:.674+.242*row
-  motion.push(t=>{
-   t=swimTime(t,schoolId,upper?'school':'graze',fish.userData)
-   const clock=shoalTime(t,schoolId,rank,i)
-   const u=t+.41*(clock-t)-rank*1.68-row*.39
-   traverse(fish,u,schoolId,(upper?.346:.318)*u+(upper?3.29:5.08),
-    2.52-.132*row,1.066-.084*row,y,upper?.176:.082)
-   trim(fish)
-  })
- }
+ const pass=turtlePass(green,motion)
+ kelpSchool(context,pass)
+ kelpSchool(context)
 }

@@ -88,8 +88,10 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
 
 // Keep picking IDs, camera targets and culling identical for shared
 // ocean meshes and animals sculpted in the local exhibit.
-export function instanceColony({group,residents,motion},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
- const reach=memberReach(geometry)
+export function instanceColony({group,residents,motion,modelSpan=1},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
+ // Atlas bodies include a transparent tail margin. Keep the published
+ // length in metres while scaling the mesh by its actual tip-to-tip span.
+ const reach=memberReach(geometry)/modelSpan
  const batch=new T.InstancedMesh(geometry,shader,lengths.length)
  const followers=lengths.length>1
  if(followers)batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -97,7 +99,7 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
  const items=lengths.map((length,i)=>{
   const o=i?new T.Object3D():batch
   group.add(o)
-  o.scale.setScalar(length)
+  o.scale.setScalar(length/modelSpan)
   const item={o,model,length,batch,featured:i===0}
   residents.push(item)
   return item
@@ -119,7 +121,7 @@ export function instanceColony({group,residents,motion},model,lengths,geometry,s
    radius=Math.max(radius,batch.position.distanceTo(o.position)+reach*length)
   }
   if(rootHeight)rootHeight.value=batch.position.y
-  batch.boundingSphere.radius=radius/lengths[0]
+  batch.boundingSphere.radius=radius*modelSpan/lengths[0]
   if(followers)batch.instanceMatrix.needsUpdate=true
  }
  frame(0)

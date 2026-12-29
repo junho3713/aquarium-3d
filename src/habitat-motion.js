@@ -35,7 +35,7 @@ function refuge(i,seed){
 function approach(i,seed){
  return sin(i*2.54+seed*1.79+.85*cos(i+seed))<0?-1:1
 }
-export function forage(out,phase,seed,width,spread,depth){
+export function forage(out,phase,seed,width,spread,depth,steering){
  const k=Math.floor(phase/Math.PI),f=phase-k*Math.PI
  const a=width*(k%2?1:-1)*(1+spread*refuge(k,seed))
  const b=-width*(k%2?1:-1)*(1+spread*refuge(k+1,seed))
@@ -43,7 +43,17 @@ export function forage(out,phase,seed,width,spread,depth){
  const s=sin(f),c=cos(f)
  out.x=a+(b-a)*.5*(1-c)
  out.z=depth*side*s*(cross?c:1)
- return atan2(-depth*side*(cross?c*c-s*s:c),.5*(b-a)*s)
+ const span=.5*(b-a),slope=cross?c*c-s*s:c
+ const vx=span*s,vz=depth*side*slope
+ if(steering){
+  steering.speed=hypot(vx,vz)
+  // The next refuge changes the horizontal radius at the end of each
+  // leg. Blend to the nominal radius there so the tail never kicks at
+  // the join. Both an oval turn and an S bend have the same tangent.
+  const r=span*s*s+Math.sign(span)*width*c*c
+  steering.turn=side*depth*r*(cross?c*(1+2*s*s):1)/(r*r*s*s+vz*vz)
+ }
+ return atan2(-vz,vx)
 }
 
 // Left/right turns use a little more time than the long crossing. The
