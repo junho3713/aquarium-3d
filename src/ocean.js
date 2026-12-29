@@ -120,7 +120,7 @@ import {adelieHeading,adelieZoom} from './adelie-walk.js'
 import {crabFrame} from './crab-window.js'
 import {frontSeal,breathPeriod,sealFrame,sealZoom,sealLift} from './seal-time.js'
 import {riverPeriod} from './pirarucu.js'
-import {riverTarget,selectRiverFish,riverSubject,riverAction,shoalZoom} from './river-camera.js'
+import {riverTarget,selectRiverFish,riverSubject,riverAction,shoalZoom,pirarucuZoom} from './river-camera.js'
 import {floatingOtter,otterFrame,otterZoom,coveX,coveD} from './otter-cove.js'
 import {otterBite} from './sea-otter.js'
 import {plankton} from './plankton.js'
@@ -3113,6 +3113,7 @@ function baseZoom(){
  if(isCrabShot(wing?.view))return .36
  if(watch?.sub)return .32
  if(wing?.view==='stream')return clamp(.31,1,camera.aspect*.84)
+ if(wing?.view==='pirarucu')return min(.43,.58*camera.aspect)
  // Let the tracking lens fit a broadside pass on a narrow portrait screen.
  if(wing?.view==='elasmo'||wing?.view==='mosa-pass')return min(.36,.18*camera.aspect)
  if(wing?.view==='cretaceous')return clamp(.27,.777,camera.aspect*.696)
@@ -3198,6 +3199,7 @@ function habitatZoom(){
   return max(baseZoom(),sealZoom(sealLens,camera.aspect,camera.fov))
  }
  if(wing.shoalSlot!=null&&wing.focusRange)return max(baseZoom(),shoalZoom(wing,camera.fov,camera.aspect))
+ if(wing.view==='pirarucu'&&wing.focusRange)return max(baseZoom(),pirarucuZoom(wing,camera.fov,camera.aspect))
  if(wing.view==='arowana'&&wing.focusRange){
   const fit=wing.focusRange*Math.tan(camera.fov*PI/360)*min(1.47,1.18*camera.aspect)
   const crop=1+(wing.surfaceLook??0)*min(.38,.38*camera.aspect)
@@ -4295,7 +4297,7 @@ function watchRiver(){
  const target=riverTarget(wing,t+annex.riverClock.offset,annex.riverLife,camera.aspect)
  wing.d=annexStops.amazon[1]+wing.paneOffset
  const dx=wing.x+17.8-target[2],dd=target[0]-wing.paneOffset
- if(wing.view==='arowana'||wing.shoalSlot!=null){
+ if(wing.view==='pirarucu'||wing.view==='arowana'||wing.shoalSlot!=null){
   wing.focusRange=Math.hypot(dx,dd,target[1]-eye-wing.lift)
   if(!wing.freeLens)zoomGoal=habitatZoom()
  }

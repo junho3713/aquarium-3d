@@ -58,7 +58,7 @@ const waveBody=`
   float age=disturbance.w;
   float dist=length(point-disturbance.xy);
   float delta=dist-max(.0,age)*.771;
-  return (.042*sin(16.*delta)-.013*cos(24.*delta))*exp(-8.2*delta*delta)
+  return (.023*sin(16.*delta)-.009*cos(24.*delta))*exp(-8.2*delta*delta)
       *smoothstep(-.08,.16,age)*(1.-smoothstep(.13,2.83,age));
  }
 `
@@ -87,6 +87,21 @@ const surface=`
  col+=golden*disturbance.z*exp(-near*7.8)*(.25+.7*shine);
  alpha=.324+.333*glint+.19*shine+.094*(1.-fade)*disturbance.z;
  alpha*=1.-.56*contactPatch(q);
+ // Break up the reflected canopy at the two crests. Keep the patch
+ // above the open mouth transparent enough to read the lip.
+ if(disturbance.w<2.83&&disturbance.w>-.09){
+  float age=disturbance.w;
+  float dist=length(q-disturbance.xy+.015*a+.01*b);
+  float crest=dist-.773*age;
+  float band=.028+.03*max(age,0.)+.46*fwidth(crest);
+  float outer=1.-smoothstep(.004,band,abs(crest));
+  float inner=1.-smoothstep(.0,band,abs(crest+.114));
+  float power=smoothstep(-.08,.091,age)*(1.-smoothstep(.34,1.84,age));
+  float sparkle=(outer+.53*inner)*power*(.56+.33*shine+.32*b.x);
+  alpha*=1.-.58*disturbance.z*(1.-smoothstep(.069,.289,near));
+  alpha=min(.921,alpha+.38*sparkle);
+  col+=vec3(.603,.757,.666)*sparkle;
+ }
  // A narrow reflected edge travels just ahead of the darker trough.
  // Let ripples break up in the current instead of drawing a perfect circle.
  if(insectRing.w>0.&&insectRing.z>0.){
@@ -111,7 +126,7 @@ const chop=`
 `
 // A column of suspended organic particles catches the light. A handful of
 // golden flecks glimmer above water in the evening. One batched geometry.
-function motes(k,material){
+function motes(k,material,disturbance){
  const {grid,add,roll,V}=k
  for(let i=0;i<738;i++){
   const x=roll(-7.66,7.66),y=i<660?roll(.437,2.39):roll(2.78,5.37),z=roll(-7.61,-.32)
@@ -119,18 +134,44 @@ function motes(k,material){
   add(grid(1,1,(u,v)=>V(x+(u-.5)*size,y+(v-.5)*size,z)),
     (x,y,z,i)=>[i%2,Math.floor(i/2),size],y<2.5?0:1,roll(0,6.283))
  }
+ // Scatter small air pockets under the moving ring. Sharing the mote
+ // batch avoids a new draw or a material change at the first breath.
+ for(let i=0;i<31;i++){
+  const size=.006+.018*roll(0,1)**2
+  add(grid(1,1,(u,v)=>V((u-.5)*size,(v-.5)*size,0)),
+    (x,y,z,j)=>[j%2,Math.floor(j/2),size],2,i)
+ }
  const sprite=material(`
   float r=length(B.xy-.5);
-  float moodGlow=U.x>.5?.1+.57*mood.x+.88*mood.y:.64;
-  float glitter=.5+.5*cos(2.439*t+U.y*7.211);
-  col=mix(vec3(.746,.812,.55),vec3(.951,.903,.468),U.x);
-  alpha=(1.-smoothstep(.08,.5,r))*(.23+.72*glitter)*moodGlow;
+  if(U.x>1.5){
+   float edge=smoothstep(.217,.411,r)*(1.-smoothstep(.412,.51,r));
+   float gleam=1.-smoothstep(.05,.21,length(B.xy-vec2(.366,.289)));
+   col=vec3(.737,.894,.831);
+   alpha=.414*edge+.653*gleam;
+  }else{
+   float moodGlow=U.x>.5?.1+.57*mood.x+.88*mood.y:.64;
+   float glitter=.5+.5*cos(2.439*t+U.y*7.211);
+   col=mix(vec3(.746,.812,.55),vec3(.951,.903,.468),U.x);
+   alpha=(1.-smoothstep(.08,.5,r))*(.23+.72*glitter)*moodGlow;
+  }
  `,`
-  float h=t*(.213+.072*cos(U.y));
-  p.y+=.051*sin(h+U.y);
-  p.x+=.124*sin(.62*h+2.71*U.y);
-  p.z+=.093*cos(h+U.y);
- `,{transparent:true,depthWrite:false,forceSinglePass:true,blending:T.AdditiveBlending})
+  if(U.x>1.5){
+   float age=disturbance.w-.473*fract(U.y*.719);
+   float life=age/(.59+.286*sin(U.y*2.38));
+   float size=smoothstep(.0,.093,age)*(1.-smoothstep(.51,1.,life));
+   vec2 dir=vec2(cos(2.4*U.y),sin(2.4*U.y));
+   float reach=.141+.043*cos(8.62*U.y)+.19*age;
+   p*=size;
+   p.xz+=disturbance.xy+reach*dir;
+   p.y+=2.466-(.026+.1*fract(U.y*.321))*sin(3.14159*clamp(life,.0,1.));
+  }else{
+   float h=t*(.213+.072*cos(U.y));
+   p.y+=.051*sin(h+U.y);
+   p.x+=.124*sin(.62*h+2.71*U.y);
+   p.z+=.093*cos(h+U.y);
+  }
+ `,{transparent:true,depthWrite:false,forceSinglePass:true,blending:T.AdditiveBlending},
+ {disturbance:{value:disturbance}},'','uniform vec4 disturbance;')
  k.flush(null,false,sprite).renderOrder=2
 }
 
@@ -144,7 +185,7 @@ export function floodplain({group,k,material,motion,residents,life}){
  floodedBranches(k)
  k.flush(null,false,material(detailSkin(wall),'',{},{},distant))
  const points=buildForest({k,material})
- buildRiverFish({group,k,material,motion,residents,points,life})
+ const currentLip=buildRiverFish({group,k,material,motion,residents,points,life})
  buildShoal({group,k,material,motion,residents,life})
  const hunt=new SilverHunt()
  const insect=new T.Mesh(insectMesh(),material(insectSkin(),insectStroke(),{},{stroke:{value:new T.Vector3()}}))
@@ -175,7 +216,7 @@ export function floodplain({group,k,material,motion,residents,life}){
   {disturbance:{value:disturbance},insectRing:{value:hunt.impact}},distant+waveBody+'varying vec3 riverRay;',waveBody+'varying vec3 riverRay;')
  add(grid(124,64,(u,v)=>V(width*(u-.5),level,-depth*v)),[1,1,1],0)
  k.flush(null,false,skin).renderOrder=3
- motes(k,material)
+ motes(k,material,disturbance)
  shafts(k,material)
  const lip=new Float64Array(4)
  const breaths=riverBreaths.map(({slot,advance})=>{
@@ -196,7 +237,7 @@ export function floodplain({group,k,material,motion,residents,life}){
     riverPass(at+visit*riverPeriod,slot,start)
     breath.visit=visit
    }
-   riverPass(time,slot,lip)
+   currentLip(slot,lip)
    const lock=T.MathUtils.smoothstep(elapsed,.09,.331)
    disturbance.set(lip[0]+lock*(start[0]-lip[0]),lip[2]+lock*(start[2]-lip[2]),lip[3],elapsed+.114)
    return

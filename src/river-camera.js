@@ -1,10 +1,14 @@
 import {riverView} from './river-view.js'
-import {riverCenter,riverPass} from './pirarucu.js'
+import {riverCenter,gulpAt,riverPeriod,riverBreaths} from './pirarucu.js'
+import {MathUtils} from 'three'
 import {feedingLook} from './silver-hunt.js'
 import {shoalCenter,discusCenter} from './river-shoal.js'
 
 const focus=new Float64Array(3),lip=new Float64Array(4)
 const school=id=>id==='piranha'||id==='discus'
+const breathAt=[]
+for(const {slot,advance} of riverBreaths)breathAt[slot]=gulpAt-advance
+const smooth=MathUtils.smoothstep
 
 // Keep the batch index separate from riverSlot, which indexes the six
 // large swimmers in the freshwater simulation. Never trust a photo id
@@ -34,13 +38,23 @@ export function riverSubject(wing,fish){
 export function riverTarget(wing,time,life,aspect){
  const {view,riverSlot,shoalSlot}=wing
  const target=view==='piranha'?shoalCenter(time,focus,life,shoalSlot):
-  view==='discus'?discusCenter(time,focus,life,shoalSlot):riverCenter(time,riverSlot,life,focus)
+  view==='discus'?discusCenter(time,focus,life,shoalSlot):riverCenter(time,riverSlot,life,focus,view==='pirarucu'?lip:null)
  let offset=0
  if(view==='pirarucu'){
-  riverPass(time,riverSlot,lip)
-  const lead=aspect<.82?.471:.293
+  // One live spine supplies both landmarks, including the offset of
+  // this particular visit. Ease towards the mouth before it breaks
+  // the surface, then reveal the rest of the swimmer on the descent.
+  const dt=time-breathAt[riverSlot??0]
+  const age=dt-Math.round(dt/riverPeriod)*riverPeriod
+  const look=smooth(age,-3.05,-.29)*(1-smooth(age,.47,3.52))
+  const wide=smooth(aspect,.68,1.49)
+  const lead=.112+look*(.359+.264*wide)
+  wing.breathLook=look
+  const across=lip[0]-target[0],approach=lip[2]-target[2]
   for(let i=0;i<3;i++)target[i]+=lead*(lip[i]-target[i])
-  offset=.82*target[0]-.26
+  // Open the angle slightly on a head-on approach, so a silver fish
+  // crossing the foreground is less likely to hide the entire gulp.
+  offset=.82*target[0]-.26-.946*look*across*approach
  }else if(view==='arowana'){
   wing.surfaceLook=feedingLook(target,time,riverSlot)
   offset=target[0]-.39
@@ -49,6 +63,15 @@ export function riverTarget(wing,time,life,aspect){
  }
  wing.paneOffset=Math.min(7.1,Math.max(-7.1,offset))
  return target
+}
+
+export function pirarucuZoom(wing,fov,aspect){
+ const size=2*wing.focusRange*Math.tan(fov*Math.PI/360)
+ const full=Math.min(1/2.13,aspect/3.84)
+ const detail=Math.min(1/1.034,aspect/(2.23-.584*smooth(aspect,.72,1.58)))
+ // A hard stop changes zoom speed in a single frame on a distant gulp.
+ const zoom=size*(full+(detail-full)*wing.breathLook)
+ return zoom<=4.4?zoom:4.4+.56*Math.tanh((zoom-4.4)/.56)
 }
 
 export function shoalZoom(wing,fov,aspect){

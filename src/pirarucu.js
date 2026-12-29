@@ -235,8 +235,9 @@ function swim({spine,axes,pose,center},slot,time,life){
 }
 
 const cursor=rig()
-export function riverCenter(time,index=0,life,out){
+export function riverCenter(time,index=0,life,out,lip){
  swim(cursor,index,time,life)
+ if(lip)upperLip(cursor,lip)
  return cursor.center.toArray(out)
 }
 
@@ -256,9 +257,11 @@ export function silverFocus(time,preferred){
 
 // Camera target at the centre of the moving upper lip. The fourth
 // component is the opening fraction for the matching surface disturbance.
-export function riverPass(time,slot=0,out=[]){
- swim(cursor,slot,time)
- const {center,spine,axes,pose}=cursor
+export function riverPass(time,slot=0,out=[],life){
+ swim(cursor,slot,time,life)
+ return upperLip(cursor,out)
+}
+function upperLip({center,spine,axes,pose},out){
  const f=axes[0],l=pose.w,j=pose.y
  const n=1/sqrt(f.x*f.x+f.z*f.z)
  const a=.118*j,c=cos(a),s=sin(a)
@@ -304,11 +307,15 @@ const flex=`
  float dist=.5-p.x;
  float silver=riverPose.z;
  float strokeTime=riverPose.x;
- if(part==1.||part==3.||part==14.||part==2.||part==4.||part==15.||part==17.||part==18.){
-  float upper=(part==1.||part==3.||part==14.)?1.:0.;
+ // The orbit, brow and nares sit on the same plate as the snout.
+ // Leaving them in the rest pose exposes the eye inside an open mouth.
+ bool skull=silver<.5&&(part==11.||part==12.||part==13.);
+ if(skull||part==1.||part==3.||part==14.||part==2.||part==4.||part==15.||part==17.||part==18.){
+  float upper=(skull||part==1.||part==3.||part==14.)?1.:0.;
   float gape=riverPose.y;
-  float action=mix(-.364,.118,upper)*gape;
-  if(part==18.)action=mix(-.364,.118,B.x)*gape;
+  float drop=mix(-.301,-.364,silver);
+  float action=mix(drop,.118,upper)*gape;
+  if(part==18.)action=mix(drop,.118,B.x)*gape;
   float loss=1.-smoothstep(.078,.119,dist);
   mat2 joint=swivel(action*loss);
   vec2 pivot=vec2(.387,0.);
@@ -322,8 +329,10 @@ const flex=`
   norm.y+=.091*beat*norm.z;
  }else if(part>=7.&&part<=9.){
   p.z+=.0068*B.y*B.y*sin(1.19*strokeTime-19.*dist);
- }else if(part==10.){
-  p.z+=sign(p.z)*.0026*B.y*(.5+.5*sin(1.21*strokeTime));
+ }else if(part==10.||part==16.){
+  float reach=part==16.?.972:B.y;
+  float fan=.0026*(.5+.5*sin(1.21*strokeTime))+.0021*riverPose.y;
+  p.z+=sign(p.z)*reach*fan;
  }
  float station=clamp(dist*24.,0.,24.);
  int i=min(23,int(station));
@@ -377,31 +386,35 @@ function body(k,silver){
   const groove=.00116*sin(6*angle+3*s)*sin(2*angle)*.5
   return V(.5-s,.5*(hi+lo+c*(hi-lo)),b*(width+pad+groove))
  }
- const bodyRings=silver?82:116,sides=silver?36:54
+ const bodyRings=silver?68:94,sides=silver?32:44
  surface(bodyRings,sides,(t,a)=>axis(.119+(rows.at(-1)[0]-.119)*t,a),
   (_x,_y,_z,i)=>{
    const a=tau*floor(i/(bodyRings+1))/sides
    return [cos(a),Math.abs(sin(a)),0]
   },0)
 
+ // Broad transverse lip, heavy projecting chin and a shallow S at
+ // the commissure. Profile reference: commons.wikimedia.org/wiki/File:Arapaima_close-up.jpg
  const cheek=silver?
   [[0,.047,.001,.002,.004],[.009,.046,.006,.013,.017],[.024,.039,.017,.028,.023],
    [.051,.023,.037,.046,.031],[.082,.009,.056,.058,.039],[.119,0,.071,.071,.044]]:
-  [[0,.028,.001,.002,.008],[.008,.028,.005,.011,.021],[.023,.024,.015,.026,.029],
-   [.044,.018,.025,.041,.037],[.074,.008,.041,.053,.046],[.099,.002,.054,.058,.053],
+  [[0,.028,.0003,.0005,.029],[.008,.027,.008,.016,.034],[.023,.021,.015,.028,.037],
+   [.039,.016,.023,.034,.04],[.058,.003,.04,.038,.044],[.076,-.002,.051,.045,.048],
+   [.098,-.001,.056,.054,.053],
    [.119,0,.061,.061,.056]]
  function jaw(s,side,upper,pad=0){
   const [,lip,high,low,w]=at(cheek,s)
-  const gap=.0011*(1-ease(.082,.119,s))
+  const gap=silver?.0011*(1-ease(.082,.119,s)):.0014*(1-ease(.032,.075,s))
   const inset=upper?.008*(1-ease(.0,.072,s)):0
   const tip=upper?ease(0,.019,s):ease(0,.009,s)
-  const spread=.001+tip*(w-.001)
+  const spread=silver?.001+tip*(w-.001):w
   const a=(side-.5)*PI
   const y=lip+(upper?high*cos(a)+gap:-low*cos(a)-gap)
-  return V(.5-s-inset,y,sin(a)*(spread+pad))
+  const bow=silver?0:.0065*sin(a)**2*(1-ease(0,.031,s))
+  return V(.5-s-inset-bow,y,sin(a)*(spread+pad))
  }
  for(const upper of [true,false]){
-  const n=37,m=24
+  const n=33,m=22
   add(grid(n,m,(u,v)=>jaw(.119*u,v,upper)),
    (x,y,z,i)=>[cos(PI*(floor(i/(n+1))/m-.5))*(upper?1:-1),0,0],upper?1:2)
   // Interior roof and muscular floor stay closed against the lip when
@@ -409,22 +422,31 @@ function body(k,silver){
   add(grid(19,12,(u,v)=>{
    const s=.12*u
    const q=jaw(s,1,upper)
-   q.z*=2*v-1;q.y+=(upper?1:-1)*.006*sin(PI*v)*sin(PI*u)
+   if(!silver)q.x+=.0065*(1-(2*v-1)**2)*(1-ease(.0,.031,s))
+   q.z*=2*v-1
+   const lining=sin(PI*v)*sin(PI*u)
+   q.y+=(upper?1:-1)*.006*lining
+   // The ridged tongue rises out of the floor and remains attached
+   // to the mandible as the mouth closes.
+   if(!upper&&!silver)q.y+=.012*lining*(1-.24*exp(-209*(v-.5)**2))
    return q
   }),(_x,_y,_z,i)=>[(i%20)/19,floor(i/20)/12,0],upper?3:4)
   const lip=[]
-  for(let i=0;i<=28;i++){
-   const a=PI*i/28,s=.113*(1-sin(a))
-   const pt=jaw(s,i<=14?0:1,upper,.0002)
-   lip.push([...pt,.00057+.00213*sin(a)**.56,.0018])
+  for(let i=0;i<=36;i++){
+   const a=PI*i/36,s=silver?.113*(1-sin(a)):.09*max(0,1-min(i,36-i)/12)**1.21
+   const v=silver?(i<=18?0:1):min(1,max(0,(i-12)/12))
+   const pt=jaw(s,v,upper,.0002)
+   const thickness=silver?.00057+.00213*sin(a)**.56:.00036+(upper?.00284:.0036)*(1-ease(.005,.088,s))
+   lip.push([...pt,thickness,thickness*.87])
   }
   sweep(lip,[upper?.22:.74,.18,.07],upper?14:15,7,1)
  }
  // A narrow membrane closes the rear corner of the mouth during the gulp.
  for(const side of [-1,1]){
   add(grid(10,5,(u,v)=>{
-   const a=jaw(.058+.059*u,side>0?1:0,false),b=jaw(.058+.059*u,side>0?1:0,true)
-   a.lerp(b,v);a.z*=.93
+   const s=.058+.059*u+(silver?0:.011*sin(PI*v)*(1-u))
+   const a=jaw(s,side>0?1:0,false),b=jaw(s,side>0?1:0,true)
+   a.lerp(b,v);a.z*=.93-.078*sin(PI*v)
    return a
   }),(_x,_y,_z,i)=>[floor(i/11)/5,0,0],18)
 
@@ -435,7 +457,7 @@ function body(k,silver){
    const s=.122+.009*cos(PI*u)+v*(.033+.034*arc)
    return axis(s,theta,.00032+.0041*v*arc)
   }
-  add(grid(35,11,rim),(_x,_y,_z,i)=>[(i%36)/35,floor(i/36)/11,0],10)
+  add(grid(28,8,rim),(_x,_y,_z,i)=>[(i%29)/28,floor(i/29)/8,0],10)
   const lip=[]
   for(let i=0;i<=18;i++){
    const t=i/18
@@ -443,7 +465,7 @@ function body(k,silver){
   }
   sweep(lip,[.3,.3,.3],16,5,1)
 
-  const eye=silver?[.071,.041,.0178]:[.064,.025,.0087]
+  const eye=silver?[.071,.041,.0178]:[.064,.021,.00685]
   const [s,y,r]=eye
   const [,lipY,h,_low,w]=at(cheek,s)
   const width=w*sqrt(1-((y-lipY)/h)**2)
@@ -451,26 +473,26 @@ function body(k,silver){
   // broad bony socket must remain shallower than the exposed cornea.
   const eyeX=.5-s,eyeZ=side*(width-.0024)
   const globe=(radius,tag,depth,thickness=.674)=>{
-   const g=new T.SphereGeometry(1,24,15).scale(radius,radius,radius*thickness)
+   const g=new T.SphereGeometry(1,20,13).scale(radius,radius,radius*thickness)
    g.rotateY(side*.247)
    if(silver)g.rotateX(-side*.326)
    g.translate(eyeX,y,eyeZ+side*depth)
    add(g,(x,y0,z)=>[(x-eyeX)/r,(y0-y)/r,(z-eyeZ)/r],tag)
   }
-  globe(1.324*r,12,-.0026,silver?.382:.674)
-  globe(r,11,silver?.00178:.00117)
+  globe(1.359*r,12,silver?-.0026:-.00082,silver?.382:.476)
+  globe(r,11,silver?.00178:.00187,silver?.674:.538)
   const brow=[]
   for(let i=0;i<=16;i++){
    const a=PI*(i/16*1.22-.131)
    const X=eyeX+1.26*r*cos(a),Y=y+1.21*r*sin(a)
    const Z=eyeZ+side*(.115*r-.32*(X-eyeX)-.149*(Y-y))
-   brow.push([X,Y,Z,.0019+.0012*sin(PI*i/16)])
+   brow.push([X,Y,Z,(silver?1:.69)*(.0019+.0012*sin(PI*i/16))])
   }
   sweep(brow,[0,0,0],12,7,1)
   if(!silver)for(const i of [0,1]){
-   const s=.025+.013*i
+   const s=.028+.011*i
    const p=jaw(s,side>0?.783:.217,true)
-   const g=new T.SphereGeometry(1,9,6).scale(.0028,.0017,.0019).translate(...p)
+   const g=new T.SphereGeometry(1,9,6).scale(.00184,.00121,.0016).translate(...p)
    add(g,[.023,.02,.016],13)
   }
   if(silver){
@@ -487,10 +509,10 @@ function fins(k,silver){
  // A ray runs from [root station, height, half-width] to the matching
  // point on the distal contour. The ribbed membrane follows those rays.
  function web(rows,finRay,part,side=1){
-  const bands=finRay*3,n=part===9?11:8
+  const bands=finRay*2,n=part===9?10:7
   const g=grid(bands,n,(u,v)=>{
    const [s,y,z,end,tip,w]=section(rows,u)
-   const ripple=sin(tau*finRay*u)
+   const ripple=cos(tau*finRay*u)
    const length=v*(1-.014*v*(1-cos(tau*finRay*u)))
    const fold=.00117*ripple*v
    const sweep=sin(v*PI)
@@ -589,7 +611,7 @@ const colour=`
  vec3 back=mix(vec3(.096,.167,.129),vec3(.217,.284,.314),silver);
  vec3 side=mix(vec3(.396,.463,.326),vec3(.773,.796,.894),silver);
  vec3 belly=mix(vec3(.683,.647,.494),vec3(.937,.923,1.047),silver);
- if(kind==0.){
+ if(kind==0.&&(silver>.5||s>.14)){
   float latitude=atan(B.x,max(.001,B.y));
   float fade=smoothstep(.228,.932,s);
   // About 32 scales over the exposed lateral line of O. bicirrhosum.
@@ -597,7 +619,7 @@ const colour=`
   vec2 tile=vec2(s*mix(43.3,39.8,silver),latitude*mix(4.7,2.84,silver));
   tile.x+=.327*B.x+.067*(dapple-.5)+.029*sin(16.*s);
   tile.y+=.106*sin(16.*s+latitude*.73)+.074*(marble-.5);
-  if(silver>.5)tile+=.123*(ns(vec2(14.*s,1.91*latitude)).xy-.5);
+  tile+=mix(.214,.123,silver)*(ns(vec2(14.*s,1.91*latitude)).xy-.5);
   vec4 scale=scaleAt(tile);
   float jitter=scale.w;
   float contour=scale.x;
@@ -629,24 +651,27 @@ const colour=`
    fleck=inlay*(.114+.627*shift)*smoothstep(.234,.743,distanceToRoot);
    luster=.432+.151*shift;
   }else{
-  col*=.84+.19*marble+.135*grain;
-  col+=vec3(.013,.069,.051)*smoothstep(-.21,.631,B.x)*raw;
+  float shoulder=1.-smoothstep(.203,.67,s);
+  float sunfall=smoothstep(-.16,.86,B.x+.19*marble);
+  col*=vec3(.842,.818,.93)*(.739+.28*marble+.175*grain);
+  col+=vec3(.105,.137,.145)*sunfall*shoulder;
+  col+=vec3(.069,.081,.095)*legibility*(1.-overlap)*smoothstep(.174,.682,jitter)*shoulder;
   // The shoulder remains olive. Individual vermilion borders become
   // more numerous and wider towards the dorsal and caudal fins.
   float area=smoothstep(.259,.897,s+.083*B.x+.123*(marble-.52));
   float blush=smoothstep(.13,.381,area+jitter*.29-.104);
-  float width=(.051+.359*area)*(.59+.653*jitter);
+  float width=(.043+.293*area)*(.651+.729*jitter);
   float crescent=1.-smoothstep(width-.027,width+.044+.25*aa,contour);
   float crimson=blush*crescent*(1.-smoothstep(.677,.964,abs(B.x)))*(1.-silver);
   crimson*=.75+.32*legibility;
-  vec3 red=mix(vec3(.54,.061,.026),vec3(1.13,.278,.078),.68*jitter+.24*grain);
+  vec3 red=mix(vec3(.445,.059,.033),vec3(1.117,.313,.179),.621*jitter+.25*grain+.18*marble);
   col=mix(col,red,sat(crimson));
   col=mix(col,vec3(.61,.115,.031),area*.082*raw);
-  col+=vec3(.136,.096,.048)*lip*(1.-crimson)*legibility;
-  col*=1.+legibility*(.34*(jitter-.5)+.104*(rings-.5)-.431*overlap-.175*lateral*overlap);
+  col+=vec3(.12,.106,.086)*lip*(1.-crimson)*legibility;
+  col*=1.+legibility*(.287*(jitter-.5)+.084*(rings-.5)-.38*overlap-.175*lateral*overlap);
   relief+=legibility*(.00164*(1.-distanceToRoot)-.00132*overlap+.00023*rings);
   fleck=(.1+.83*jitter)*smoothstep(.277,.711,distanceToRoot)*legibility;
-  luster=.237+.494*silver;
+  luster=.203+.183*shoulder;
   }
   // Occlusion at the trailing edge of the operculum and in the lee of
   // the pectoral fin. Avoid a painted black outline around the fin base.
@@ -725,56 +750,88 @@ const colour=`
    col+=vec3(.071,.042,.023)*edge+vec3(.081,.026,.016)*smoothstep(.54,.988,B.x)*B.y;
    relief+=.00062*ridge;
   }else if(kind==16.)col*=.768;
- }else if(kind==1.||kind==2.||kind==10.||kind==12.||kind==16.){
+ }else if(kind==0.||kind==1.||kind==2.||kind==10.||kind==12.||kind==16.){
   float plate=fb(uv*vec2(42.,92.)+.11*marble);
-  float channel=smoothstep(.071,.12,abs(plate-.483));
+  float channel=smoothstep(.026,.103,abs(plate-.483));
   float pits=smoothstep(.774,.943,n(uv*461.));
-  float shade=smoothstep(-.055,.043,y);
-  col=mix(belly,mix(side,back,.638),shade);
-  col*=.723+.183*channel+.272*grain-.281*pits;
-  col+=vec3(.086,.064,.017)*smoothstep(.441,.661,marble);
-  relief+=.00083*plate-.00068*pits;
-  luster=.213+.161*silver;
+  // Ridges fan out from behind the socket along the bony cheek.
+  // The lower jaw is smoother and more silvery than the crown.
+  vec2 cheek=vec2(s-.082,y-.015);
+  float fan=atan(cheek.y,cheek.x+.00001);
+  float folds=fan*34.+s*119.+6.*plate+1.28*dapple;
+  float mask=smoothstep(.075,.101,s)*(1.-smoothstep(.124,.164,s))
+     *(1.-smoothstep(.38,.98,abs(fan)))*(1.-smoothstep(1.1,3.66,fwidth(folds)));
+  float furrow=smoothstep(.13,.94,cos(folds))*mask;
+  float cheekbone=1.-smoothstep(.001,.004,abs(y+.003-.108*(s-.075)+.006*(plate-.5)));
+  float crown=smoothstep(.002,.056,y+.021*marble);
+  float chin=1.-smoothstep(-.048,-.012,y);
+  float socket=length(vec2(s-.064,y-.021));
+  col=mix(vec3(.289,.213,.184),vec3(.374,.359,.207),crown);
+  col=mix(col,vec3(.542,.473,.381),chin);
+  col*=.601+.259*channel+.326*grain-.251*pits+.209*plate;
+  col*=1.-.37*furrow-.282*cheekbone*smoothstep(.053,.092,s);
+  col+=vec3(.143,.127,.098)*mask*smoothstep(.244,.954,sin(folds));
+  col+=vec3(.058,.081,.118)*smoothstep(.454,.655,marble);
+  col*=.632+.368*smoothstep(.006,.016,socket);
+  relief+=.0011*plate-.00047*pits-.00078*furrow-.00028*cheekbone;
+  luster=.277+.123*crown;
   if(kind==10.){
-   float fold=.5+.5*cos(6.2*B.y+16.4*B.x+2.11*marble);
+   float fold=.5+.5*cos(7.2*B.y+64.2*B.x+4.78*marble+1.24*dapple);
    float border=smoothstep(.93,.995,B.y);
-   col*=.79+.28*fold+.13*B.y;
-   col+=vec3(.225,.145,.063)*border;
-   col+=vec3(.133,.021,.01)*smoothstep(.71,.946,B.y)*smoothstep(.56,.972,B.x);
-   relief+=.0016*fold;
+   float blade=smoothstep(.0,.366,B.y);
+   col*=1.+blade*(-.22+.346*fold+.09*B.y);
+   col+=vec3(.123,.099,.059)*border;
+   col+=vec3(.09,.021,.01)*smoothstep(.71,.946,B.y)*smoothstep(.56,.972,B.x);
+   relief+=.00076*fold*blade;
   }else if(kind==12.)col*=.47+.369*grain;
   else if(kind==16.)col*=.583;
  }else if(kind==11.){
   // A convex cornea, narrow copper iris and a dark central pupil.
-  float r=length(B.xy);
-  float spoke=.5+.5*cos(43.*atan(B.y,B.x+.00001)+.94*grain);
-  float ring=smoothstep(.471,.552,r)*(1.-smoothstep(.777,.94,r));
-  vec3 iris=mix(vec3(.777,.322,.064),vec3(.807,.647,.225),silver);
-  col=vec3(.015,.018,.014)+iris*ring*(.63+.271*spoke+.297*grain);
-  col+=vec3(.141,.204,.176)*smoothstep(.38,.933,reflect(rd,norm).y);
-  col+=vec3(.413,.257,.116)*exp(-abs(r-.563)*67.);
-  luster=.978;
+  vec2 q=vec2(.97*B.x-.245*(abs(B.z)-.273),B.y);
+  float r=length(q*vec2(.976,1.058));
+  float spoke=.5+.5*cos(39.*atan(q.y,q.x+.00001)+1.45*grain);
+  float ring=smoothstep(.569,.636,r)*(1.-smoothstep(.757,.937,r));
+  vec3 iris=mix(vec3(.297,.149,.072),vec3(.629,.401,.168),.632*spoke+.296*grain);
+  col=vec3(.013,.016,.017)+iris*ring*(.768-.44*q.y);
+  col+=vec3(.087,.121,.139)*smoothstep(-.161,.608,q.y);
+  col+=vec3(.241,.272,.224)*(1.-smoothstep(.05,.21,length(q-vec2(.18,.24))));
+  luster=.173;
+  relief=0.;
  }else if(kind==3.||kind==4.||kind==18.){
   float edge=pow(abs(2.*B.y-1.),2.);
   col=mix(vec3(.123,.043,.038),vec3(.551,.222,.129),edge*.482+.24*grain);
+  if(silver<.5){
+   float depth=smoothstep(.01,.073,s);
+   float folds=.5+.5*cos(74.*B.x+2.13*dapple+3.26*marble);
+   if(kind==18.){
+    float seam=1.-smoothstep(.06,.39,abs(B.x-.5));
+    col=vec3(.33,.148,.113)*(.58+.29*folds+.17*grain-.24*seam);
+   }else{
+    float floorLight=kind==4.?1.:.47;
+    col=vec3(.347,.157,.137)*(.68+.22*grain+.12*folds+.18*edge)*floorLight;
+   }
+   col*=1.-.72*depth;
+  }
   col*=.43+.57*riverPose.y;
  }else if(kind==13.){
-  col=vec3(.029,.027,.017);
+  col=vec3(.107,.087,.048)*(.734+.36*grain);
  }else if(kind==14.||kind==15.||kind==17.){
-  col=mix(vec3(.341,.229,.138),belly,.129+.592*B.x);
-  col*=.78+.393*grain;
-  luster=.381;
+  col=mix(vec3(.21,.146,.113),vec3(.52,.449,.374),B.x);
+  col*=.676+.316*grain+.283*dapple;
+  luster=.234;
  }else{
-  float finRay=B.z*B.x;
-  float rib=.5+.5*cos(6.283185*finRay);
-  float shaft=smoothstep(.691,.974,rib);
+  float finRay=B.z*B.x+.163*(marble-.5);
+  float split=.166*smoothstep(.408,.867,B.y);
+  float dRay=abs(abs(fract(finRay+.5)-.5)-split);
+  float aa=clamp(.37*fwidth(finRay),.011,.278);
+  float rib=(1.-smoothstep(.016-aa,.091+aa,dRay))*(1.-smoothstep(.312,.844,fwidth(finRay)));
+  float shaft=rib*(.46+.28*cos(B.y*109.+floor(finRay)*2.47)+.261*grain);
   float edge=smoothstep(.834,.994,B.y);
-  vec3 amber=mix(vec3(.204,.192,.104),vec3(.764,.349,.128),.341+.393*B.y);
-  vec3 velvet=mix(vec3(.168,.086,.059),vec3(.731,.169,.069),smoothstep(.311,.732,marble));
+  vec3 amber=mix(vec3(.194,.143,.114),vec3(.561,.281,.14),.192+.391*B.y+.247*marble);
+  vec3 velvet=mix(vec3(.117,.064,.061),vec3(.531,.117,.066),smoothstep(.39,.737,marble+.13*grain));
   vec3 pigment=mix(amber,velvet,step(6.5,kind));
-  vec3 platinum=mix(vec3(.236,.269,.182),vec3(.826,.668,.371),.21+.53*B.y+.223*dapple);
-  col=mix(pigment,platinum,silver)*(.737+.291*grain+.316*rib);
-  col+=vec3(.167,.132,.064)*shaft;
+  col=pigment*(.796+.289*grain+.281*rib);
+  col+=vec3(.123,.102,.063)*shaft;
   col=mix(col,vec3(.085,.095,.031),edge*.394);
   relief+=.00091*rib;
   cavity=.646+.354*smoothstep(.0,.4,B.y);
@@ -808,10 +865,11 @@ const colour=`
 `
 
 export function buildRiverFish({k,group,material,residents,motion,points,life}){
- const geometry={}
+ const geometry={},giants=[]
  passes.forEach(([lane],slot)=>{
   const length=lengths[lane],silver=lane!==0,model=silver?'arowana':'pirarucu'
   const state=rig()
+  if(!silver)giants[slot]=state
   const uniforms={
    riverSpine:{value:state.spine},riverAxis:{value:state.axes},
    riverPose:{value:state.pose},riverCenter:{value:state.center}
@@ -839,4 +897,7 @@ export function buildRiverFish({k,group,material,residents,motion,points,life}){
   update(0)
   motion.push(update)
  })
+ // Surface effects run after the fish. The rendered pose is already
+ // available even when the camera has cut to a new time.
+ return (slot,out)=>upperLip(giants[slot],out)
 }
