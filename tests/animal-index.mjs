@@ -56,7 +56,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider',
   'archer mudskipper fiddler rockskipper island-turtle lagoon-ray hermit reef-pup',
   'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell bannerfish eel-catfish',
-  'giant-grouper napoleon sardine emperor emperor-young mandarin'
+  'giant-grouper napoleon sardine emperor emperor-young mandarin watchman-goby pistol-shrimp'
  ].join(' ').split(' '))
 })
 
@@ -66,7 +66,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,19])
- assert.equal(animals.length,114)
+ assert.equal(animals.length,116)
  for(const search of ['황제엔젤피시','옹달샘돔','ㅎㅈㅇㅈ','Emperor angelfish','Pomacanthus imperator']){
   assert.deepEqual(ids(search,1,'산호초'),['emperor','emperor-young'])
  }
@@ -74,7 +74,9 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  assert.deepEqual(ids('황제 성어'),['emperor'])
  assert.deepEqual(ids('',7,'무리'),['piranha','discus'])
  assert.deepEqual(ids('디스커스'),['discus'])
- assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp','mandarin'])
+ assert.deepEqual(ids('수중 카메라'),['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp','mandarin','watchman-goby','pistol-shrimp'])
+ assert.deepEqual(ids('경고 신호'),['watchman-goby','pistol-shrimp'])
+ assert.deepEqual(ids('Alpheus bellulus'),['pistol-shrimp'])
  for(const alias of ['만다린','Synchiropus splendidus','요각류','Mandarin dragonet'])
   assert.deepEqual(ids(alias,1,'산호초'),['mandarin'])
  assert.deepEqual(ids('어미와 새끼'),['whale'])

@@ -109,8 +109,8 @@ test('the pairs tour keeps the attachment, cleaning visit and both greeting bows
  const pairs=programs.find(p=>p.id==='pairs')
  assert.equal(pairs.title,'함께 사는 바다')
  assert.equal(length(pairs),171)
- assert.deepEqual(pairs.shots.map(s=>s.id),['whaleshark','remora','moray','clown','anemone-shrimp','garden-eel',
-  'bait','lantern-school','gentoo-pair','king-family'])
+ assert.deepEqual(pairs.shots.map(s=>s.id),['whaleshark','remora','moray','clown','anemone-shrimp','pistol-shrimp','watchman-goby','garden-eel',
+  'gentoo-pair','king-family'])
  assert.ok(pairs.shots.every(s=>!s.light))
  const [host,rider,eel]=pairs.shots
  assert.ok(host.duration<=12)

@@ -9,6 +9,7 @@ const width=288,height=192,cols=6
 const shots={
  'giant-grouper':[0,1.2], napoleon:[0,1.2], sardine:[5.8,2.15],
  mandarin:[0,1.14],
+ 'watchman-goby':[0,1.38,.625,.5], 'pistol-shrimp':[0,1.32,.427,.555],
  emperor:[0,1.2], 'emperor-young':[0,1.2],
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
  manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],

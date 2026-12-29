@@ -192,16 +192,16 @@ export const programs=[
  },
  {
   id:'pairs',title:'함께 사는 바다',
-  description:'고래상어의 배에 붙은 빨판상어와 곰치의 입을 닦는 새우를 만나고 왕펭귄 가족을 찾아가요.',
+  description:'고래상어에 붙은 빨판상어부터 한 굴에 사는 망둑이와 딱총새우, 새끼를 돌보는 왕펭귄까지 만나 봐요.',
   shots:[
    shot('whaleshark','별무늬 고래상어',12),
    shot('remora','다시 달라붙는 빨판상어',16),
    shot('moray','곰치 입을 닦는 청소새우',25),
    shot('clown','말미잘 속 흰동가리',17),
    shot('anemone-shrimp','말미잘 아래서 춤추는 토르꼬마새우',16),
+   shot('pistol-shrimp','망둑이 옆구리에 닿은 더듬이',11),
+   shot('watchman-goby','꼬리로 위험을 알리는 망둑이',16),
    shot('garden-eel','나란히 고개 든 가든일',18),
-   shot('bait','전갱이 떼의 은빛 물결',15),
-   shot('lantern-school','어둠 속 샛비늘치 무리',12),
    shot('gentoo-pair','젠투펭귄의 맞인사',21),
    shot('king-family','부모를 번갈아 올려다보는 새끼 왕펭귄',19)
   ]

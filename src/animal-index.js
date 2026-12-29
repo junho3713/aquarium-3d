@@ -104,7 +104,9 @@ export const animals=[
  entry(1,'sardine','정어리','Pacific sardine',['물고기','무리'],'Sardinops sagax','정어리 떼'),
  entry(1,'emperor','황제엔젤피시','Emperor angelfish',['물고기','산호초'],'Pomacanthus imperator','황제엔젤피쉬','옹달샘돔','성어','노란 줄무늬'),
  entry(1,'emperor-young','어린 황제엔젤피시','Juvenile emperor angelfish',['물고기','산호초'],'Pomacanthus imperator','황제엔젤피쉬','옹달샘돔','유어','치어','동심원'),
- entry(1,'mandarin','만다린피시','Mandarin dragonet',['물고기','산호초'],'Mandarinfish','Synchiropus splendidus','만다린피쉬','요각류','먹이 주기')
+ entry(1,'mandarin','만다린피시','Mandarin dragonet',['물고기','산호초'],'Mandarinfish','Synchiropus splendidus','만다린피쉬','요각류','먹이 주기'),
+ entry(1,'watchman-goby','옐로 워치맨 고비','Yellow watchman goby',['물고기','산호초'],'옐로우 워치맨 고비','Cryptocentrus cinctus','노란 망둑이','공생','새우의 굴','경고 신호'),
+ entry(1,'pistol-shrimp','타이거 딱총새우','Tiger pistol shrimp',['무척추동물','산호초'],'Alpheus bellulus','딱총새우','공생','새우의 굴','더듬이','경고 신호')
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.
@@ -133,7 +135,7 @@ const fold=s=>s.normalize('NFKC').toLowerCase().replaceAll('é','e').replace(/[\
 // 21 vowels × 28 final consonants per Hangul initial. NFKC maps keyboard
 // consonants such as ㅂㄱㄹ to the same leading jamo as 범고래.
 const initials=s=>s.replace(/[가-힣]/g,c=>String.fromCharCode(0x1100+Math.floor((c.charCodeAt(0)-0xac00)/588)))
-const cameraStops=new Set(['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp','mandarin'])
+const cameraStops=new Set(['whaleshark','manta','whale','blue','white','clown','mega','remora','anemone-shrimp','mandarin','watchman-goby','pistol-shrimp'])
 // A complete alternate name takes precedence over the same letters
 // embedded in an unrelated English name (e.g. nemo within anemone).
 const aliases=new Set(animals.flatMap(a=>a.aliases.filter(s=>/^[a-z]{3,}$/i.test(s)).map(fold)))

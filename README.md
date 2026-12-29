@@ -4,6 +4,10 @@
 
 ## 새 관람 장면
 
+- [망둑이와 딱총새우의 굴](https://junho3713.github.io/aquarium-3d/?view=watchman-goby)에서 **경고 신호 보기**를 눌러 보세요. 망둑이가 꼬리를 흔들면 새우가 먼저 숨고, 망둑이가 주변을 살핀 뒤 새우가 다시 나옵니다. [딱총새우 가까이 보기](https://junho3713.github.io/aquarium-3d/?view=pistol-shrimp)에서는 더듬이가 어디에 닿는지 볼 수 있습니다. [호주박물관의 공생 행동 설명](https://australian.museum/learn/animals/fishes/what-is-a-shrimpgoby/)을 참고했습니다.
+- [함께 사는 바다](https://junho3713.github.io/aquarium-3d/?tour=pairs)는 2분 51초 동안 10장면을 보여줍니다. 여섯 번째 장면에서 더듬이를 가까이 본 뒤 일곱 번째 장면에서 두 동물이 함께 움직이는 모습을 볼 수 있습니다.
+- [그린 디스커스](https://junho3713.github.io/aquarium-3d/?view=discus)는 아마존 침수림에서 무리 지어 움직입니다. 눈을 가로지르는 띠와 붉은 반점, 은은한 청록색 무늬를 살펴보세요.
+
 - [만다린피시 먹이 주기](https://junho3713.github.io/aquarium-3d/?view=mandarin)에서 **먹이 주기**를 누르면 작은 요각류 세 마리가 내려옵니다. 가만히 두어도 바위를 살피며 먹이를 찾습니다. [호주 관상어 자료의 먹이 설명](https://aquariumindustries.com.au/wp-content/uploads/2015/03/Mandarin-Fish.pdf)을 참고했습니다.
 - [수족관의 식사 시간](https://junho3713.github.io/aquarium-3d/?tour=feeding)은 2분 52초 동안 9장면을 보여줍니다. 다섯 번째가 만다린피시입니다.
 - [황금빛 연못](https://junho3713.github.io/aquarium-3d/?view=koi)에서는 비단잉어가 수면으로 올라와 먹이를 받아먹습니다. **위에서 보기**로 바꾸면 물고기가 모이고 흩어지는 모습을 볼 수 있습니다. [아마존 침수림](https://junho3713.github.io/aquarium-3d/?view=amazon)에서는 나무뿌리 아래로 이어지는 물길을 따라가 보세요.

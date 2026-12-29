@@ -37,7 +37,10 @@ export function mandarinWindow({scene,material,loc}){
   rock.setDrawRange(0,active||range<4?Infinity:rock.userData.shelf)
   o.visible=active||!watch?.quiet&&range<64
   food.visible=active||o.visible&&range<1
-  if(!o.visible)return
+  if(!o.visible){
+   forager.set(0,0,1,0)
+   return
+  }
   hunt.advance(t)
   forager.set(hunt.position.x,hunt.position.y,hunt.position.z,hunt.yaw)
   o.position.copy(hunt.position).applyMatrix4(batch.matrix)

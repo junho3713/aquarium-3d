@@ -76,6 +76,7 @@ import {reefResident,residentMesh,residentSkin,residentStroke} from './reef-gian
 import {emperorMesh,emperorSkin,emperorStroke} from './emperor.js'
 import {emperorGarden,emperorPane,emperorStillZoom} from './emperor-window.js'
 import {mandarinWindow,MandarinLens} from './mandarin-window.js'
+import {burrowWindow,burrowViews,BurrowLens} from './burrow-window.js'
 import {advancePilot} from './reef-behavior.js'
 import {finWeb} from './reef-fins.js'
 import {reefPaddles,reefPaddleSkin,reefPaddleStroke} from './reef-paddles.js'
@@ -1933,6 +1934,9 @@ const mandarin=mandarinWindow({scene,material,loc})
 seabed.add(mandarin.batch)
 reefWindows.push(mandarin)
 anim.push(time=>mandarin.update(time,camera,watch))
+const burrow=burrowWindow({scene,material,loc})
+seabed.add(burrow.batch)
+anim.push(time=>burrow.update(time,camera,watch))
 seabed.add(bed)
 const field=floorField(seabed)
 sandMat.uniforms.seabedMask={value:field.tex}
@@ -2453,6 +2457,7 @@ const followStops=new Map([...studyModels].map(([id,model])=>[model,id]))
 followStops.set(orca,'orca-close')
 followStops.set(dolphin,'dolphin')
 followStops.set('mandarin','mandarin')
+for(const id of burrowViews)followStops.set(id,id)
 for(const id of schoolIds)followStops.set(id,id)
 for(const [id,model] of Object.entries({...pelagicModels,whaleshark:whaleShark,manta,mosa,liv,mega,blue:blueWhale,whale,marlin,tuna}))followStops.set(model,id)
 await welcome.stage(4,'심해 관측소를 준비하고 있어요')
@@ -2515,6 +2520,7 @@ for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(
 for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
 for(const info of intertidal.residents)info.o.userData.pickId=individuals.push(info)-1
 mandarin.info.o.userData.pickId=individuals.push(mandarin.info)-1
+for(const info of [burrow.fish,burrow.shrimp])info.o.userData.pickId=individuals.push(info)-1
 kinds.set(mosa,'mosa')
 const morays=bySize.filter(i=>i.model===moray)
 const visitors=bySize.filter(i=>i.length>1&&i.model!==moray)
@@ -3346,7 +3352,7 @@ function exposeScene(photo=false){
  if(!photo&&!graphics.focus){
   macroOptics.release()
   renderer.render(dive?observatory.scene:world,camera)
- }else if(lens instanceof NestLens||lens instanceof MandarinLens){
+ }else if(lens instanceof NestLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
   macroOptics.render(renderer,world,camera,lens.focus(watch.specimen.o),lens.aperture,fullQuality)
  }else if(watch?.growth&&watch.pan){
   // Focus on the actual swimmer after avoidance, preserving sharp fin tips.
@@ -3549,6 +3555,8 @@ const book=new Map([
  ['mackerel',['고등어','등에는 짙은 물결무늬가 있고 배는 은빛이에요. 무리가 함께 방향을 틀 때마다 옆구리에 비친 빛이 달라져요.']],
  [giantReef['giant-grouper'],['대왕바리','난파선이나 바위 그늘에 머무는 대형 바리예요. 가슴지느러미로 물을 밀며 제자리를 지킬 때 아가미 덮개가 여닫히는 모습도 보입니다.']],
  [giantReef.napoleon,['나폴레옹피시','산호초를 누비는 대형 놀래기예요. 이마의 둥근 혹과 두꺼운 입술, 눈 주위로 이어지는 구불구불한 무늬가 특징이에요.']],
+ ['watchman-goby',['옐로 워치맨 고비','딱총새우와 굴을 함께 쓰는 망둑이예요. 위험이 다가오면 꼬리를 빠르게 흔들어 새우에게 신호를 보냅니다.']],
+ ['pistol-shrimp',['타이거 딱총새우','모래를 밀어내며 굴을 손질해요. 더듬이 하나를 망둑이 옆구리에 대고 있다가 경고를 느끼면 굴속으로 물러섭니다.']],
  ['mandarin',['만다린피시','바위 가까이에서 부채 같은 가슴지느러미로 균형을 잡아요. 작은 요각류를 발견하면 고개를 숙이고 입을 앞으로 내밀어 빨아들여요.']],
  [featuredReef.get('emperor').info.model,['황제엔젤피시','눈을 가로지르는 검은 띠와 옆구리의 노란 줄을 찾아보세요. 어린 시절 꼬리 쪽에 있던 흰 고리는 자라면서 사라져요.']],
  [featuredReef.get('emperor-young').info.model,['어린 황제엔젤피시','꼬리 쪽 작은 고리를 중심으로 흰색과 파란색 무늬가 겹겹이 퍼져요. 다 자라면 같은 자리에 노란 줄무늬가 나타나요.']],
@@ -3682,7 +3690,12 @@ function showInfo(info){
  const pass=river?info.model:!info.annex&&!info.exhibit&&followStops.get(info.model)
  const stop=bird?(info.model==='penguin'?'penguin-dive':info.model==='adelie'?'adelie':'king-family'):seal?'seal-close':spider&&isCrabShot(wing?.view)?'crab-feed':spider||moon?info.model:wreck?(info.den?'wreck-moray':info.model):deep?info.model:pass
  focus.hidden=!stop&&!micro&&info.model!==ray&&info!==octo&&info!==skyDial&&info.room!==8&&!windowFor.has(info.model)&&info.model!=='clam'
- if(info===mandarin.info){
+ if(info===burrow.fish||info===burrow.shrimp){
+  const other=info===burrow.fish?burrow.shrimp:burrow.fish
+  const destination=watch?.specimen===info?other:info
+  focus.textContent=destination===burrow.shrimp?'더듬이 가까이 보기':'망둑이와 굴 보기'
+  focus.onclick=()=>lookAtAnimal(destination.model)
+ }else if(info===mandarin.info){
   const close=watch?.specimen===info
   focus.textContent=close?'황제엔젤피시 보기':'먹이 사냥 가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?'emperor':'mandarin')
@@ -4179,6 +4192,12 @@ function watchRiver(){
  tarPitch=Math.atan2(target[1]-eye-wing.lift,Math.hypot(dx,dd))-.17
 }
 diveWatch.onclick=()=>{
+ if(diveWatch.getAttribute('aria-disabled')==='true')return
+ if(burrowViews.includes(watch?.windowId)){
+  themes.stop()
+  if(burrow.life.warn())setPaused(false)
+  dirty=true;hints();return
+ }
  if(watch?.windowId==='mandarin'){
   themes.stop()
   if(mandarin.hunt.feed())setPaused(false)
@@ -4304,13 +4323,20 @@ function updateArea(){
  const pelagic=nextWindow(watch?.windowId)
  const atTrench=facingTrench()
  const dragonet=watch?.windowId==='mandarin'?mandarin.hunt:null
- const atPool=dragonet||watch?.growth||watch?.schoolId||pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
+ const partners=burrowViews.includes(watch?.windowId)?burrow.life:null
+ const waiting=!!(partners&&!partners.ready||dragonet&&!dragonet.canFeed)
+ if(waiting!==diveWatch.hasAttribute('aria-disabled')){
+  if(waiting)diveWatch.setAttribute('aria-disabled','true')
+  else diveWatch.removeAttribute('aria-disabled')
+ }
+ const atPool=partners||dragonet||watch?.growth||watch?.schoolId||pelagic||atShelf||dive||atLagoon||atBloom||atTrench||micro||atSeals||atRiver||atCove||wing&&wing.x>23.4&&section(wing)===4
  if(diveWatch.hidden===!!atPool)diveWatch.hidden=!atPool
  if(atPool){
   const wait=(splashAt-(t+annex.diveClock.offset)%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
   const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
-  const text=dragonet?(dragonet.canFeed?'먹이 주기':dragonet.time-dragonet.lastDrop<1.4?'먹이가 내려와요':'먹이 주기 · '+Math.ceil(dragonet.cooldown)+'초'):
+  const text=partners?partners.label:
+   dragonet?(dragonet.canFeed?'먹이 주기':dragonet.time-dragonet.lastDrop<1.4?'먹이가 내려와요':'먹이 주기 · '+Math.ceil(dragonet.cooldown)+'초'):
    watch?.growth?watch.growth.label+' ↗':
    watch?.schoolId?(watch.tracking?'무리 전체 보기 ↗':'한 마리 따라보기 ↗'):dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
@@ -4677,7 +4703,7 @@ function revisit(view){
  lightMode.onchange();lighting.value.copy(targetLight)
  const id=view.subject
  const follow=id&&(id==='remora'||feedingViews.includes(id)||sharkViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
-  id==='mandarin'||studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  burrowViews.includes(id)||id==='mandarin'||studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
   if(id==='penguin-dive'&&Number.isFinite(view.diveTime))annex.diveClock.offset=view.diveTime%divePeriod-t
@@ -4812,6 +4838,7 @@ addEventListener('keydown',e=>{
    if(!card.hidden||!help.hidden){showInfo(null);showHelp(false);return}
    if(nestViews.includes(watch.windowId))return lookAtAnimal('clown-reef')
    if(watch.windowId==='mandarin')return lookAtAnimal('emperor')
+   if(burrowViews.includes(watch.windowId))return lookAtAnimal(watch.windowId==='pistol-shrimp'?'watchman-goby':'emperor')
    return lookAtAnimal(watch.windowId==='whale-feed'?'whaleshark':nextWindow(watch.windowId)[0],false,watch.specimen)
   }
   if(wing&&card.hidden&&help.hidden){lookAtAnimal('ring-return');return}
@@ -5116,7 +5143,7 @@ function aimAtFish(info){
    const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
    lens.update(info.o,t,camera)
    food.update(info,age,feast,lens.manta,lighting.value.y)
-  }else if(lens instanceof NestLens||lens instanceof SharkLens||lens instanceof MandarinLens){
+  }else if(lens instanceof NestLens||lens instanceof SharkLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
    lens.update(info.o,t,camera)
   }else if(lens instanceof WhaleLens){
    lens.update(info.o,watch.companion?.o,t,camera)
@@ -5236,6 +5263,15 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(burrowViews.includes(id)){
+  s=burrow.station;offset=1.66
+  const close=id==='pistol-shrimp',specimen=close?burrow.shrimp:burrow.fish
+  // Keep the antenna close-up quiet and cue a full warning in the
+  // wider shot. Never interrupt a retreat that has already started.
+  if(themes.selecting)burrow.life.next=burrow.life.time+(close?19:7.1)
+  watch={specimen,quiet:true,openWater:true,windowId:id,sub:new SubCamera(id,new BurrowLens(burrow,close,reduced))}
+  dirty=true;hints();return
+ }
  if(id==='mandarin'){
   s=mandarin.station;offset=1.66
   watch={specimen:mandarin.info,quiet:true,openWater:true,windowId:id,sub:new SubCamera(id,new MandarinLens(mandarin,reduced))}
