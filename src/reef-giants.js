@@ -25,11 +25,14 @@ const grouper=[
  [-.279,.07,-.049,.044],[-.317,.07,-.052,.029],[-.347,.073,-.054,.018]
 ]
 const napoleon=[
- [.495,-.052,-.08,.02],[.487,-.039,-.097,.041],[.47,-.029,-.113,.057],
- [.456,-.021,-.121,.066],[.44,.001,-.13,.069],[.429,.044,-.135,.071],
- [.427,.118,-.14,.081],[.419,.158,-.146,.087],[.405,.185,-.152,.095],
- [.383,.205,-.156,.102],[.351,.216,-.161,.104],[.326,.216,-.166,.104],
- [.294,.206,-.17,.104],[.251,.19,-.177,.109],[.181,.192,-.184,.113],
+ // A rounded brow breaks into the diagonal nasal bridge just above the
+ // eye. The chin carries almost as far forward as the upper jaw.
+ [.501,-.091,-.093,.002],[.499,-.08,-.108,.023],[.494,-.067,-.124,.04],
+ [.483,-.052,-.138,.052],[.463,-.029,-.147,.061],[.441,-.004,-.15,.068],
+ [.421,.019,-.152,.073],[.405,.041,-.154,.078],[.397,.062,-.156,.082],
+ [.391,.088,-.158,.086],[.379,.118,-.16,.09],[.358,.149,-.163,.096],
+ [.329,.178,-.167,.102],[.297,.197,-.172,.107],[.26,.206,-.179,.11],
+ [.216,.203,-.183,.113],[.153,.198,-.184,.113],
  [.102,.198,-.182,.111],[.023,.196,-.17,.104],[-.054,.177,-.145,.092],
  [-.126,.14,-.11,.073],[-.195,.104,-.078,.053],[-.251,.082,-.062,.041],
  [-.309,.067,-.053,.034],[-.347,.067,-.055,.024]
@@ -45,12 +48,38 @@ function cheekShape(w){
   const socket=.136*bump(eye,level,.026,.025)
   const brow=.092*bump(eye+.005,level+.024,.043,.017)
   const cheek=.083*bump(.282,-.026,.081,.075)
-  const crown=w?.182*bump(.373,.129,.067,.062):.073*bump(.399,-.066,.064,.026)
+  const crown=w?.154*bump(.343,.108,.076,.061):.073*bump(.399,-.066,.064,.026)
+  const bridge=w?.125*bump(.407-.64*(y+.022),-.027,.036,.072)
+   -.069*bump(.381-.31*(y+.03),-.027,.012,.064):0
   const fold=.063*bump(.197+3.2*y*y,-.01,.012,.09)
-  return z*(1+cheek+0.066*bump(.163,.025,.073,.069)+crown+brow-socket-fold)
+  return z*(1+cheek+0.066*bump(.163,.025,.073,.069)+crown+bridge+brow-socket-fold)
  }
 }
 
+// One continuous surface wraps both corners, the lip seam and the chin.
+// For each lip row, find where its height meets the centre of the snout.
+// Anchoring to the actual profile keeps the rolls seated on the sloping face.
+function wrasseMouth(mesh,skin,rows){
+ const n=28,centre=[]
+ for(let j=0;j<=n;j++){
+  const q=2*j/n-1,y=-.092+q*(q<0?.043:.034)
+  const k=q<0?2:1
+  let i=1
+  while(i<rows.length-1&&(rows[i][k]-y)*q<0)i++
+  const a=rows[i-1],b=rows[i]
+  const x=q===0?a[0]:a[0]+(b[0]-a[0])*(y-a[k])/(b[k]-a[k])
+  centre.push([x,y])
+ }
+ mesh.patch(84,n,(u,v)=>{
+  const h=2*u-1,t=h*h,q=2*v-1,r=Math.abs(q)
+  const [front,level]=centre[Math.round(v*n)]
+  const x=front+(.38-front)*t
+  const y=level+(-.1+.006*q-level)*t+.0045*sin(2*PI*t)
+  const lift=(.0036+(q<0?.008:.012)*sin(PI*r**.87)**1.18)*(1-t)**1.2-.0062*r**6-.003*t**6
+  const z=Math.sign(h)*skin(x,y)
+  return [x+lift*(1-t),y,z+lift*h*(1.65-.65*t),8+.77*Math.abs(h),v]
+ })
+}
 function face(mesh,skin,w){
  const {patch,disc}=mesh
  for(const side of [-1,1]){
@@ -74,31 +103,33 @@ function face(mesh,skin,w){
   })
   // Padded upper and lower lips merge into the flesh of the chin.
   // Start at the midline and carry each roll back around the mouth.
-  patch(42,24,(u,v)=>{
+  if(!w)patch(42,24,(u,v)=>{
    const q=v*2-1,lower=q<0,slide=u*u,round=Math.abs(q)
-   const seam=w?-.066-.024*slide+.004*sin(6*u*u):-.041-.061*slide-.006*sin(PI*slide)
-   const width=w?(lower?.034:.032):(lower?.026:.017)
+   const seam=-.041-.061*slide-.006*sin(PI*slide)
+   const width=lower?.026:.017
    const y=seam+q*width*(1-.72*slide)
-   const x=.496-(w?.086:.17)*slide
-   const fold=(w?.014:.009)*sin(PI*round**.78)
+   const x=.496-.17*slide
+   const fold=.009*sin(PI*round**.78)
    const lip=(.0024+fold-.0055*q**6)*(1-.83*slide)
    const z=skin(x,y)*Math.min(1,u/.235)
-   const tip=.0084+lip+(lower?(w?.0015:.006):0)-.024*round**5
+   const tip=.0084+lip+(lower?.006:0)-.024*round**5
    return [x+tip*(1-u)**1.35,y,side*(z+lip*Math.min(1,6*u)),8+.77*u,v]
   })
   // Two nostril openings set in slightly raised skin.
   for(let n=0;n<2;n++)disc(4,12,(i,v)=>{
    const r=[0,.62,1,1.38,2.24][i],a=2*PI*v
-   const x=(w?.403:.428)+n*.013+.0041*r*cos(a)
-   const y=(w?.013:.019)-n*.006+.0029*r*sin(a)
+   const x=(w?.388:.428)+n*.013+(w?.003:.0041)*r*cos(a)
+   const y=(w?.017:.019)-n*(w?.011:.006)+(w?.0025:.0029)*r*sin(a)
    return [x,y,side*(skin(x,y)+[.0007,.0016,.004,.0028,-.001][i]),9+.71*v,r]
   })
  }
 }
 export function residentMesh(id){
  const w=id==='napoleon',m=schoolMesh()
- const skin=m.trunk(refine(w?napoleon:grouper,3),[.5,w?-.066:-.044,0],
+ const rows=refine(w?napoleon:grouper,3)
+ const skin=m.trunk(rows,w?[.5011,-.092,0]:[.5,-.044,0],
    [w?-.359:-.362,.008,0],40,cheekShape(w))
+ if(w)wrasseMouth(m,skin,rows)
  face(m,skin,w)
  // The bases follow the back. An unbroken fringe connects the spines.
  const back=[]
@@ -164,7 +195,8 @@ export function residentStroke(id){
  if(part==0.)p.z+=flank*.0066*U.y*vent;
  if(part==8.||part==0.){
   float chin=smoothstep(.32,.507,p.x)*(1.-smoothstep(-.101,-.03,p.y));
-  if(part==8.)chin=(1.-smoothstep(.22,.7,U.y))*(1.-(U.x-8.));
+  if(part==8.&&!wrasse)chin=(1.-smoothstep(.22,.7,U.y))*(1.-(U.x-8.));
+  if(wrasse)chin=smoothstep(.367,.512,p.x)*(1.-smoothstep(-.123,-.068,p.y));
   p.y-=(wrasse?.0042:.0063)*vent*chin;
  }
  if(part==4.){
@@ -244,7 +276,8 @@ export function residentSkin(id){
   float brow=smoothstep(.026,.124,q.y);
   float front=smoothstep(-.049,.026,q.x-.25*q.y);
   float stream=48.*(q.x+.52*q.y-.62*abs(q.y+.044));
-  float lip=44.*(q.y-.49*q.x+1.69*q.x*q.x);
+  float lip=57.*(q.y-.46*q.x+1.74*q.x*q.x)+.157*sin(156.*q.x+103.*q.y)
+   +.116*sin(218.*q.x-77.*q.y)+.48*flake.x;
   float forehead=40.*(q.y+.44*q.x+2.48*q.x*q.x);
   float meander=1.32*sin(q.x*63.-q.y*42.)+.56*sin(q.y*99.+q.x*36.);
   float lines=mix(mix(stream,lip,front),forehead,brow)+.19*meander;
@@ -254,13 +287,20 @@ export function residentSkin(id){
   vec3 head=mix(vec3(.075,.327,.317),vec3(.479,.528,.251),sat(.44+wash.x+.43*brow));
   head=mix(head,vec3(.111,.672,.699),labyrinth*.77);
   head+=vec3(.045,.061,.041)*detail*sin(6.283*lines+.92);
+  // The fine tracery follows the bridge between the eye and the lip.
+  float nose=smoothstep(-.067,.066,p.x-.18*p.y)*(1.-smoothstep(.023,.15,p.y));
+  vec3 blue=mix(vec3(.023,.309,.369),vec3(.102,.486,.507),sat(.31+wash.y+.33*brow));
+  head=mix(head,mix(blue,vec3(.657,.63,.344),.64*labyrinth),.81*nose);
+  float ridge=p.x+.34*p.y-.019;
+  float shade=1.-smoothstep(.003,.022,abs(ridge+.006*flake.x));
+  head*=1.-.271*shade*(1.-smoothstep(.025,.095,abs(p.y+.06)));
   head*=.76+.31*islands+.20*flake.y;
   float streak=p.y-.18*p.x+.003*sin(71.*p.x)+.005*flake.x;
   float brows=min(abs(streak),abs(streak-.032+.036*p.x));
   float rails=(1.-smoothstep(.004,.012,brows))*smoothstep(-.188,-.076,p.x)*(1.-smoothstep(-.004,.01,p.x));
   head=mix(head,vec3(.024,.083,.089),rails*.67);
   skin=mix(skin,head,cheek);
-  skin=mix(skin,vec3(.637,.727,.506),.41*belly);
+  skin=mix(skin,vec3(.637,.727,.506),.41*belly*(1.-.68*nose));
   skin+=vec3(.045,.11,.093)*wash.y;
   hill=relief*(.19*catchLight-.363*margin)+.121*labyrinth*cheek;
  }else{
@@ -290,7 +330,7 @@ export function residentSkin(id){
   skin*=.6+.4*smoothstep(1.13,2.26,socket);
   float base=length((L.xy-vec2(.134,-.026))*vec2(1.1,1.8));
   skin*=1.-.39*(1.-smoothstep(.01,.136,base));
-  float groove=x-(wrasse?.293:.302)+1.23*y+.45*y*y;
+  float groove=x-(wrasse?.374:.302)+(wrasse?.294:1.23)*y+.45*y*y;
   skin*=1.-.23*(1.-smoothstep(.0,.004,abs(groove)))*(1.-smoothstep(-.052,-.005,y));
  }else if(part==7.){
   float r=U.y;
@@ -309,10 +349,20 @@ export function residentSkin(id){
   float roll=abs(2.*U.y-1.);
   float gape=1.-smoothstep(.042,.152,roll);
   float fold=sin((58.*L.x+11.*abs(L.z))*.29+109.*abs(L.z)+.5*wash.x);
-  vec3 lip=wrasse?vec3(.641,.575,.383):vec3(.59,.503,.424);
-  skin=mix(skin,lip,.74*(1.-smoothstep(.37,.96,roll)));
-  skin*=.72+.29*sin(3.141593*roll)+.057*fold+.144*flake.x;
-  skin=mix(skin,vec3(.055,.035,.028),gape*(1.-smoothstep(.574,.773,U.x-8.)));
+  if(wrasse){
+   float fade=1.-smoothstep(.42,.694,U.x-8.);
+   float upper=smoothstep(.44,.59,U.y);
+   vec3 lip=mix(vec3(.221,.376,.335),vec3(.69,.615,.334),.32+.54*upper+.124*fold);
+   float rim=1.-smoothstep(.42,.95,roll);
+   skin=mix(skin,lip,.66*rim*fade);
+   float crease=1.-smoothstep(.045,.26,abs(roll-.75));
+   skin*=1.-fade*(.31*crease*upper+.28*rim-.26*sin(3.141593*roll)-.119*flake.x);
+   skin=mix(skin,vec3(.023,.057,.055),gape*(1.-smoothstep(.545,.733,U.x-8.)));
+  }else{
+   skin=mix(skin,vec3(.59,.503,.424),.74*(1.-smoothstep(.37,.96,roll)));
+   skin*=.72+.29*sin(3.141593*roll)+.057*fold+.144*flake.x;
+   skin=mix(skin,vec3(.055,.035,.028),gape*(1.-smoothstep(.574,.773,U.x-8.)));
+  }
   hill=.094*fold;
  }else if(part==9.){
   skin*=.11+.95*smoothstep(.37,1.36,U.y);

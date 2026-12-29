@@ -91,7 +91,7 @@ test('sardines turn in sequence and the observation lens stays with the school',
 })
 
 test('the two reef residents have exposed eyes, unbroken lips and a rest phase',()=>{
- for(const [id,x,y,mouth] of [['napoleon',.334,.042,-.066],['giant-grouper',.373,.034,-.041]]){
+ for(const [id,x,y,mouth] of [['napoleon',.334,.042,-.092],['giant-grouper',.373,.034,-.041]]){
   const g=residentMesh(id),o=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
   const part=ray=>Math.floor(g.attributes.uv.getX(ray.intersectObject(o,false)[0].face.a))
   assert.ok(g.index.count/3<21000)
@@ -112,6 +112,26 @@ test('the two reef residents have exposed eyes, unbroken lips and a rest phase',
    assert.ok(Math.abs(R-Math.hypot(p.x-R,p.z))>4)
   }
   assert.ok(low>0&&low<.02&&high>.3&&high<.85)
+ }
+})
+
+test('the wrasse has a sloping bridge above a projecting upper lip and supported chin',()=>{
+ const fish=new Mesh(residentMesh('napoleon'),new MeshBasicMaterial({side:DoubleSide}))
+ // Sample the visible outline independently of the loft's ring count.
+ for(const z of [-.03,0,.03]){
+  const front=y=>{
+   const [hit]=new Raycaster(new Vector3(1,y,z),new Vector3(-1,0,0)).intersectObject(fish)
+   assert.ok(hit)
+   return hit.point.x
+  }
+  const bridge=[.045,.025,.005,-.015,-.035,-.055].map(front)
+  for(let i=1;i<bridge.length;i++){
+   const run=bridge[i]-bridge[i-1]
+   assert.ok(run>.008&&run<.026,'the nose should not form a vertical wall or a shelf')
+  }
+  const upper=front(-.078),seam=front(-.092),lower=front(-.108),chin=front(-.137)
+  assert.ok(upper>bridge.at(-1)+.016&&upper>lower)
+  assert.ok(lower>seam&&lower-chin<.052)
  }
 })
 
