@@ -1271,9 +1271,9 @@ function settlePose(state,o,time,follow){
   }
   if(follow>0){
    o.position.lerp(state.lastPos,follow*exp(-dt*15))
-   const travel=o.position.distanceTo(state.lastPos)
+   const travel2=o.position.distanceToSquared(state.lastPos)
    const limit=dt*(state.chase?7.5:1.84)
-   if(travel>limit)o.position.lerp(state.lastPos,follow*(1-limit/travel))
+   if(travel2>limit*limit)o.position.lerp(state.lastPos,follow*(1-limit/sqrt(travel2)))
   }
  }
  state.poseTime=time
@@ -2322,7 +2322,7 @@ for(const id of ['emperor','emperor-young']){
  featuredReef.set(id,{...pane,info})
 }
 function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
- const group={s0,x0,y0,speed,span,depth,height,over,phase:range(0,tau),members:[]}
+ const group={s0,x0,y0,speed,span,depth,height,over,phase:range(0,tau),members:[],hasCatch:false}
  for(let i=0;i<count;i++){
    // Stratified offsets, narrowing into a tapered school at both ends.
    let u=((i+rnd())/count-.5)*2
@@ -2568,7 +2568,7 @@ const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,ma
   return {o,axis:v(),fast,predator,radius,lead:fast ? .62 : 0}
  }))
 const reefWorld={bed:seabed,obstacles,station:null,offset:0,eye:0}
-const delta=v(),localObstacles=[]
+const delta=v(),visibleObstacles=[],localObstacles=[]
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
  // displacement down before the fish approach the tunnel, sand or surface.
@@ -2644,16 +2644,19 @@ function fieldPoint(g,f,now,out,raw=false,time=schoolTime(g,now)){
    let wide=Math.abs(g.x0)>4.5
    let span=wide?.83:.25
    x=g.x0+f.x+span*cos(phase)+.092*sin(local)
-   let near=R*Math.atan2(sin((a-6)/R),cos((a-6)/R))
-   if(sign<0&&abs(near)<16)x=lerp(x,-4.76+1.5*Math.tanh((x+4.76)*.54),eased(16,10,abs(near)))
+   if(sign<0){
+    const near=R*abs(Math.atan2(sin((a-6)/R),cos((a-6)/R)))
+    if(near<16)x=lerp(x,-4.76+1.5*Math.tanh((x+4.76)*.54),eased(16,10,near))
+   }
    x=sign*max(3.04,abs(x))
    y=g.y0+f.y+.23*sin(phase*.93)+.115*cos(local)+.047*sin(f.phase*3+time*1.12)
  }
  a+=(g.whirl?.046:.107)*sin(local)+.19*sin(phase)
  if(!g.whirl&&abs(x)<10){
    let arc=(a%C+C)%C
-   let room=max(bell((arc-64)/6),bell((arc-halls[0])/10),bell((arc-halls[1])/9))
-   room=max(room,bell((arc-75)/6),bell(min(arc,C-arc)/6))
+   // The nearest opening in units of its width has the strongest influence.
+   const room=bell(min(abs(arc-64)/6,abs(arc-halls[0])/10,abs(arc-halls[1])/9,
+                     abs(arc-75)/6,min(arc,C-arc)/6))
    let detour=g.y0+f.y>2.61?1.51:-1.48
    y=lerp(y,clamp(.51,7.65,y+detour),room*eased(10,8,abs(x))*eased(0,3.8,abs(x)))
  }
@@ -2723,7 +2726,11 @@ anim.push(time=>{
   camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
   windowAim=null;viewBounds()
  }
- for(const {o,axis} of obstacles)if(o.visible)axis.set(1,0,0).applyQuaternion(o.quaternion)
+ visibleObstacles.length=0
+ for(const item of obstacles)if(item.o.visible){
+  item.axis.set(1,0,0).applyQuaternion(item.o.quaternion)
+  visibleObstacles.push(item)
+ }
  cullScenery(camera.position,frustum)
  // Along the tunnel, the station is a cheap proxy for the window.
  // A camera out at sea can be closer to a reef than to its station.
@@ -2744,25 +2751,30 @@ anim.push(time=>{
    let arc=(g.s0+g.speed*clock)/R
    const center=one.set(R-(R-g.x0)*cos(arc),g.y0,-(R-g.x0)*sin(arc))
    const reach=g.pilot?(g.pilot.silver?6.6:3.6):g.over?13:g.whirl?6:g.span*1.5+4
-   if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&!liveHunts.some(h=>h.group===g)){
-     for(const f of g.members)f.eaten=false
+   if((center.distanceToSquared(camera.position)>35*35||!inView(center,reach+5))&&
+      !(liveHunts.length&&liveHunts.some(h=>h.group===g))){
+     restoreSchool(g)
      return
    }
    // Reject distant predators once for the whole school, before sampling
    // the position and heading of every member.
    localObstacles.length=0
-   for(const item of obstacles){
+   for(const item of visibleObstacles){
     const {o,radius}=item
-    if(o.visible&&center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
+    if(center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
    }
+   const needsSteering=liveHunts.length||localObstacles.length
+   let nextClock
    for(let f of g.members){
      if(closeHunt&&f!==closeHunt.prey)continue
      if(f.chase&&time>f.chase.caught+.29*f.chase.tempo)continue
      fieldPoint(g,f,time,one,true,clock)
      // Keep simulating just outside the window. This margin lets avoidance
      // settle before a swimmer enters the image during a turn.
-     if(!f.chase&&!f.eaten&&!inView(one,liveHunts.length?8:5))continue
-     steer(g,f,time,one)
+     if(needsSteering||f.chase){
+       if(!f.chase&&!f.eaten&&!inView(one,liveHunts.length?8:5))continue
+       steer(g,f,time,one)
+     }
      if(f.eaten){
        if(one.distanceToSquared(camera.position)<26*26&&two.copy(one).sub(camera.position).dot(sight)>-1)continue
        f.eaten=false
@@ -2778,11 +2790,12 @@ anim.push(time=>{
      // Free swimmers turn from their safe displacement. Only sample the
      // route twice to initialise a new track or to line up a strike.
      if(hunt||!f.body?.free||time<f.body.time||time-f.body.time>=.16){
-       fieldPoint(g,f,time+.099,two)
+       nextClock??=schoolTime(g,time+.099)
+       fieldPoint(g,f,time+.099,two,false,nextClock)
        two.sub(one).normalize()
        if(hunt&&time+.10>=hunt.caught)two.copy(hunt.forward)
        pose.rotation.set(roll,Math.atan2(-two.z,two.x),Math.asin(clamp(-1,1,two.y)),'YZX')
-     }else pose.rotation.set(roll,0,0,'YZX')
+     }
      settlePose(f,pose,time,1-focus)
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
@@ -2793,7 +2806,9 @@ anim.push(time=>{
      // Only the intended prey may enter this predator's mouth during a catch.
      const bite=hunt&&isFinite(hunt.caught)&&time>hunt.caught-.45*hunt.tempo
      if(hunt&&hunt.fish.o.visible)pose.position.addScaledVector(hunt.fish.body.shift,focus)
-     space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt)
+     // Continuing swimmers build their own orientation from velocity.
+     // Pass the requested bank without rotating the shared pose twice.
+     space.place(f.body,pose,bite?hunt.fish.body:null,!!hunt,roll)
      // In a close-up, collision avoidance can move the subject by more
      // than the width of the entire frame. Re-aim on its actual pose
      // before cutting the flanks of the school against the final lens.
@@ -2966,10 +2981,20 @@ function retireHunts(time){
   if(r>14*h.tempo){
    h.fish.hunt=null
    h.prey.chase=null
-   if(isFinite(h.caught))h.prey.eaten=true
+   if(isFinite(h.caught)){
+    h.prey.eaten=true
+    h.group.hasCatch=true
+   }
    liveHunts.splice(i,1)
   }
  }
+}
+// A catch is rare. Only revisit the members of an offscreen school
+// after a successful hunt, and only once until the next catch.
+function restoreSchool(g){
+ if(!g.hasCatch)return
+ for(const f of g.members)f.eaten=false
+ g.hasCatch=false
 }
 // Plan once from the last complete set of poses. The overhead lens and
 // tunnel cameras share these decisions, including the prey chosen below.
@@ -2997,7 +3022,7 @@ function advanceHunts(time,active){
 }
 function clearHunts(){
  for(const h of liveHunts){h.prey.chase=null;h.fish.hunt=null}
- for(const g of schools)for(const f of g.members)f.eaten=false
+ for(const g of schools)restoreSchool(g)
  for(const fish of hunters)fish.bites=0
  liveHunts.length=0;watch=null;huntIndex=0;nextHunt=9
 }

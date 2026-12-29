@@ -166,7 +166,7 @@ function body(kind,balls,length){
   const b={kind,balls,shift:new Vector3(),drift:new Vector3(),time:-1,
     length,girth,half:max(0,length*.48-girth*.68),position:new Vector3(),
     cruise:new Vector3(),velocity:new Vector3(),axis:new Vector3(),bend:new Vector3(),
-    lane:new Vector3(),partner:null,next:null,avoid:new Vector3(),target:new Vector3(),
+    lane:new Vector3(),partner:null,next:null,nextForeign:null,avoid:new Vector3(),target:new Vector3(),
     yaw:0,pitch:0,roll:0,yawRate:0,pitchRate:0,stroke:new Vector3(0,1,0),
     planAt:0,phase:(serial++%5)/5,
     margin:min(.24,.023+radius*.6)}
@@ -335,7 +335,11 @@ export class SwimSpace {
         if(dt>0&&b.free)this.shareSpace(b)
         this.reach=max(this.reach,b.reach)
         if(!this.traffic[i])this.occupied.push(i)
-        b.next=this.traffic[i];this.traffic[i]=b
+        b.next=this.traffic[i]
+        // Members of one pilot usually arrive together. Keep the full
+        // chain for contact, but link past this run for route planning.
+        b.nextForeign=b.reef&&b.reef===b.next?.reef?b.next.nextForeign:b.next
+        this.traffic[i]=b
       }
     }
     this.active.length=0
@@ -472,7 +476,11 @@ export class SwimSpace {
     for(let y=cellY(p.y-r);y<=y1;y++)for(let z=z0;z<=z1;z++){
       const base=y*row+z*grid
       for(let i=base+x0;i<=base+x1;i++){
-        for(let a=this.traffic[i];a;a=a.next)this.encounter(b,a,p)
+        for(let a=this.traffic[i];a;){
+          if(b.reef&&a.reef===b.reef){a=a.nextForeign;continue}
+          this.encounter(b,a,p)
+          a=a.next
+        }
       }
     }
     b.partner=this.partner
@@ -670,11 +678,11 @@ export class SwimSpace {
   // Steer the nose along the actual track. Look a little way into the
   // intended step, but let the last safe velocity carry the fish through
   // short-lived changes of contact normal or a near standstill.
-  swim(b,o,dt,continuous){
+  swim(b,o,dt,continuous,bank=o.rotation.x){
     if(!continuous){
       b.yaw=Math.atan2(-b.axis.z,b.axis.x)
       b.pitch=Math.asin(max(-1,min(1,b.axis.y)))
-      b.roll=o.rotation.x
+      b.roll=bank
       b.yawRate=b.pitchRate=0
       b.stroke.set(0,b.resident?.42:1,0)
     }else if(dt>0){
@@ -721,7 +729,7 @@ export class SwimSpace {
       b.pitch+=dt*b.pitchRate
       const effort=min(1.35,speed/max(.16,b.length*(b.resident?.78:1.85))+.21*abs(b.yawRate))
       const blend=dt===this.dt?this.bendBlend:1-Math.exp(-5*dt)
-      b.roll+=(.55*o.rotation.x*turn-.108*b.yawRate-b.roll)*blend
+      b.roll+=(.55*bank*turn-.108*b.yawRate-b.roll)*blend
       // Lose forward speed in a tight turn instead of sliding the centre
       // sideways while the nose is still facing the old direction.
       const forward=intended.dot(b.axis)
@@ -792,7 +800,7 @@ export class SwimSpace {
     const rise=(next+.115-b.position.y)*dt/look-(p.y-b.position.y)
     p.y+=max(0,min(2.4*dt,rise))
   }
-  place(b,o,except=null,pursuit=false){
+  place(b,o,except=null,pursuit=false,bank){
     const p=o.position,dt=this.time-b.time
     this.home.copy(p)
     const continuous=dt>=0&&dt<.16
@@ -839,7 +847,7 @@ export class SwimSpace {
       if(this.step.lengthSq()>limit*limit)this.step.setLength(limit)
       p.add(b.shift).add(this.step)
     }
-    if(free)this.swim(b,o,dt,continuous&&b.free)
+    if(free)this.swim(b,o,dt,continuous&&b.free,bank)
     b.free=free
     poseVolumes(b,o,this.time)
     if(free&&b.school&&!continuous&&this.reach>0)this.joinSchool(b,p)

@@ -31,7 +31,7 @@ class ReferenceSpace extends SwimSpace {
   }
 }
 
-function fixture(Space,circles){
+function fixture(Space,circles,directBank=false){
  const bed=new Seabed(-4.6,50)
  bed.bake()
  const sea=new Space(bed,50,.96,2.735,8.75,true)
@@ -62,18 +62,22 @@ function fixture(Space,circles){
   const t=frame/60
   sea.begin(t)
   for(const f of school){
+   let bank
    if(f.g){
     schoolOrbit(f.g,f.f,t,mesh.position)
+    bank=frame?.12*sin(f.f.phase+t):0
     if(!frame){
      schoolOrbit(f.g,f.f,t+.099,q).sub(mesh.position).normalize()
      mesh.rotation.set(0,Math.atan2(-q.z,q.x),Math.asin(q.y),'YZX')
-    }else mesh.rotation.set(.12*sin(f.f.phase+t),0,0,'YZX')
+    }else if(!directBank)mesh.rotation.set(bank,0,0,'YZX')
    }else{
     const {phase,sign,row,z,y}=f
     mesh.position.set(4.03+z+.065*sin(phase+.54*t)+sign*.028,3+y+.028*cos(phase+t),sign*(.75*t-2-.56*row))
     mesh.rotation.set(0,-sign*Math.PI/2,0,'YZX')
    }
-   sea.place(f.b,mesh)
+   // The fast path deliberately leaves the preceding fish's rotation
+   // on this shared mesh until the swimmer computes its final heading.
+   sea.place(f.b,mesh,null,false,directBank?bank:undefined)
   }
  }
  return {sea,school,step}
@@ -82,7 +86,7 @@ function fixture(Space,circles){
 for(const circles of [false,true]){
  const name=circles?'93 fish on three species orbits':'192 fish crossing in opposing shoals'
  test(name+' preserve positions, steering, tail motion and contact offsets exactly',()=>{
-  const reference=fixture(ReferenceSpace,circles),current=fixture(SwimSpace,circles)
+  const reference=fixture(ReferenceSpace,circles),current=fixture(SwimSpace,circles,true)
   for(let frame=0;frame<=500;frame++){
    reference.step(frame)
    current.step(frame)
@@ -99,6 +103,46 @@ for(const circles of [false,true]){
   }
  })
 }
+
+test('planning skips only consecutive schoolmates, preserving foreign encounters in order',()=>{
+ const sea=new SwimSpace({columns:[]},50,.96,2.735,8.75)
+ const a={silver:true},b={cats:true}
+ const fish=[a,a,a,b,b,null,null,a,a,b,a,a].map((pilot,i)=>{
+  const f=smallBody(.25,.235,pilot)
+  f.school=true
+  f.position.set(50.1+i*.127,3,1+.024*(i%3))
+  f.axis.set(1,0,0)
+  f.cruise.x=f.velocity.x=i<6?.75:-.75
+  return f
+ })
+ function plan(f,full){
+  // An ungrouped query visits the complete chain. Give encounter the
+  // actual swimmer so its self, partner and school checks still apply.
+  const query=full?{...f,reef:null,lane:f.lane.clone()}:f
+  const visits=[]
+  sea.encounter=(_,other,p)=>{
+   visits.push(fish.indexOf(other))
+   SwimSpace.prototype.encounter.call(sea,f,other,p)
+  }
+  sea.plan(query,f.position)
+  return {visits,partner:fish.indexOf(query.partner),lane:[...query.lane],
+   goal:[...sea.goal],score:sea.score,pressure:sea.pressure}
+ }
+ for(const order of [fish,fish.slice().reverse(),fish.filter(f=>f.reef===a)]){
+  sea.active.push(...order)
+  sea.begin(1)
+  for(const f of order){
+   const expected=plan(f,true)
+   assert.equal(expected.visits.length,order.length)
+   if(f.reef)expected.visits=expected.visits.filter(i=>fish[i].reef!==f.reef)
+   if(f===fish[0]&&order===fish){
+    assert.ok(expected.pressure>0)
+    assert.equal(expected.visits.length,5)
+   }
+   assert.deepEqual(plan(f,false),expected)
+  }
+ }
+})
 
 test('the fastest converging pair still reacts on the near side of the cutoff',()=>{
  const testbed=new SwimSpace({columns:[]},50,.96,2.735,8.75)

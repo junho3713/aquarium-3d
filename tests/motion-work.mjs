@@ -10,6 +10,7 @@ import {memberReach} from '../src/mesh-lod.js'
 test('hidden galleries retire a pursuit without scheduling a burst on return',()=>{
  const source=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
  const calls=[],old={fish:{},prey:{},hit:0,tempo:1,caught:2}
+ old.group={members:[old.prey]}
  old.fish.hunt=old.prey.chase=old
  const context={
   wing:{},scene:{visible:false},watch:null,upper:{deck:null},reefWorld:{},
@@ -23,6 +24,12 @@ test('hidden galleries retire a pursuit without scheduling a burst on return',()
  assert.equal(old.fish.hunt,null)
  assert.equal(old.prey.chase,null)
  assert.equal(old.prey.eaten,true)
+ assert.equal(old.group.hasCatch,true)
+ context.restoreSchool(old.group)
+ assert.equal(old.prey.eaten,false)
+ assert.equal(old.group.hasCatch,false)
+ // Unaffected schools should not even need a walk over their members.
+ context.restoreSchool({hasCatch:false,get members(){throw Error('unnecessary scan')}})
  assert.ok(context.nextHunt>=34&&context.nextHunt<=39)
  context.scene.visible=true
  tick(19.1)
