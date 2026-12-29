@@ -290,6 +290,29 @@ test('pond fish keep an exact pigment selector across every triangle',()=>{
  }
 })
 
+test('the two island rays ease their own wing stroke and steer their tails independently',()=>{
+ const {finDrive,rayBend}=targets.get('lagoon-ray').info.batch.material.uniforms
+ const initial=eye.position.clone(),[x,d]=stops.islet
+ try{
+  eye.position.copy(point(x,1.58,d))
+  const range=lengths['lagoon-ray'].map(()=>({min:1,max:0,turn:0}))
+  let separated=false
+  for(let n=0;n<360;n++){
+   frame(n/15)
+   for(const [i,r] of range.entries()){
+    const drive=finDrive.value[i],bend=rayBend.value[i]
+    assert.ok(drive>=.119&&drive<=1&&Math.abs(bend)<=1)
+    r.min=Math.min(r.min,drive)
+    r.max=Math.max(r.max,drive)
+    r.turn=Math.max(r.turn,Math.abs(bend))
+   }
+   if(Math.abs(rayBend.value[0]-rayBend.value[1])>.46)separated=true
+  }
+  assert.ok(range.every(r=>r.min<.38&&r.max>.94&&r.turn>.56))
+  assert.ok(separated)
+ }finally{eye.position.copy(initial);frame(0)}
+})
+
 test('pelagic exhibits use the east exhibit clock and independent selection',()=>{
  const {info:turtle}=targets.get('island-turtle')
  for(const id of ['island-turtle','mosa-pass','reef-pup']){

@@ -345,7 +345,7 @@ export function crustacean(fiddler){
  }
 }
 
-const sand=[.642,.547,.302]
+const sand=[.539,.437,.249]
 function stingray(k){
  // The lips, paired gill openings and eyes sample exactly the same
  // continuous surface as the flattened disc. Keep the snout blunt and
@@ -353,12 +353,13 @@ function stingray(k){
  const length=.532,width=.497
  const mid=z=>.032-.126*z*z
  const span=z=>length*(1-.111*z*z)
- const orbit=(x,z)=>exp(-307*(x-.314)**2-573*(abs(z)-.083)**2)
+ const orbit=(x,z)=>exp(-281*(x-.314)**2-497*(abs(z)-.083)**2)
  function skin(x,z,h){
   const plane=.002+.006*sin(8*x)*(.19+3*z*z)
   const muscle=(.021*h+.044*h*h*h)*exp(-22*z*z)
-  const top=h>0?.033*orbit(x,z)-.012*exp(-648*(x-.23)**2-631*(abs(z)-.099)**2):0
-  return plane+muscle+.007*h+top
+  const ridge=.027*max(0,h)*exp(-46*(x+.407)**2-213*z*z)
+  const top=h>0?.036*orbit(x,z)-.009*exp(-533*(x-.23)**2-539*(abs(z)-.099)**2):0
+  return plane+muscle+.007*h+top+ridge
  }
  function height(x,z,side){
   const q=(x-mid(z))/span(z)
@@ -389,42 +390,35 @@ function stingray(k){
  for(const s of [-1,1]){
   // A sloped, hooded iris. B.xy is the position on the cornea
   // measured from the pupil, independent of the viewing direction.
-  const lens=k.surface(8,22,(u,a)=>{
-   const r=u,x=.313+.031*r*cos(a),z=.102*s+.026*r*sin(a)
-   const brow=.012*(1-r*r)-.007*max(0,6*r-5)
+  const lens=k.surface(10,24,(r,a)=>{
+   const x=.313+.031*r*cos(a),z=.102*s+.027*r*sin(a)
+   const brow=.011*(1-r*r)+.0016*exp(-98*(r-.7)**2)-.007*r**10
    return k.V(x,height(x,z,1)+brow,z)
   },(_x,_y,_z,i)=>{
-   const a=2*PI*Math.floor(i/9)/22,r=i%9/8
+   const a=2*PI*Math.floor(i/11)/24,r=i%11/10
    return [r*cos(a),-s*r*sin(a),0]
   },21)
-  channel(lens,i=>i%9/8)
-  for(let j=0;j<3;j++){
-   const line=[]
-   for(let i=0;i<=9;i++){
-    const u=i/9,x=.28+.065*u,z=s*(.109+.008*j+.013*sin(PI*u))
-    line.push([x,height(x,z,1)-.0006,z,.16+.84*sin(PI*u)])
-   }
-   k.line(line,.00285,shade(sand,1.093-.081*j),1,5,1)
-  }
-  // Large oblique spiracles immediately behind the eyes. The outer
-  // lip remains fixed while a darker inner valve contracts over it.
-  const vent=k.surface(7,20,(u,a)=>{
-   const r=u,q=r*cos(a),v=s*r*sin(a)
-   const x=.233+.043*q+.009*v,z=s*(.103-.018*q+.024*v+.009*(q*q-.5))
-   const lip=.004+.0028*(1-r*r)+.008*exp(-54*(r-.754)**2)-.006*r**9
+  channel(lens,i=>i%11/10)
+  // A transverse fold curves around the back of each brow. The front
+  // valve is thicker than the low rim on the other side of the slit.
+  const vent=k.surface(9,22,(r,a)=>{
+   const q=r*cos(a),v=s*r*sin(a)
+   const x=.233+.037*q+.022*v+.006*(q*q-.5),z=s*(.101-.041*q+.017*v+.005*(q*q-.5))
+   const lip=.0041+.0019*(1-r*r)+(.0047+.002*v)*exp(-49*(r-.62)**2)-.007*r**10
    return k.V(x,height(x,z,1)+lip,z)
   },(_x,_y,_z,i)=>{
-   const a=2*PI*Math.floor(i/8)/20,r=i%8/7
+   const a=2*PI*Math.floor(i/10)/22,r=i%10/9
    return [r*cos(a),s*r*sin(a),0]
   },3)
-  channel(vent,i=>i%8/7)
+  channel(vent,i=>i%10/9)
   for(let j=0;j<5;j++)slit(.218-.042*j,s*(.054+.005*j),-.017,s*(.111-.009*j),-.012,.011,7,j)
   slit(.33,.036*s,.022,.045*s,-.004,.009,8,0)
 
   const pelvic=k.surface(10,12,(u,a)=>{
-   const z=s*(.108-.021*u+.065*sin(PI*u)*cos(a))
-   const x=-.353-.201*u+.048*(abs(z)-.095)
-   return k.V(x,-.005-.014*u+.013*sin(a)*sin(PI*u),z)
+   const lobe=sin(PI*u)**.64
+   const z=s*(.108-.05*u+.064*lobe*cos(a))
+   const x=-.353-.189*u+.118*(abs(z)-.085)
+   return k.V(x,-.009-.014*u+.012*sin(a)*lobe,z)
   },sand,0)
   channel(pelvic,i=>sin(2*PI*Math.floor(i/11)/12))
  }
@@ -433,7 +427,7 @@ function stingray(k){
  // the stout tail. The lower finfold continues all the way to the tip.
  body(k,[[-1.221,-.041,.002,.002],[-1.175,-.039,.006,.008],[-1.034,-.031,.009,.011],
   [-.84,-.012,.013,.017],[-.711,-.006,.017,.022],[-.573,.001,.021,.032],
-  [-.458,.007,.029,.047],[-.368,.012,.039,.068],[-.277,.014,.018,.043]],sand,2,4,14)
+  [-.458,.007,.028,.047],[-.368,.012,.032,.064],[-.277,.014,.018,.043]],sand,2,4,14)
  const fold=k.surface(24,8,(u,a)=>{
   const x=-.697-.524*u
   const base=-.007-.034*u
@@ -449,6 +443,20 @@ function stingray(k){
  }
 }
 
+// Track changes of heading in the animal's frame, including a crossing
+// of ±π. The thin ribbon trails a turn longer than the muscular disc.
+export function rayTurn(o,t){
+ const data=o.userData,dt=t-data.rayTime,yaw=o.rotation.y
+ if(dt===0)return data.bend
+ if(dt>0&&dt<=.4){
+  const drag=Math.tanh(1.63*sin(yaw-data.rayYaw)/dt)
+  data.bend+=(drag-data.bend)*(1-exp(-3.65*dt))
+ }else data.bend=0
+ data.rayTime=t
+ data.rayYaw=yaw
+ return data.bend
+}
+
 export const ray={
  shape:stingray,
  motion:`
@@ -456,38 +464,60 @@ export const ray={
   // head still and rotate the shading normal by both partial derivatives.
   float w=abs(p.z),q=clamp((w-.145)/.38,0.,1.),edge=q*q*(3.-2.*q);
   float wave=3.31*age+.37*sin(.58*age)+7.78*p.x-2.44*w;
-  float rise=.107*sin(wave),slope=.107*cos(wave);
+  float turn=rayBend[gl_InstanceID],drive=finDrive[gl_InstanceID];
+  float amp=.107*mix(.46,1.,drive)*(1.-.24*max(0.,-sign(p.z)*turn));
+  float rise=amp*sin(wave),slope=amp*cos(wave);
   p.y+=edge*rise;
   norm.x-=norm.y*edge*7.78*slope;
   norm.z-=norm.y*sign(p.z)*(15.789*q*(1.-q)*rise-2.44*edge*slope);
-  p.z+=.093*smoothstep(.39,1.22,-p.x)*sin(1.7*age+3.*p.x);
-  if(part==3.)p.y+=.0022*sin(3.2*age)*(1.-U.y);
+  if(p.x<-.39){
+   float h=clamp((-p.x-.39)/.83,0.,1.),trail=h*h*(3.-2.*h);
+   float ripple=1.7*age+3.*p.x,gain=.047-.025*abs(turn);
+   float bend=gain*sin(ripple)-.071*turn;
+   p.z+=trail*bend;
+   norm.x-=norm.z*(3.*gain*trail*cos(ripple)-6./.83*h*(1.-h)*bend);
+  }
+  if(part==3.)p.y+=(.0022*sin(3.2*age)+.0041*B.y)*(1.-U.y);
   if(part==7.)p.y-=.0014*B.r*(1.-U.y*U.y)*sin(3.2*age-.21*B.g);
  `,
  skin:`
+  // The smooth olive saddle extends into the thick root of the tail.
+  // Pigment in the atlas marks the spots, not raised scales.
+  // Project fine grain down onto the disc. The default flank projection
+  // stretches streaks across a broad, nearly horizontal surface.
+  vec2 fleck=texture(randomMap,.814*L.xz+.037*individual).rg;
+  dust=fleck.r;
+  vec3 saddle=vec3(.458,.376,.21)*(.85+.154*mottling+.127*dust);
   if(part==0.){
+   float w=abs(L.z);
+   float shoulder=smoothstep(.014,.181,w+.215*smoothstep(-.18,.31,L.x));
+   float rim=1.-smoothstep(.08,.56,U.y);
+   vec3 olive=mix(saddle,vec3(.645,.482,.241),.23*shoulder+.63*rim);
+   vec2 socket=(vec2(L.x,w)-vec2(.271,.099))*vec2(10.7,16.3);
+   float orbital=dot(socket,socket);
+   olive*=.819+.204*tone+.084*mottling+.109*fleck.g;
+   olive*=.79+.21*smoothstep(.41,1.14,orbital);
    float blue=dermis.b-dermis.r;
-   float spots=smoothstep(.058,.346,blue);
-   float border=smoothstep(-.115,.031,blue)*(1.-smoothstep(.044,.289,blue));
-   vec3 olive=dermis*vec3(1.055,.984,.76);
-   olive*=.659+.481*mottling+.192*dust;
-   vec3 cobalt=vec3(.061,.454,.76)*(.741+.31*tone+.11*dust);
-   col=mix(olive,cobalt,spots)*(1.-.206*border);
-   col=mix(vec3(.92,.893,.819),col,smoothstep(-.061,.178,U.y));
-  }else if(part==1.){
-   col*=.819+.241*dust;
+   float spots=smoothstep(-.094,.384,blue)*smoothstep(.59,1.24,orbital);
+   spots*=smoothstep(.17,.35,U.y)*(.13+.87*shoulder);
+   vec3 cobalt=mix(vec3(.042,.314,.665),vec3(.137,.527,.943),sat(.43*top+.79*blue));
+   col=mix(olive,cobalt*(.879+.154*dust),spots)*(1.-.48*spots*(1.-spots));
+   col=mix(vec3(.92,.893,.819),col,smoothstep(-.068,.15,U.y));
+   wet=.72;
   }else if(part==2.){
-   float band=1.-smoothstep(.26,.47,abs(U.y-.105));
-   band*=smoothstep(.403,.552,-L.x)*(1.-smoothstep(.812,1.04,-L.x));
-   col=mix(vec3(.879,.821,.674),B,smoothstep(-.68,.018,U.y));
-   col=mix(col,vec3(.083,.483,.729),band)*(.8+.23*dust);
+   float band=1.-smoothstep(.14,.381,abs(U.y-.472));
+   band*=smoothstep(.386,.529,-L.x)*(1.-smoothstep(.93,1.206,-L.x));
+   col=mix(vec3(.833,.776,.618),saddle,smoothstep(-.78,.021,U.y));
+   col=mix(col,vec3(.172,.519,.849),band)*(.92+.098*dust);
   }else if(part==3.){
    float breath=.5+.5*sin(3.2*age);
-   float rim=length(B.xy*vec2(1.,mix(2.17,1.,breath)));
-   float folds=smoothstep(.09,.82,cos(20.*B.x+1.69*B.y));
-   vec3 valve=mix(vec3(.118,.078,.043),vec3(.608,.394,.19),folds*smoothstep(-.18,.285,B.y));
-   vec3 lip=mix(vec3(.818,.717,.489),vec3(.485,.391,.238),smoothstep(.71,.94,U.y));
-   col=mix(valve,lip,smoothstep(.513,.639,rim))*(.859+.218*dust);
+   float arc=B.y+.247-.366*B.x*B.x;
+   float rim=length(vec2(B.x,arc*mix(7.6,1.59,breath)));
+   float ribs=sin(108.*B.x+7.*B.y)*detail;
+   vec3 lip=mix(vec3(.867,.738,.499),saddle,smoothstep(.495,.853,U.y));
+   vec3 valve=vec3(.715,.462,.199)*(.844+.118*dust+.064*ribs);
+   lip=mix(lip,valve,smoothstep(.051,.147,arc)*(1.-smoothstep(.43,.8,U.y)));
+   col=mix(vec3(.037,.024,.016),lip,smoothstep(.528,.69,rim))*(.878+.161*dust);
   }else if(part==4.){
    col=mix(B,vec3(.782,.717,.577),smoothstep(.384,.973,U.y));
   }else if(part==7.||part==8.){
@@ -495,14 +525,18 @@ export const ray={
    float slit=(1.-smoothstep(aperture,aperture+.223,abs(U.y+.146)))*smoothstep(.13,.57,B.r);
    col=mix(vec3(.879,.847,.768),vec3(.268,.164,.113),slit);
   }else if(part==21.){
-   // Golden iris overhanging the black pupil like a crescent shutter.
-   float hood=-.22+.119*mood.y+1.42*B.x*B.x;
-   float pupil=(1.-smoothstep(.58,.666,length(B.xy*vec2(1.,1.146))))*(1.-smoothstep(hood-.044,hood+.031,B.y));
-   vec3 iris=vec3(.803,.579,.206)*(.698+.432*dust);
-   col=mix(iris,vec3(.023,.024,.018),pupil);
-   col=mix(col,vec3(.169,.121,.073),smoothstep(.674,.76,U.y));
-   col=mix(col,vec3(.609,.529,.304),smoothstep(.765,.906,U.y));
-   wet=.744;
+   // The gold hood shades a narrow crescent. Keep the pleated folds
+   // in the surrounding skin instead of projecting separate filaments.
+   float hood=-.149+.064*mood.y+1.58*B.x*B.x+.018*dust;
+   float pupil=(1.-smoothstep(.334,.391,length(B.xy*vec2(1.,1.13))))*(1.-smoothstep(hood-.018,hood+.018,B.y));
+   float arch=max(U.y,B.y+.28-.126*B.x*B.x)+.036*(fleck.g-.5);
+   vec3 iris=mix(vec3(.923,.511,.114),vec3(.622,.312,.086),smoothstep(.23,.628,arch));
+   iris*=.81+.243*dust+.117*fleck.g;
+   vec3 lid=saddle*(1.+.056*detail*sin(101.*U.y+7.*B.x+fleck.g));
+   col=mix(iris,vec3(.014,.022,.029),pupil);
+   col=mix(col,vec3(.285,.148,.061),smoothstep(.577,.626,arch));
+   col=mix(col,lid,smoothstep(.621,.731,arch));
+   wet=mix(.965,.585,smoothstep(.5,.688,arch));
   }
  `
 }

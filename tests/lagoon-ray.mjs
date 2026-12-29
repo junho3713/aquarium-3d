@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,MeshBasicMaterial,DoubleSide,Vector3,Object3D,PlaneGeometry,Raycaster,Box3} from 'three'
-import {ray} from '../src/east-benthos.js'
+import {ray,rayTurn} from '../src/east-benthos.js'
 import {kit} from '../src/landscapes.js'
 import {sculpt} from '../src/brook-kit.js'
 import {gridNormals} from '../src/mesh-build.js'
@@ -70,6 +70,34 @@ test('the two spines overlap at the base of the lower ribbon and the ribbon reac
  assert.ok(a.min.y<0&&b.min.y<0)
  assert.ok(fold.max.x>b.max.x&&fold.min.y<tail.min.y-.039&&fold.min.y>tail.min.y-.053)
  assert.ok(Math.abs(fold.min.x-tail.min.x)<.002)
+})
+
+test('the transverse spiracles sit across the head without loose orbital filaments',()=>{
+ assert.equal(parts(1).length,0)
+ for(const s of [-1,1]){
+  const vent=bounds(3,s),eye=bounds(21,s)
+  const span=vent.getSize(new Vector3())
+  assert.ok(span.z>.9*span.x&&span.z<1.23*span.x)
+  assert.ok(vent.min.z<eye.min.z&&vent.max.z>eye.max.z)
+ }
+})
+
+test('ribbon drag follows signed turns across the yaw seam and clears on a time jump',()=>{
+ for(const dir of [-1,1]){
+  const o=new Object3D()
+  o.rotation.y=dir*(Math.PI-.012)
+  assert.equal(rayTurn(o,2),0)
+  o.rotation.y=dir*(-Math.PI+.012)
+  const bend=rayTurn(o,2.03)
+  assert.ok(dir*bend>.07&&dir*bend<.1)
+  assert.equal(rayTurn(o,2.03),bend)
+  const decay=rayTurn(o,2.06)
+  assert.ok(decay*dir>0&&Math.abs(decay)<Math.abs(bend))
+  assert.equal(rayTurn(o,3),0)
+  o.rotation.y+=dir*.2
+  assert.ok(rayTurn(o,3.1)*dir>.25)
+  assert.equal(rayTurn(o,0),0)
+ }
 })
 
 test('both rays clear the sand and glass with their fins fully swept down',()=>{

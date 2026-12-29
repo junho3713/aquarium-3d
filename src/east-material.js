@@ -41,7 +41,7 @@ const maps={
  beluga:['hideSample(vec2(1.,0.),vec2(.5-L.x*1.13,.58-L.y*2.3+L.z*.92))',.00049,'part<3.'],
  narwhal:['hideSample(vec2(2.,0.),vec2(.322+3.64*L.x-1.19*L.y,.5-4.47*L.y+1.68*L.z)+.076*mottling)',.00014,'part<3.'],
  mudskipper:['hideSample(vec2(0.,1.),vec2(.083+2.47*L.x+.34*L.z,.53-L.y*3.51+.76*L.z))',.00089,'part==0.||part==5.'],
- 'lagoon-ray':['hideSample(vec2(2.),vec2(.219+L.x*2.44+.369*L.z,.684+2.28*L.z-.602*L.x)+vec2(.045*mottling,.117*individual))',.00068,'part==0.&&U.y>.0'],
+ 'lagoon-ray':['hideSample(vec2(2.),vec2(.219+L.x*2.79+.525*L.z,.684+2.79*L.z-.525*L.x)+vec2(.034*sin(14.*L.z),.038*sin(13.*L.x)+.417*individual))',.00024,'part==0.&&U.y>.0'],
  fiddler:['hideSample(vec2(0.,2.),vec2(L.x+.371*L.z,L.y-.813*L.z)*2.7+individual*.13)',.00171,'part<9.&&part!=1.'],
  elasmo:[reptile,.00094,'part<3.'],
  archelon:[reptile,.00129,'part<4.'],

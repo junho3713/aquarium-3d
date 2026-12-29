@@ -227,6 +227,42 @@ export function isletCoral(k,shelves,shade){
  g.attributes.tint.array.set(tone)
 }
 
+// Five unequal, slightly curled arms with a low central disc. Sample
+// the actual sand triangles at every vertex, including the buried fringe.
+export function sandStars(k,bed){
+ const n=60,xyz=[],tone=[],faces=[],radius=[]
+ for(const [x,z,r,phase,base] of [
+  [1.44,-2.73,.162,.22,[.899,.419,.194]],[3.39,-1.68,.133,2.87,[.918,.592,.308]],
+  [-1.57,-.98,.129,1.47,[.733,.337,.182]],[-3.71,-2.15,.174,4.72,[.847,.489,.267]]
+ ]){
+  const start=radius.length
+  bed.contact(x,z,r*.78,r*.69,.514)
+  xyz.push(x,bed.height(x,z)+.186*r,z)
+  tone.push(...base)
+  radius.push(0)
+  for(let j=1;j<=5;j++)for(let i=0;i<n;i++){
+   const a=tau*i/n,v=j/5
+   const arm=(.5+.5*cos(5*a))**2.18
+   const length=(.338+.662*arm)*(1+.101*cos(3*a+phase))
+   const span=v*(length+(.534-length)*(1-v)**2)
+   const angle=phase+a+.22*sin(2*a+phase)*span*span
+   const X=x+r*span*cos(angle),Z=z+r*span*sin(angle)
+   const height=(.178-.096*v+.027*arm)*(1-v**5)-.037*v**6
+   xyz.push(X,bed.height(X,Z)+r*height,Z)
+   const light=(.82+.214*arm+.086*sin(7*a+phase))*(1-.54*v**5)
+   tone.push(base[0]*light,base[1]*light,base[2]*light)
+   radius.push(span)
+   const p=start+1+(j-1)*n+i,q=start+1+(j-1)*n+(i+1)%n
+   if(j===1)faces.push(start,q,p)
+   else faces.push(p-n,q-n,q,p-n,q,p)
+  }
+ }
+ const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(xyz,3)).setIndex(faces)
+ gridNormals(g)
+ k.add(g,[0,0,0],12,(_x,_y,_z,i)=>radius[i])
+ g.attributes.tint.array.set(tone)
+}
+
 // Keep the broad pigment and pale growth rims visible at a distance.
 // Resolve the tiny, recessed corallite cups only at close range.
 export const isletCoralShade=`

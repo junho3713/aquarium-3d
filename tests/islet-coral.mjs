@@ -47,6 +47,48 @@ test('the islet keeps one indexed shore batch with clear channels for the swimme
  assert.ok(sides.every(n=>n>4000))
 })
 
+test('sand stars are seated in the flats with all five tips below the swimmer clearance',()=>{
+ const down=new Vector3(0,-1,0),probe=new Ray(),hit=new Vector3()
+ const a=new Vector3(),b=new Vector3(),c=new Vector3(),p=new Vector3()
+ const ix=g.index.array.filter(i=>uv.getX(i)===0)
+ const nonTips=new Set()
+ for(let i=0;i<g.index.count;i+=3){
+  const a=g.index.getX(i)
+  if(uv.getX(a)!==12)continue
+  const tri=[a,g.index.getX(i+1),g.index.getX(i+2)]
+  const farthest=Math.max(...tri.map(j=>uv.getY(j)))
+  for(const j of tri)if(uv.getY(j)<farthest)nonTips.add(j)
+ }
+ let centres=0,tips=0
+ for(let i=0;i<position.count;i++){
+  if(uv.getX(i)!==12)continue
+  const r=uv.getY(i)
+  point(i,p)
+  assert.ok(p.y<.37&&p.z> -3.1)
+  // Exclude the flanks of the longer arms. Only the local maximum
+  // along the outer ring is the end of each ray.
+  if(r!==0&&nonTips.has(i))continue
+  probe.set(p,down)
+  probe.origin.y=1
+  let base
+  for(let j=0;j<ix.length;j+=3){
+   if(probe.intersectTriangle(point(ix[j],a),point(ix[j+1],b),point(ix[j+2],c),false,hit)){
+    base=hit.y
+    break
+   }
+  }
+  if(!r){
+   centres++
+   assert.ok(p.y-base>.018&&p.y-base<.037)
+  }else{
+   tips++
+   assert.ok(p.y<base)
+  }
+ }
+ assert.equal(centres,4)
+ assert.equal(tips,5*centres)
+})
+
 test('the two back shelves carry rooted coral while the sandy passage stays open',()=>{
  const sides=[0,0]
  let occluded=0,open=0

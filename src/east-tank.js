@@ -12,6 +12,7 @@ import {archerLength,archerPose,archerCamera,ArcherHunt,tide,arc,flight,launch,c
 import {colony,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
+import {rayTurn} from './east-benthos.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
@@ -157,6 +158,7 @@ function windowLife(context,targets,area,clock,pelagic){
   if(cast)context.shadowCount+=lengths[id].length
   const life=context.life
   const stride=id==='hermit'?new Float32Array(lengths[id].length):null
+  const bend=id==='lagoon-ray'?new Float32Array(lengths[id].length):null
   const feet=id==='softshell'?webbing(lengths[id].length):null
   function swim(t,o,j){
    if(id==='koi')return koiPose(t,o,j,life?.byModel.koi?.[j])
@@ -167,7 +169,8 @@ function windowLife(context,targets,area,clock,pelagic){
    swim(t,o,j)
    if(id==='walrus')context.haul.sample(t)
    if(feet)placeFeet(o,j,lengths[id][j],feet,context.contacts,context.pondHeight)
-   if(id==='lagoon-ray'){
+   if(bend){
+    bend[j]=rayTurn(o,t)
     const {x,y,z}=o.position
     context.rayShadows[j].set(x+.16*y,z-.058*y,o.rotation.y,1/lengths[id][j])
    }
@@ -198,7 +201,8 @@ function windowLife(context,targets,area,clock,pelagic){
   else if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
   else{
    const {shape,motion,skin}=species(id)
-   const tail=event||id==='goldfish'?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
+   const tail=event||id==='goldfish'||bend?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
+   if(bend)tail.rayBend={value:bend}
    if(id==='koi')tail.biteDrive={value:context.koiBites}
    if(stride)tail.hermitStride={value:stride}
    if(feet)Object.assign(tail,feet)

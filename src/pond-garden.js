@@ -193,7 +193,7 @@ function riverStone(x,y,z,w,h,d,cut,phase,pebble=false){
 
 // Use the same triangle diagonal as the live terrain. Contact shade
 // stays in a spare UV channel, shared by the wide and overhead cameras.
-function shoreProfile(terrain,columns){
+export function shoreProfile(terrain,columns){
  const {position:p,uv}=terrain.attributes,stride=columns+1,rows=p.count/stride-1
  const left=p.getX(0),sx=columns/(p.getX(columns)-left),sz=rows/-p.getZ(p.count-1)
  function height(x,z){

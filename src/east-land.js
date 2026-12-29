@@ -1,10 +1,10 @@
 import {iceField,chalkReef,iceShade,iceDrift,polarSky,reefShade} from './east-shelf.js'
 import {berth,floeShade} from './walrus-rest.js'
 import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface,tidalShade,breeze} from './intertidal.js'
-import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent} from './pond-garden.js'
+import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent,shoreProfile} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import {isletShoal} from './islet-shoal.js'
-import {isletCoral,isletCoralShade,shoreShadow} from './islet-coral.js'
+import {isletCoral,isletCoralShade,shoreShadow,sandStars} from './islet-coral.js'
 import {trimBuriedStones} from './pond-culling.js'
 import * as T from 'three'
 import {tau} from './brook-kit.js'
@@ -171,7 +171,10 @@ export function landscape(context,i,area){
   })
   iceField(k)
  }
- if(beach)isletCoral(k,shelves,shade)
+ if(beach){
+  isletCoral(k,shelves,shade)
+  sandStars(k,shoreProfile(terrain,columns))
+ }
  if(i===4)context.pondHeight=garden(k,terrain,columns)
  const land=flush(null,false,material(`
   if(abs(L.x)>${edge+.005}||L.z< -${back+.004})discard;
@@ -311,7 +314,7 @@ export function landscape(context,i,area){
   (ice?'uniform sampler2D plumage;uniform vec4 ivoryTips[2];':'')+
   (context.shadows.length?'uniform vec4 bedShadows['+context.shadows.length+'];':'')))
  land.name=['Mangrove creek','Coral island shore','Chalk canyon','Arctic fjord','Golden pond garden'][i]
- if(i===4)trimBuriedStones(land.geometry,terrain,columns)
+ if(i===4||beach)trimBuriedStones(land.geometry,terrain,columns)
  if(beach)isletShoal(context)
  if(deep)silverSchool(context)
 }

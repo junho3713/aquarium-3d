@@ -331,6 +331,12 @@ export const tidalShade=`
   col*=.824+.326*smoothstep(.23,.784,canopy);
 `
 export const beachShade=`
+  if(type==12.){
+   float grains=texture(randomMap,L.xz*1.62).g;
+   float band=smoothstep(.16,.92,cos(29.*U.y+2.51*grain+.93*speck))*smoothstep(.194,.437,U.y);
+   col*=vec3(1.33,1.085,.978)*(.456+.317*speck+.16*noiseA+.536*grains)*(1.-.339*band);
+   col+=vec3(.561,.478,.36)*smoothstep(.68,.847,.61*grains+.39*speck)*top;
+  }
   if(type==1.){
    // Pink encrusting patches interrupt the algae on the sunlit rock.
    float reef=.53*noiseA+.33*patina+.14*grain+.09*speck;
@@ -353,7 +359,9 @@ export const beachShade=`
    col*=mix(U.y,1.,.3*bank)*(1.-.25*seam*bank);
    float bar=L.z*19.+L.x*3.31+3.43*sin(L.x*1.51+L.z*.97)+.87*patina;
    float swash=sin(bar)*.071+.043*sin(2.*bar-.917)+.025*sin(bar*2.97+grain);
-   col*=mix(vec3(1.),vec3(1.223,1.147,1.006),flats)*(1.+flats*swash);
+   // Pale carbonate sand picks up the turquoise skylight on the flats.
+   // Leave the warmer line of damp beach above the water untouched.
+   col*=mix(vec3(1.),vec3(1.192,1.177,1.389),flats)*(1.+flats*swash);
    if(L.y<.56&&L.z> -4.46){
     // The ray's rippling disc casts a broad penumbra on the sand.
     for(int j=0;j<2;j++){
@@ -362,10 +370,10 @@ export const beachShade=`
      if(dot(q,q)<1.63){
       float c=cos(body.z),s=sin(body.z);
       q=mat2(c,s,-s,c)*q;
-      float r=length(q*vec2(.956,1.06))+(.5-noiseA)*.114;
-      float disc=1.-smoothstep(.296,.729,r);
+      float r=length(q*vec2(.956,1.06))+(.5-noiseA)*.086;
+      float disc=1.-smoothstep(.254,.682,r);
       float tail=1.-smoothstep(.012,.156,abs(q.y)+max(0.,abs(q.x+.698)-.378));
-      col*=1.-.218*disc-.079*tail;
+      col*=1.-vec3(.407,.329,.268)*disc-.137*tail;
      }
     }
    }
