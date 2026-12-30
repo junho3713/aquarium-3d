@@ -3,6 +3,9 @@ import {schoolMesh,refine} from './school-mesh.js'
 import {schoolFace,schoolFaceMotion} from './school-face.js'
 
 const {PI,sin,cos,max,min}=Math
+// Radius and offset above the cheek, relative to the study eye radius.
+// The damsel's iris sits almost flush, without a raised outer rim.
+const damselCornea=[[0,.134],[.32,.121],[.57,.089],[.74,.056],[.89,.024],[1.04,-.045]]
 // Model space is in body lengths with +X forward. The same reference
 // landmarks drive both levels of detail and the undeformed pigment map.
 export function reefSwimmer(id,detail=false){
@@ -17,6 +20,7 @@ export function reefSwimmer(id,detail=false){
  const bang=id==='banggai',fox=id==='foxface',blue=id==='neon-damsel'
  const [ex,ey,r]=c.eye,[gx,gy,h,k]=c.gill
  if(detail)schoolFace(mesh,skin,{
+  eyeProfile:blue?damselCornea:undefined,
   eye:[X(ex),Y(ey),r/length],plate:[X(gx),Y(gy),h/length,k*length],
   lips:[X(c.nose[0]+2),Y(c.nose[1]),bang?.054:.046,blue||bang?.031:-.014,.012]
  })
@@ -108,6 +112,33 @@ function action(id){
  ${id==='unicornfish'?`if(fin==3.)p.z+=.037*smoothstep(.12,.21,abs(L.y))*sin(t*4.4+B.x+L.x*13.);`:''}
  `
 }
+
+// Blend the study's painted eye into the stripe on the cheek. Share the
+// same iris footprint with the low detail body, which has no cornea mesh.
+const damselEye=`
+ if((fin==0.||fin==7.)&&dot(lens,lens)<3.25){
+  vec2 q=vec2(lens.x-.23*lens.y,lens.y+.23*lens.x);
+  float radius=length(q);
+  float mask=(1.-smoothstep(.97,1.78,radius))*smoothstep(.012,.032,abs(L.z));
+  float blur=min(.31,pixel*.024);
+  float band=1.-smoothstep(.07,.36,abs(q.y));
+  vec3 blue=mix(vec3(.043,.412,.911),vec3(.034,.192,.486),band);
+  blue+=vec3(.019,.147,.166)*(1.-smoothstep(.02,.23,abs(abs(q.y)-.69)));
+  blue+=grain.x*detail*vec3(.03,.098,.124);
+  vec3 iris=mix(vec3(.038,.373,.615),vec3(.042,.588,.887),sat(.42-q.y));
+  iris*=1.-.37*band;
+  float pupil=length(q*vec2(1.,1.38));
+  vec3 eye=mix(vec3(.009,.036,.074),iris,smoothstep(.508-blur,.614+blur,pupil));
+  eye+=vec3(.019,.05,.088)*sat(-q.y*1.7);
+  eye+=vec3(.27,.35,.442)*detail*(1.-smoothstep(.01,.129,length(q-vec2(-.148+.21*norm.x,-.158))));
+  // The lower crescent is visible in profile, without a dark circular bezel.
+  float rim=length(q*vec2(1.,1.106));
+  eye*=1.-.48*detail*smoothstep(-.21,.55,q.y)*(1.-smoothstep(.028,.116,abs(rim-.767)));
+  eye=mix(eye,blue,smoothstep(.78-blur,.986+blur,rim));
+  skin=mix(skin,eye,mask);
+  wet=-.153*mask;
+ }
+`
 
 // Sample in rest coordinates before any change of heading or flex.
 // Restrict coarse mip levels to this fish even when seen nearly head-on.
@@ -252,6 +283,7 @@ function pigment(id){
   skin+=vec3(.49,.5,.39)*mood.y*line*(1.-smoothstep(.17,.25,L.x));
  }
  `:''}
+ ${blue?damselEye:`
  if(fin==7.){
   // The corneal glint moves with the bank, independent of the iris.
   float pupil=1.-smoothstep(.494,.67,length(lens));
@@ -261,6 +293,7 @@ function pigment(id){
   skin+=vec3(.056,.109,.145)*sat(-lens.y);
   wet=.44;
  }
+ `}
  if(fin==8.){
   float lip=abs(U.y*2.-1.);
   skin=mix(skin,tissue,.87-.28*smoothstep(.17,.74,U.x-8.));

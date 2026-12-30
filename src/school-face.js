@@ -3,12 +3,12 @@ const {PI,sin,cos,min}=Math
 // Use the very same loft as the underlying skin. Only the portrait
 // mesh needs the translucent corneal bulge, gill flange and paired lips.
 // U.x is split into whole surface number and fractional local coordinate.
-export function schoolFace(mesh,skin,{eye,plate,lips}){
+const cornea=[[0,.41],[.42,.392],[.78,.281],[.94,.11],[1.09,.157],[1.31,-.115]]
+export function schoolFace(mesh,skin,{eye,plate,lips,eyeProfile=cornea}){
  const [ex,ey,r]=eye,[gx,gy,span,slope]=plate,[x0,y0,len,drop,thickness]=lips
- const rings=[[0,.41],[.42,.392],[.78,.281],[.94,.11],[1.09,.157],[1.31,-.115]]
  for(const sign of [-1,1]){
-  mesh.disc(5,19,(i,u)=>{
-   const [k,h]=rings[i],angle=2*PI*u
+  mesh.disc(eyeProfile.length-1,19,(i,u)=>{
+   const [k,h]=eyeProfile[i],angle=2*PI*u
    const x=ex+k*r*cos(angle),y=ey+k*r*.952*sin(angle)
    return [x,y,sign*(skin(x,y)+h*r),7+.75*u,k]
   })
