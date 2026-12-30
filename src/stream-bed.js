@@ -296,6 +296,8 @@ const streamSkin=`
  float grain=n(q*217.);
  float immersion=1.-smoothstep(1.62,1.683,L.y);
  float wet=1.-smoothstep(1.71,2.34,L.y-.371*cloud);
+ float soaked=streamSky.z*(1.-treeSeason.w);
+ wet=mix(wet,1.,soaked*.87);
  float ae=U.y;
  float relief=0.,moss=0.;
  float bank=U.x<.5?smoothstep(4.746,5.67,-L.z):step(1.5,U.x);
@@ -349,19 +351,32 @@ const streamSkin=`
   relief=mix(relief,.016*silica+.0071*slate+.0026*quartz+.008*pores+.017*moss*growth.g,bank);
   relief-=.0051*fracture*bank;
  }
- vec3 face=microNormal(P,norm,relief);
+ // Film on wet sandstone softens the finest relief. Keep dry fracture
+ // lines, but don't let each grain catch a separate point of sunlight.
+ vec3 face=normalize(mix(microNormal(P,norm,relief),norm,bank*(.16+.38*wet)));
  vec3 key=normalize(streamKey);
  float direct=sat(dot(face,key));
  vec2 canopy=L.xz+L.y*vec2(.558,-.244);
  float leafShade=fb(1.83*canopy+.041*vec2(sin(.64*t),cos(.77*t)));
  float spot=smoothstep(.357,.68,leafShade+.171*(cloud-.53));
  float pool=caustic(P,1.6)*immersion;
- float glint=pow(sat(dot(face,normalize(key-rd))),31.);
+ float glint=pow(sat(dot(face,normalize(key-rd))),23.);
  float fresnel=pow(1.-sat(-dot(face,rd)),3.);
  vec3 sky=vec3(.186,.241,.298)+vec3(.194,.232,.267)*top;
  vec3 sunflecks=vec3(.987,.943,.793)*direct*(.329+.66*spot+.334*pool);
+ float snow=treeSeason.w*bank*smoothstep(1.724,1.97,L.y+.081*grain)
+   *smoothstep(.27,.644,top+.21*(cloud-.5)+.174*(grain-.5));
+ col*=1.-moss*vec3(.03,.22,.03)*treeSeason.z;
+ col+=vec3(.073,.128,.015)*moss*treeSeason.x;
+ col=mix(col,vec3(.728,.842,.948)*(.896+.149*grain+.094*cloud),snow);
+ float cloudCover=streamSky.x;
+ float breakLight=streamSky.y*(1.-mood.y);
+ sky=mix(sky,sky*vec3(1.29,1.17,1.18),treeSeason.w);
+ sunflecks*=1.-.809*cloudCover;
+ sunflecks+=vec3(1.,.811,.48)*direct*breakLight*(.111+.85*spot);
  col*=ae*(sky+sunflecks);
- col+=vec3(.611,.802,.906)*ae*bank*wet*(1.-.91*moss)*(.123*fresnel+.367*glint*(.43+.57*spot));
+ col+=vec3(.912,.829,.621)*glint*wet*soaked*(.041+.224*breakLight)*bank*ae*(1.-.84*moss);
+ col+=vec3(.611,.802,.906)*ae*bank*wet*(1.-.91*moss)*(.098*fresnel+.221*glint*(.43+.57*spot));
  float deep=smoothstep(.16,7.47,-L.z);
  vec3 river=col*vec3(.827,1.042,1.067)*(.91+.24*pool)+vec3(.012,.044,.048);
  river=mix(river,vec3(.021,.239,.227),.586*deep);

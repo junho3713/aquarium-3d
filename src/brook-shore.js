@@ -7,7 +7,7 @@ const islands=[[5.19,1.828,-4.564],[-5.57,1.874,-4.654],[1.52,1.794,-4.592]]
 const twig=[-2.893,2.532,-4.198]
 const ebony=[.062,.047,.024],moss=[.299,.472,.089]
 
-function perches({k,material,motion,perchShade}){
+function perches({k,motion,perchShade},material){
  const frogs=islands.map(()=>k.V())
  motion.push(t=>frogs.forEach((p,i)=>frogPose(t,p,i)))
  const {oval,line,add,grid}=sculpt(k)
@@ -61,6 +61,7 @@ function perches({k,material,motion,perchShade}){
  k.flush(null,false,material(`
   float patches=fb(L.xy*19.7+L.z*11.);
   float pores=n(L.xy*173.+L.z*78.);
+  float frost=treeSeason.w*smoothstep(1.67,1.86,L.y)*smoothstep(.46,.83,top+.271*(patches-.4));
   if(U.x<1.5){
    vec3 q=L-vec3(-1.62,2.622,-3.);
    vec2 barkUV=vec2(22.*q.x+7.*q.z,172.*(q.z-.62*q.x+.63*q.y));
@@ -74,6 +75,7 @@ function perches({k,material,motion,perchShade}){
    col=mix(col,vec3(.367,.442,.263)*(.51+.48*grit+.312*patches),.847*bloom);
    float split=smoothstep(.292,.306,q.x+.021*(pores-.47));
    col=mix(col,vec3(.673,.471,.297)*(.69+.41*grit),split);
+   col=mix(col,vec3(.724,.835,.912)*(.83+.17*grit),frost);
    col*=1.-perchShade.x*.67*exp(-266.*dot(q.xz,q.xz));
   }else if(U.x<2.5){
    vec2 uv=L.xz+L.y*vec2(.467,.731);
@@ -84,6 +86,7 @@ function perches({k,material,motion,perchShade}){
    vec3 leaf=mix(vec3(.074,.136,.029),vec3(.312,.448,.089),smoothstep(.244,.841,buds));
    col=mix(vec3(.243,.239,.207),leaf,lichen)*(.356+buds*.38+pores*.31+sand*.41);
    col+=.084*smoothstep(.681,.846,sand)*smoothstep(.436,.75,buds);
+   col=mix(col,vec3(.726,.841,.919)*(.79+.16*sand+.11*buds),frost);
    for(int j=0;j<3;j++){
     vec3 v=L-frogs[j];
     float occlusion=exp(-dot(v.xz,v.xz)*749.-max(0.,-v.y)*33.);
@@ -94,7 +97,7 @@ function perches({k,material,motion,perchShade}){
    vec3 granite=mix(vec3(.234,.218,.198),vec3(.676,.659,.581),
     smoothstep(.201,.817,.24*patches+.19*pores+.34*buds+.23*sand));
    granite*=.81+.293*sand+.17*patches;
-   col=mix(col,granite,slab*(1.-.43*lichen));
+   col=mix(col,granite,slab*(1.-.43*lichen)*(1.-frost));
    vec2 toes=(shadow+vec2(.01,-.001))*vec2(18.,61.);
    float contact=exp(-toes.x*toes.x-pow(abs(abs(toes.y)-1.49),2.));
    col*=1.-perchShade.y*(.53*exp(-dot(shadow,shadow)*146.)+.351*contact);
@@ -106,7 +109,11 @@ function perches({k,material,motion,perchShade}){
   }else{
    col=B*(.83+.53*pores);
   }
-  col*=.54+.39*top+.22*facing;
+  if(U.x>2.5){
+   col*=1.+treeSeason.z*vec3(.65,-.12,-.17);
+   col=mix(col,vec3(.419,.488,.491)*(.75+.41*patches),treeSeason.w);
+  }
+  col*=(.54+.39*top+.22*facing)*(1.-.23*streamSky.x+.16*streamSky.y);
   col+=vec3(.109,.134,.151)*pow(sat(dot(reflect(rd,norm),sun)),21.);
   if(L.y<1.65)col=mix(col*vec3(.46,.811,.829),vec3(.032,.207,.197),.36);
  `,'',{},{frogs:{value:frogs},perchShade:{value:perchShade}},'uniform vec3 frogs[3];uniform vec3 perchShade;'))
@@ -359,8 +366,8 @@ export function striderPose(t,out,i=0){
  return out.set([.481,-.26,-.817,1.724,2.746,3.984,-3.149,-4.26][i]+.17*sin(.918*a)+.033*sin(3.1*a),
  1.656+.006*sin(a*1.8),-.971-.246*(i%4)+.178*cos(.731*a))
 }
-export function brookShore(context,targets){
- perches(context)
+export function brookShore(context,targets,bankMaterial){
+ perches(context,bankMaterial)
  const frog=colony(context,'tree-frog',[.093,.083,.077],treeFrog,(t,o,i)=>{
   frogPose(t,o.position,i)
   const a=wrap(t+i*5.137,15)

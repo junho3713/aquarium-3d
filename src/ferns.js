@@ -231,6 +231,8 @@ const leaves=`
   ao+=.074*fresh;
  }
  norm=microNormal(P,norm,heightF);
+ col*=vec3(1.)+treeSeason.x*vec3(.32,.15,-.09)+treeSeason.z*vec3(.65,-.137,-.12);
+ col=mix(col,vec3(.143,.163,.101)+.147*col,treeSeason.w);
  vec3 key=normalize(fernKey);
  float lit=dot(norm,key),facingSky=.5+.5*norm.y;
  float through=sat(-lit)*glow;
@@ -241,4 +243,7 @@ const leaves=`
  col=ao*(col*(sky+direct+transmission)+vec3(.161,.187,.126)*wet*(.369+.611*sunlit));
  col+=ao*through*vec3(.097,.133,.014)*(.286+.714*sunlit);
  col*=1.+mood.y*vec3(.49,.194,.023);
+ col*=1.-.3*streamSky.x+.31*streamSky.y*sunlit;
+ col=mix(col,vec3(.732,.821,.923)*(.76+.2*fleck)*ao,
+         treeSeason.w*smoothstep(.35,.84,norm.y+.19*fleck)*smoothstep(1.72,1.93,L.y));
 `

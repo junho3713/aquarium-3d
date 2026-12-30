@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-  <link rel="preload" as="script" href="./scene.js?v=current160" fetchpriority="high">
+  <link rel="preload" as="script" href="./scene.js?v=current161" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -318,10 +318,21 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){#wingMap,#area{transition:none}}
 #diveWatch{border:1px solid #b5d5ff55;background:#174268;color:#e4f4ff;height:32px;padding:0 9px;font-size:12px}
+#forestControls{display:flex;gap:5px}
+#forestControls select{background:#123b43;color:#e3fff9;border:1px solid #96ded461;border-radius:7px;font:inherit;font-size:12px;height:32px;padding:0 4px;cursor:pointer}
+#forestControls select:focus-visible{outline:2px solid var(--accent)}
+@media(min-width:701px) and (min-height:501px){
+ #wingMap:not([hidden])+#area:has(#forestControls:not([hidden])){
+  max-width:calc(100vw - var(--wing-size) - max(20px,env(safe-area-inset-left)) - max(18px,env(safe-area-inset-right)) - 12px)
+ }
+}
 @media(max-width:540px){
  #wingMap:not([hidden])+#area #sideDoor{display:none}
  #wingMap:not([hidden])+#area #diveWatch{flex:1;min-width:0;padding:0 5px;white-space:nowrap}
  #wingMap:not([hidden])+#area #nearby{border-left:0;max-width:100%;padding:0 3px}
+ #wingMap:not([hidden])+#area:has(#forestControls:not([hidden])) #diveWatch{flex-basis:100%}
+ #forestControls{order:4;flex:1 0 100%;min-width:0}
+ #forestControls select{min-width:0;flex:auto}
 }
 </style>
 <link rel="stylesheet" href="./album.css?v=5">
@@ -421,6 +432,16 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 </button>
 <button id="sideDoor" hidden>열대 바다관 ↗</button><button id="nearby" hidden title="생물 도감 열기"></button><button id="dive" hidden>심해로 ↓</button>
 <button id="diveWatch" hidden>다이빙 보기 ↗</button>
+<div id="forestControls" hidden>
+ <select id="forestSeason" aria-label="계곡의 숲 계절" title="계곡의 숲 계절">
+  <option value="spring">봄</option><option value="summer" selected>여름</option>
+  <option value="autumn">가을</option><option value="winter">겨울</option>
+ </select>
+ <select id="forestWeather" aria-label="계곡의 숲 날씨 장면" title="날씨 장면부터 이어 보기">
+  <option value="" disabled selected>날씨</option><option value="clear">맑음</option>
+  <option value="rain">소나기</option><option value="sun">비 갠 뒤</option>
+ </select>
+</div>
 <div id="wreckLinks" role="group" aria-label="해적선 생물 가까이 보기" hidden>
 <button data-view="crab">바위게</button><button data-view="lobster">바닷가재</button><button data-view="lionfish">쏠배감펭</button><button data-view="wreck-moray">곰치</button>
 </div></div>
@@ -1247,4 +1268,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current160"></script></html>
+<script src="./scene.js?v=current161"></script></html>

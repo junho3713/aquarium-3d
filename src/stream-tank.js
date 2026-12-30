@@ -15,6 +15,7 @@ import {brookFish} from './brook-fish.js'
 import {brookBirds} from './brook-birds.js'
 import {brookShore} from './brook-shore.js'
 import {brookWeather,bedShadows} from './brook-weather.js'
+import {brookClimate} from './brook-climate.js'
 
 function grove({k,material}){
  // Continuous view behind both side returns. The ceiling is a canopy:
@@ -36,11 +37,15 @@ function grove({k,material}){
   uv=abs(mod(uv,2.)-1.);
   uv=clamp(1.-uv,.002,.998);
   float foliage=fb(L.xy*.91+.023*t);
-  vec3 trees=texture(cedarShade,uv).rgb;
+  vec3 trees=groveTint(texture(cedarShade,uv).rgb,uv);
   float glow=pow(sat(1.-abs(uv.x-.224)),6.);
   float rim=smoothstep(.192,.452,ray.y)+.52*smoothstep(6.48,8.31,abs(L.x));
   trees*=1.03+.16*foliage-.34*rim;
   trees+=vec3(.172,.198,.173)*glow*(.83+.2*foliage);
+  float mist=exp(-1.46*abs(L.y-2.72+.31*foliage));
+  trees=mix(trees,vec3(.55,.704,.732),mist*(.092+.24*streamSky.x+.17*treeSeason.w));
+  trees*=1.-.31*streamSky.x;
+  trees+=vec3(.344,.261,.132)*streamSky.y*glow*(.37+foliage)*(1.-mood.y);
   col=mix(vec3(.036,.134,.116),trees,smoothstep(1.52,2.97,L.y));
  `)+`
   // The fallen cedar runs behind the kingfisher. Keep the long
@@ -54,6 +59,11 @@ function grove({k,material}){
    float patina=smoothstep(.481,.76,knot+.129*pits+.174*top-.094*crack);
    col=mix(col,vec3(.219,.315,.104)*(.47+.61*pits)*(.68+.59*top),patina*.84);
    col*=.41+.633*fibre+.469*pits-.293*crack;
+  }
+  if(U.x>59.5&&L.y>1.68){
+   if(U.x>60.5)col=mix(col,col.g*vec3(1.32,.762,.24),treeSeason.z*(.3+.49*n(L.xz*6.1)));
+   float cover=smoothstep(.39,.74,top+.25*n(L.xz*12.7));
+   col=mix(col,vec3(.709,.809,.89)*(.57+.45*top),treeSeason.w*cover);
   }
  `,'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
@@ -92,10 +102,12 @@ function amphibians(context,targets,night,ground){
  }
 }
 
-export function streamTank(targets,night,seed=0,eye,extension=0){
+export function streamTank(targets,night,seed=0,eye,extension=0,climate=brookClimate()){
  return context=>{
   context.group.position.set(stream.x,0,-stream.glass)
-  const life=context.brook=brookLife(14401+seed)
+  const life=context.brook=brookLife(14401+seed,climate)
+  const bank={...context,climate,material:climate.decorate(context.material)}
+  context.motion.push(climate.update)
   // Update the pool, then test bill contact, then upload both batches
   // from that same frame. No one-frame duplicate at the grab.
   const flights=[]
@@ -103,26 +115,26 @@ export function streamTank(targets,night,seed=0,eye,extension=0){
    life.update(t,eye?eye.x-stream.x:0,eye?eye.z+extension+stream.glass:4,birdClocks)
    for(const fly of flights)fly(t)
   })
-  grove(context)
-  const ground=streamBed(context)
+  grove(bank)
+  const ground=streamBed(bank)
   const ripple=new T.Vector4(0,0,0,0)
-  streamMaple(context,ripple)
-  streamFerns(context)
-  creekSurface(context,ripple)
+  streamMaple(bank,ripple)
+  streamFerns(bank)
+  creekSurface(bank,ripple)
   // Keep the jumping pair and its wakes on a single local clock. Seeking
   // this shot should not reset the other fish, fireflies or the falls.
   const moves=[],leap={offset:0,period:leapPeriod,peak:(leapContacts[0].time+leapContacts[1].time)*.5}
-  cascade(context,moves)
-  fireflies(context)
+  cascade(bank,moves)
+  fireflies(bank)
   amphibians(context,targets,night,ground)
   const info=ayuSchool(context)
   const pair=jumpingAyu({...context,motion:moves})
   brookFish(context,targets)
   brookBed(context,targets,ground)
   context.perchShade=context.k.V(1,1,0)
-  brookShore(context,targets)
+  brookShore(context,targets,bank.material)
   const birdClocks=brookBirds({...context,motion:flights},targets)
-  brookWeather(context,birdClocks)
+  brookWeather(bank,birdClocks)
   bedShadows(context)
   context.motion.push(t=>{
    for(const move of moves)move(t+leap.offset)

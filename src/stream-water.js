@@ -21,8 +21,15 @@ export function creekSurface({k,material},ripple){
   ${distances}
   vec2 q=L.xz;
   vec2 flow=q*1.68+vec2(-.21*t,.08*t);
-  vec2 riffle=wave(flow+.47*wave(flow*.795))*.42;
   vec2 dir=q-(west<east?vec2(-4.35,-5.13):vec2(3.36,-5.));
+  // Split the flow at the two shoulders of the cascade. A curving
+  // seam of bubbles traces the downstream side of each rock.
+  vec2 lee=vec2(abs(dir.x)-(west<east?1.08:.96),dir.y-.09);
+  lee.x-=.24*lee.y;
+  float wake=1.-smoothstep(.05,1.51,dot(lee*vec2(1.77,.74),lee*vec2(1.77,.74)));
+  flow+=wake*vec2(.54*sign(dir.x)*lee.y,-.65*lee.x);
+  vec2 riffle=wave(flow+.47*wave(flow*.795))*.42;
+  riffle+=wake*vec2(sign(dir.x)*lee.y,-lee.x)*.19;
   float rings=exp(-1.58*r)*sin(27.*r-5.42*t);
   riffle+=dir/max(.057,r)*.44*rings;
   #ifdef DRIFT
@@ -37,16 +44,23 @@ export function creekSurface({k,material},ripple){
   vec3 up=normalize(vec3(riffle.x,1.,riffle.y));
   float grazing=pow(1.-abs(dot(rd,up)),4.);
   float sparkle=textureLod(lightMap,.219*q+riffle*.087,1.39).r;
-  vec3 tree=texture(cedarShade,clamp(vec2(.5+L.x*.052,.29-.056*L.z)
-           +riffle*.13,.003,.997)).rgb;
+  vec2 refl=clamp(vec2(.5+L.x*.052,.29-.056*L.z)+riffle*.13,.003,.997);
+  vec3 tree=groveTint(texture(cedarShade,refl).rgb,refl);
   vec3 mirror=tree*vec3(.68,.844,.883)+vec3(.161,.296,.269);
+  mirror*=1.-.28*streamSky.x;
+  mirror+=vec3(.181,.142,.069)*streamSky.y*pow(sat(.5+riffle.y),2.)*(1.-mood.y);
   float foam=0.;
+  if(wake>.01){
+   float trail=sin(24.*lee.x+4.1*lee.y-1.31*t+riffle.y*4.3);
+   float fleck=n(22.*lee+vec2(-.83,-2.34)*t+riffle);
+   foam=.53*wake*smoothstep(.47,.94,fleck+.21*trail);
+  }
   if(r<.84){
    vec4 fizz=ns(15.*dir+riffle+vec2(-.28*t,-1.41*t));
    float fine=n(46.*dir+fizz.gb-vec2(.18*t,2.36*t));
    float runout=length((dir-vec2(.0,.076))*vec2(west<east?.69:.94,.94));
    float aeration=.68*fizz.r+.32*fine;
-   foam=(1.-smoothstep(.068,.48,runout+.14*(fizz.g-.5)))*(.26+.88*aeration);
+   foam+=(1.-smoothstep(.068,.48,runout+.14*(fizz.g-.5)))*(.26+.88*aeration);
   }
   float glitter=pow(sat(sparkle+.48*riffle.y),5.);
   col=mix(mirror,vec3(.916,1.,.98),sat(foam+glitter+.036*rings));
@@ -172,7 +186,7 @@ export function cascade({k,material},leaps){
    float fold=.38*swirl.g+.42*strand.r+.2*bead.b;
    float lit=smoothstep(.53,.81,fold);
    vec2 shift=vec2(.5+.043*L.x,.716-.23*v)+.124*warp+.054*(strand.ba-.5);
-   vec3 trees=textureLod(cedarShade,shift,2.8).rgb;
+   vec3 trees=groveTint(textureLod(cedarShade,shift,2.8).rgb,shift);
    float glint=pow(1.-abs(dot(rd,norm)),3.)*.29+.55*lit;
    float pearl=smoothstep(.49,.83,.46*swirl.a+.36*strand.a+.18*bead.a);
    float air=smoothstep(.53,1.076,v+.26*warp.x+.2*(bead.b-.5));
@@ -180,6 +194,7 @@ export function cascade({k,material},leaps){
    vec3 haze=vec3(.688,.854,.849)+.147*strand.b;
    col=mix(glass,haze,.26+.16*down+.22*air+.18*pearl);
    col+=vec3(.587,.626,.682)*glint+.17*bead.r*air;
+   col*=1.-.22*streamSky.x+streamSky.y*glint*.246;
    float ragged=(.009+.18*down)*(.49*swirl.b+.37*strand.g+.14*bead.g);
    float edge=smoothstep(0.,.048,min(u,1.-u)-ragged);
    float opacity=.282+.127*down+.241*pearl+.319*lit+.279*air;
@@ -272,6 +287,7 @@ export function fireflies({k,material}){
   float halo=exp(-9.5*a);
   col=mix(vec3(1.36,1.74,.198),vec3(3.23,2.49,.946),core);
   alpha=(.72*mood.x+mood.y)*pulse*(halo*.84+core)*(1.-.816*low);
+  alpha*=(1.-treeSeason.w)*(1.-.68*streamSky.w);
  `,`
   float phase=B.z;
   p.x+=.342*sin(.624*t+phase)+.135*cos(.386*t+3.43*phase);

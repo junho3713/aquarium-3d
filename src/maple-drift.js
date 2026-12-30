@@ -49,9 +49,14 @@ export function mapleDrift(ripple){
    const sweep=ease(u),release=ease(age/.55)
    const x0=origin.x+side,z0=origin.z+.37
    const eddy=sin(.73*flow)*sin(PI*flow/drift)
-   const x=origin.x+side*sweep+.246*curl*sin(9.1*u+i)+
+   const downstream=origin.x+side*sweep+.246*curl*sin(9.1*u+i)+
     (8.47-x0)*flow/drift+.155*eddy
-   const z=origin.z+.37*sweep+.257*curl*sin(12.4*u+i)+.12*eddy+.62*flow/drift
+   // The outflow from the right fall slows and turns a blade before
+   // the main current carries it on. The contact point stays fixed.
+   const turn=(downstream-3.36)*1.48
+   const swirl=ease(flow/2.3)*Math.exp(-.23*turn*turn)
+   const x=downstream-.134*swirl*sin(turn)
+   const z=origin.z+.37*sweep+.257*curl*sin(12.4*u+i)+.12*eddy+.62*flow/drift+.27*swirl*cos(turn)
    // Match the pool mesh down to the two travelling ripples. The
    // tiny damped bob settles before the leaf is carried downstream.
    const surface=stream.water+.008*sin(4.6*x-3.61*z-1.8*t)+.004*cos(6.31*z+1.8*x+.95*t)
@@ -59,7 +64,7 @@ export function mapleDrift(ripple){
    const y=surface+.009-bob+(origin.y-surface-.009)*(1-u)*(.989+.011*cos(15*u)+.124*curl)
    const roll=.609*curl*sin(14*u+i)+.055*sin(t*3)*sweep
    const pitch=.51*curl*cos(11.7*u)-.064*sweep
-   euler.set(pitch,i+5.83*sweep+.27*flow+.196*sin(.83*flow),roll)
+   euler.set(pitch,i+5.83*sweep+.27*flow+.196*sin(.83*flow)+1.53*swirl*sin(turn),roll)
    tilt.setFromEuler(euler).slerp(frame,1-release)
    m.makeRotationFromQuaternion(tilt).setPosition(x,y,z).multiply(local)
    if(wet>=0&&wet<1.63)ripple.set(x0,z0,wet,1-ease(wet/1.63))

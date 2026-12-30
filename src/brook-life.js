@@ -1,4 +1,4 @@
-import {Vector3,MathUtils} from 'three'
+import {Vector3,Vector4,MathUtils} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
 import {wrap} from './brook-kit.js'
 import {strikes} from './brook-weather.js'
@@ -17,12 +17,14 @@ const reach={ayu:2.76,amago:3.52,chub:3.62}
 
 // A room owns the behaviour state. All decisions use one snapshot;
 // moving the camera, pausing or skipping a room never advances a route.
-export function brookLife(seed=4281){
+export function brookLife(seed=4281,climate){
  const population=seed
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const between=(a,b)=>a+(b-a)*random()
  const fish=[],schools=[],bottom=[],giants=[]
  const foragers=[null,null],meal=[2.7,6.4]
+ const mayfly=new Vector4(0,0,0,0),sip=new Vector4(0,0,0,0)
+ let riser,landing=0,nextRise=1.2,ringAt=-Infinity
  let time=0,last,previousEye,until=0
 
  function swimmer(kind,home,size,group){
@@ -88,7 +90,7 @@ export function brookLife(seed=4281){
    if(time<meal[i])return
    let score=Infinity
    for(const f of fish){
-    if(f.kind!=='chub'||f.fry||f.alarm>time||f.home.x*x<0)continue
+    if(f.kind!=='chub'||f.fry||f===riser||f.alarm>time||f.home.x*x<0)continue
     const d=abs(f.p.x-x)+.34*abs(f.p.z)+random()*.73
     if(d<score){a=f;score=d}
    }
@@ -110,6 +112,50 @@ export function brookLife(seed=4281){
     a.mode='return';a.goal.set(x+.57*cos(a.yaw),1.467,-1.29);a.ready=time+3.8
    }
   }else if(a.mode==='return'&&a.p.y>1.435)a.ready=0
+ }
+
+ // A mayfly lands on the surface, then sinks. Only nominate an
+ // adult already facing open water, and never move it to force a catch.
+ function rise(){
+  const calm=climate.weights.w<.24&&climate.sky.w<.34
+  if(!riser&&time>=nextRise&&calm){
+   nextRise=time+.65
+   let best=-Infinity
+   for(const a of fish){
+    if(a.kind!=='chub'||a.fry||a.grip||foragers.includes(a)||a.alarm>time||a.p.y<1.31)continue
+    const x=a.p.x+.8*cos(a.yaw),z=a.p.z-.8*sin(a.yaw)
+    if(abs(x)>6.4||z>-.75||z< -3.84||abs(x-a.home.x)>3.37)continue
+    const score=a.p.y-.068*abs(a.turn)-.028*abs(z+1.65)-.014*abs(x)
+    if(score<=best)continue
+    best=score
+    riser=a
+    mayfly.set(x,1.65,z,0)
+   }
+   landing=time
+  }
+  const a=riser
+  if(a){
+   const age=time-landing
+   mayfly.y=1.656+.183*(1-smoothstep(age,0,.65))-.136*smoothstep(age,.83,1.35)
+   mayfly.w=smoothstep(age,0,.23)*(1-smoothstep(age,1.83,2.36))
+   const snout=.49*a.size
+   const dx=mayfly.x-a.p.x-snout*cos(a.yaw)*cos(a.pitch)
+   const dz=mayfly.z-a.p.z+snout*sin(a.yaw)*cos(a.pitch)
+   const dy=mayfly.y-a.p.y-snout*sin(a.pitch)
+   const caught=calm&&!a.grip&&a.alarm<=time&&dx*dx+dy*dy+dz*dz<.036**2
+   if(caught){
+    ringAt=time
+    sip.set(mayfly.x,mayfly.z,0,1)
+   }
+   if(caught||!calm||a.alarm>time||a.grip||age>2.36){
+    if(a.mode==='rise')a.ready=0
+    riser=null
+    mayfly.w=0
+    nextRise=time+(caught?10.3:5.7)
+   }
+  }
+  sip.z=clamp(time-ringAt,0,1)
+  sip.w=1-smoothstep(sip.z,.06,1)
  }
 
  function decide(a,visitor,near,shock,clocks){
@@ -134,6 +180,9 @@ export function brookLife(seed=4281){
     a.mode='escape';a.ready=a.alarm;a.pace=1.65
     if(shy)goal.z=-3.17
     goal.y=low+.038
+   }else if(a===riser){
+    a.mode='rise';a.ready=time+.23;a.pace=1.07
+    goal.set(mayfly.x,1.582,mayfly.z)
    }else if(time>=a.ready){
     a.ready=time+between(1.4,4.7)
     a.pace=between(.58,1.14)*(.8+.4*activity)
@@ -190,17 +239,17 @@ export function brookLife(seed=4281){
   // Arrive and coast. A short overshoot must not create a new target
   // just behind the tail, especially during a rest or a dive.
   const distance=hypot(w.x,w.z)
-  if(a.mode==='hold'||distance<a.size*.61){
+  if(a.mode==='hold'||distance<a.size*(a===riser?.67:.61)){
    w.x=w.z=0
-   if(!feeding&&a.mode!=='escape'&&a.mode!=='hold'){
+   if(!feeding&&a!==riser&&a.mode!=='escape'&&a.mode!=='hold'){
     a.mode='hold'
     goal.y=p.y+.24*(goal.y-p.y)
    }
   }else{
-   const thrust=min(1.85,cap/distance)
+   const thrust=min(a===riser?1.65:1.85,cap/distance)
    w.x*=thrust;w.z*=thrust
   }
-  w.y*=feeding?1.68:1.06
+  w.y*=feeding||a===riser?1.68:1.06
   // Steer before two routes meet, with vertical separation where
   // the available water permits. Avoid a discontinuous left/right
   // choice when two noses meet exactly head-on.
@@ -271,7 +320,7 @@ export function brookLife(seed=4281){
   const bank=smoothstep(abs(nx),3.65,5.26)*smoothstep(nz,-2.97,-2.17)
   const low=a.kind==='chub'?.665:.759
   const floor=max(low+(.956-low)*mound,low+(1.386-low)*bank,low+.134*smoothstep(abs(nx),6.24,6.93))
-  const dive=a.mode==='feed'||a.mode==='return'
+  const dive=a.mode==='feed'||a.mode==='return'||a.mode==='rise'
   a.floor=floor
   v.y=climb(a,dt,min(w.y,(1.529-p.y)*3.47),dive,(floor-p.y)*3.47)
   p.y+=dt*v.y
@@ -355,6 +404,9 @@ export function brookLife(seed=4281){
    for(const a of bottom)if(active(a))roam(a,visitor,near,shock)
    for(const a of giants)crawl(a,visitor,near)
   }
+  // Test the strike after this tick's bird alarms, before moving
+  // the fish. A startled chub can abandon even a very close meal.
+  if(climate)rise()
   if(!dt)return
   for(const a of fish)if(!a.grip)advance(a,dt)
   // A tight trio can push the first pair together again.
@@ -416,5 +468,5 @@ export function brookLife(seed=4281){
   o.position.copy(a.p)
   o.rotation.set(0,a.yaw+.033*a.effort*sin(1.36*time+a.x),a.flee?.214*a.effort:0,'YZX')
  }
- return {update,consumed,startle,swimmer,salamander,bottomDweller,pose,groundPose,fish,bottom,giants}
+ return {update,consumed,startle,swimmer,salamander,bottomDweller,pose,groundPose,fish,bottom,giants,mayfly,sip}
 }

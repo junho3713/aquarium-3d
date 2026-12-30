@@ -5,7 +5,6 @@ import {Overlook,PassageFocus,tankAt} from './overlook.js'
 import {SchoolFocus} from './school-overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
-import {shower} from './brook-weather.js'
 import {east as eastWing,byRoom,eastAnimals,eastNext,eastGate} from './east-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
@@ -4157,7 +4156,7 @@ $('sound').onclick=()=>enableSound(!sound?.enabled)
 function ambience(){
  if(!sound?.enabled)return
  const {ctx,environment}=sound,now=ctx.currentTime
- const showerLevel=wing&&section(wing)===12?shower(t)*.72:0
+ const showerLevel=wing&&section(wing)===12?annex.climate.rain(t)*.72:0
  if(sound.rainLevel!==showerLevel){
   sound.rainLevel=showerLevel
   sound.rain.gain.setTargetAtTime(showerLevel,now,.24)
@@ -4208,6 +4207,25 @@ function confine(){
  offset=clamp(-outside,width,offset)
 }
 const lightMode=$('lightMode')
+const forestControls=$('forestControls'),seasonMenu=$('forestSeason'),weatherMenu=$('forestWeather')
+const weatherCues=new Map([['clear',1],['rain',26],['sun',46]])
+function setForestSeason(key,instant){
+ annex.climate.set(key,t,instant)
+ const winter=annex.climate.season==='winter'
+ seasonMenu.value=annex.climate.season
+ weatherMenu.options[2].textContent=winter?'함박눈':'소나기'
+ weatherMenu.options[3].textContent=winter?'눈 갠 뒤':'비 갠 뒤'
+}
+setForestSeason(params.get('season'),true)
+annex.climate.seek(t,weatherCues.get(params.get('weather')))
+seasonMenu.onchange=()=>{
+ setForestSeason(seasonMenu.value,paused||reduced)
+ seasonMenu.blur();dirty=true;hints()
+}
+weatherMenu.onchange=()=>{
+ annex.climate.seek(t,weatherCues.get(weatherMenu.value))
+ weatherMenu.value='';weatherMenu.blur();dirty=true;hints()
+}
 const targetLight=vec()
 let daylight=0
 function setLight(mode){
@@ -4588,6 +4606,7 @@ function updateArea(){
  const atBloom=wing&&section(wing)>=9
  const room=wing?(atBloom||abs(wing.x)>=11.72?section(wing):2):dive?6:1
  updateVenue(room)
+ if(forestControls.hidden===(room===12))forestControls.hidden=room!==12
  if(!dataSaver&&!upper.deck&&!dive){
   lookAhead(wing?neighbours(section(wing),wing.x,wing.d-extension):
    neighbours(1,0,abs(distance(s,entrance))))
@@ -4965,6 +4984,10 @@ function captureView(){
  const view={s,offset,yaw,pitch,zoom:camera.zoom,dive,light:lightMode.value,subject:photoSubject(),
   wing:wing?{x:wing.x,d:wing.d,lift:wing.lift||0}:null}
  if(lightMode.value==='cycle')view.daylight=daylight
+ if(wing&&section(wing)===12){
+  view.season=annex.climate.season
+  view.weatherTime=annex.climate.phase(t)
+ }
  if(upper.deck){
   view.overhead=upper.snapshot()
   const follow=upper.deck.follow
@@ -5055,6 +5078,10 @@ function revisit(view){
  if(view.light==='cycle'&&Number.isFinite(view.daylight))daylight=view.daylight%dayLength
  lightMode.value=view.light
  lightMode.onchange();lighting.value.copy(targetLight)
+ if(view.wing&&section(view.wing)===12&&view.season){
+  setForestSeason(view.season,true)
+  annex.climate.seek(t,view.weatherTime)
+ }
  const id=view.subject
  if((riverViews.has(id)||view.wing&&section(view.wing)===7)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
   annex.riverClock.offset=view.riverTime-t

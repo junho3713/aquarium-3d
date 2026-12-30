@@ -26,6 +26,7 @@ import {east as eastWing,eastStart,eastGate} from './east-route.js'
 import {eastShell,eastHall} from './east-hall.js'
 import {eastTank} from './east-tank.js'
 import {streamTank} from './stream-tank.js'
+import {brookClimate} from './brook-climate.js'
 import {meadowTank} from './meadow-tank.js'
 import {bloom,inBloom} from './bloom-route.js'
 import {microHabitat} from './macro-reef.js'
@@ -570,7 +571,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const meadowClock={offset:0,detail:false}
  const meadow=habitat(11,meadowTank(targets,meadowClock),18865,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  yield '계곡의 숲에 물길을 내고 있어요'
- const brook=habitat(12,streamTank(targets,clocks.night,behaviorSeed,localEye,extension),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
+ const climate=brookClimate(()=>performance.now()*.001)
+ const brook=habitat(12,streamTank(targets,clocks.night,behaviorSeed,localEye,extension,climate),14401,[V(-8.25,0,-8.55),V(8.25,5.39,.015)])
  const pelagic={marineHide:mosa[1].uniforms.dermis,'island-turtle':turtle,'reef-pup':blacktip}
  const displayFor=a=>habitat(a.room,eastTank(a,targets,pelagic),1737+a.room,
   [V(-a.span/2,0,-a.depth),V(a.span/2,a.height,.03)])
@@ -793,5 +795,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
    (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
- return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,targets,get visibleRooms(){return visibleRooms}}
+ return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,targets,climate,get visibleRooms(){return visibleRooms}}
 }

@@ -177,7 +177,12 @@ const foliage=`
   float edge=smoothstep(.839,.984,U.y);
   float pigment=sat(.75*B.z+.24*detail+.12*edge);
   col=mix(vec3(.113,.332,.109),vec3(.481,.664,.117),pigment);
+  vec3 russet=mix(vec3(.512,.048,.012),vec3(1.,.589,.048),pow(pigment,1.52));
+  col=mix(col,vec3(.416,.681,.113)+vec3(.379,.18,.116)*pigment,treeSeason.x);
+  col=mix(col,russet,treeSeason.z);
   if(B.z>1.5)col=mix(vec3(.76,.206,.031),vec3(1.,.794,.161),.21*(B.z-2.)+.39*detail+.21*vein);
+  if(treeSeason.w>.0&&B.z<.91*treeSeason.w)discard;
+  col=mix(col,vec3(.324,.24,.161)+.45*top,treeSeason.w);
   col+=vec3(.197,.158,.071)*focus*(central+.254*branch+.393*edge);
   float through=max(-direct,0.);
   vec3 soft=vec3(.375,.507,.494)+.13*top;
@@ -190,5 +195,7 @@ const foliage=`
   col=mix(col,vec3(.41,.479,.224),lichen);
   col*=.675+.44*grain+.24*detail;
   col*=vec3(.421,.508,.567)+.22*top+vec3(.876,.807,.623)*sat(direct)*(.42+.58*spot);
+  col=mix(col,vec3(.716,.822,.941)*(.82+.236*grain),treeSeason.w*smoothstep(.36,.78,top+.132*detail));
  }
+ col*=1.-.34*streamSky.x+.31*streamSky.y*spot;
 `
