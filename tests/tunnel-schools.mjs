@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Scene,ShaderMaterial,Matrix4,Vector3} from 'three'
 import {R,insideGate,walkHalfWidth} from '../src/course.js'
 import {advancePilot} from '../src/reef-behavior.js'
+import {reefProfiles} from '../src/reef-profiles.js'
 import {schoolIds,schoolSubject,schoolDetail,schoolWindow,schoolOrbit,schoolBatches,selectSchool} from '../src/tunnel-schools.js'
 
 function group(){
@@ -22,7 +23,14 @@ test('thinning keeps both ends of a school and preserves the spawning order',()=
   assert.ok(list[0].u< -12&&list.at(-1).u>11)
   assert.equal(new Set(list).size,17)
   assert.equal(list.filter(f=>f.male).length,id==='anthias'?1:0)
-  assert.ok(list.every((f,i)=>f.len>.1&&f.len<.43&&f.beat>5&&f.beat<11&&(!i||list[i-1].u<f.u)))
+  const spec=reefProfiles[id]
+  assert.ok(list.every((f,i)=>!i||list[i-1].u<f.u))
+  for(const f of list){
+   if(spec){
+    assert.ok(Math.abs(f.len/spec.length-.935)<.059)
+    assert.ok(f.beat>4&&f.beat<15)
+   }else assert.ok(f.len>.1&&f.len<.43&&f.beat>5&&f.beat<11)
+  }
   assert.equal(g.speed<.64,id!=='mackerel')
  }
 })
@@ -115,7 +123,7 @@ test('one batched draw per visible species, distinct pick ranges and no stale se
   return g
  })]
  const cloud=schoolBatches(groups,()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}}),null,scene)
- assert.equal(scene.children.length,7)
+ assert.equal(scene.children.length,13)
  const matrix=new Matrix4()
  cloud.begin()
  for(const g of groups)for(const f of g.members)cloud.put(g,f,matrix)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,Float32BufferAttribute,Matrix4,Scene,ShaderMaterial,Vector3} from 'three'
 import {stockPasses} from '../src/tunnel-population.js'
-import {schoolBatches} from '../src/tunnel-schools.js'
+import {schoolBatches,stockReefWindows} from '../src/tunnel-schools.js'
 import {reefSpecies} from '../src/reef-gallery.js'
 import {zoneIndex} from '../src/course.js'
 
@@ -19,11 +19,13 @@ function population(){
   return g
  }
  const small=stockPasses(gather,random,1)
- return {schools,small}
+ const start=schools.length
+ stockReefWindows(gather,1)
+ return {schools,small,reef:schools.splice(start)}
 }
 
 test('every zone has contrasting schools on both banks and the skylights are no longer all silver',()=>{
- const {schools,small}=population()
+ const {schools,small,reef}=population()
  const species=g=>g.kind??'jack'
  for(let i=0;i<5;i++)for(const side of [-1,1]){
   const coast=schools.filter(g=>!g.over&&zoneIndex(g.s0)===i&&Math.sign(g.x0)===side&&Math.abs(g.x0)<9)
@@ -34,7 +36,9 @@ test('every zone has contrasting schools on both banks and the skylights are no 
  assert.equal(overhead.length,24)
  assert.equal(new Set(overhead.map(species)).size,5)
  assert.ok(overhead.filter(g=>g.kind&&g.kind!=='mackerel').length>=10)
- const fish=schools.concat(small).flatMap(g=>g.members)
+ const fish=schools.concat(small,reef).flatMap(g=>g.members)
+ assert.equal(reef.flatMap(g=>g.members).length,120)
+ assert.equal(fish.length,3393)
  assert.equal(new Set(fish).size,fish.length)
  const previous=60*(22+9+11)+23*29+57+22+39+20*13
  assert.ok(fish.length>=previous*.95&&fish.length<=previous)

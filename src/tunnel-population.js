@@ -38,7 +38,8 @@ export function stockPasses(gather,{range,pick,rnd},seed){
     y0:1.84+.51*Math.cos(k*2.4),phase:mid.phase+2.38,speed:-mid.speed*.77,
     members:mid.members.filter((_,i)=>i%5===offset)}
    mid.members=mid.members.filter((_,i)=>i%5!==offset)
-   selectSchool(small,accent,small.members.length,false,seed)
+   // Two places on each of 60 ribbons go to the 120 local reef fish.
+   selectSchool(small,accent,small.members.length-2,false,seed)
    companions.push(small)
    const n=species===jack?15:species===yellow?9:species===blue?14:20+(j%3)
    selectSchool(mid,species,n,false,seed)

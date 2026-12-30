@@ -1,4 +1,5 @@
 import {animals} from '../src/animal-index.js'
+import {reefIds} from '../src/reef-profiles.js'
 
 // Same grid as src/field-guide.js and tests/animal-index.mjs.
 const width=288,height=192,cols=6
@@ -12,6 +13,8 @@ const shots={
  mandarin:[0,1.14],
  'watchman-goby':[0,1.38,.625,.5], 'pistol-shrimp':[0,1.32,.427,.555],
  emperor:[0,1.2], 'emperor-young':[0,1.2],
+ 'yellow-tang':[0,1.17], foxface:[0,1.36], 'sailfin-tang':[0,1.19],
+ unicornfish:[0,1.57], banggai:[0,1.09], 'neon-damsel':[0,1.33],
  'orca-close':[0,1.12], dolphin:[1,1.02], whaleshark:[0,1.05],
  manta:[3,1.68,.478,.5], ray:[3,1.137], whale:[0,1.32,.462,.55], blue:[0,1.11],
  white:[0,1.07], hammer:[7,1.04], tip:[3,1.045], mola:[0,1.05],
@@ -105,7 +108,7 @@ export async function renderGuide({renderer,camera,bubbleScale,shoot,cover=false
    status.textContent='생물 도감 · '+(i+1)+' / '+animals.length+' · '+name+' ('+id+')'
    await new Promise(requestAnimationFrame)
    const cameraStop={whale:'whale-family',blue:'blue-close',white:'white-close',mega:'mega-close',damsel:'damsel-close',anthias:'anthias-close',bannerfish:'bannerfish-close','eel-catfish':'eel-catfish-close',mackerel:'mackerel-close',sardine:'sardine-close'}
-   shoot(cameraStop[id]||id,time)
+   shoot(reefIds.includes(id)?id+'-close':cameraStop[id]||id,time)
    // Copy immediately, while the default WebGL framebuffer is still valid.
    if(renderer.getContext().isContextLost())throw Error('WebGL 연결이 끊겼습니다.')
    const w=source.width/scale,h=source.height/scale

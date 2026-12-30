@@ -111,7 +111,8 @@ export const catfishStroke=`
   p.x+=.015*U.y*cos(feel);
  }
 `
-const light=`
+// Reduce ray contrast and surface grain on thin, translucent fins.
+const lighting=soft=>`
  float v=clamp((U.x-fin)*1.25,0.,1.);
  vec3 film=ns(112.*L.xy+B.x).rgb;
  float relief=.07*(film.g-.5);
@@ -119,9 +120,9 @@ const light=`
   float ray=v*(fin==3.?18.:13.)+.14*U.y;
   float fork=.184*smoothstep(.48,.873,U.y);
   float rib=(1.-smoothstep(.018,.106+min(.164,fwidth(ray)),abs(abs(fract(ray+.5)-.5)-fork)))*detail;
-  skin*=.758+.241*rib+.135*U.y;
+  skin*=${soft?'.85+.145*rib+.078*U.y':'.758+.241*rib+.135*U.y'};
   skin+=vec3(.128,.151,.137)*detail*smoothstep(.923,1.,U.y);
-  relief+=.194*rib;
+  relief+=${soft?'.086':'.194'}*rib;
  }
  float r=length(lens);
  if(fin==0.&&r<1.45){
@@ -131,7 +132,7 @@ const light=`
   skin=mix(skin*.73,eye,1.-smoothstep(.967,1.17,r));
  }
  ${schoolFaceSkin}
- skin*=1.+.171*detail*(film.r-.5);
+ skin*=1.+${soft?'.091':'.171'}*detail*(film.r-.5);
  vec3 wet=reflect(rd,norm);
  float gloss=pow(sat(dot(wet,normalize(vec3(-.32,1.,.13)))),22.);
  float rim=pow(sat(1.+dot(rd,norm)),3.9);
@@ -140,6 +141,8 @@ const light=`
  col+=vec3(.61,.89,.986)*(.25*gloss+.079*B.y+.111*rim+.069*sky+.034*detail*film.b);
  col=mist(mix(col,bounceLight(col,norm,rd),.38),rd,max(.0,d-1.6));
 `
+const light=lighting(false)
+export const schoolLight=lighting(true)
 export const bannerSkin=`
  float x=L.x,y=L.y;
  float detail=1.-smoothstep(.006,.042,fwidth(x)+fwidth(y));

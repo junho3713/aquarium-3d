@@ -2,6 +2,7 @@ import {MathUtils,Vector3} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
 import {R,distance,expansion,floorY} from './course.js'
 import {fishTemperament} from './fish-temperament.js'
+import {reefProfiles} from './reef-profiles.js'
 
 const {abs,sin,cos,floor,max,min,hypot}=Math
 const {clamp}=MathUtils
@@ -243,13 +244,14 @@ function start(a,t){
 }
 
 export function reefPilot(kind,station,x0,y0,seed=0){
- const profile=profiles[kind]
+ const profile=profiles[kind]??reefProfiles[kind]?.swim
  if(!profile)return null
  const pool={x:0,width:profile.width,back:-profile.depth,front:profile.depth}
  const a={
   ...arcState(profile.radius,pool),profile,kind,station,x0,y0,side:Math.sign(x0),
   pack:!profile.length,cats:kind==='eel-catfish',silver:kind==='sardine',
-  seed:reefSeed(seed,station),
+  seed:reefSeed(seed,station),floor:floorY(station),hall:expansion(station),
+  drift:min(1,(reefProfiles[kind]?.length??.2)*5),
   p:new Vector3(),goal:new Vector3(),previous:new Vector3(),trail:new Float64Array(stride*(mask+1))
  }
  a.traits=fishTemperament(a.seed)
@@ -310,12 +312,12 @@ export function pilotPoint(a,t,out,f){
    z+=(cross*dx+along*dz)*spread
   }else{
    // Patches forage side by side across the ledge, then hold position.
-   x+=f.lane*spread+.043*sin(flick)
-   z+=f.cross*spread+.04*cos(.83*flick)
+   x+=f.lane*spread+.043*a.drift*sin(flick)
+   z+=f.cross*spread+.04*a.drift*cos(.83*flick)
    y+=floorY(station+x)-a.floor
    z+=max(0,expansion(station+x)-a.hall)
   }
-  y+=(silver?silverHeight:cats?.302:.658)*f.y*spread+(cats?.026:.044)*sin(.78*flick)
+  y+=(silver?silverHeight:cats?.302:.658)*f.y*spread+(cats?.026:.044)*a.drift*sin(.78*flick)
  }
  const s=station+x
  const r=R-x0-side*z
@@ -325,7 +327,6 @@ export function pilotPoint(a,t,out,f){
 export function joinPilot(g,seed){
  const a=g.pilot=reefPilot(g.kind,g.s0,g.x0,g.y0,seed)
  const groupSeed=a?.seed??reefSeed(seed,g.s0)
- if(a){a.floor=floorY(g.s0);a.hall=expansion(g.s0)}
  const span=g.span??(a?.silver?1.52:a?.cats?.854:1.05)
  // Keep offsets fixed for the lifetime of a fish, even when it leaves view.
  for(const [i,f] of g.members.entries()){
@@ -340,6 +341,11 @@ export function joinPilot(g,seed){
   f.lag=a.silver?.07+(1-rank)*1.123+.061*(1+sin(f.phase))+delay:.54-.27*rank+.18*sin(f.phase)+delay
   f.lane=(a.silver?.116:.599)*rank*span
   f.cross=f.x*(a.silver?-.65*Math.sign(cos(a.yaw)):.635)
+  if(g.kind==='foxface'){
+   f.lane=i?-.18:.18
+   f.cross=i?.105:-.105
+   f.lag=i?.58:.095
+  }
   f.pace=(a.silver?1.19:a.cats?1.12:.89)+.18*sin(f.phase*7)+.07*(activity-rest)
  }
  if(a?.silver)a.goal.y=max(a.goal.y,a.minLayer)

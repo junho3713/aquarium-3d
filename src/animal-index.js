@@ -1,4 +1,5 @@
 import {east,eastAnimals} from './east-route.js'
+import {reefProfiles,reefIds} from './reef-profiles.js'
 // Each id is a real observation stop. The first tag is the animal group.
 export const animalTags=['물고기','포유류','조류','파충류','양서류','무척추동물','산호초','무리','위장','고대 생물','해적선']
 
@@ -106,7 +107,11 @@ export const animals=[
  entry(1,'emperor-young','어린 황제엔젤피시','Juvenile emperor angelfish',['물고기','산호초'],'Pomacanthus imperator','황제엔젤피쉬','옹달샘돔','유어','치어','동심원'),
  entry(1,'mandarin','만다린피시','Mandarin dragonet',['물고기','산호초'],'Mandarinfish','Synchiropus splendidus','만다린피쉬','요각류','먹이 주기'),
  entry(1,'watchman-goby','옐로 워치맨 고비','Yellow watchman goby',['물고기','산호초'],'옐로우 워치맨 고비','Cryptocentrus cinctus','노란 망둑이','공생','새우의 굴','경고 신호'),
- entry(1,'pistol-shrimp','타이거 딱총새우','Tiger pistol shrimp',['무척추동물','산호초'],'Alpheus bellulus','딱총새우','공생','새우의 굴','더듬이','경고 신호')
+ entry(1,'pistol-shrimp','타이거 딱총새우','Tiger pistol shrimp',['무척추동물','산호초'],'Alpheus bellulus','딱총새우','공생','새우의 굴','더듬이','경고 신호'),
+ ...reefIds.map(id=>{
+  const {name,english,names}=reefProfiles[id]
+  return entry(1,id,name,english,['물고기','산호초','무리'],...names)
+ })
 ]
 
 // These companions share a camera, but aren't aliases of the main animal.

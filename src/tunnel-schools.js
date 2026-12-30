@@ -9,6 +9,8 @@ import {beat,buildShoal} from './shoal.js'
 import {anthiasBody,anthiasSkin,anthiasStroke} from './anthias.js'
 import {damselBody,damselSkin} from './damsel.js'
 import {mackerelBody,mackerelSkin} from './mackerel.js'
+import {reefProfiles,reefIds} from './reef-profiles.js'
+import {reefModel} from './reef-swimmers.js'
 
 const {cos,sin,min,PI}=Math
 // Keep the grazing groups near the reef, and the faster, longer bodies in open water.
@@ -20,6 +22,11 @@ const reef={
  'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
  sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,body:sardineBody,skin:sardineSkin,motion:sardineStroke},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
+}
+for(const id of reefIds){
+ const a=reefProfiles[id],[[panel,side]]=a.windows
+ const s=first+(panel+.5)*step
+ reef[id]={...reefModel(id),...a,panel,x:side*(a.gap+expansion(s)),y:floorY(s)+a.level}
 }
 export const schoolIds=Object.keys(reef)
 // A passing reef fish shares its shape, markings and field guide entry
@@ -47,12 +54,31 @@ export function selectSchool(g,kind,n,showcase=false,seed=0){
    f.u*=kind==='snapper'?.92:.68;f.x*=.72;f.y*=.77
   }
   f.male=kind==='anthias'&&i===0
-  const length=a.length*(f.male?1.08:.88+.21*(.5+.5*cos(f.phase*3)))
+  const variation=a.windows ? .935+.058*cos(f.phase*3) : .88+.21*(.5+.5*cos(f.phase*3))
+  const length=a.length*(f.male?1.08:variation)
   f.beat*=(.78+.079/length)/(.78+.079/f.len)
   f.len=length
   f.gold=1
  }
  joinPilot(g,seed)
+}
+
+// Use the same group for a walk-by, its guide stop and its follow lens.
+// The nearest member of the central ranks starts clear of the others.
+export function stockReefWindows(gather,seed){
+ for(const id of reefIds){
+  const a=reef[id]
+  for(const [j,[panel,side]] of a.windows.entries()){
+   const s=first+(panel+.5)*step,x=side*(a.gap+expansion(s))
+   const g=gather(a.count,s,x,floorY(s)+a.level,0,a.length,a.width,a.depth,a.height,1)
+   selectSchool(g,id,a.count,j===0,seed)
+   if(g.showcase){
+    const lead=g.members.reduce((best,f)=>f.cross+.26*Math.abs(f.lane)<best.cross+.26*Math.abs(best.lane)?f:best)
+    g.members.splice(g.members.indexOf(lead),1)
+    g.members.unshift(lead)
+   }
+  }
+ }
 }
 export function stockSardines(gather,seed=0){
  for(const [panel,n,side,y] of [[31,122,-1,1.37],[42,86,1,2.16],[16,72,-1,1.79]]){
@@ -124,7 +150,10 @@ export function schoolWindow(id,aspect,fov,follow=false){
  const distance=Math.hypot(x-offset,y-floorY(station)-1.58)
  const span=2*distance*Math.tan(fov*PI/360)
  const focus=id==='anthias'?min(1/1.49,aspect/2.18):min(1/1.86,aspect/2.63)
- const zoom=follow?span*focus/length:span*min(1/1.92,aspect/2.93)/width
+ const macro=reefProfiles[id]
+ const close=macro?min(29.5,span*min(.81,aspect*.642)/length):span*focus/length
+ const wide=macro?min(length<.1?1.02:.814,aspect*.615):min(1/1.92,aspect/2.93)
+ const zoom=follow?close:span*wide/width
  return {station,offset,target,zoom,length}
 }
 
@@ -176,8 +205,8 @@ export function schoolBatches(groups,material,texture,scene,residents){
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.count=0
   scene.add(mesh)
-  const girth=['bannerfish','butterfly','copperband','flame'].includes(kind)?.36:
-    kind==='damsel'||kind==='blue-tang'?.274:.235
+  const girth=reef[kind]?.girth??(['bannerfish','butterfly','copperband','flame'].includes(kind)?.36:
+    kind==='damsel'||kind==='blue-tang'?.274:.235)
   const batch={kind,model,mesh,geometry,features,strokes,base,girth,lengths:new Float32Array(capacity)}
   for(const g of shoals)g.batch=batch
   batches.push(batch)

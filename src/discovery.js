@@ -176,6 +176,18 @@ export const programs=[
   ]
  },
  {
+  id:'reef-colors',title:'산호초의 여섯 빛깔',
+  description:'옐로탱부터 방가이 카디널피시까지, 무리 속 한 마리를 따라가며 지느러미와 비늘을 살펴봐요.',
+  shots:[
+   ['yellow-tang','산호 사이를 누비는 옐로탱','꼬리 앞의 하얀 가시'],
+   ['neon-damsel','작은 파랑돔 무리','몸을 돌릴 때 반짝이는 푸른 비늘'],
+   ['foxface','나란히 헤엄치는 여우독가시치 한 쌍','눈을 지나 주둥이까지 이어진 검은 띠'],
+   ['sailfin-tang','줄무늬를 두른 세일핀탱','돛처럼 펼쳐지는 등지느러미'],
+   ['unicornfish','긴 꼬리를 흔드는 유니콘피시','이마의 뿔과 꼬리 앞의 푸른 돌기'],
+   ['banggai','암초 곁에 머무는 방가이 카디널피시','검은 띠 사이로 흩어진 흰 점']
+  ].flatMap(([id,group,detail])=>[shot(id,group,9),{...shot(id,detail,13),followFish:true}])
+ },
+ {
   id:'patterns',title:'무늬를 따라',
   description:'황제엔젤피시의 어린 시절과 다 자란 모습을 비교하고, 산호초에서 정어리 떼까지 이어지는 줄무늬와 점을 찾아봐요.',
   shots:[

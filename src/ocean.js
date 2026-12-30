@@ -72,11 +72,12 @@ import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
 import {buildSunfish} from './sunfish.js'
 import {jackShelf,shelfPoint,schoolBank,baitWindow} from './shoal.js'
-import {selectSchool,stockShelves,stockSardines,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolCentre,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
+import {selectSchool,stockShelves,stockSardines,stockReefWindows,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolCentre,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
 import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
 import {stockPasses} from './tunnel-population.js'
+import {reefProfiles,reefIds} from './reef-profiles.js'
 import {reefResident,residentMesh,residentSkin,residentStroke} from './reef-giants.js'
 import {emperorMesh,emperorSkin,emperorStroke} from './emperor.js'
 import {emperorGarden,emperorPane,emperorStillZoom} from './emperor-window.js'
@@ -2439,6 +2440,7 @@ for(const [home,gap,y,count,size=.322,kind,visible] of [
 const previousSchoolSeed=seed
 stockShelves(gather,behaviorSeed)
 stockSardines(gather,behaviorSeed)
+stockReefWindows(gather,behaviorSeed)
 for(const g of schools)if(g.pilot)pilots.push(g.pilot)
 seed=previousSchoolSeed
 const cloud=schoolBatches(schools,material,atlas.tex,scene,school)
@@ -2446,6 +2448,7 @@ const fishCloud=cloud.batches[0].mesh
 const schoolPortraits=new Map(schools.filter(g=>g.showcase).map(g=>[g.showcase,g]))
 const jackPortrait=schools.find(g=>g.s0===jackShelf)
 let watchedSchool=null
+const visibleCentre=v(0,0,0)
 const pose=new T.Object3D(),one=v(),two=v(),sight=v()
 const frustum=new T.Frustum(),clipMatrix=new T.Matrix4(),testSphere=new T.Sphere()
 function inView(point,radius){
@@ -2816,6 +2819,11 @@ anim.push(time=>{
     if(center.distanceToSquared(o.position)<(range+reach+5)**2)localObstacles.push(item)
    }
    const needsSteering=liveHunts.length||localObstacles.length
+   // At a macro scale even a small detour around a coral can move a
+   // group beyond the original frame. Aim at the resolved positions.
+   const followGroup=!reduced&&watch&&g.showcase===watch.schoolId&&!watch.tracking&&reefProfiles[g.showcase]
+   if(followGroup)visibleCentre.set(0,0,0)
+   let framed=0
    let nextClock
    for(let f of g.members){
      if(closeHunt&&f!==closeHunt.prey)continue
@@ -2871,9 +2879,17 @@ anim.push(time=>{
      }
      if(!f.heading)f.heading=pose.quaternion.clone()
      else f.heading.copy(pose.quaternion)
-     if(!inView(pose.position,len*.72))continue
+     if(followGroup){
+       visibleCentre.add(pose.position)
+       framed++
+     }else if(!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      cloud.put(g,f,pose.matrix)
+   }
+   if(framed){
+    aimSchool(visibleCentre.multiplyScalar(1/framed))
+    camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
+    viewBounds()
    }
  }
  cloud.finish()
@@ -3657,6 +3673,7 @@ const book=new Map([
  [puffer,['복어','위협을 받으면 물을 삼켜 몸을 부풀려요. 돌고래와 만나는 장면에서는 가시복처럼 등과 배의 가시가 일어나는 모습도 볼 수 있어요.']],
  [ribbon,['산갈치','가늘고 긴 은빛 몸 위로 붉은 등지느러미가 이어져요. 이 지느러미를 물결처럼 움직여 헤엄칩니다.']],
  [fishCloud,['전갱이류','무리를 지어 움직이며 이웃한 물고기와 간격과 진행 방향을 맞춥니다.']],
+ ...reefIds.map(id=>[id,[reefProfiles[id].name,reefProfiles[id].note]]),
  ['damsel',['해포리고기','푸른빛이 도는 옆구리와 노란 등 위에 검은 줄 다섯 개가 있어요. 산호 주변을 오가는 무리에서 줄무늬를 세어 보세요.']],
  ['anthias',['금강바리','주황색 무리 사이에 자줏빛 수컷이 보여요. 눈 아래에서 가슴지느러미 쪽으로 이어진 줄도 찾아보세요.']],
  ['bannerfish',['두동가리돔','흑백 띠 위로 길게 늘어진 흰 깃발을 찾아보세요. 등지느러미의 일부로, 몸이 방향을 바꿀 때 뒤따라 휘어져요.']],
@@ -5005,7 +5022,7 @@ const themes=themePlayer({
  },
  resumeGuide:id=>guide.resume(id),
  select(id,shot){
-  lookAtAnimal(id)
+  lookAtAnimal(shot.followFish?schoolDetail(id):id)
   zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
   document.body.classList.toggle('cinema',!!shot.camera)
   if(shot.camera)enterDeck(null,shot.camera[0])
