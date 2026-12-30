@@ -76,6 +76,7 @@ import {selectSchool,stockShelves,stockSardines,schoolBatches,schoolIds,isSchool
 import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
+import {stockPasses} from './tunnel-population.js'
 import {reefResident,residentMesh,residentSkin,residentStroke} from './reef-giants.js'
 import {emperorMesh,emperorSkin,emperorStroke} from './emperor.js'
 import {emperorGarden,emperorPane,emperorStillZoom} from './emperor-window.js'
@@ -976,6 +977,10 @@ function coat(map,kind){
  vec3 beatStroke=stroke;
  #endif
  float phase=t*${freq.toFixed(2)}*(.92+.12*sin(44.*len))+len*188.+.37*sin(t*.99+len*22.);
+ #ifdef REEF_PASS
+ len=length(instanceMatrix[0].xyz);
+ phase=passMotion.x+t*passMotion.y+.26*sin(t*1.7+passMotion.x);
+ #endif
  ${kind==='reef'?reefBreath:''}
  float u=.5-p.x;
  float arg=phase-u*5.5;
@@ -998,6 +1003,10 @@ function coat(map,kind){
  }
  `}
  ${kind==='reef'?'if(B.r<.5)B.g=.47+.46*sin(len*142.);':''}
+ #ifdef REEF_PASS
+ p=(instanceMatrix*vec4(p,1.)).xyz;
+ norm=normalize(mat3(instanceMatrix)*norm);
+ #endif
  `,{alphaToCoverage:true},{pattern:{value:map.tex}},'uniform sampler2D pattern;')
  textures.set(key,mat);return mat
 }
@@ -1571,7 +1580,7 @@ for(let i=0;i<11;i++){
   info.o.geometry=swelling.geometry
  }
 }
-function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
+function shoal(id,count,side,s0,h,gap,speed,len,spread=1,neighbour){
  const slots=count
  if(id===3)count=Math.ceil(count*.26)
  if(id===2)count=Math.ceil(count*.8)
@@ -1581,6 +1590,16 @@ function shoal(id,count,side,s0,h,gap,speed,len,spread=1){
  let ph=i*2.39996+common,a=sqrt(i/count),dl=range(-.34,.34)
  let z=spread*(.9*cos(ph)*a+dl),y=spread*(.77*sin(ph)*a+.48*dl),ds=spread*(i/count-.5)*5.3
  let size=len*range(.69,1.08)
+ // Alternate ranks so the passing snapper still span the full lane.
+ // Their neighbours stay by the reef and do not follow the same clock.
+ if(neighbour!=null&&i%2){
+  const home=s0+.6*ds
+  const level=max(.55,floorY(home)+1.79+.38*y)
+  const length=reefSpecies[neighbour].size*(1.03+.15*cos(ph))
+  const route=reefCircuit(home,side,level,ph,true)
+  swimmer(school[neighbour],length,route,.06*sin(ph),'',{home,speed:0,reuse:true})
+  continue
+ }
  const feature=reefSpecies[id]
  if(!i&&!featuredReef.has(feature.id)){
   const pane=reefPortrait(id,loc)
@@ -1618,9 +1637,15 @@ shoal(1,6,1,8.5,2.55,4.22,-.46,.475,.89)
 shoal(3,42,1,14.3,4.37,6.1,-.83,.54,1.76)
 shoal(4,7,1,3.98,1.53,4.52,.32,.325,.71)
 shoal(5,7,-1,14,1.58,4.13,-.37,.46,.74)
+// Copperbands, flame angels, tangs and butterflies take turns along
+// the sheltered edge of what used to be 16-fish snapper ribbons.
+const reefNeighbours=['copperband','flame','blue-tang','butterfly','flame','copperband']
+ .map(id=>reefSpecies.findIndex(species=>species.id===id))
+let reefBank=0
 for(let j=0;j<85;j++){
  let id=pick([0,1,2,2,3,3,4,5]),fast=id===3||id===2
- shoal(id,fast?19:7,j%2?-1:1,19+j*3.38,fast?range(2.74,5.58):range(1.18,3.05),fast?range(5.48,8.65):4.18,pick([-1,1])*range(.43,.79),fast?range(.39,.79):range(.28,.5),fast?1.53:.81)
+ const neighbour=id===2?reefNeighbours[reefBank++%reefNeighbours.length]:undefined
+ shoal(id,fast?19:7,j%2?-1:1,19+j*3.38,fast?range(2.74,5.58):range(1.18,3.05),fast?range(5.48,8.65):4.18,pick([-1,1])*range(.43,.79),fast?range(.39,.79):range(.28,.5),fast?1.53:.81,neighbour)
 }
 
 
@@ -2374,35 +2399,8 @@ function gather(count,s0,x0,y0,speed,size,span,depth,height,gold,over=false){
  schools.push(group)
  return group
 }
-for(let side of [-1,1]){
- for(let j=0;j<30;j++){
-   let s=(j+.45)*C/30+(side>0?2.86:0)
-   const mid=gather(40,s,side*range(4.76,6.4),range(2.45,4.47),
-     pick([-1,1])*range(.52,.81),range(.245,.382),range(3.11,4.93),1.02,.79,.18)
-   const lane=j+(side>0?2:0)
-   selectSchool(mid,['mackerel','damsel','jack','anthias','mackerel','damsel'][lane%6],22)
-   const near=gather(14,s+4.2,side*3.74,range(1.35,2.91),
-     pick([-1,1])*range(.43,.75),range(.43,.648),3.29,.59,.73,.99)
-   selectSchool(near,['damsel','jack','anthias','damsel'][lane%4],9)
-   const low=gather(17,s+2.19,side*3.43,range(.02,.85),
-     pick([-1,1])*range(.29,.47),range(.209,.354),2.58,.46,.48,.59)
-   selectSchool(low,lane%3?'anthias':'damsel',11)
- }
-}
-// Deeper shoals pass behind the larger animals and curve over the tunnel.
-for(let k=0;k<23;k++){
- const over=gather(47,C*(k+.81)/23,0,5.23+1.57*rnd(),pick([-1,1])*range(.74,.92),
-  range(.275,.439),4.16,.69,.74,k%3?.26:.91,true)
- selectSchool(over,k%3?'mackerel':'jack',29)
-}
-gather(57,85,-9.81,1.26,.57,.34,5.43,1.67,.97,.69)
-selectSchool(gather(43,7,-4.29,1.05,-.43,.27,3.71,.6,.54,.28),'damsel',22)
-// A long ribbon of mackerel crosses the first overhead window.
-gather(74,12.36,0,5.57,-.37,.328,3.5,.81,.55,.44,true)
-schools.at(-1).crossing=true
-selectSchool(schools.at(-1),'mackerel',39)
-// Larger jacks in the outer water give the giant shark suitably sized prey.
-for(let j=0;j<20;j++)gather(13,C/20*j,-11.55,3.14+.88*sin(j),j%2?.55:-.57,.68,5.2,1.37,1.11,.81)
+const companionSchools=stockPasses(gather,{range,pick,rnd},behaviorSeed)
+schools.push(...companionSchools)
 // Fixed shoals around outcrops. Wings of the formation follow the
 // same turn a fraction later, keeping the middle of the vortex open.
 for(const [home,gap,y,count,size=.322,kind,visible] of [
@@ -2443,7 +2441,7 @@ stockShelves(gather,behaviorSeed)
 stockSardines(gather,behaviorSeed)
 for(const g of schools)if(g.pilot)pilots.push(g.pilot)
 seed=previousSchoolSeed
-const cloud=schoolBatches(schools,material,atlas.tex,scene)
+const cloud=schoolBatches(schools,material,atlas.tex,scene,school)
 const fishCloud=cloud.batches[0].mesh
 const schoolPortraits=new Map(schools.filter(g=>g.showcase).map(g=>[g.showcase,g]))
 const jackPortrait=schools.find(g=>g.s0===jackShelf)
@@ -2854,7 +2852,7 @@ anim.push(time=>{
      let len=f.len*clamp(.01,1,(26-sqrt(dist2))*.24)
      pose.scale.set(len,len*(.64+.36*f.gold),len*.89)
      if(!f.body){
-       f.body=smallBody(f.len,g.kind==='bannerfish'?.36:g.kind==='damsel'?.274:.235,g.pilot)
+       f.body=smallBody(f.len,g.batch.girth,g.pilot)
        f.body.school=true
      }
      // Only the intended prey may enter this predator's mouth during a catch.

@@ -1,4 +1,6 @@
-import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,Vector3} from 'three'
+import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,ShaderMaterial,Vector3} from 'three'
+import {gridLOD} from './mesh-lod.js'
+import {reefSpecies} from './reef-gallery.js'
 import {sardineBody,sardineSkin,sardineStroke} from './sardines.js'
 import {joinPilot,pilotPoint} from './reef-behavior.js'
 import {bannerBody,bannerSkin,bannerStroke,catfishBody,catfishSkin,catfishStroke} from './reef-schools.js'
@@ -20,6 +22,12 @@ const reef={
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 export const schoolIds=Object.keys(reef)
+// A passing reef fish shares its shape, markings and field guide entry
+// with its resident counterpart. It has no separate observation stop.
+const passing=new Map()
+for(const [index,{id,size}] of reefSpecies.entries()){
+ if(id!=='trevally')passing.set(id,{index,length:size})
+}
 export const isSchool=id=>Object.hasOwn(reef,id)
 export function selectSchool(g,kind,n,showcase=false,seed=0){
  // Sample the entire original ribbon at evenly spaced ranks. This preserves
@@ -27,15 +35,17 @@ export function selectSchool(g,kind,n,showcase=false,seed=0){
  const members=g.members
  g.members=Array.from({length:n},(_,i)=>members[Math.floor((i+.5)*members.length/n)])
  if(kind==='jack')return
- const a=reef[kind]
+ const a=reef[kind]??passing.get(kind)
  g.kind=kind
  if(showcase){
   g.showcase=kind
   g.s0=first+(a.panel+.5)*step
   g.x0=a.x;g.y0=a.y
- }else if(kind!=='mackerel')g.speed*=kind==='anthias'?.52:.62
+ }else if(kind!=='mackerel')g.speed*=kind==='anthias'?.52:kind==='snapper'?.93:kind==='blue-tang'?.76:.62
  for(const [i,f] of g.members.entries()){
-  if(kind!=='mackerel'&&!showcase){f.u*=.68;f.x*=.72;f.y*=.77}
+  if(kind!=='mackerel'&&!showcase){
+   f.u*=kind==='snapper'?.92:.68;f.x*=.72;f.y*=.77
+  }
   f.male=kind==='anthias'&&i===0
   const length=a.length*(f.male?1.08:.88+.21*(.5+.5*cos(f.phase*3)))
   f.beat*=(.78+.079/length)/(.78+.079/f.len)
@@ -127,19 +137,38 @@ function schoolModel(species,material){
  return [species.body(),material(species.skin,stroke,{},{},tag,tag)]
 }
 
+function passingModel([full,source]){
+ // Decimate only the index. The shared UVs, eyes, fin camber and
+ // per-vertex gill weights stay on the original anatomical surface.
+ const geometry=gridLOD(full,(n,m)=>{
+  if(m===16)return [14,8]
+  if(m===2)return [8,2]
+  if(m===8)return [4,4]
+  if(m===6)return [min(n,9),4]
+  return [6,3]
+ })
+ const skin=new ShaderMaterial({
+  side:source.side,alphaToCoverage:source.alphaToCoverage,
+  defines:{REEF_PASS:1},uniforms:{...source.uniforms,pickKey:{value:0}},
+  vertexShader:'attribute vec3 passMotion;\n'+source.vertexShader,
+  fragmentShader:source.fragmentShader
+ })
+ return [geometry,skin]
+}
 // One draw per visible species. Each batch has an independent, non-overlapping
 // range in the picking buffer, including after culling or a change of camera.
-export function schoolBatches(groups,material,texture,scene){
+export function schoolBatches(groups,material,texture,scene,residents){
  const batches=[]
  let base=0
- for(const kind of ['jack',...schoolIds]){
+ for(const kind of ['jack',...schoolIds,...passing.keys()]){
   const shoals=groups.filter(g=>(g.kind??'jack')===kind)
   const capacity=shoals.reduce((n,g)=>n+g.members.length,0)
   if(!capacity)continue
-  const [geometry,skin]=kind==='jack'?buildShoal(material,texture):schoolModel(reef[kind],material)
+  const model=passing.has(kind)?residents[passing.get(kind).index]:null
+  const [geometry,skin]=model?passingModel(model):kind==='jack'?buildShoal(material,texture):schoolModel(reef[kind],material)
   const attribute=()=>new InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(DynamicDrawUsage)
   const features=attribute(),strokes=attribute()
-  geometry.setAttribute('tint',features)
+  geometry.setAttribute(model?'passMotion':'tint',features)
   geometry.setAttribute('stroke',strokes)
   skin.uniforms.pickKey.value=base
   const mesh=new InstancedMesh(geometry,skin,capacity)
@@ -147,7 +176,9 @@ export function schoolBatches(groups,material,texture,scene){
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.count=0
   scene.add(mesh)
-  const batch={kind,mesh,geometry,features,strokes,base,lengths:new Float32Array(capacity)}
+  const girth=['bannerfish','butterfly','copperband','flame'].includes(kind)?.36:
+    kind==='damsel'||kind==='blue-tang'?.274:.235
+  const batch={kind,model,mesh,geometry,features,strokes,base,girth,lengths:new Float32Array(capacity)}
   for(const g of shoals)g.batch=batch
   batches.push(batch)
   base+=capacity
@@ -189,9 +220,9 @@ export function schoolBatches(groups,material,texture,scene){
    }
   },
   identify(key){
-   for(const {base,mesh,lengths,kind} of batches){
+   for(const {base,mesh,lengths,kind,model} of batches){
     const i=key-base
-    if(i>=0&&i<mesh.count)return {model:kind==='jack'?mesh:kind,length:lengths[i]}
+    if(i>=0&&i<mesh.count)return {model:model??(kind==='jack'?mesh:kind),length:lengths[i]}
    }
   }
  }
