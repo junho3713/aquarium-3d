@@ -1,10 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene,ShaderMaterial,Matrix4,Vector3} from 'three'
+import {Scene,ShaderMaterial,Matrix4,Vector3,BufferGeometry,Float32BufferAttribute} from 'three'
+import {trenchFish} from '../src/trench-shoal.js'
 import {R,insideGate,walkHalfWidth} from '../src/course.js'
 import {advancePilot} from '../src/reef-behavior.js'
 import {reefProfiles} from '../src/reef-profiles.js'
-import {schoolIds,schoolSubject,schoolDetail,schoolWindow,schoolOrbit,schoolBatches,selectSchool} from '../src/tunnel-schools.js'
+import {schoolIds,schoolSubject,schoolDetail,schoolWindow,schoolOrbit,schoolBatches,selectSchool,stockTrenchShoals} from '../src/tunnel-schools.js'
+
+function residentModels(){
+ const models=[],g=new BufferGeometry().setIndex([0,1,2])
+ g.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
+ g.setAttribute('uv',new Float32BufferAttribute([.03,.5,.27,.51,.28,.62],2))
+ g.setAttribute('tint',new Float32BufferAttribute(new Float32Array(9),3))
+ models[trenchFish]=[g,new ShaderMaterial({uniforms:{pattern:{value:{}}}})]
+ return models
+}
 
 function group(){
  const members=Array.from({length:40},(_,i)=>({
@@ -29,7 +39,8 @@ test('thinning keeps both ends of a school and preserves the spawning order',()=
    if(spec){
     assert.ok(Math.abs(f.len/spec.length-.935)<.059)
     assert.ok(f.beat>4&&f.beat<15)
-   }else assert.ok(f.len>.1&&f.len<.43&&f.beat>5&&f.beat<11)
+   }else if(id==='trench-silver')assert.ok(f.len>=.38&&f.len<=.594&&f.beat>5&&f.beat<11)
+   else assert.ok(f.len>.1&&f.len<.43&&f.beat>5&&f.beat<11)
   }
   assert.equal(g.speed<.64,id!=='mackerel')
  }
@@ -70,7 +81,7 @@ test('each school triangle has one stable surface ID at either level of detail',
   return g
  })
  const make=()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}})
- const cloud=schoolBatches(groups,make,null,new Scene())
+ const cloud=schoolBatches(groups,make,null,new Scene(),residentModels())
  for(const g of groups)for(const view of [null,g.kind]){
   cloud.begin(view)
   const {attributes:{uv},index}=g.batch.mesh.geometry
@@ -80,6 +91,48 @@ test('each school triangle has one stable surface ID at either level of detail',
    assert.equal(part(i),part(i+2),g.kind)
   }
  }
+})
+
+test('the two silver shoals share the crab tank mesh but own their motion, camera and picking',()=>{
+ const groups=[],residents=residentModels(),[original,skin]=residents[trenchFish]
+ stockTrenchShoals((n,s0,x0,y0,speed,len,span)=>{
+  const g={s0,x0,y0,speed,span,members:group().members.slice(0,n)}
+  g.members.forEach((f,i)=>{f.len=len;f.u=span*(2*(i+.5)/n-1)})
+  groups.push(g)
+  return g
+ },43)
+ assert.deepEqual(groups.map(g=>g.members.length),[8,8])
+ const [garden,wreck]=groups
+ assert.equal(garden.showcase,'trench-silver')
+ assert.equal(garden.s0,schoolWindow(garden.kind,1,60).station)
+ assert.ok(!wreck.showcase&&wreck.s0>50&&wreck.s0<54&&wreck.x0<0)
+ assert.notEqual(garden.pilot.seed,wreck.pilot.seed)
+ const make=(fragmentShader,vertexShader,options,extra)=>new ShaderMaterial({
+  fragmentShader,vertexShader,...options,uniforms:{...extra,pickKey:{value:0}}
+ })
+ const scene=new Scene(),cloud=schoolBatches(groups,make,null,scene,residents)
+ assert.equal(scene.children.length,1)
+ const {mesh}=garden.batch
+ assert.equal(mesh.geometry.attributes.tint,original.attributes.tint)
+ assert.equal(mesh.material.uniforms.pattern,skin.uniforms.pattern)
+ assert.equal(original.attributes.passMotion,undefined)
+ assert.equal(original.attributes.stroke,undefined)
+ const p=new Vector3(),next=new Vector3()
+ for(const g of groups)for(let tick=0;tick<900;tick++){
+  const t=tick/24
+  advancePilot(g.pilot,t)
+  for(const f of g.members){
+   schoolOrbit(g,f,t,p)
+   schoolOrbit(g,f,t+.016,next)
+   assert.ok(p.distanceTo(next)<.019)
+   assert.ok(Math.abs(R-Math.hypot(p.x-R,p.z))>3.2)
+  }
+ }
+ cloud.begin(garden.showcase)
+ for(const g of groups)for(const f of g.members)cloud.put(g,f,new Matrix4())
+ cloud.finish()
+ assert.equal(mesh.count,16)
+ assert.equal(cloud.identify(15).model,garden.showcase)
 })
 
 test('sardine markings keep their individual seeds after banking, culling and a portrait cut',()=>{
@@ -122,8 +175,8 @@ test('one batched draw per visible species, distinct pick ranges and no stale se
   selectSchool(g,id,8,true)
   return g
  })]
- const cloud=schoolBatches(groups,()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}}),null,scene)
- assert.equal(scene.children.length,13)
+ const cloud=schoolBatches(groups,()=>new ShaderMaterial({uniforms:{pickKey:{value:0}}}),null,scene,residentModels())
+ assert.equal(scene.children.length,14)
  const matrix=new Matrix4()
  cloud.begin()
  for(const g of groups)for(const f of g.members)cloud.put(g,f,matrix)

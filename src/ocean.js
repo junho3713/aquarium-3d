@@ -72,7 +72,7 @@ import {finishSurface} from './field-detail.js'
 import {livingSharks} from './shark-detail.js'
 import {buildSunfish} from './sunfish.js'
 import {jackShelf,shelfPoint,schoolBank,baitWindow} from './shoal.js'
-import {selectSchool,stockShelves,stockSardines,stockReefWindows,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolCentre,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
+import {selectSchool,stockShelves,stockTrenchShoals,stockSardines,stockReefWindows,schoolBatches,schoolIds,isSchool,schoolOrbit,schoolCentre,schoolWindow,schoolSubject,schoolDetail} from './tunnel-schools.js'
 import {reefBody,reefBreath,reefFace} from './reef-face.js'
 import {oarfish} from './oarfish.js'
 import {reefSpecies,reefPortrait,reefSkin,reefOutlines} from './reef-gallery.js'
@@ -2442,6 +2442,7 @@ const previousSchoolSeed=seed
 stockShelves(gather,behaviorSeed)
 stockSardines(gather,behaviorSeed)
 stockReefWindows(gather,behaviorSeed)
+stockTrenchShoals(gather,behaviorSeed)
 for(const g of schools)if(g.pilot)pilots.push(g.pilot)
 seed=previousSchoolSeed
 const cloud=schoolBatches(schools,material,atlas.tex,scene,school)
@@ -3679,6 +3680,7 @@ const book=new Map([
  ['anthias',['금강바리','주황색 무리 사이에 자줏빛 수컷이 보여요. 눈 아래에서 가슴지느러미 쪽으로 이어진 줄도 찾아보세요.']],
  ['bannerfish',['두동가리돔','흑백 띠 위로 길게 늘어진 흰 깃발을 찾아보세요. 등지느러미의 일부로, 몸이 방향을 바꿀 때 뒤따라 휘어져요.']],
  ['eel-catfish',['쏠종개','어릴 때는 바닥 가까이 빽빽하게 무리를 지어요. 주둥이 주위에 네 쌍의 수염이 있고 꼬리까지 지느러미가 이어집니다.']],
+ ['trench-silver',['은빛 물고기','일본거미게 수조에서도 만날 수 있는 무리예요. 푸른 등 아래로 가느다란 은빛 선이 지나가요. 산호 정원과 침몰한 해적선 앞에서 찾아보세요.']],
  ['sardine',['정어리','은빛 옆구리의 검은 점과 청록색 등을 찾아보세요. 앞쪽부터 시차를 두고 방향을 바꾸면 반짝임이 무리 전체로 퍼져요.']],
  ['mackerel',['고등어','등에는 짙은 물결무늬가 있고 배는 은빛이에요. 무리가 함께 방향을 틀 때마다 옆구리에 비친 빛이 달라져요.']],
  [giantReef['giant-grouper'],['대왕바리','난파선이나 바위 그늘에 머무는 대형 바리예요. 가슴지느러미로 물을 밀며 제자리를 지킬 때 아가미 덮개가 여닫히는 모습도 보입니다.']],

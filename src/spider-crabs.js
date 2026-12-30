@@ -5,6 +5,7 @@ import {anatomy,section} from './anatomy.js'
 import {shapes} from './marine-forms.js'
 import {feeding,bed,colony,upper,lower,grip,hingeX,hingeY,shoulder,strideAt} from './crab-rig.js'
 import {foraging} from './crab-foraging.js'
+import {silverSkin,trenchFish} from './trench-shoal.js'
 
 const {sin,cos,PI,abs,max,min,atan2}=Math
 const amber=[.741,.306,.143],rust=[.565,.232,.143],cream=[.812,.673,.536]
@@ -514,33 +515,6 @@ function shadows(k,feet){
  for(const id of [13,14,17,18])patch(0,0,1,1,id,.478)
 }
 
-// Retain the atlas detail and silhouette, but light this shoal with
-// the cold overhead lamps of the trench, including its silver lateral line.
-function silverSkin(material,pattern){
- return material(`
-  vec4 skin=texture(pattern,U);
-  if(B.r>.2){
-   float aa=max(.084,fwidth(skin.a)*.68);
-   alpha=smoothstep(.26-aa,.26+aa,skin.a);
-   if(alpha<.06)discard;
-  }
-  float value=dot(skin.rgb,vec3(.273,.615,.112));
-  float line=1.-smoothstep(.002,.017,abs(L.y-.015-.026*L.x));
-  float shine=pow(sat(dot(reflect(rd,norm),normalize(vec3(.241,.911,-.33)))),12.);
-  vec3 silver=mix(vec3(.659,.866,.991),vec3(.294,.461,.636),smoothstep(.013,.147,L.y));
-  col=silver*value*(.813+.276*top+.287*caustic(P,1.81));
-  col+=vec3(.522,.813,.966)*(.371*shine+.139*line*value);
-  col=mix(col,vec3(.02,.167,.362),.09+.252*smoothstep(3.,10.,d));
- `,`
-  float seed=length(modelMatrix[0].xyz)*73.;
-  float phase=t*(7.2+.63*sin(seed))+seed;
-  float u=max(.0,.375-p.x);
-  float a=phase-5.5*u;
-  p.z+=.149*(u*u+.031)*sin(a)+B.g*.047*sin(a);
-  norm.x-=.149*(2.*u*sin(a)-5.5*u*u*cos(a))*norm.z;
- `,{alphaToCoverage:true},{pattern},'uniform sampler2D pattern;')
-}
-
 export function buildTrench({k,material,group,residents,motion,animal,school}){
  trench(k,material)
  const feet=spider(k)
@@ -600,9 +574,9 @@ export function buildTrench({k,material,group,residents,motion,animal,school}){
  }
  // This window faces the opposite way to the kelp forest. The near
  // crossing is at negative Z and stays above the raised claws.
- const silver=silverSkin(material,school[2][1].uniforms.pattern)
+ const silver=silverSkin(material,school[trenchFish][1].uniforms.pattern)
  for(let i=0;i<8;i++){
-  const row=i%3,o=animal(school[2],k.roll(.38,.594),16.21,2.75,9.77)
+  const row=i%3,o=animal(school[trenchFish],k.roll(.38,.594),16.21,2.75,9.77)
   o.material=silver
   motion.push(time=>{
    time=swimTime(time,27,'school',o.userData)

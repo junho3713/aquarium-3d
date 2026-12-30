@@ -15,6 +15,7 @@ const profiles={
  emperor:{length:.34,width:1.22,depth:.50,radius:.234,rise:.30,pace:.218,rest:2.4,wait:9},
  'emperor-young':{length:.078,width:.46,depth:.22,radius:.10,rise:.135,pace:.091,rest:1.55,wait:6},
  bannerfish:{width:1.7,depth:.81,radius:.298,rise:.43,pace:.306,rest:2.2,wait:7},
+ 'trench-silver':{width:2.12,depth:.9,radius:.55,rise:.51,pace:.462,rest:1.65,wait:12},
  'eel-catfish':{width:1.48,depth:.69,radius:.231,rise:.233,pace:.247,rest:3.4,wait:6},
  sardine:{width:3.36,depth:1.67,radius:.78,rise:1.13,pace:.782,rest:0,wait:0}
 }

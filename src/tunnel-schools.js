@@ -1,4 +1,5 @@
-import {DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,ShaderMaterial,Vector3} from 'three'
+import {BufferGeometry,DynamicDrawUsage,InstancedBufferAttribute,InstancedMesh,ShaderMaterial,Vector3} from 'three'
+import {silverSkin,trenchFish} from './trench-shoal.js'
 import {gridLOD} from './mesh-lod.js'
 import {reefSpecies} from './reef-gallery.js'
 import {sardineBody,sardineSkin,sardineStroke} from './sardines.js'
@@ -21,6 +22,7 @@ const reef={
  bannerfish:{panel:3,x:-4.57,y:2.42,length:.192,width:1.05,body:bannerBody,skin:bannerSkin,motion:bannerStroke},
  'eel-catfish':{panel:6,x:4.46,y:1.44,length:.149,width:.854,body:catfishBody,skin:catfishSkin,motion:catfishStroke},
  sardine:{panel:31,x:-6.34,y:1.37,length:.232,width:1.96,body:sardineBody,skin:sardineSkin,motion:sardineStroke},
+ 'trench-silver':{panel:2,x:5.48,y:2.76,length:.49,width:1.89,girth:.23,template:trenchFish},
  mackerel:{panel:10,x:6.23,y:1.46,length:.372,width:1.76,period:16.9,body:mackerelBody,skin:mackerelSkin}
 }
 for(const id of reefIds){
@@ -63,8 +65,14 @@ export function selectSchool(g,kind,n,showcase=false,seed=0){
  joinPilot(g,seed)
 }
 
+// Start the follow lens on the near side among the central ranks.
+function chooseSubject(g){
+ const lead=g.members.reduce((best,f)=>f.cross+.26*Math.abs(f.lane)<best.cross+.26*Math.abs(best.lane)?f:best)
+ g.members.splice(g.members.indexOf(lead),1)
+ g.members.unshift(lead)
+}
+
 // Use the same group for a walk-by, its guide stop and its follow lens.
-// The nearest member of the central ranks starts clear of the others.
 export function stockReefWindows(gather,seed){
  for(const id of reefIds){
   const a=reef[id]
@@ -72,12 +80,20 @@ export function stockReefWindows(gather,seed){
    const s=first+(panel+.5)*step,x=side*(a.gap+expansion(s))
    const g=gather(a.count,s,x,floorY(s)+a.level,0,a.length,a.width,a.depth,a.height,1)
    selectSchool(g,id,a.count,j===0,seed)
-   if(g.showcase){
-    const lead=g.members.reduce((best,f)=>f.cross+.26*Math.abs(f.lane)<best.cross+.26*Math.abs(best.lane)?f:best)
-    g.members.splice(g.members.indexOf(lead),1)
-    g.members.unshift(lead)
-   }
+   if(g.showcase)chooseSubject(g)
   }
+ }
+}
+// Two independent packs, one at the garden pane and one in the open
+// water between the glass and the hull. Keep the ship's deck visible.
+export function stockTrenchShoals(gather,seed=0){
+ const id='trench-silver',a=reef[id]
+ // The ship's clearance field rises sharply towards the mast. Stay on
+ // the near side, 1.45 m towards the bow from the centre of pane nine.
+ for(const [s,x,y,focus] of [[first+(a.panel+.5)*step,a.x,a.y,true],[first+9.5*step-1.45,-5.25,1.65,false]]){
+  const g=gather(8,s,x,y,0,a.length,a.width,.83,.81,1)
+  selectSchool(g,id,8,focus,seed)
+  if(focus)chooseSubject(g)
  }
 }
 export function stockSardines(gather,seed=0){
@@ -152,7 +168,7 @@ export function schoolWindow(id,aspect,fov,follow=false){
  const focus=id==='anthias'?min(1/1.49,aspect/2.18):min(1/1.86,aspect/2.63)
  const macro=reefProfiles[id]
  const close=macro?min(29.5,span*min(.81,aspect*.642)/length):span*focus/length
- const wide=macro?min(length<.1?1.02:.814,aspect*.615):min(1/1.92,aspect/2.93)
+ const wide=macro?min(length<.1?1.02:.814,aspect*.615):id==='trench-silver'?min(.54,aspect*.391):min(1/1.92,aspect/2.93)
  const zoom=follow?close:span*wide/width
  return {station,offset,target,zoom,length}
 }
@@ -160,7 +176,15 @@ export function schoolWindow(id,aspect,fov,follow=false){
 // U.x packs a surface ID and a continuous coordinate along the fin. At an
 // MSAA edge the pixel centre can lie outside the triangle. Send the ID flat
 // so the first row of a translucent fin never switches to the tail shader.
-function schoolModel(species,material){
+function schoolModel(species,material,residents){
+ if(species.template!=null){
+  // Share the original vertex buffers but keep the instance data off
+  // the resident mesh used by both the yellow snapper and the crab tank.
+  const [full,source]=residents[species.template]
+  const geometry=new BufferGeometry().setIndex(full.index)
+  for(const [name,attribute] of Object.entries(full.attributes))geometry.setAttribute(name,attribute)
+  return [geometry,silverSkin(material,source.uniforms.pattern,true)]
+ }
  const tag='flat varying float fin;'
  const stroke='fin=floor(U.x);\n'+(species.motion??'')+beat
  const options=species.membranes?{alphaToCoverage:true}:{}
@@ -195,10 +219,10 @@ export function schoolBatches(groups,material,texture,scene,residents){
   const capacity=shoals.reduce((n,g)=>n+g.members.length,0)
   if(!capacity)continue
   const model=passing.has(kind)?residents[passing.get(kind).index]:null
-  const [geometry,skin]=model?passingModel(model):kind==='jack'?buildShoal(material,texture):schoolModel(reef[kind],material)
+  const [geometry,skin]=model?passingModel(model):kind==='jack'?buildShoal(material,texture):schoolModel(reef[kind],material,residents)
   const attribute=()=>new InstancedBufferAttribute(new Float32Array(3*capacity),3).setUsage(DynamicDrawUsage)
   const features=attribute(),strokes=attribute()
-  geometry.setAttribute(model?'passMotion':'tint',features)
+  geometry.setAttribute(model||reef[kind]?.template!=null?'passMotion':'tint',features)
   geometry.setAttribute('stroke',strokes)
   skin.uniforms.pickKey.value=base
   const mesh=new InstancedMesh(geometry,skin,capacity)
