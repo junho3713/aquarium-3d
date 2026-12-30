@@ -23,8 +23,20 @@ const vertexShader=`
  varying vec3 N,V;
  varying vec4 film;
  void main(){
+  // At the surface the strongest impacts use the same instanced shells
+  // as small patches of water. Their horizontal size is in metres.
+  if(shape.w<0.){
+   vec2 patchXZ=position.xz*bubble.w;
+   vec3 p=bubble.xyz+vec3(patchXZ.x,.001*position.y,patchXZ.y);
+   film=vec4(patchXZ,shape.w,shape.z);
+   V=vec3(shape.x,shape.y,viewMatrix[1][2]);
+   N=vec3(0.,1.,0.);
+   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+   gl_Position.z=max(gl_Position.z,-.99999);
+   return;
+  }
   vec4 eye=viewMatrix*vec4(bubble.xyz,1.);
-  float unit=450.*scale*projectionMatrix[1][1]/max(.1,-eye.z);
+  float unit=450.*scale*projectionMatrix[1][1]/(isOrthographic?1.:max(.1,-eye.z));
   float px=unit*bubble.w;
   float radius=max(bubble.w,min(.032,.87/unit));
   // Keep even the widest shot's subpixel correction below the water.
@@ -34,9 +46,13 @@ const vertexShader=`
   q.y*=height;
   vec3 world=bubble.xyz+radius*q;
   N=vec3(normal.x,(normal.y-shape.y*normal.x)/height,normal.z);
-  V=world-cameraPosition;
-  film=vec4(position.xz,shape.w,shape.z*smoothstep(.08,.72,px)*smoothstep(.35,1.32,-eye.z));
+  V=isOrthographic?-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):world-cameraPosition;
+  float fade=isOrthographic?1.:smoothstep(.35,1.32,-eye.z);
+  film=vec4(position.xz,shape.w,shape.z*smoothstep(.08,.72,px)*fade);
   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  // The deck cuts off the tank lid, including the final few centimetres
+  // of a breath. Preserve the true projection across the surface.
+  if(isOrthographic)gl_Position.z=max(gl_Position.z,-.99999);
  }`
 
 const fragmentShader=`
@@ -44,6 +60,24 @@ const fragmentShader=`
  varying vec3 N,V;
  varying vec4 film;
  void main(){
+  if(film.z<0.){
+   vec2 p=film.xy;
+   float front=V.x,age=V.y;
+   // A crossing swell splits the reflection along each travelling crest.
+   vec2 drift=vec2(.53,-.39)*age+film.z;
+   vec2 waves=sin(mat2(7.,-3.,4.,9.)*p+drift);
+   float d=length(p)+.022*waves.x*waves.y-front;
+   float aa=max(.016,.67*fwidth(d));
+   float glint=.54+.46*waves.x*waves.y;
+   float rim=1.-smoothstep(.006,.038+aa,abs(d));
+   float trough=1.-smoothstep(.012,.066+aa,abs(d+.076));
+   float echo=1.-smoothstep(.007,.049+aa,abs(d+.17));
+   float light=glint*(rim+.53*echo*smoothstep(.14,.32,front));
+   float a=(.37*light+.14*trough)*film.w*smoothstep(.12,.64,V.z);
+   vec3 color=mix(vec3(.006,.11,.15),vec3(.72,.956,1.),smoothstep(0.,.35,light));
+   gl_FragColor=vec4(color*(1.-.58*night),a*min(1.,.053/aa));
+   return;
+  }
   vec3 n=normalize(N),rd=normalize(V);
   vec3 bounce=reflect(rd,n);
   float facing=max(0.,-dot(n,rd));
@@ -66,6 +100,28 @@ const fragmentShader=`
   gl_FragColor=vec4(color,film.w*alpha);
  }`
 
+// Evaluate the same drifting trajectory at any time, including the exact
+// instant a bubble reaches the surface between two display frames.
+function drift(b,t,h,thrust){
+ const wobble=b.phase+t*(5.31+37*b.radius)
+ const spread=thrust+.31*h
+ b.x=b.origin.x+thrust*(b.vx+.022*cos(wobble))+b.dx*spread+.043*t+.049*sin(1.7*h)
+ b.z=b.origin.z+thrust*(b.vz+.022*sin(wobble))+b.dz*spread-.021*t+.033*sin(2.63*h)
+ return wobble
+}
+function impact(b){
+ const h=surface-b.origin.y
+ let t=max(0,(h-b.kick)/b.rise)
+ for(let i=0;i<3;i++){
+  const f=exp(-3.15*t)
+  t+=(h-t*b.rise-b.kick*(1-f))/(b.rise+3.15*b.kick*f)
+ }
+ drift(b,t,h,1-exp(-3.15*t))
+ b.contact=h>0?b.birth+t:Infinity
+ b.hitX=b.x
+ b.hitZ=b.z
+}
+
 // Small pre-surfacing releases, as in Ejrnæs & Sprogis (2021), fig. 2c,
 // doi.org/10.1071/WR20186. The two cues are timed for the viewing lens.
 function stream(start,duration,count,young){
@@ -81,6 +137,13 @@ function stream(start,duration,count,young){
    rise:.291+.085*size+.078*rnd(),phase:rnd()*2*PI,
    dx:cos(angle)*spread,dz:sin(angle)*spread}
  }).sort((a,b)=>a.birth-b.birth)
+ // The largest bubble in each part of the calf's trail lifts a swell.
+ const swells=[]
+ if(young)for(let i=0;i<count;i+=25){
+  const b=air.slice(i,i+25).reduce((a,b)=>a.radius>b.radius?a:b)
+  b.swell=true
+  swells.push(b)
+ }
  const left=new Vector3(),right=new Vector3(),oldLeft=new Vector3(),oldRight=new Vector3()
  const velocity=new Vector3(),out=new Vector3()
  let next=0,last=-Infinity,end=-Infinity
@@ -103,6 +166,7 @@ function stream(start,duration,count,young){
    else b.origin.addScaledVector(velocity,-lag)
    b.vx=.229*velocity.x+.094*b.side*out.x
    b.vz=.229*velocity.z+.094*b.side*out.z
+   if(b.swell)impact(b)
    end=max(end,b.birth+(surface+.191-b.origin.y)/b.rise)
   }
   oldLeft.copy(left);oldRight.copy(right);last=age
@@ -114,12 +178,12 @@ function stream(start,duration,count,young){
   const a=max(0,min(1,1+(age-start)/.18,1+(start+duration-age)/.23))
   return a*a*(3-2*a)
  }
- return {air,sample,aperture}
+ return {air,sample,aperture,swells,get live(){return next>0}}
 }
 
 export function whaleBreath(scene,scale,period=48){
  const young=stream(8.18,1.32,148,true),mother=stream(23.28,1.88,252,false)
- const count=young.air.length+mother.air.length
+ const count=young.air.length+mother.air.length+young.swells.length
  const geometry=new InstancedBufferGeometry().copy(new SphereGeometry(1,9,6))
  const channel=()=>new InstancedBufferAttribute(new Float32Array(4*count),4).setUsage(DynamicDrawUsage)
  const bubble=channel(),shape=channel(),night={value:0}
@@ -143,34 +207,45 @@ export function whaleBreath(scene,scale,period=48){
    const r=b.radius*(1+.033*h)
    const y=p.y+h
    if(y-r>surface+.14)continue
-   const wobble=b.phase+t*(5.31+37*b.radius)
+   const wobble=drift(b,t,h,thrust)
    const squeeze=.934-4.85*r+.063*sin(wobble)
    const film=max(0,(y+r*squeeze-surface)/(.076+1.64*r))
    if(film>=1||p.y>=surface)continue
-   const spread=thrust+.31*h
-   const x=p.x+thrust*(b.vx+.022*cos(wobble))+b.dx*spread+.043*t+.049*sin(1.7*h)
-   const z=p.z+thrust*(b.vz+.022*sin(wobble))+b.dz*spread-.021*t+.033*sin(2.63*h)
    const width=r+film*(.079+1.77*r)
    const height=squeeze*max(.013,1-2.5*film)
    const fade=min(1,19*t)*(1-film*film)*(.738+.201*sin(wobble*.473))
-   bubble.setXYZW(slot,x,min(y,surface-width*height),z,width)
+   bubble.setXYZW(slot,b.x,min(y,surface-width*height),b.z,width)
    shape.setXYZW(slot,height,.16*sin(.81*wobble)*(1-film),fade,film)
    slot++
   }
   return slot
  }
- let previous=-Infinity,clock=-Infinity
+ function wake(age,slot){
+  if(!young.live)return slot
+  for(const b of young.swells){
+   const t=age-b.contact
+   if(!(t>0&&t<2.55)||age<b.birth)continue
+   const front=.073+.64*t/(1+.116*t)
+   const fade=min(1,t/.18)*(1-t/2.55)**1.35
+   bubble.setXYZW(slot,b.hitX+.043*t,surface-.008,b.hitZ-.021*t,front+.22)
+   shape.setXYZW(slot,front,t,fade,-1-b.phase)
+   slot++
+  }
+  return slot
+ }
+ let previous=-Infinity,clock=-Infinity,deck=false
  const valves={mother:0,calf:0}
- function update(adult,calf,seconds,dark=0,time=seconds){
+ function update(adult,calf,seconds,dark=0,time=seconds,above=false){
   night.value=dark
   const age=seconds-period*Math.floor(seconds/period)
   valves.mother=adult?mother.aperture(age):0
   valves.calf=calf?young.aperture(age):0
-  if(age===previous&&time===clock){mist.visible=geometry.instanceCount>0;return}
+  if(age===previous&&time===clock&&above===deck){mist.visible=geometry.instanceCount>0;return}
   const reset=age<previous||time<clock||time-clock>.24||age-previous>.24
-  previous=age;clock=time
+  previous=age;clock=time;deck=above
   let slot=rise(young,young.sample(calf,age,time,reset),age,0)
   slot=rise(mother,mother.sample(adult,age,time,reset),age,slot)
+  if(above)slot=wake(age,slot)
   mist.visible=slot>0
   geometry.instanceCount=slot
   if(!slot)return

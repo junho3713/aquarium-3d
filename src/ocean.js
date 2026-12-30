@@ -2,6 +2,7 @@ import * as T from 'three'
 import {loadGraphics,saveGraphics,renderRatio,graphicsTrial} from './graphics.js'
 import {swimTime,shoalClock} from './swim-rhythm.js'
 import {Overlook,PassageFocus,tankAt} from './overlook.js'
+import {SchoolFocus} from './school-overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {shower} from './brook-weather.js'
@@ -1940,7 +1941,7 @@ const court=courtLight(ruins,renderer)
 relief.courtMask.value=court.target.texture
 const reefDetail=reefIndices(reefWindows.concat(ruins.map(batch=>({batch,bounds:new T.Box3().setFromObject(batch)}))))
 const cullReef=reefCulling(reefWindows)
-const cullScenery=sceneryCulling(scene.children.filter(o=>o.material===relic||o.material===hard||o.material===glass),sky.geometry.parameters.radius,glass)
+const cullScenery=sceneryCulling(scene.children.filter(o=>o.material===relic||o.material===hard||o.material===glass),sky.geometry.parameters.radius,glass,hard)
 blocks.length=shafts.length=0
 let octopusPerch
 for(const {x,z,y,h,r} of pillars){
@@ -2770,6 +2771,8 @@ function steer(g,f,time,out){
 }
 anim.push(time=>{
  cloud.begin(watch?.schoolId)
+ const deckFocus=upper.deck?.follow
+ const shoal=deckFocus?.school?deckFocus:null
  const target=watch?.specimen
  // A selected close-up is a dedicated shot. Exclude traffic in front of
  // the lens as a group, rather than cutting individual fish at a near plane.
@@ -2824,8 +2827,10 @@ anim.push(time=>{
  // Along the tunnel, the station is a cheap proxy for the window.
  // A camera out at sea can be closer to a reef than to its station.
  const offshore=!!watch?.sub||!!upper.deck
- cullReef(camera.position,frustum,offshore)
- reefDetail(upper.deck?upper.camera:camera,renderer.domElement?.height)
+ if(!shoal){
+  cullReef(camera.position,frustum,offshore,deckFocus)
+  reefDetail(upper.deck?upper.camera:camera,renderer.domElement?.height)
+ }
  if(returning){
   swimSchool(returning)
   for(const info of arrivals)space.place(info.body,info.o)
@@ -2856,7 +2861,7 @@ anim.push(time=>{
    const needsSteering=liveHunts.length||localObstacles.length
    // At a macro scale even a small detour around a coral can move a
    // group beyond the original frame. Aim at the resolved positions.
-   const followGroup=!reduced&&watch&&g.showcase===watch.schoolId&&!watch.tracking&&reefProfiles[g.showcase]
+   const followGroup=!shoal&&!reduced&&watch&&g.showcase===watch.schoolId&&!watch.tracking&&reefProfiles[g.showcase]
    if(followGroup)visibleCentre.set(0,0,0)
    let framed=0
    let nextClock
@@ -2907,7 +2912,10 @@ anim.push(time=>{
      // In a close-up, collision avoidance can move the subject by more
      // than the width of the entire frame. Re-aim on its actual pose
      // before cutting the flanks of the school against the final lens.
-     if(watch?.tracking===g&&f===g.members[0]){
+     if(shoal){
+      if(!shoal.single||f===g.members[0])shoal.resolve(pose.position)
+     }
+     else if(watch?.tracking===g&&f===g.members[0]){
        aimSchool(pose.position)
        camera.rotation.set(.17+pitch,-s/R+.026+yaw,0,'YXZ')
        viewBounds()
@@ -2917,7 +2925,7 @@ anim.push(time=>{
      if(followGroup){
        visibleCentre.add(pose.position)
        framed++
-     }else if(!inView(pose.position,len*.72))continue
+     }else if(!shoal&&!inView(pose.position,len*.72))continue
      pose.updateMatrix()
      cloud.put(g,f,pose.matrix)
    }
@@ -2928,6 +2936,18 @@ anim.push(time=>{
    }
  }
  cloud.finish()
+ if(shoal){
+  // The school may have veered around a reef. Keep the lens, water
+  // column and scenery on the same resolved position for this frame.
+  if(shoal.refine()){
+   const lens=upper.frame(camera.aspect)
+   camera.position.copy(lens.position)
+   passageRange.value.set(shoal.center.x,shoal.center.z,shoal.range)
+   viewBounds(lens)
+  }
+  cullReef(camera.position,frustum,offshore,shoal)
+  reefDetail(upper.camera,renderer.domElement?.height)
+ }
  // A tracked school may have adjusted the final lens after avoidance.
  cullScenery(camera.position,frustum,!!upper.deck,upper.deck?.follow)
  cullFloor(camera.position,frustum,!!upper.deck,upper.deck?.follow)
@@ -3392,6 +3412,7 @@ function deckControls(){
 }
 const passageModels=new Set([whale,blueWhale,mega,liv,mosa,whaleShark,manta,whiteShark,hammer,squid,orca,dolphin])
 function passageFocus(){
+ if(watch?.schoolId)return new SchoolFocus(schoolPortraits.get(watch.schoolId),watch.bait,!!watch.tracking,schoolTime)
  const info=watch?.specimen??watch?.finished?.specimen
  if(!info||watch.play||!passageModels.has(info.model))return null
  if(info.model===orca&&!watch.family)
@@ -3479,7 +3500,7 @@ function calfBreath(){
  if(watch?.companion||!humpbackCalf.o.visible)return
  const phase=passes.crest(t)
  const age=10+familyPeriod*(phase-Math.round(phase))
- if(age>=7.8&&age<17)whaleBubbles.update(null,humpbackCalf.o,age,lighting.value.y,t)
+ if(age>=7.8&&age<17)whaleBubbles.update(null,humpbackCalf.o,age,lighting.value.y,t,!!upper.deck)
 }
 function drawDeck(){
  const {room,group,advance,follow}=upper.deck
@@ -3506,7 +3527,8 @@ function drawDeck(){
    // Keep the normal tracking shot intact, but cull the sea from the
    // upper lens. A close-up's visibility filters would hide other fish.
    const saved=watch,aim=windowAim,station=s
-   watch=windowAim=null
+   windowAim=null
+   if(!follow?.school)watch=null
    // Use the swimmer's sector for schools and light, but never move
    // the visitor's map marker or the saved perspective camera.
    if(follow)s=R*Math.atan2(-follow.center.z,R-follow.center.x)
@@ -3517,11 +3539,11 @@ function drawDeck(){
    for(const {shell} of walkway)shell.setDrawRange(0,Infinity)
    sky.position.copy(lens.position)
    for(const animate of anim)animate(t)
-   if(follow&&saved.companion)whaleBubbles.update(follow.subject.o,saved.companion.o,saved.sub.lens.age(t),lighting.value.y,t)
+   if(follow&&saved.companion)whaleBubbles.update(follow.subject.o,saved.companion.o,saved.sub.lens.age(t),lighting.value.y,t,true)
    else calfBreath()
    if(follow&&saved.sub?.lens instanceof FilterLens)feedAtWindow(follow.subject,saved.sub.lens)
    if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))giantSquid.o.userData.jet.commit()
-   skylight.render(renderer,lens.position,lighting.value,graphics.shadows)
+   skylight.render(renderer,lens.position,lighting.value,graphics.shadows,follow?.center)
    court.expose(lens.position)
    watch=saved;windowAim=aim;s=station
   }else{
@@ -4469,7 +4491,12 @@ diveWatch.onclick=()=>{
  }
  if(upper.deck?.label)return lookAtAnimal(caseViews[upper.deck.key]||upper.deck.key)
  if(watch?.canyon)return lookAtAnimal(watch.canyon==='canyon'?'canyon-shoal':'canyon')
- if(watch?.schoolId)return lookAtAnimal(watch.tracking?watch.schoolId:schoolDetail(watch.schoolId))
+ if(watch?.schoolId){
+  const angle=upper.deck?.follow?.school?upper.snapshot():null
+  lookAtAnimal(watch.tracking?watch.schoolId:schoolDetail(watch.schoolId))
+  if(angle)enterDeck({...angle,dx:0,dz:0,zoom:1})
+  return
+ }
  if(watch?.windowId)return lookAtAnimal(nextWindow(watch.windowId)[0],false,watch.specimen??watch.shark)
  if(!dive&&!wing)return lookAtAnimal(shelfNext(watch?.shelf))
  if(dive)return lookAtAnimal(nextDeepView(dive))

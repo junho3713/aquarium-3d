@@ -73,20 +73,21 @@ export function reefCulling(windows){
   const {cells,margin}=profiles.get(key)
   const {min:lo,max:hi}=bounds
   return {batch,bounds,center,cells,m:batch.matrix.elements,
+   extent:margin?bounds.clone().expandByScalar(margin):bounds,
    x:(lo.x+hi.x)/2,y:(lo.y+hi.y)/2,z:(lo.z+hi.z)/2,
    w:(hi.x-lo.x)/2+margin+epsilon,h:(hi.y-lo.y)/2+epsilon,d:(hi.z-lo.z)/2+margin+epsilon}
  })
- return (eye,frustum,offshore)=>{
+ return (eye,frustum,offshore,focus)=>{
   for(let i=0;i<patches.length;i++){
    const p=patches[i]
-   const close=offshore?p.bounds.distanceToPoint(eye)<25.2:p.center.distanceToSquared(eye)<28*28
+   const close=focus?focus.reaches(p.extent):offshore?p.bounds.distanceToPoint(eye)<25.2:p.center.distanceToSquared(eye)<28*28
    p.batch.visible=close&&visible(p,frustum.planes)
   }
   // The cleaning ledge and anemone garden are appended later. They
   // have their own shader deformations, so retain their usual box test.
   for(let i=patches.length;i<windows.length;i++){
    const {batch,bounds,center}=windows[i]
-   const close=offshore?bounds.distanceToPoint(eye)<25.2:center.distanceToSquared(eye)<28*28
+   const close=focus?focus.reaches(bounds):offshore?bounds.distanceToPoint(eye)<25.2:center.distanceToSquared(eye)<28*28
    batch.visible=close&&frustum.intersectsBox(bounds)
   }
  }

@@ -3,7 +3,7 @@
 const shot=(id,title,duration)=>({id,title,duration})
 const moonlit=(id,title,duration,light='night')=>({...shot(id,title,duration),light})
 // elevation, swivel and magnification at each end of a wide shot
-const glide=(id,title,...camera)=>({...shot(id,title,18),camera})
+const glide=(id,title,a,b,c,d,e,f,duration=18)=>({...shot(id,title,duration),camera:[a,b,c,d,e,f]})
 export function composeShot(view,shot,elapsed){
  const [a,b,c,d,e,f]=shot.camera
  const t=Math.min(1,Math.max(0,elapsed/shot.duration))
@@ -28,6 +28,21 @@ export const programs=[
    glide('cretaceous','긴 목의 수장룡이 지나는 길',37,21,6,-5,1.07,1.02),
    glide('penguins','빙벽 아래 펭귄들의 물길',23,37,-4,4,1.03,1.12),
    glide('aurora','오로라가 비치는 얼음 해안',38,22,5,-6,1.08,1.01)
+  ]
+ },
+ {
+  id:'ocean-flight',title:'바다 위를 날다',
+  description:'어미와 새끼 혹등고래를 따라 출발해요. 만타의 날갯짓과 범고래 세 마리의 선회를 위에서 지켜봐요.',
+  shots:[
+   glide('whale-family','어미 곁에서 숨을 고르는 새끼',82,58,0,-6,1.03,1.06,21),
+   glide('manta-feed','물을 거르는 만타의 머리지느러미',42,68,6,-4,1.04,1.11),
+   glide('hammer','귀상어의 넓은 머리',82,63,-5,4,1.07,1.02,13),
+   glide('orca','은빛 무리를 맴도는 범고래 세 마리',72,90,5,0,1.08,1.03),
+   glide('whale-feed','고래상어 등에 흩어진 별무늬',38,65,-8,3,1.06,1.12),
+   glide('white-close','백상아리의 등지느러미를 따라',67,42,6,-5,1.03,1.08),
+   glide('mosa','모사사우루스의 긴 꼬리 · 추정 복원',36,57,5,-3,1.06,1.02,13),
+   glide('mega-close','메갈로돈의 선회 · 추정 복원',84,61,-4,5,1.08,1.04),
+   glide('blue-close','흰긴수염고래와 나란히',44,76,4,0,1.09,1.01)
   ]
  },
  {

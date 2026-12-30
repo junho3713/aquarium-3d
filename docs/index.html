@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-  <link rel="preload" as="script" href="./scene.js?v=current159" fetchpriority="high">
+  <link rel="preload" as="script" href="./scene.js?v=current160" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -678,6 +678,18 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
    <path fill="#b2fbf7" d="m36 32 8 4-8 4z"/>
   </svg>
  </button>
+ <button data-program="ocean-flight">
+  <svg viewBox="0 0 76 76" aria-hidden="true">
+   <path fill="#075471" d="M0 0H76V76H0Z"/>
+   <path fill="#36baba" opacity=".44" d="M0 0H76V14Q31 13 0 54ZM0 59Q36 19 76 18V21Q36 23 0 66Z"/>
+   <g transform="rotate(43 38 38)">
+    <path fill="#052d4e" d="M38 4C27 5 29 27 29 29Q13 36 12 49Q17 48 31 37Q32 45 37 61Q29 63 26 70Q34 70 38 67Q42 70 50 70Q47 63 39 61Q44 45 45 37Q59 48 64 49Q63 36 47 29C47 27 49 5 38 4Z"/>
+    <path fill="#70cbd3" d="M38 5Q29 8 31 26Q39 17 45 24Q46 7 38 5Z" opacity=".56"/>
+    <path fill="#ddfff7" d="M12 49Q13 42 19 37L16 43L23 42ZM64 49Q63 42 57 37L60 43L53 42Z"/>
+   </g>
+   <path fill="none" stroke="#c4fff0" stroke-linecap="round" opacity=".75" d="M45 9Q54 2 64 6M49 12Q56 7 62 9M5 52L20 39M30 72L40 62"/>
+  </svg>
+ </button>
  <button data-program="calm">
   <svg viewBox="0 0 76 76" aria-hidden="true">
    <path fill="#e4ffff" opacity=".55" d="M10 0 0 43 15 17 32 0zm22 0L8 63 24 41 42 0zm20 0L21 74 58 0Z"/>
@@ -959,6 +971,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
 <option value="finds">숨은 생물 찾기 (H)</option>
 <optgroup label="테마 관람 · 자동 전환">
  <option value="film-cinema">시네마틱 관람</option>
+ <option value="film-ocean-flight">바다 위를 날다</option>
  <option value="film-calm">잔잔한 바다</option><option value="film-life">생물의 하루</option><option value="film-history">시간 여행</option>
  <option value="film-small">작은 바다</option>
  <option value="film-open">먼바다 유영</option>
@@ -1234,4 +1247,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current159"></script></html>
+<script src="./scene.js?v=current160"></script></html>

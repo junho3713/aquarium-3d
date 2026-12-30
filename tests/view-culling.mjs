@@ -16,6 +16,17 @@ test('only fully transparent acrylic disappears before the sky sphere',()=>{
  assert.ok(edge.visible&&opaque.visible&&far.visible)
 })
 
+test('only a school portrait clears the tunnel and restores it on return',()=>{
+ const panels=Array.from({length:3},()=>new Mesh(new BoxGeometry(1,1,1)))
+ for(const panel of panels)panel.position.z=-5
+ const cull=sceneryCulling(panels,60,panels[0].material,panels[1].material)
+ const eye=new Vector3(),view=cameraAt(eye)
+ cull(eye,view,true,{school:{},reaches:()=>true})
+ assert.deepEqual(panels.map(p=>p.visible),[false,false,true])
+ cull(eye,view,true,{reaches:()=>true})
+ assert.ok(panels.every(p=>p.visible))
+})
+
 function cameraAt(eye,angle=0,aspect=16/9,zoom=1){
  const camera=new PerspectiveCamera(60,aspect,.035,85)
  camera.position.copy(eye)

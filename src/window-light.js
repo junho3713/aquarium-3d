@@ -112,16 +112,18 @@ export function windowLight(){
    renderer.properties.get(shader).currentProgram?.getUniforms()
   }
  }
- function render(renderer,eye,mood,resolution=baseResolution){
+ function render(renderer,eye,mood,resolution=baseResolution,anchor=eye){
   // Even without the shadow pass, aim updates the sun and clears the
   // previous silhouette mask for the caustics and the glass.
   aim(eye,mood)
   if(!resolution)return
   if(target.width!==resolution)target.setSize(resolution,resolution)
   const dx=sun.x/sun.y,dz=sun.z/sun.y
-  // Anchor the coarser mip levels to the same world grid when walking.
+  // The tilted overhead eye can sit far ahead of the swimmer. Keep the
+  // sun aligned with the eye but centre the mask on the swimmer's shadow.
+  // Snap the coarser mip levels to the same world grid while moving.
   const snap=2*half/resolution*8
-  patch.set(Math.round((eye.x-eye.y*dx)/snap)*snap,Math.round((eye.z-eye.y*dz)/snap)*snap,0)
+  patch.set(Math.round((anchor.x-anchor.y*dx)/snap)*snap,Math.round((anchor.z-anchor.y*dz)/snap)*snap,0)
   for(const {source,proxy} of casters){
    const p=source.position
    const bound=half+source.scale.x*.78

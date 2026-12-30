@@ -7,6 +7,8 @@ import {shadowLOD} from '../src/mesh-lod.js'
 import {kit} from '../src/landscapes.js'
 import {coralGarden} from '../src/coral-garden.js'
 import {floorY,R,first,step} from '../src/course.js'
+import {Overlook,PassageFocus} from '../src/overlook.js'
+import {largeRoutes} from '../src/large-swim.js'
 
 test('caustic detail steps down only below each resolution threshold',()=>{
  for(const [level,key] of [[1,'full'],[.96,'full'],[.959,'medium'],[.73,'medium'],[.729,'low'],[.55,'low']])
@@ -105,6 +107,35 @@ test('direct annex visits still have a finite caustic projection and no stale sh
   }
  }
  assert.ok(sun.distanceTo(before)>.5)
+})
+
+test('tilted passage views keep the shadow mask on the swimmer without moving the sun',()=>{
+ const light=windowLight(),lens=new Overlook(),routes=largeRoutes()
+ const {lightPatch:{value:patch},sun:{value:sun}}=light.uniforms
+ const source=new T.Mesh(new T.BoxGeometry(),new T.ShaderMaterial())
+ light.add(source)
+ let draws=0
+ const renderer={getRenderTarget(){},setRenderTarget(){},render(){draws++}}
+ for(const [id,length,t] of [['blue',28.4,94],['mega',16,2],['mosa',14.2,152]]){
+  const route=routes[id],follow=new PassageFocus({route,basePath:route,length})
+  follow.sample(t)
+  source.position.copy(follow.center)
+  source.scale.setScalar(length)
+  lens.select([{key:'ring',room:1,group:new T.Group(),top:8.84,depth:35,width:38,follow}])
+  for(const tilt of [10,30,90])for(const mood of [new T.Vector2(),new T.Vector2(1,0)]){
+   lens.tilt=tilt
+   const eye=lens.frame(16/9).position
+   light.aim(eye,mood)
+   const direction=sun.clone(),before=draws
+   light.render(renderer,eye,mood,512,follow.center)
+   assert.ok(sun.equals(direction))
+   assert.equal(draws,before+1)
+   assert.equal(patch.z,1)
+   const p=source.position,halfStep=30*4/512
+   assert.ok(Math.abs(p.x-p.y*sun.x/sun.y-patch.x)<=halfStep)
+   assert.ok(Math.abs(p.z-p.y*sun.z/sun.y-patch.y)<=halfStep)
+  }
+ }
 })
 
 test('both giant clams share one outcrop with a seabed foot and clearance for the glass',()=>{

@@ -4,6 +4,10 @@
 
 ## 새 관람 장면
 
+[바다 위를 날다](https://junho3713.github.io/aquarium-3d/?tour=ocean-flight)에서 2분 35초 동안 아홉 장면을 위에서 따라갑니다. 첫 장면에서 새끼 혹등고래가 내쉰 거품이 수면에 닿을 때 퍼지는 잔물결을 찾아보세요.
+
+해저터널의 [옐로탱 무리](https://junho3713.github.io/aquarium-3d/?view=yellow-tang&above=30)와 [파랑돔 한 마리](https://junho3713.github.io/aquarium-3d/?view=neon-damsel-close&above=30)를 대각선에서 관찰할 수 있습니다. 왼쪽 위 버튼으로 무리와 한 마리를 번갈아 볼 때 내려다보는 각도가 유지됩니다.
+
 [산호초의 여섯 빛깔](https://junho3713.github.io/aquarium-3d/?tour=reef-colors)에서 여섯 무리를 2분 12초 동안 차례로 관람할 수 있습니다. 무리가 보인 뒤 한 마리를 가까이 따라갑니다.
 
 - [옐로탱](https://junho3713.github.io/aquarium-3d/?view=yellow-tang)과 [여우독가시치 한 쌍](https://junho3713.github.io/aquarium-3d/?view=foxface)을 관찰해 보세요. 야간 조명에서 옐로탱의 옆줄이 드러나고 여우독가시치는 짝을 따라 시차를 두고 방향을 바꿉니다.
