@@ -55,6 +55,8 @@ import {inflation,playEnd,playSide,playStart,playView,playWindow,playZoom,playfu
 import {tunaCourse,tunaWindow,tunaFormation} from './tuna.js'
 import {largeRoutes,sharkRoute,CoursePose,preparePectorals,trimPectorals,courseUniforms,followCourse} from './large-swim.js'
 import {dolphinRoute,DolphinPose} from './dolphins.js'
+import {GlassVisits} from './glass-visits.js'
+import {sharkField,splitShoal} from './shoal-escape.js'
 import {SquidPose,squidRoute} from './squid-motion.js'
 import {reefLife,cleanerPose,cleaning} from './reef-life.js'
 import {clownfishMotion} from './clownfish-motion.js'
@@ -1441,6 +1443,7 @@ function swimmer(model,size,route,tilt=0,name='',lane=null){
  if(model===dolphin){
   const back=route(t-.92).sub(p).normalize().applyQuaternion(o.quaternion.clone().invert())
   const bend=-.53*Math.tanh(back.z*size/max(.9,speed)*2.55)
+  info.visit?.look(o,t)
   o.userData.podPose.update(t,size,speed,bend,bank)
  }
  })
@@ -2234,6 +2237,7 @@ function greenTurtle(){
  return finishTurtle(parts,material,flapping,turtleMap.tex,headMap.tex)
 }
 const turtle=greenTurtle(),turtleCenters=[]
+const visits=new GlassVisits(),visitorGaze=v()
 turtle[0].userData.naturalScale=true
 function skirtTurtles(p,depth){
  for(const c of turtleCenters){
@@ -2249,7 +2253,7 @@ function skirtTurtles(p,depth){
  return p
 }
 for(const [i,lane] of turtleLanes.entries()){
- const {route,pose}=turtleCircuit(lane)
+ const {route,pose}=visits.register('turtle',i,turtleCircuit(lane))
  const center=v()
  center.home=lane[3]
  turtleCenters.push(center)
@@ -2277,7 +2281,10 @@ const mantaRay=swimmer(manta,1.18,passes.manta,.02,'manta')
 const food=filterPlankton(scene,bubbleScale)
 const whaleBubbles=whaleBreath(scene,bubbleScale,familyPeriod)
 for(const [i,size] of [2.89,2.69,2.42,2.71,1.85].entries()){
- swimmer(dolphin,size,i===4?playfulRoute():dolphinRoute(i),.035*sin(i),i?'':'dolphin')
+ // The calf has a timed rendezvous with the puffer.
+ const visit=i===4?null:visits.register('dolphin',i,{route:dolphinRoute(i)})
+ const info=swimmer(dolphin,size,visit?.route??playfulRoute(),.035*sin(i),i?'':'dolphin')
+ info.visit=visit
 }
 swimmer(mosa,14.2,passes.mosa,-.041,'mosa')
 const giantSquid=swimmer(squid,10.1,squidRoute,0,'squid')
@@ -2582,6 +2589,12 @@ roomPaint.register(tunnel,()=>renderer.compileAsync(saddle,camera,world))
 roomPaint.register(tunnel,()=>renderer.compileAsync(dancingShrimp.o,camera,world))
 roomPaint.warm(firstMask)
 const dolphins=bySize.filter(i=>i.model===dolphin)
+// Decide once, before any current or look-ahead path samples are taken.
+anim.unshift(time=>{
+ const target=watch?.specimen?.route
+ const available=!wing&&!dive&&!upper.deck&&!auto&&!trip&&(!watch||target)
+ visits.advance(time,s,camera.position,available?camera.getWorldDirection(visitorGaze):null,target)
+})
 const calf=dolphins.at(-1)
 const pod=bySize.filter(i=>i.model===orca)
 for(const info of bySize){
@@ -2598,30 +2611,37 @@ const obstacles=[whaleShark,mosa,dolphin,squid,whiteShark,hammer,blacktip,ray,ma
  scene.children.filter(o=>o.geometry===geometry).map(o=>{
   const fast=geometry===tuna[0],predator=!!o.userData.attack
   const radius=fast?1.25:predator?clamp(1.45,3.8,.39*o.scale.x+.58):clamp(.87,2.32,.31*o.scale.x)
-  return {o,axis:v(),fast,predator,radius,lead:fast ? .62 : 0}
+  const warning=predator?sharkField(o.scale.x,radius):null
+  return {o,axis:v(),fast,predator,radius,warning,lead:fast ? .62 : 0}
  }))
 const reefWorld={bed:seabed,obstacles,station:null,offset:0,eye:0}
 const delta=v(),visibleObstacles=[],localObstacles=[]
 function makeRoom(g,f,out){
  // Smoothly split a school to either side of a passing body. Ramp
  // displacement down before the fish approach the tunnel, sand or surface.
- for(const {o,axis,radius,predator,fast,lead} of localObstacles){
+ for(const {o,axis,radius,predator,fast,lead,warning} of localObstacles){
    delta.subVectors(out,o.position)
-   const len=o.scale.x
-   // Split in front of fast tuna before a small fish reaches the nose.
-   if(delta.lengthSq()>(len*.65+radius+lead)**2)continue
-   const ahead=delta.dot(axis)
-   delta.addScaledVector(axis,-clamp(-len*.38,len*(predator?.65:.49)+lead,ahead))
-   const sep=delta.length()
-   if(sep>=radius)continue
-   const w=1-sep/radius
-   let push=w*w*(3-2*w)*radius*(predator?1.05:.71)
-   if(predator||fast){
-    const split=.63*Math.tanh((delta.x*axis.z-delta.z*axis.x)*3+.51*cos(f.phase))
-    delta.x+=axis.z*split;delta.z-=axis.x*split
+   // Leave the scripted bait ball and the precise bite trajectory alone.
+   const splitPass=warning&&!f.chase&&!g.pod
+   if(splitPass){
+    if(!splitShoal(warning,axis,delta,f))continue
+   }else{
+    const len=o.scale.x
+    // Split in front of fast tuna before a small fish reaches the nose.
+    if(delta.lengthSq()>(len*.65+radius+lead)**2)continue
+    const ahead=delta.dot(axis)
+    delta.addScaledVector(axis,-clamp(-len*.38,len*(predator?.65:.49)+lead,ahead))
+    const sep=delta.length()
+    if(sep>=radius)continue
+    const w=1-sep/radius
+    const push=w*w*(3-2*w)*radius*(predator?1.05:.71)
+    if(predator||fast){
+     const split=.63*Math.tanh((delta.x*axis.z-delta.z*axis.x)*3+.51*cos(f.phase))
+     delta.x+=axis.z*split;delta.z-=axis.x*split
+    }
+    delta.y+=(fast ? .42 : .26)*sin(f.phase)
+    delta.multiplyScalar(push/sqrt(.19+delta.lengthSq()))
    }
-   delta.y+=(fast ? .42 : .26)*sin(f.phase)
-   delta.multiplyScalar(push/sqrt(.19+delta.lengthSq()))
    if(out.y+delta.y<4.06){
      const lateral=Math.hypot(out.x+delta.x-R,out.z+delta.z)
      const station=R*Math.atan2(-out.z,R-out.x),extra=expansion(station)
@@ -2629,6 +2649,7 @@ function makeRoom(g,f,out){
      delta.x*=keep;delta.z*=keep;if(delta.y<0)delta.y*=keep
    }
    out.add(delta)
+   if(splitPass)keepOutside(out)
  }
 }
 // Use the same travel clock for culling, the tracking lens and hunts.
@@ -2793,7 +2814,8 @@ anim.push(time=>{
    localObstacles.length=0
    for(const item of visibleObstacles){
     const {o,radius}=item
-    if(center.distanceToSquared(o.position)<(o.scale.x*.65+radius+reach+5)**2)localObstacles.push(item)
+    const range=item.warning?.reach??(o.scale.x*.65+radius)
+    if(center.distanceToSquared(o.position)<(range+reach+5)**2)localObstacles.push(item)
    }
    const needsSteering=liveHunts.length||localObstacles.length
    let nextClock

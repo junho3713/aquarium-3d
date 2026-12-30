@@ -1,6 +1,7 @@
 import {MathUtils,Vector3} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
 import {koiInterest,mealHold,mealPeriod} from './pond-motion.js'
+import {fishTemperament} from './fish-temperament.js'
 
 const {clamp,smoothstep}=MathUtils
 const {abs,exp,sin,cos,atan2,hypot,floor}=Math
@@ -19,7 +20,7 @@ function agent({o,model,length},index,seed){
  let state=(seed+Math.imul(index+1,9719))>>>0
  const pick=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
  const bold=.12+.84*pick()
- return {o,model,length,index,pick,bold,pos:o.position,goal:new Vector3(),place:new Vector3(),
+ return {o,model,length,index,pick,bold,traits:fishTemperament(seed,index),pos:o.position,goal:new Vector3(),place:new Vector3(),
   action:'explore',due:0,alert:0,attention:0,rest:0,restAfter:index%4,lag:0,rate:1,pace:1,bias:0,drift:0,
   side:0,sideSpeed:0,up:0,rise:0,turn:0,pitch:0,speed:0,plan:0,visit:null}
 }
@@ -34,11 +35,14 @@ function startAtHome(a){
 }
 
 function choose(a,t,eye,gap,surprise,threat,away){
- const {pos:p,bold,pick,model}=a
+ const {pos:p,pick,model,traits}=a
+ const {curiosity,caution,activity,rest}=traits
  const notice=near(abs(p.x-eye),3.6)*near(gap,7.9)*near(-p.z,4.8)
- const alarm=Math.max(surprise*notice*(1.24-.55*bold),threat)
+ // A fish may eagerly inspect a still viewer yet startle easily. Real
+ // threats remain urgent even for the least cautious individuals.
+ const alarm=Math.max(surprise*notice*(.62+.78*caution),threat)
  if(alarm>.27&&t>a.rest){
-  a.alert=t+.7+1.24*pick()
+  a.alert=t+.65+.82*pick()+.53*caution
   a.rest=a.alert+2+pick()*3
   a.due=a.alert
   a.action='shelter'
@@ -46,13 +50,13 @@ function choose(a,t,eye,gap,surprise,threat,away){
  }else if(t>=a.due){
   const roll=pick()
   const hold=holds[model]
-  if(hold&&t>=a.restAfter&&alarm<.12&&roll<(model==='discus'?.37:.275)){
+  if(hold&&t>=a.restAfter&&alarm<.12&&roll<(model==='discus'?.37:.275)*(.55+.9*rest)){
    a.action='hover'
-   a.due=t+hold[1]+hold[2]*pick()
-   a.restAfter=a.due+hold[0]+3*bold
-  }else if(notice>.06&&t>=a.attention&&roll<.23+notice*bold){
+   a.due=t+hold[1]+hold[2]*(.55*pick()+.45*rest)
+   a.restAfter=a.due+hold[0]+4*(1-rest)
+  }else if(notice>.06&&t>=a.attention&&roll<.13+notice*(.16+.81*curiosity)){
    a.action='inspect'
-   a.attention=t+6+8*pick()
+   a.attention=t+5+5*pick()+5*(1-curiosity)
   }else if(roll<.34)a.action='forage'
   else a.action='explore'
   if(a.action!=='hover')a.due=t+2.1+4*pick()
@@ -60,7 +64,8 @@ function choose(a,t,eye,gap,surprise,threat,away){
 
  const watching=a.action==='inspect',underCover=a.action==='shelter'
  const feed=a.action==='forage',hover=a.action==='hover'
- a.pace=underCover?1.63:hover?.16:feed?.53:watching?.72:.91+.59*pick()
+ if(underCover||hover)a.pace=underCover?1.63:.16
+ else a.pace=Math.min(1.5,(feed?.53:watching?.72:.91+.59*pick())*(.8+.4*activity))
  a.drift=hover?a.side:underCover?a.escape:watching?clamp(eye-p.x,-1,1):2*pick()-1
  a.rise=hover?a.up:underCover?-.85:feed?-1:watching?.72:1.7*pick()-.85
  if(model!=='goldfish'&&model!=='discus')return
@@ -75,7 +80,7 @@ function choose(a,t,eye,gap,surprise,threat,away){
  if(hover)target.copy(a.place)
  else{
   let x=watching?clamp((eye-home.x)/w,-1,1):underCover?a.escape:2*pick()-1
-  const z=watching?1:underCover?-1:2*pick()-1
+  const z=watching?.53+.47*curiosity:underCover?-1:2*pick()-1
   // Don't pick the same patch twice when exploring.
   if(!watching&&!underCover&&abs(p.z-home.z-z*d)<d*.41)x=p.x>home.x?-.94:.94
   const edge=gold&&abs(home.x)>5.7&&pick()<.61
@@ -192,7 +197,7 @@ export function freshwater(seed=9373){
    for(const a of agents){
     a.lag=a.side=a.sideSpeed=a.up=a.pitch=a.speed=a.turn=a.due=a.attention=a.alert=a.rest=0
     a.fan=0
-    a.restAfter=t+a.index%4
+    a.restAfter=t+.35+3.1*(1-a.traits.rest)
     a.action='explore'
     a.rate=1
     a.visit=null

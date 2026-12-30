@@ -29,6 +29,12 @@ export function studyWindow(candidates,time,viewer,terrain,nests=[]){
    const view=path[0].clone().sub(eye).normalize()
    const direction=view.dot(facing)
    let score=.27*min(1.6,length)-1.7*abs(direction+.2)-.05*abs(span)
+   // Meet a visiting turtle at the next pane instead of watching its
+   // shell recede. Keep the same reef, gate and sight-line checks.
+   if(info.turtlePose){
+    const ahead=distance(arc(path[3]),station)
+    score-=.47*abs(ahead)+2.4*max(0,direction)
+   }
    const nearby=nests.filter(n=>eye.distanceToSquared(n.center)<100)
    for(let j=0;j<path.length;j++){
     const p=path[j],w=j===0?3:j<4?1:.43

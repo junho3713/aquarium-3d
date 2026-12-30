@@ -1,6 +1,7 @@
 import {MathUtils,Vector3} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
 import {R,distance,expansion,floorY} from './course.js'
+import {fishTemperament} from './fish-temperament.js'
 
 const {abs,sin,cos,floor,max,min,hypot}=Math
 const {clamp}=MathUtils
@@ -17,7 +18,9 @@ const profiles={
  sardine:{width:3.36,depth:1.67,radius:.78,rise:1.13,pace:.782,rest:0,wait:0}
 }
 const hz=24,dt=1/hz,mask=63,stride=6
+const flare=1.24,silverHeight=.711
 const random=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+const reefSeed=(seed,station)=>(seed^Math.imul(Math.round(station*1000),1597334677))>>>0
 const bedGap=profile=>profile.length ? .4+.376*profile.length : .43
 
 // The low wall by the wreck can be under the tail while the centre is
@@ -106,7 +109,7 @@ function choose(a,world,action){
   let x=width*(pick()*1.86-.93),z=depth*(pick()*1.84-.92),y=rise*(pick()*1.84-.92)
   if(glass){
    x=clamp(distance(world.station,a.station)+x*.42,-width*.85,width*.85)
-   z=-depth*(.62+.27*pick())
+   z=-depth*(.54+.16*a.traits.curiosity+.22*pick())
    y=clamp(world.eye-a.y0+y*.44,-rise*.59,rise*.82)
   }else if(shelter){
    z=depth*(.35+.5*pick())
@@ -138,17 +141,18 @@ function choose(a,world,action){
   }
   if(score>best){best=score;goal.set(x,y,z)}
  }
+ if(a.silver)goal.y=max(goal.y,a.minLayer)
  previous.set(lastX,0,lastZ)
  a.action=action
  a.nearest=Infinity
- a.pace=profile.pace*(escape?1.57:action==='glide'?.64:forage?.69:glass?.82:.84+.36*pick())
+ a.pace=escape?profile.pace*1.57:a.cruise*(action==='glide'?.64:forage?.69:glass?.82:.84+.36*pick())
  a.due=a.clock+(escape?1.72+pick():2.1+min(7,hypot(goal.x-p.x,goal.z-p.z)/a.pace)+pick()*2.6)
- if(glass)a.nextVisit=a.clock+13+10*pick()
+ if(glass)a.nextVisit=a.clock+18-10*a.traits.curiosity+10*pick()
 }
 
 function decide(a,world){
- const {clock,pick,profile,p}=a
- if(world?.obstacles&&clock>=a.safeAfter&&sense(a,world)>.17){
+ const {clock,pick,profile,p,traits}=a
+ if(world?.obstacles&&clock>=a.safeAfter&&sense(a,world)>.25-.16*traits.caution){
   choose(a,world,'flee')
   a.safeAfter=a.due+2.6
   return
@@ -162,16 +166,16 @@ function decide(a,world){
  if(!done)return
  if(profile.rest&&clock>=a.nextRest&&a.action!=='flee'){
   a.action='rest'
-  a.due=clock+profile.rest*(.72+.9*pick())
-  a.nextRest=a.due+profile.wait*(.79+.72*pick())
+  a.due=clock+profile.rest*(.72+.48*traits.rest+.42*pick())
+  a.nextRest=a.due+profile.wait*(1.15-.36*traits.rest+.36*pick())
   a.goal.copy(p)
   return
  }
  const visit=world?.station!=null&&clock>=a.nextVisit&&world.offset*a.side>.44&&
     abs(distance(world.station,a.station)-p.x)<2.8
  let next
- if(visit&&!a.silver&&pick()<.71)next='inspect'
- else if(a.silver)next=pick()<.25?'glide':'cruise'
+ if(visit&&!a.silver&&pick()<.59+.4*traits.curiosity-.16*traits.caution)next='inspect'
+ else if(a.silver)next=pick()<.15+.2*traits.rest?'glide':'cruise'
  else if(a.kind==='giant-grouper')next=pick()<.55?'shelter':'patrol'
  else next=pick()<(a.cats?.78:.51)?'forage':'explore'
  choose(a,world,next)
@@ -195,7 +199,7 @@ function integrate(a,world){
  // A change of intent must not kick the outer fish sideways. Carry the
  // expansion velocity through a critically damped opening and recovery.
  const flee=a.action==='flee'
- const target=flee?1.24:a.action==='forage'?1.08:wait?.91:1
+ const target=flee?flare:a.action==='forage'?1.08:wait?.91:1
  const rate=flee?2.86:1.48,decay=Math.exp(-rate*dt)
  const gap=a.spread-target,drift=a.spreadRate+rate*gap
  a.spread=target+(gap+drift*dt)*decay
@@ -233,6 +237,7 @@ function start(a,t){
  a.yaw=(dir>0?0:Math.PI)+.27*(pick()-.5)
  a.previous.copy(p)
  goal.set(dir*profile.width*(.56+.31*pick()),profile.rise*(1.8*pick()-.91),profile.depth*(pick()-.84))
+ if(a.silver)goal.y=max(goal.y,a.minLayer)
  a.due=2+1.46*profile.width/profile.pace
  for(let i=-mask;i<=0;i++)record(a,i,p.x+i*dt*a.speed*cos(a.yaw),p.y,p.z-i*dt*a.speed*sin(a.yaw))
 }
@@ -244,9 +249,12 @@ export function reefPilot(kind,station,x0,y0,seed=0){
  const a={
   ...arcState(profile.radius,pool),profile,kind,station,x0,y0,side:Math.sign(x0),
   pack:!profile.length,cats:kind==='eel-catfish',silver:kind==='sardine',
-  seed:(seed^Math.imul(Math.round(station*1000),1597334677))>>>0,
+  seed:reefSeed(seed,station),
   p:new Vector3(),goal:new Vector3(),previous:new Vector3(),trail:new Float64Array(stride*(mask+1))
  }
+ a.traits=fishTemperament(a.seed)
+ a.cruise=profile.pace*(.92+.16*a.traits.activity)
+ a.minLayer=-profile.rise
  start(a,0)
  return a
 }
@@ -307,7 +315,7 @@ export function pilotPoint(a,t,out,f){
    y+=floorY(station+x)-a.floor
    z+=max(0,expansion(station+x)-a.hall)
   }
-  y+=(silver?.711:cats?.302:.658)*f.y*spread+(cats?.026:.044)*sin(.78*flick)
+  y+=(silver?silverHeight:cats?.302:.658)*f.y*spread+(cats?.026:.044)*sin(.78*flick)
  }
  const s=station+x
  const r=R-x0-side*z
@@ -316,14 +324,23 @@ export function pilotPoint(a,t,out,f){
 
 export function joinPilot(g,seed){
  const a=g.pilot=reefPilot(g.kind,g.s0,g.x0,g.y0,seed)
- if(!a)return
- a.floor=floorY(g.s0);a.hall=expansion(g.s0)
- const span=g.span??(a.silver?1.52:a.cats?.854:1.05)
- for(const f of g.members){
+ const groupSeed=a?.seed??reefSeed(seed,g.s0)
+ if(a){a.floor=floorY(g.s0);a.hall=expansion(g.s0)}
+ const span=g.span??(a?.silver?1.52:a?.cats?.854:1.05)
+ // Keep offsets fixed for the lifetime of a fish, even when it leaves view.
+ for(const [i,f] of g.members.entries()){
+  f.traits=fishTemperament(groupSeed,i+1)
+  const {activity,curiosity,caution,rest}=f.traits
+  if(f.beat!=null)f.beat*=.94+.12*activity
+  if(!a)continue
+  // Allow even the lowest sardine to finish a dive during a full split.
+  if(a.silver)a.minLayer=max(a.minLayer,.18-a.y0-silverHeight*f.y*flare)
   const rank=clamp(f.u/span,-1,1)
-  f.lag=a.silver?.07+(1-rank)*1.123+.061*(1+sin(f.phase)):.54-.27*rank+.23*sin(f.phase)
+  const delay=.03*(caution-curiosity)
+  f.lag=a.silver?.07+(1-rank)*1.123+.061*(1+sin(f.phase))+delay:.54-.27*rank+.18*sin(f.phase)+delay
   f.lane=(a.silver?.116:.599)*rank*span
   f.cross=f.x*(a.silver?-.65*Math.sign(cos(a.yaw)):.635)
-  f.pace=(a.silver?1.19:a.cats?1.12:.89)+.23*sin(f.phase*7)
+  f.pace=(a.silver?1.19:a.cats?1.12:.89)+.18*sin(f.phase*7)+.07*(activity-rest)
  }
+ if(a?.silver)a.goal.y=max(a.goal.y,a.minLayer)
 }

@@ -2,6 +2,7 @@ import {Vector3,MathUtils} from 'three'
 import {arcState,swimArc,climb} from './swim-arc.js'
 import {wrap} from './brook-kit.js'
 import {strikes} from './brook-weather.js'
+import {fishTemperament} from './fish-temperament.js'
 
 const {abs,atan2,min,max,exp,hypot,sin,cos,PI}=Math
 const {clamp,smoothstep}=MathUtils
@@ -17,6 +18,7 @@ const reach={ayu:2.76,amago:3.52,chub:3.62}
 // A room owns the behaviour state. All decisions use one snapshot;
 // moving the camera, pausing or skipping a room never advances a route.
 export function brookLife(seed=4281){
+ const population=seed
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const between=(a,b)=>a+(b-a)*random()
  const fish=[],schools=[],bottom=[],giants=[]
@@ -25,6 +27,7 @@ export function brookLife(seed=4281){
 
  function swimmer(kind,home,size,group){
   const p=new Vector3(...home)
+  const traits=fishTemperament(population,fish.length)
   const band=group==null?null:schools[group]??(schools[group]={
    x:p.x,y:p.y,z:p.z,near:p.z> -2,next:0,bold:random(),pace:1,leader:p,kind,
    outer:abs(p.x),shore:abs(p.x)>4||kind==='chub'?Math.sign(p.x):0,visit:between(1,11)
@@ -32,7 +35,7 @@ export function brookLife(seed=4281){
   if(band)band.outer=max(band.outer,abs(p.x))
   const a={...arcState(.84*size,kind==='chub'?shallows:channel),kind,size,band,home:p.clone(),p,goal:p.clone(),v:new Vector3(),wish:new Vector3(),
    restAfter:fish.length%6,ready:0,mode:'cruise',brave:random(),yaw:kind==='ayu'||p.x<0?PI:0,pitch:0,bank:0,
-   phase:between(0,6.28),pace:1,alarm:0,offset:band?p.x-band.leader.x:0}
+   phase:between(0,6.28),pace:1,traits,alarm:0,offset:band?p.x-band.leader.x:0}
   a.fry=kind==='chub'&&size<.12
   fish.push(a)
   return a
@@ -111,12 +114,13 @@ export function brookLife(seed=4281){
 
  function decide(a,visitor,near,shock,clocks){
   const {p,home,goal,kind,band}=a
+  const {curiosity,caution,activity,rest:linger}=a.traits
   const feeding=a===foragers[0]||a===foragers[1]
   const [low,high]=limits[kind]
   if(!feeding){
    const glance=abs(visitor-p.x)
-   const shy=near&&shock&&glance<1.65&&p.z> -1.86
-   if(shy&&a.alarm<time)a.alarm=time+1.22
+   const shy=near&&shock&&glance<1.13+1.04*caution&&p.z> -1.86
+   if(shy&&a.alarm<time)a.alarm=time+.91+.62*caution
    if(clocks)for(const [which,at,sx,sz] of strikes){
     const c=clocks[which],splash=c.splashes?.get(at)
     const x=splash?.x??sx,z=splash?.z??sz
@@ -132,16 +136,16 @@ export function brookLife(seed=4281){
     goal.y=low+.038
    }else if(time>=a.ready){
     a.ready=time+between(1.4,4.7)
-    a.pace=between(.58,1.14)
+    a.pace=between(.58,1.14)*(.8+.4*activity)
     // Rest individually. The scouts keep moving until they reach
     // the end of the bank, so resting fish never stall a whole shoal.
     const scouting=band&&abs(band.x)>6.28&&abs(p.x)<6.45
-    if(!scouting&&time>=a.restAfter&&random()<(kind==='amago'?.52:.27)){
+    if(!scouting&&time>=a.restAfter&&random()<(kind==='amago'?.52:.27)*(.6+.8*linger)){
      a.mode='hold'
      goal.copy(p)
      const [gap,lo,hi]=rest[kind]
-     a.ready=time+between(lo,hi)
-     a.restAfter=a.ready+gap+4*a.brave
+     a.ready=time+lo+(hi-lo)*(.55*random()+.45*linger)
+     a.restAfter=a.ready+gap+4*(1-linger)
     }else if(a.fry){
      // Young chubs work the slower water under the overhanging branch.
      // A bird chooses among these residents; none is sent towards its bill.
@@ -154,6 +158,7 @@ export function brookLife(seed=4281){
      const join=lead?1:between(.45,.92)
      goal.x=band.leader.x+(band.x-band.leader.x)*join+a.offset*.74+between(-.45,.45)
      goal.z=band.leader.z+(band.z-band.leader.z)*join+between(-.46,.46)
+     if(near&&glance<2.8&&band.near)goal.z+=.46*(curiosity-.5)
      if(abs(band.x)>6.28){
       // Stagger the followers along the bank. The outer fish rounds
       // the corner first instead of packing the entire shoal into it.
@@ -166,7 +171,7 @@ export function brookLife(seed=4281){
      a.pace*=band.pace
      a.ready=time+between(.78,2.46)
     }else{
-     const glass=near&&glance<2.8&&random()<.37+.33*a.brave
+     const glass=near&&glance<2.8&&random()<.19+.68*curiosity
      a.mode=glass?'inspect':'explore'
      goal.x=glass?visitor+between(-.61,.61):home.x+between(-2.73,2.73)
      goal.z=glass||p.z< -2.36?between(-1.54,-1.03):between(-3.52,-1.89)
