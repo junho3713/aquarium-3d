@@ -44,14 +44,14 @@ export function seafloorView(bed,mesh,skyRadius){
  index.copyWithin(stride*sectors,0,stride*sectors)
  g.setIndex(new BufferAttribute(index,1))
  g.setDrawRange(0,stride*sectors)
- return (eye,frustum,overhead)=>{
-  core.visible=frustum.intersectsBox(hub)
+ return (eye,frustum,overhead,focus)=>{
+  core.visible=(!focus||focus.reaches(hub))&&frustum.intersectsBox(hub)
   let first=-1,last=-1,gap=0,start=0
   for(let i=0;i<sectors;i++){
    const boxes=sectorsByDepth[i]
    for(let j=0;j<boxes.length;j++){
     const b=boxes[j]
-    if(!frustum.intersectsBox(b)||(!overhead&&b.distanceToPoint(eye)>skyRadius+.25))continue
+    if((focus&&!focus.reaches(b))||!frustum.intersectsBox(b)||(!overhead&&b.distanceToPoint(eye)>skyRadius+.25))continue
     if(first<0)first=i
     else if(i-last-1>gap){gap=i-last-1;start=i}
     last=i

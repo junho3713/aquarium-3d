@@ -12,10 +12,10 @@ export function sceneryCulling(meshes,skyRadius,glass){
   // vertical distance instead, so retain the full deck view there.
   return {mesh,bounds,fade:mesh.material===glass?39:skyRadius}
  })
- return (eye,frustum,overhead)=>{
+ return (eye,frustum,overhead,focus)=>{
   for(const {mesh,bounds,fade} of sections){
    const limit=(overhead?skyRadius:fade)+.25
-   mesh.visible=bounds.distanceToPoint(eye)<limit&&frustum.intersectsBox(bounds)
+   mesh.visible=(focus?focus.reaches(bounds):bounds.distanceToPoint(eye)<limit)&&frustum.intersectsBox(bounds)
   }
  }
 }

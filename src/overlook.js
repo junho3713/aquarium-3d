@@ -70,6 +70,80 @@ function waterBackdrop(){
  return sky
 }
 
+// The open-water camera travels with a swimmer instead of treating the
+// walkway as the centre of a rectangular tank. Use the course chord for
+// the bearing: a tail beat or a turn of the head must not shake the lens.
+export class PassageFocus{
+ constructor(subject,companion=null,disc=false){
+  this.subject=subject
+  this.companion=companion
+  this.disc=disc
+  this.center=new Vector3()
+  this.length=subject.length
+ }
+ // A group view should show the whole circuit, not spin with one
+ // member as the others cross the bait ball from opposite directions.
+ static group(subject,point,bearing,span){
+  const focus=new PassageFocus(subject)
+  focus.center.copy(point)
+  focus.bearing=bearing
+  focus.length=span
+  focus.group=true
+  return focus
+ }
+ get range(){return 18+this.length*.52}
+ // Match the horizontal distance in the water shader. On a low pass
+ // the seabed can be inside the tilted frustum but behind the horizon.
+ reaches(box){
+  const {x,z}=this.center
+  const dx=Math.max(box.min.x-x,0,x-box.max.x)
+  const dz=Math.max(box.min.z-z,0,z-box.max.z)
+  return dx*dx+dz*dz<=(this.range+.1)**2
+ }
+ sample(time,clock=time){
+  if(this.group)return
+  const {subject,companion,center,length}=this
+  const dt=.24*length
+  const ahead=subject.basePath(clock+dt),behind=subject.basePath(clock-dt)
+  this.bearing=Math.atan2(behind.z-ahead.z,ahead.x-behind.x)
+  center.copy(subject.route(time))
+  if(companion)center.lerp(companion.route(time),.24)
+  // The rays' origin is at the shoulder, ahead of their long whip tail.
+  if(this.disc){
+   center.x-=.12*length*Math.cos(this.bearing)
+   center.z+=.12*length*Math.sin(this.bearing)
+  }
+ }
+ fit(aspect,elevation,turn,down,back){
+  // Portrait screens can fit a whale lengthwise from above. Ease back
+  // to broadside at low angles so the nose doesn't hide the entire body.
+  const portrait=1-MathUtils.smoothstep(aspect,.64,1)
+  // The calf swims ahead on the same flank. A three-quarter view
+  // separates its silhouette from the mother's rostrum during a dive.
+  const side=this.companion?34*(1-MathUtils.smoothstep(elevation,60,90)):0
+  const upright=portrait*MathUtils.smoothstep(elevation,this.companion?40:22,79)
+  const yaw=(turn-MathUtils.lerp(side,90,upright))*Math.PI/180
+  this.angle=this.bearing+yaw
+  const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
+  if(this.companion){
+   // Project the pair's oval swimming envelope. A rectangular fit
+   // leaves too much empty water at intermediate angles.
+   const length=this.length*1.32,beam=this.length*.72,height=this.length*.52
+   const w=Math.hypot(c*length,s*beam)/aspect
+   const h=Math.hypot(s*length*down,c*beam*down,height*back)
+   return Math.max(w,h)*.62
+  }
+  const length=this.length*1.06
+  const beam=this.length*(this.disc||this.group?1.03:.53)
+  const height=Math.max(1.6,this.length*.29)
+  // Fit a fixed envelope, not a changing pose. This avoids pulsing
+  // magnification as the flippers stroke and the body bends.
+  const w=(c*length+s*beam)/aspect
+  const h=(s*length+c*beam)*down+height*back
+  return Math.max(w,h)*.62
+ }
+}
+
 export class Overlook{
  constructor(){
   this.camera=new OrthographicCamera(-1,1,1,-1,.045,96)
@@ -157,7 +231,7 @@ export class Overlook{
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
  }
  frame(aspect,night=0){
-  const {x,z,top,width,depth,group,heading=0,front=0,bottom=0}=this.deck
+  const {x,z,top,width,depth,heading=0,front=0,bottom=0,follow}=this.deck
   const cam=this.camera,adjustable=this.tilt!=null
   // Stand on the open side of the glass, including mirrored tanks.
   const yaw=adjustable?this.turn*Math.PI/180:0
@@ -168,6 +242,16 @@ export class Overlook{
   const rad=this.elevation*Math.PI/180
   const down=Math.sin(rad),back=this.elevation===90?0:Math.cos(rad)
   const ceiling=top-cam.near
+  if(follow){
+   const scale=follow.fit(aspect,this.elevation,this.turn,down,back)/this.zoom
+   const reach=Math.min(15,follow.length*.78)
+   this.dx=clamp(this.dx,-reach,reach)
+   this.dz=clamp(this.dz,-reach,reach)
+   cam.right=scale*aspect
+   cam.left=-cam.right
+   const p=follow.center
+   return this.project(p.x,p.y,p.z,follow.angle,scale,down,back,depth)
+  }
   // The shallow sand beds and the meadow backdrop stop a little
   // inside the display box. Keep their exposed edges outside the frame
   // at low angles and match the original framing from 30° upward.
@@ -205,10 +289,14 @@ export class Overlook{
    frame.value.set(this.dx,-this.dz,cam.right,scale).multiplyScalar(2/height)
    light.value=night
   }
+  return this.project(x,(ceiling+bottom)*.5,z,angle,scale,down,back,h)
+ }
+ project(x,y,z,angle,scale,down,back,h){
+  const {top,group}=this.deck,cam=this.camera
   // At low angles the eye would retreat far outside the animal and
   // scenery culling radius. Carry the remaining shift in the orthographic
   // window, preserving both the projected centre and the horizontal lid.
-  const rise=this.dz+(top-(ceiling+bottom)*.5)*back
+  const rise=this.dz+(top-y)*back
   const shift=clamp(rise/down,-h*.25,h*.25)
   const offset=shift*down-rise
   cam.top=offset+scale

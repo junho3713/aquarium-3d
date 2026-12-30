@@ -94,6 +94,36 @@ for(const [species,length,tilt] of [['blue',28.4,.055],['whale',16.6,-.098]]){
   assert.ok(whole>.9*far,`distant flukes in frame ${whole}/${far}`)
  })
 }
+test('returning from the deck starts a fresh pass at the current pane and only snaps automatic zoom once',()=>{
+ const route=routes.blue,o=new Object3D(),length=28.4,info={o,route,length}
+ o.scale.setScalar(length)
+ const course=o.userData.course=new CoursePose(length,'cetacean')
+ const eye=new Vector3(),pan=new PassCamera(0,false,true)
+ function pose(t,{station,offset}){
+  const r=R-offset
+  eye.set(R-r*Math.cos(station/R),floorY(station)+1.58,-r*Math.sin(station/R))
+  o.position.copy(route(t))
+  course.update(o,route,t,.055)
+ }
+ pose(0,passWindow(route,0,length,1.8))
+ assert.equal(pan.update(info,eye,0,60,1.8).reframe,false)
+ for(const [time,aspect,manual] of [[75,390/844,false],[145,1.8,true],[220,.54,false]]){
+  const fov=60+24*Math.max(0,1.18-aspect)
+  pan.freeLens=manual
+  const pane=pan.resume(info,time,aspect)
+  assert.deepEqual(pane,passWindow(route,time,length,aspect))
+  pose(time,pane)
+  const fresh=new PassCamera(time,false,true).update(info,eye,time,fov,aspect)
+  pan.update(info,eye,time,fov,aspect)
+  assert.equal(pan.freeLens,manual)
+  assert.equal(pan.reframe,!manual)
+  assert.deepEqual([pan.yaw,pan.pitch,pan.zoom],[fresh.yaw,fresh.pitch,fresh.zoom])
+  assert.equal(pan.done,false)
+  assert.equal(pan.update(info,eye,time,fov,aspect).reframe,false)
+  assert.equal(pan.update(info,eye,time+13.99,fov,aspect).done,false)
+  assert.equal(pan.update(info,eye,time+14,fov,aspect).done,true)
+ }
+})
 test('an offshore manta still fills a broad pane at the far end of its circuit',()=>{
  const o=new Object3D(),route=routes.manta,time=33,length=4.2244
  const {station,offset}=passWindow(route,time,length,16/9)

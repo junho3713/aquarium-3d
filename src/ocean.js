@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {loadGraphics,saveGraphics,renderRatio,graphicsTrial} from './graphics.js'
 import {swimTime,shoalClock} from './swim-rhythm.js'
-import {Overlook,tankAt} from './overlook.js'
+import {Overlook,PassageFocus,tankAt} from './overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {shower} from './brook-weather.js'
@@ -211,6 +211,15 @@ lens.forceSinglePass=true
 const waterGrids=waterMesh(T),waterPass=mesh(waterGrids.full,lens,pass)
 waterPass.frustumCulled=false
 uniforms.lightMap.value=light.texture
+// A grazing orthographic view can extend well beyond the finite seabed.
+// Blend distant surfaces into the same water column as the background.
+const passageRange={value:new T.Vector3()}
+const seaGradient=`
+vec3 passageWater(float y){
+ float h=smoothstep(-1.2,1.2,y);
+ vec3 tint=mix(vec3(.002,.028,.073),vec3(.006,.274,.423),h);
+ return tint*(1.-.57*mood.y)+vec3(.082,.037,.012)*mood.x*h;
+}`
 const shared=noise+`
 ${habitatDetail}
 // Preserve colour contrast when a small animal occupies only a few pixels.
@@ -220,6 +229,8 @@ float wideView(float distanceToEye){
 }
 uniform vec2 mood;
 uniform float depthMix;
+uniform vec3 passageRange;
+${seaGradient}
 varying vec3 P,N,L,B;
 varying vec2 U;
 // A second skylight illuminates the open-water gallery.
@@ -267,7 +278,7 @@ ${lightShafts}
 `
 const picking={value:0}
 function material(body,deform='',opts={},extra={},decl="",vertexDecl=""){
-return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,pickKey:{value:0},stroke:{value:v(0,1,0)}},side:T.DoubleSide,vertexShader:`
+return new T.ShaderMaterial({uniforms:{...uniforms,...extra,picking,passageRange,pickKey:{value:0},stroke:{value:v(0,1,0)}},side:T.DoubleSide,vertexShader:`
 ${courseUniforms}
 attribute vec3 tint;
 #if defined(USE_INSTANCING) && !defined(EXHIBIT_SCHOOL)
@@ -312,9 +323,15 @@ void main(){
  float top=sat(norm.y);
  float facing=max(0.,dot(norm,sun));
  vec3 col=B;float alpha=1.;
+ float passageFade=0.;
+ if(isOrthographic&&passageRange.z>0.){
+  float r=distance(P.xz,passageRange.xy);
+  if(r>=passageRange.z)discard;
+  passageFade=smoothstep(passageRange.z-15.,passageRange.z,r);
+ }
  ${body}
  if(picking>.5){
-  if(alpha<.35)discard;
+  if(alpha*(1.-passageFade)<.35)discard;
   gl_FragColor=vec4(mod(objectKey,256.),floor(objectKey/256.),0.,255.)/255.;
  }else{
   float high=smoothstep(.15,.95,rd.y+.3*max(0.,dot(sun,rd)));
@@ -360,6 +377,10 @@ void main(){
   night+=vec3(.57,.31,.126)*courtesy;
   #endif
   gl_FragColor=vec4(col+(sunset-col)*mood.x+(night-col)*mood.y,alpha);
+  if(passageFade>0.){
+   float y=projectionMatrix[1][1]*(viewMatrix*vec4(P,1.)).y+projectionMatrix[3][1];
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,passageWater(y),passageFade);
+  }
  }
 }`,...opts})}
 import {ceiling,shafts as lightShafts} from './skylight.js'
@@ -373,6 +394,18 @@ const sky=mesh(new T.SphereGeometry(60,48,30),material(`
 `,'',{}, {},ceiling))
 // Shade the water surface only where opaque geometry left open water.
 sky.renderOrder=2
+const horizon=mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+ depthWrite:false,uniforms:{mood:lighting},
+ vertexShader:`varying float level;
+ void main(){level=position.y;gl_Position=vec4(position.xy,1.,1.);}`,
+ fragmentShader:`uniform vec2 mood; varying float level;
+ ${seaGradient}
+ void main(){gl_FragColor=vec4(passageWater(level),1.);}`
+}))
+horizon.layers.set(1)
+horizon.frustumCulled=false
+horizon.renderOrder=2
+horizon.visible=false
 
 
 // Tunnel, honed stone, stainless steel, acrylic and lighting
@@ -2896,8 +2929,8 @@ anim.push(time=>{
  }
  cloud.finish()
  // A tracked school may have adjusted the final lens after avoidance.
- cullScenery(camera.position,frustum,!!upper.deck)
- cullFloor(camera.position,frustum,!!upper.deck)
+ cullScenery(camera.position,frustum,!!upper.deck,upper.deck?.follow)
+ cullFloor(camera.position,frustum,!!upper.deck,upper.deck?.follow)
  cullRavine(frustum)
 })
 
@@ -3357,10 +3390,42 @@ function deckControls(){
  }
  dirty=true
 }
-function leaveDeck(){
+const passageModels=new Set([whale,blueWhale,mega,liv,mosa,whaleShark,manta,whiteShark,hammer,squid,orca,dolphin])
+function passageFocus(){
+ const info=watch?.specimen??watch?.finished?.specimen
+ if(!info||watch.play||!passageModels.has(info.model))return null
+ if(info.model===orca&&!watch.family)
+  return PassageFocus.group(info,loc(podStation,15.72,3.4),PI/2-podStation/R,21)
+ return new PassageFocus(info,watch.companion,info===mantaRay)
+}
+function leaveDeck(resume=false){
  if(!upper.deck)return
+ const follow=upper.deck.follow
  upper.sky?.removeFromParent()
  upper.deck=null
+ if(follow){
+  sky.visible=true
+  horizon.visible=false
+  passageRange.value.z=0
+ }
+ // Changing destinations also closes the deck. Only restart a pass
+ // when the visitor explicitly returns to the window they were using.
+ if(resume&&follow&&!watch?.sub){
+  const info=follow.subject,pan=watch.pan??watch.finished?.pan
+  if(pan instanceof PassCamera){
+   const pane=pan.resume(info,t,camera.aspect)
+   s=pane.station;offset=pane.offset
+   watch={specimen:info,pan,openWater:true,windowId:watch.windowId}
+  }else if(pan instanceof PelagicLens||pan instanceof PodLens){
+   pan.last=null
+   if(pan instanceof PodLens){
+    const pane=podWindow(info.model===orca?pod:dolphins,t,viewerAt,camera.aspect,info)
+    s=pane.station;offset=pane.side
+    pan.start=t
+   }else if(Number.isFinite(pan.end))pan.end=t+14
+   watch={specimen:info,pan,openWater:true,windowId:watch.windowId,family:info.model,clear:true}
+  }
+ }
  deckControls()
 }
 function enterDeck(saved,elevation=null){
@@ -3378,7 +3443,7 @@ function enterDeck(saved,elevation=null){
  }else{
   const center=loc(s,offset,0)
   upper.select([{room:1,key:'ring',group:scene,x:center.x,z:center.z,top:8.84,
-   width:38,depth:35,heading:-s/R}])
+   width:38,depth:35,heading:-s/R,follow:passageFocus()}])
  }
  if(saved)upper.restore(saved)
  updateArea()
@@ -3389,7 +3454,7 @@ function toggleDeck(elevation){
  themes.stop()
  if(!reduced)canvas.animate([{opacity:.38},{opacity:1}],{duration:240,easing:'ease-out'})
  if(!upper.deck)return enterDeck(null,elevation)
- if((upper.tilt==null)===(elevation==null))return leaveDeck()
+ if((upper.tilt==null)===(elevation==null))return leaveDeck(true)
  upper.tilt=elevation
  upper.pitchGoal=null
  upper.dx=upper.dz=upper.turn=upper.goal=0
@@ -3417,9 +3482,20 @@ function calfBreath(){
  if(age>=7.8&&age<17)whaleBubbles.update(null,humpbackCalf.o,age,lighting.value.y,t)
 }
 function drawDeck(){
- const {room,group,advance}=upper.deck
+ const {room,group,advance,follow}=upper.deck
  if(roomPaint.needs(1<<room)&&roomGate.wait(1<<room,firstPaint))return
  uT.value=t
+ if(room===1){
+  scene.visible=true
+  advanceReef(t)
+  if(follow){
+   const h=follow.subject.hunt
+   follow.sample(t,h?t+timeGain(h,t-h.hit):t)
+   sky.visible=false
+   horizon.visible=true
+   passageRange.value.set(follow.center.x,follow.center.z,follow.range)
+  }
+ }
  const lens=upper.frame(camera.aspect,lighting.value.y)
  if(room===6)observatory.animate(t)
  else{
@@ -3429,27 +3505,30 @@ function drawDeck(){
   if(room===1){
    // Keep the normal tracking shot intact, but cull the sea from the
    // upper lens. A close-up's visibility filters would hide other fish.
-   const saved=watch,aim=windowAim
+   const saved=watch,aim=windowAim,station=s
    watch=windowAim=null
-   scene.visible=true
+   // Use the swimmer's sector for schools and light, but never move
+   // the visitor's map marker or the saved perspective camera.
+   if(follow)s=R*Math.atan2(-follow.center.z,R-follow.center.x)
    camera.position.copy(lens.position)
    uniforms.depthMix.value=depth01(s)
-   advanceReef(t)
    intertidal.prepare(camera,t)
    viewBounds(lens)
    for(const {shell} of walkway)shell.setDrawRange(0,Infinity)
    sky.position.copy(lens.position)
    for(const animate of anim)animate(t)
-   calfBreath()
+   if(follow&&saved.companion)whaleBubbles.update(follow.subject.o,saved.companion.o,saved.sub.lens.age(t),lighting.value.y,t)
+   else calfBreath()
+   if(follow&&saved.sub?.lens instanceof FilterLens)feedAtWindow(follow.subject,saved.sub.lens)
    if(giantSquid.o.visible&&inView(giantSquid.o.position,giantSquid.length*.68))giantSquid.o.userData.jet.commit()
    skylight.render(renderer,lens.position,lighting.value,graphics.shadows)
    court.expose(lens.position)
-   watch=saved;windowAim=aim
+   watch=saved;windowAim=aim;s=station
   }else{
    advance(t)
    skylight.aim(lens.position,lighting.value)
   }
-  fishDetail(lens,renderer.domElement?.height,null,group)
+  fishDetail(lens,renderer.domElement?.height,follow?.subject,group)
   if(room===1)jellyDetail(lens,renderer.domElement?.height)
  }
  exposeScene()
@@ -4861,15 +4940,18 @@ function captureView(){
  if(lightMode.value==='cycle')view.daylight=daylight
  if(upper.deck){
   view.overhead=upper.snapshot()
-  view.subject=null
+  const follow=upper.deck.follow
+  if(!follow)view.subject=null
+  else if(follow.group)view.subject='orca'
+  else view.subject??=followStops.get(follow.subject.model)
  }
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
  if(wing?.lens)view.annexLens=wing.lens
  if(watch?.manualWindow)view.manualWindow=true
- if(view.subject&&(wing?.freeLens||watch?.pan?.freeLens))view.manualZoom=true
- if(watch?.pan&&Object.hasOwn(pelagicGroups,view.subject)){
-  view.pelagicIndex=pelagicGroups[view.subject].indexOf(watch.specimen)
+ if(view.subject&&(wing?.freeLens||watch?.pan?.freeLens||watch?.finished?.pan?.freeLens))view.manualZoom=true
+ if((watch?.pan||upper.deck?.follow)&&Object.hasOwn(pelagicGroups,view.subject)){
+  view.pelagicIndex=pelagicGroups[view.subject].indexOf(upper.deck?.follow?.subject??watch.specimen)
  }
  if(view.subject==='play'){
   view.playTime=t
@@ -4880,7 +4962,7 @@ function captureView(){
   view.octopusRatio=watch.ratio
  }
  if(view.subject==='dolphin'||view.subject==='orca-close'){
-  view.podSlot=(view.subject==='dolphin'?dolphins:pod).indexOf(watch.specimen)
+  view.podSlot=(view.subject==='dolphin'?dolphins:pod).indexOf(upper.deck?.follow?.subject??watch.specimen)
  }
  if(riverViews.has(view.subject)){
   if(wing.riverSlot!=null)view.riverSlot=wing.riverSlot
@@ -4918,8 +5000,8 @@ function captureFrame(metadata){
      const o=info?.o
      if(o?.visible&&o.geometry)preview.push([o,o.geometry,o.count])
     }
-    const lens=deck?upper.camera:camera,focus=deck?null:watch?.specimen
-    fishDetail(lens,canvas.height,deck?null:focus??annex.targets.get(wing?.view)?.info,deck?.group)
+    const lens=deck?upper.camera:camera,focus=deck?deck.follow?.subject:watch?.specimen
+    fishDetail(lens,canvas.height,deck?focus:focus??annex.targets.get(wing?.view)?.info,deck?.group)
     if(!deck||deck.room===1)jellyDetail(lens,canvas.height,focus)
    }
   }
@@ -5074,7 +5156,7 @@ addEventListener('keydown',e=>{
   return
  }
  if(e.code==='KeyV'&&!e.repeat){upperButton.click();return}
- if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){themes.stop();leaveDeck();return}
+ if(upper.deck&&e.code==='Escape'&&card.hidden&&help.hidden){themes.stop();leaveDeck(true);return}
  if(e.code==='KeyH'&&!e.repeat){finds.open();return}
  if(e.code==='KeyT'&&!e.repeat){themes.choose();return}
  if(e.code==='KeyN'&&!e.repeat){e.preventDefault();guide.open(true);return}
@@ -5411,15 +5493,18 @@ function aimAtPod(){
  yaw=tarYaw=(left+right)/2+s/R-.026
  pitch=tarPitch=(low+high)/2-.17
 }
+function feedAtWindow(info,lens){
+ const age=lens.age(t)
+ const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
+ food.update(info,age,feast,lens.manta,lighting.value.y)
+}
 function aimAtFish(info){
  // Evaluate after avoidance, before the schools are culled against the view.
  if(watch.sub){
   const {sub}=watch,{lens}=sub
   if(lens instanceof FilterLens){
-   const age=lens.age(t)
-   const feast=filterStroke(info.o.material.uniforms.feast.value,age,lens.manta)
+   feedAtWindow(info,lens)
    lens.update(info.o,t,camera)
-   food.update(info,age,feast,lens.manta,lighting.value.y)
   }else if(lens instanceof NestLens||lens instanceof SharkLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
    lens.update(info.o,t,camera)
   }else if(lens instanceof WhaleLens){
@@ -5446,7 +5531,9 @@ function aimAtFish(info){
    zoom=camera.zoom=pan.zoom
    camera.updateProjectionMatrix()
   }
-  if(pan.done)watch={still:true,openWater:true,family:watch.family,windowId:watch.windowId,shark:watch.windowId==='white'?info:null,clear:watch.clear&&!!watch.family}
+  if(pan.done)watch={still:true,openWater:true,family:watch.family,windowId:watch.windowId,
+   finished:passageModels.has(info.model)?{specimen:info,pan:watch.pan}:null,
+   shark:watch.windowId==='white'?info:null,clear:watch.clear&&!!watch.family}
  }else if(watch.reef){
   const d=sight.copy(watch.reef)
   if(info.portrait?.centre&&!reduced){
@@ -5748,7 +5835,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   const scale=2*Math.tan(camera.fov*PI/360)*d/info.length
   const view={family:info.model,openWater:true,clear:true}
   if(reduced){
-   watch={...view,still:true}
+   watch={...view,still:true,finished:{specimen:info}}
    windowAim={info,point:info.route(t)}
   }else{
    watch={...view,specimen:info,pan:new PodLens(t,killer)}
@@ -5911,6 +5998,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   watch={specimen,openWater:true,pan:new PassCamera(t,id==='manta',id==='blue'||id==='whale')}
  }
  if(specimen&&!watch)windowAim={info:specimen,point:target.clone()}
+ if(reduced&&specimen&&passageModels.has(specimen.model)&&!watch)watch={still:true,finished:{specimen}}
  if(specimen===filterFeeder||specimen===mantaRay||specimen===whaleMother||specimen===blueGiant||specimen===giantShark||specimen?.model===whiteShark){
   watch??={still:true}
   watch.windowId=id

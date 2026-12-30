@@ -36,6 +36,17 @@ export class PassCamera{
   this.relative=new Vector3()
   this.freeLens=false
   this.last=null
+  this.resuming=false
+ }
+ // Time keeps running on the deck. Start a new pass at the pane the
+ // animal is approaching now, keeping any manual zoom on the visitor lens.
+ resume(info,time,aspect){
+  this.start=time
+  this.last=null
+  this.zoom=undefined
+  this.done=false
+  this.resuming=true
+  return passWindow(info.route,time,info.length,aspect)
  }
  update(info,eye,time,fov,aspect){
   const {o,length}=info
@@ -100,6 +111,8 @@ export class PassCamera{
    const speed=this.disc?max(.204,.081*this.zoom):.204
    this.zoom+=gain*clamp(-speed*dt,speed*dt,(desired-this.zoom)*dt*.92)
   }
+  this.reframe=this.resuming&&!this.freeLens
+  this.resuming=false
   this.last=time
   this.done=age>=14
   return this

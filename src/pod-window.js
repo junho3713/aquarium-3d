@@ -123,6 +123,7 @@ export class PodLens{
   const fit=tan(fov*PI/360)*min(.703*aspect/tan(halfW),.645/tan(halfH))
   const zoom=clamp(.54,5.18,fit),age=t-this.start
   const end=orca?17:9
+  this.reframe=this.last===null&&this.aspect!=null
   if(this.last===null||t<this.last||aspect!==this.aspect){
    this.yaw=yaw;this.pitch=pitch;this.zoom=zoom
   }else{
