@@ -532,6 +532,7 @@ const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
  else return uploadLater(tex)
 })
 uniforms.cretaceousPlate={value:roomPaint.texture('./assets/cretaceous-plate.jpg',1<<16)}
+uniforms.reefStudy={value:roomPaint.texture('./assets/reef-colors.webp',tunnel)}
 const lookAhead=walkAhead(roomPaint,idleFrame)
 const pendingRooms=backgroundRooms(roomPaint,idleFrame,()=>{dirty=true})
 function skin(url,w,h,mask=tunnel){

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {Vector3} from 'three'
+import {contours} from '../src/reef-contours.js'
 import {reefProfiles,reefIds} from '../src/reef-profiles.js'
 import {reefSwimmer} from '../src/reef-swimmers.js'
 import {stockReefWindows,schoolOrbit} from '../src/tunnel-schools.js'
@@ -59,6 +61,36 @@ test('reef fish have distinct silhouettes, complete fins and a bounded walk-by m
   far.dispose()
  }
  assert.equal(heights.size,6)
+})
+
+test('the reef study and both sides of each portrait share the same eye and fin landmarks',()=>{
+ const study=readFileSync(new URL('../docs/assets/reef-colors.webp',import.meta.url))
+ assert.equal(study.toString('ascii',8,12),'WEBP')
+ assert.ok(study.length<512*1024)
+ // The contours are in source pixels. Resizing the atlas moves every marking.
+ const size=study.toString('ascii',12,16)==='VP8X'
+  ?[study.readUIntLE(24,3)+1,study.readUIntLE(27,3)+1]
+  :[study.readUInt16LE(26),study.readUInt16LE(28)]
+ assert.deepEqual(size,[1254,1254])
+ for(const id of reefIds){
+  const {bounds:[left,right,line],eye:[ex,ey],paddle:[px,py]}=contours[id]
+  const g=reefSwimmer(id,true),{position,uv}=g.attributes
+  const eyes=new Set(),roots=new Set(),tips=new Set()
+  for(let i=0;i<uv.count;i++){
+   const x=(left+right)/2-position.getX(i)*(right-left)
+   const y=line-position.getY(i)*(right-left)
+   const z=position.getZ(i),side=Math.sign(z),tag=Math.floor(uv.getX(i))
+   assert.ok(x>0&&y>0&&x<size[0]&&y<size[1],id+' inside study')
+   if(tag===7&&uv.getY(i)===0){
+    assert.ok(Math.hypot(x-ex,y-ey)<.01,id+' eye centre')
+    eyes.add(side)
+   }
+   if(tag===4&&Math.abs(x-px)<10&&Math.abs(y-py)<18)roots.add(side)
+   if(tag===4&&Math.abs(z)>.14)tips.add(side)
+  }
+  for(const pair of [eyes,roots,tips])assert.deepEqual(pair,new Set([-1,1]),id)
+  g.dispose()
+ }
 })
 
 test('live guide groups and roaming groups share their model and occupy both sides across the five zones',()=>{

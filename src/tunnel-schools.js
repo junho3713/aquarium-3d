@@ -163,7 +163,8 @@ export function schoolWindow(id,aspect,fov,follow=false){
 function schoolModel(species,material){
  const tag='flat varying float fin;'
  const stroke='fin=floor(U.x);\n'+(species.motion??'')+beat
- return [species.body(),material(species.skin,stroke,{},{},tag,tag)]
+ const options=species.membranes?{alphaToCoverage:true}:{}
+ return [species.body(),material(species.skin,stroke,options,{},tag+(species.declaration??''),tag)]
 }
 
 function passingModel([full,source]){
