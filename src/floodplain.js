@@ -4,6 +4,7 @@ import * as T from 'three'
 import {buildForest} from './flood-forest.js'
 import {buildRiverFish,riverPass,riverPeriod,gulpAt,riverBreaths} from './pirarucu.js'
 import {buildShoal} from './river-shoal.js'
+import {discusBrood} from './discus-brood.js'
 import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
 import {insectLength,SilverHunt} from './silver-hunt.js'
 
@@ -187,6 +188,7 @@ export function floodplain({group,k,material,motion,residents,life}){
  const points=buildForest({k,material})
  const currentLip=buildRiverFish({group,k,material,motion,residents,points,life})
  buildShoal({group,k,material,motion,residents,life})
+ discusBrood({k,material,motion},residents.find(f=>f.model==='discus'&&f.featured))
  const hunt=new SilverHunt()
  const insect=new T.Mesh(insectMesh(),material(insectSkin(),insectStroke(),{},{stroke:{value:new T.Vector3()}}))
  // Three builds a different shader variant for the close-up render

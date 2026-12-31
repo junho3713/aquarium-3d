@@ -15,6 +15,10 @@ const smooth=MathUtils.smoothstep
 // until it matches a real resident of this species.
 export function selectRiverFish(wing,annex,t,preferred,direct,still,fromPhoto){
  const id=wing.view
+ if(id==='discus-fry'){
+  wing.shoalSlot=0
+  return
+ }
  if(school(id)){
   const index=preferred?.shoalSlot
   if(Number.isInteger(index)&&annex.residents.some(f=>f.model===id&&f.shoalSlot===index))
@@ -28,6 +32,7 @@ export function selectRiverFish(wing,annex,t,preferred,direct,still,fromPhoto){
 }
 
 export function riverSubject(wing,fish){
+ if(wing.view==='discus-fry')return fish.model==='discus'&&fish.featured
  if(wing.view!==fish.model)return false
  if(!school(wing.view))return fish.riverSlot===wing.riverSlot
  return wing.shoalSlot==null?fish.featured:fish.shoalSlot===wing.shoalSlot
@@ -35,10 +40,19 @@ export function riverSubject(wing,fish){
 
 // Offset along the glass from its centre. Stay inside the two jambs
 // even when following a fish that enters a pocket at the far bank.
-export function riverTarget(wing,time,life,aspect){
+export function riverTarget(wing,time,life,aspect,reduced=false){
  const {view,riverSlot,shoalSlot}=wing
+ // A stationary lens needs to cover the adult's whole feeding pocket.
+ if(view==='discus-fry'){
+  wing.fixedBrood=reduced
+  if(reduced){
+   wing.paneOffset=0
+   focus.set([.04,1.17,-.536])
+   return focus
+  }
+ }
  const target=view==='piranha'?shoalCenter(time,focus,life,shoalSlot):
-  view==='discus'?discusCenter(time,focus,life,shoalSlot):riverCenter(time,riverSlot,life,focus,view==='pirarucu'?lip:null)
+  view==='discus'||view==='discus-fry'?discusCenter(time,focus,life,shoalSlot):riverCenter(time,riverSlot,life,focus,view==='pirarucu'?lip:null)
  let offset=0
  if(view==='pirarucu'){
   // One live spine supplies both landmarks, including the offset of
@@ -59,7 +73,7 @@ export function riverTarget(wing,time,life,aspect){
   wing.surfaceLook=feedingLook(target,time,riverSlot)
   offset=target[0]-.39
  }else if(shoalSlot!=null){
-  offset=target[0]-(view==='discus'?.17:.53)
+  offset=target[0]-(view==='piranha'?.53:.17)
  }
  wing.paneOffset=Math.min(7.1,Math.max(-7.1,offset))
  return target
@@ -77,15 +91,17 @@ export function pirarucuZoom(wing,fov,aspect){
 export function shoalZoom(wing,fov,aspect){
  // Keep enough water around a spread tail and avoid chasing the last
  // few pixels as a fish recedes into the roots.
- const slope=wing.view==='piranha'?4.32:5.78
+ const slope=wing.view==='piranha'?4.32:wing.view==='discus-fry'?8.01:5.78
  const size=wing.focusRange*Math.tan(fov*Math.PI/360)
+ if(wing.fixedBrood)return size*Math.min(2.28,1.23*aspect)
  return Math.min(14,size*slope*Math.min(1,aspect))
 }
 
 export function riverAction(wing){
  if(wing.view==='piranha')return wing.shoalSlot==null?follow:wide
  if(wing.view==='arowana')return breath
- if(wing.view==='discus'||wing.view==='pirarucu')return forest
+ if(wing.view==='discus')return brood
+ if(wing.view==='discus-fry'||wing.view==='pirarucu')return forest
  return hunt
 }
 const follow={label:'한 마리 따라보기 ↗',id:'piranha',shoalSlot:7}
@@ -93,3 +109,4 @@ const wide={label:'무리 전체 보기 ↗',id:'piranha'}
 const hunt={label:'수면 사냥 보기 ↗',id:'arowana'}
 const breath={label:'피라루쿠 숨 고르기 ↗',id:'pirarucu'}
 const forest={label:'침수림 전체 보기',id:'amazon'}
+const brood={label:'치어 가까이 보기 ↗',id:'discus-fry'}

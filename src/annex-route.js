@@ -61,6 +61,7 @@ export const stops={
  arowana:[-15.36,extension+18.95,Math.PI/2,-.077,4.82,.22],
  piranha:[-16.72,extension+18.95,Math.PI/2,-.323,3.76,0],
  discus:[-16.8,extension+18.95,Math.PI/2,-.352,4.92,-.32],
+ 'discus-fry':[-16.89,extension+18.95,Math.PI/2,-.18,6.6,-.35],
  otters:[-18.4,extension+33.36,0,-.287,1,.284],
  'otter-close':[-18.4,extension+35.54,0,-.27,2.12,.192],
  'otter-paws':[-18.4,extension+35.62,0,-.46,3.73,.67],

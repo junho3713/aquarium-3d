@@ -2588,6 +2588,10 @@ let dive=null
 for(const info of annex.residents){
  info.annex=true
  info.o.userData.pickId=individuals.push(info)-1
+ if(info.brood){
+  info.brood.userData.pickId=info.o.userData.pickId
+  info.brood.material.uniforms.pickKey.value=info.o.userData.pickId
+ }
 }
 for(const fish of observatory.residents)fish.o.userData.pickId=individuals.push(fish)-1
 for(const fish of wreckResidents.values())fish.o.userData.pickId=individuals.push(fish)-1
@@ -3607,6 +3611,8 @@ function exposeScene(photo=false){
   const size=fish.length*camera.projectionMatrix.elements[5]/(range*min(1,camera.aspect))
   const aperture=(fish.length<.1?.021:.012)*T.MathUtils.smoothstep(size,.33,1.45)
   macroOptics.render(renderer,world,camera,range,aperture,fullQuality)
+ }else if(wing?.view==='discus-fry'&&!reduced){
+  macroOptics.render(renderer,world,camera,wing.focusRange,.011,fullQuality)
  }else if(wing?.view==='arowana'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,.0038+.0052*wing.surfaceLook,fullQuality)
  }else if(!reduced&&(wing?.view==='tree-frog'||wing?.view==='dragonfly')){
@@ -3846,7 +3852,7 @@ book.set('clam',['대왕조개','산호 아래를 보면 주름진 껍데기 사
 book.set('pirarucu',['피라루쿠','몸 뒤쪽에 붉은 테를 두른 큰 비늘이 겹쳐 있어요. 수면 가까이 올라온 피라루쿠가 입으로 공기를 들이마시는 순간을 지켜보세요.'])
 book.set('arowana',['실버아로와나','아래턱 끝에 달린 두 가닥의 수염을 찾아보세요. 수면에 곤충이 떨어지면 주둥이를 들고 다가와 위로 열린 입으로 낚아챕니다.'])
 book.set('piranha',['붉은배피라냐','둥근 이마 아래로 짧고 두툼한 아래턱이 나와 있어요. 무리가 돌아설 때 은빛 비늘과 뒤쪽의 작은 기름지느러미를 찾아보세요.'])
-book.set('discus',['그린 디스커스','청록색 물결무늬와 배 쪽의 붉은 점을 찾아보세요. 무리가 방향을 돌릴 때 동그란 옆모습이 얼마나 가늘어지는지 볼 수 있어요.'])
+book.set('discus',['그린 디스커스','청록색 물결무늬와 배 쪽의 붉은 점을 찾아보세요. 어린 디스커스는 부모의 피부에서 나오는 점액을 먹으며 자라요.'])
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
 book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
 book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍과 등 뒤에 꽃처럼 핀 아가미를 구별해 보세요. 파란 몸 가장자리의 노란 띠가 천천히 물결쳐요.'])
@@ -4081,7 +4087,11 @@ function showInfo(info){
   const close=bird||spider||moon||seal?wing?.view===stop:wreck?watch?.specimen===info:deep&&dive===stop
   focus.textContent=pass?'유영 따라보기':close?(bird?'펭귄관 전체 보기':spider||moon||seal?'수조 전체 보기':wreck?'해적선 전체 보기':'심해 전체 보기'):stop==='crab-feed'?'먹이 집는 모습':stop==='penguin-dive'?'다이빙 보기':stop==='king-family'?'왕펭귄 가족 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?(bird?'penguins':spider?'trench':moon?'jelly-hall':seal?'seals':wreck?'wreck':'abyss'):stop)
-  if(river){
+  if(info.brood){
+   const close=wing?.view==='discus-fry'
+   focus.textContent=close?'디스커스 전체 보기':'치어 가까이 보기'
+   focus.onclick=()=>lookAtAnimal(close?'discus':'discus-fry')
+  }else if(river){
    const following=wing?.view===stop&&riverSubject(wing,info)&&(!info.batch||wing.shoalSlot!=null)
    focus.textContent=following?'수조 전체 보기':stop==='pirarucu'?'숨 고르기 보기':info.batch?'이 개체 따라보기':'가까이 보기'
    focus.onclick=()=>lookAtAnimal(following?'amazon':stop,false,info)
@@ -4505,7 +4515,7 @@ function watchSeal(){
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(p[2]+.251*sin(p[5])-eye-(wing.lift||0),Math.hypot(dx,dd))-.17
 }
-const riverViews=new Set(['arowana','piranha','pirarucu','discus'])
+const riverViews=new Set(['arowana','piranha','pirarucu','discus','discus-fry'])
 const macroTarget=new Float64Array(7)
 const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
 const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
@@ -4538,9 +4548,9 @@ function watchMacro(){
 function watchRiver(){
  // Compute the same pose the renderer will use, including a paused seek
  // or the first frame before the forest has ever been visible.
- if(wing.view==='piranha'||wing.view==='discus')
+ if(wing.view==='piranha'||wing.view==='discus'||wing.view==='discus-fry')
   annex.riverLife.update(t+annex.riverClock.offset,wing.d-annexStops.amazon[1],wing.x+17.8)
- const target=riverTarget(wing,t+annex.riverClock.offset,annex.riverLife,camera.aspect)
+ const target=riverTarget(wing,t+annex.riverClock.offset,annex.riverLife,camera.aspect,reduced)
  wing.d=annexStops.amazon[1]+wing.paneOffset
  const dx=wing.x+17.8-target[2],dd=target[0]-wing.paneOffset
  if(wing.view==='pirarucu'||wing.view==='arowana'||wing.shoalSlot!=null){
@@ -5038,6 +5048,7 @@ function captureView(){
  const zone=venue===area?venue:venue+' · '+area
  const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
   wing?.view==='otter-paws'?'해달의 앞발과 조개':
+  wing?.view==='discus-fry'?'그린 디스커스와 치어들':
   dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
   watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):

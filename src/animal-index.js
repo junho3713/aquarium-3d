@@ -121,6 +121,7 @@ const companions={
  clown:['말미잘','Sea anemone'],
  moray:['청소새우','Cleaner shrimp'],
  angler:['심해새우','Deep-sea shrimp'],
+ discus:['디스커스 치어','Discus fry'],
  'king-family':['어린 왕펭귄','새끼 펭귄','아기 펭귄','King penguin chick']
 }
 // Match the numbered floor plan and the English signs inside each room.

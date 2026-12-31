@@ -78,11 +78,14 @@ function discus(k){
  }
 }
 
-const flex=`
+// The fry use the same displacement as the adult's flanks.
+export const discusBend=`
  float phase=t*(6.03+1.37*variation)+fishLength*397.;
  float weight=smoothstep(-.153,.5,-p.x);
  float bend=phase+4.83*p.x+.36*sin(t*.853+phase*.21);
  float flexion=power*.093*weight*weight*sin(bend);
+`
+const flex=discusBend+`
  if(U.x>3.5&&U.x<4.5){
   float beat=1.847*phase+sign(p.z)*.47-.82*B.y+.47*B.x;
   float reach=B.y*(.77+.23*sin(B.x*3.14159));
@@ -124,14 +127,15 @@ const skin=`
   float r=length(B.xy),angle=atan(B.y,B.x+.00001);
   float fibers=.5+.5*cos(angle*35.+1.94*grain+5.6*r);
   vec3 iris=mix(vec3(.971,.468,.098),vec3(.584,.116,.038),sat(.48+.44*B.y+.258*(grain-.5)));
-  iris*=.641+.19*fibers+.217*fleck.g;
-  iris+=vec3(.271,.173,.071)*(1.-smoothstep(.012,.072,abs(r-.47)));
+  float brow=1.-.6*smoothstep(.16,.69,B.y+.06*grain);
+  iris*=brow*(.544+.268*fibers+.128*fleck.g);
+  iris+=vec3(.175,.102,.054)*brow*(1.-smoothstep(.012,.072,abs(r-.51)));
   vec3 border=mix(vec3(.024,.039,.036),base*.541,smoothstep(.778,.954,r));
-  col=mix(border,iris,smoothstep(.394,.448,r)*(1.-smoothstep(.681,.788,r)));
-  col=mix(col,vec3(.009,.019,.025),1.-smoothstep(.339,.421,r));
-  float glint=length(B.xy-vec2(.158,.263)-.091*reflection.xy);
-  float light=(1.-smoothstep(.024,.132,glint))*.878+.203*exp(-8.47*glint);
-  light+=.164*smoothstep(.071,.51,B.y)*(1.-smoothstep(.437,.811,r));
+  col=mix(border,iris,smoothstep(.422,.492,r+.032*grain)*(1.-smoothstep(.675,.782,r)));
+  col=mix(col,vec3(.009,.019,.025),1.-smoothstep(.345,.45,r));
+  float glint=length((B.xy-vec2(.158,.263)-.107*reflection.xy)*vec2(.7,1.47));
+  float light=(1.-smoothstep(.024,.097,glint))*.439+.146*exp(-8.47*glint);
+  light+=.123*smoothstep(.071,.51,B.y)*(1.-smoothstep(.437,.811,r));
   col+=vec3(.758,.897,.933)*(light+.446*pow(glow,27.)+.361*gleam);
  }else{
   // A heavy nape bar crosses the eye. The others taper and dissolve

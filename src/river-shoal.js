@@ -15,7 +15,7 @@ const stations=[
  -1.69,-1.12,-.553,.01,.49,1.034,1.54,
  -1.45,-.78,-.3,.32,.881,1.36
 ]
-const pack=stations.length
+const pack=stations.length,bodyReach=.66
 // Each bend has an independent position and a shared tangent on both
 // sides. Some return runs turn in midwater. Others reach the roots,
 // pause to feed, then double back past the previous crossing.
@@ -83,16 +83,18 @@ function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,s
  const key=k.V(-.53,.81,-.31),direction=key.clone()
  const varying='varying float variation;'
  const shader=()=>material(skin,`
-   objectKey=pickKey+float(gl_InstanceID);
+   int member=shoalSlots[gl_InstanceID];
+   objectKey=pickKey+float(member);
    float fishLength=length(modelMatrix[0].xyz)*length(instanceMatrix[0].xyz);
    variation=fract(fishLength*158.58);
-   float power=finDrive[gl_InstanceID];
+   float power=finDrive[member];
    p.z*=1.+.024*sin(4.21*t+13.*variation)*exp(-pow(abs(28.*(p.x-.266)),2.));
    ${deform}
    p=(instanceMatrix*vec4(p,1.)).xyz;
    norm=mat3(instanceMatrix)*norm;
- `,{},{riverKey:{value:direction},finDrive:{value:new Float32Array(pack)}},
-  'uniform vec3 riverKey;'+varying,varying+'uniform float finDrive['+pack+'];')
+ `,{},{riverKey:{value:direction},finDrive:{value:new Float32Array(pack)},
+   shoalSlots:{value:Int32Array.from({length:pack},(_,i)=>i)}},
+  'uniform vec3 riverKey;'+varying,varying+'uniform float finDrive['+pack+'];uniform int shoalSlots['+pack+'];')
  shape(k)
  const sample=k.flush(null,false,shader())
  sample.removeFromParent()
@@ -101,17 +103,26 @@ function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,s
   const batch=new T.InstancedMesh(sample.geometry,first?shader():sample.material,lengths.length)
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const inv=new T.Matrix4(),local=new T.Matrix4()
+  let anchor
   const school=lengths.map((length,i)=>{
    const o=i?new T.Object3D():batch
    group.add(o)
    o.scale.setScalar(length)
    const entry={o,model,length,batch,featured:first+i===lead}
+   if(!i){
+    // The groups share one indexed surface, so keep each remap on its
+    // own material. The identity map also works without camera culling.
+    anchor=entry
+    entry.drawSlots=batch.material.uniforms.shoalSlots.value
+    entry.animatedReach=bodyReach
+   }
    residents.push(entry)
    return {o,swim:move(o,i+first,life,entry)}
   })
   function update(time){
    // The first animal is also the anchor of its group. A single bounded
    // sphere lets Three cull the whole shoal even on a tight close-up.
+   const {packed}=anchor
    let span=0
    for(let i=0;i<school.length;i++){
     const {o,swim}=school[i]
@@ -119,11 +130,16 @@ function shoalBatch({k,group,material,motion,residents,life},model,skin,deform,s
     batch.material.uniforms.finDrive.value[i]=finDrive(o,time,lengths[i])
     o.updateMatrix()
     if(!i)inv.copy(o.matrix).invert()
-    batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
-    span=Math.max(span,o.position.distanceTo(batch.position)+.66*lengths[i])
+    else{
+     local.multiplyMatrices(inv,o.matrix)
+     if(packed)local.toArray(packed.poses,16*i)
+     else batch.setMatrixAt(i,local)
+    }
+    span=Math.max(span,o.position.distanceTo(batch.position)+bodyReach*lengths[i])
    }
    batch.boundingSphere.radius=span/lengths[0]
-   batch.instanceMatrix.needsUpdate=true
+   if(packed)packed.moved=true
+   else batch.instanceMatrix.needsUpdate=true
   }
   batch.boundingSphere=new T.Sphere()
   update(0)

@@ -118,13 +118,16 @@ const windowPixels=new Map([
 // Gather only the visible transforms, in original order. Re-evaluate the
 // slot map even while paused, since the camera can move independently.
 function submitColony(o,packed,count,changed){
- const {slot,poses}=packed
- if(changed)slot.needsUpdate=true
+ const {slot,ids,poses}=packed
+ if(changed){
+  if(slot)slot.needsUpdate=true
+  else o.material.uniformsNeedUpdate=true
+ }
  if(count&&(changed||packed.moved||count!==o.count)){
   const out=o.instanceMatrix.array
-  if(count===slot.count)out.set(poses)
+  if(count*16===poses.length)out.set(poses)
   else for(let j=0;j<count;j++){
-   const src=slot.array[j]*16
+   const src=ids[j]*16
    for(let k=0;k<16;k++)out[16*j+k]=poses[src+k]
   }
   o.instanceMatrix.needsUpdate=true
@@ -169,9 +172,9 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
   const high=info.o.geometry
   if(info.closeGeometry){
    models.set(high,{high:info.closeGeometry,low:high,threshold})
-  }else if(batch&&info.model==='tree-frog'){
-   // The irregular shell has no grid LOD. Still test the three widely
-   // separated ledges so underwater portraits skip the entire colony.
+  }else if(batch&&(info.model==='tree-frog'||info.drawSlots)){
+   // The frogs and Amazon shoals have no grid LOD, but a narrow
+   // portrait can still skip most members of a group.
    models.set(high,{high,low:high,threshold})
   }else if(high?.index?.count>=4500&&!models.has(high)){
    const low=shadowLOD(high)
@@ -184,10 +187,12 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
   if(!model)continue
   if(!groups.has(o.parent))groups.set(o.parent,[])
   const members=colonies.get(o)
-  if(members&&info.brookSlot&&!info.packed){
-   info.packed={slot:info.brookSlot,poses:o.instanceMatrix.array.slice(),moved:false}
+  if(members&&(info.brookSlot||info.drawSlots)&&!info.packed){
+   const slot=info.brookSlot
+   info.packed={slot,ids:slot?.array??info.drawSlots,poses:o.instanceMatrix.array.slice(),moved:false}
   }
-  groups.get(o.parent).push({info,o,model,members,reach:members?memberReach(model.high):0,
+  const reach=members?(info.animatedReach??memberReach(model.high)):0
+  groups.get(o.parent).push({info,o,model,members,reach,
    limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
   o.geometry=model.low
  }
@@ -207,7 +212,7 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
     if(!o.visible)continue
     if(members){
      const tracking=target?.batch===o,packed=info.packed
-     // Non-stream colonies still use gl_InstanceID directly and can
+     // Unmapped colonies still use gl_InstanceID directly and can
      // only skip a trailing run without changing animation and picking.
      if(tracking&&!packed){
       o.geometry=model.high
@@ -226,8 +231,8 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
        const member=members[i],p=member.o.position
        bound.set(p,reach*member.length)
        if(member!==target&&!frustum.intersectsSphere(bound))continue
-       if(packed.slot.array[count]!==i){
-        packed.slot.array[count]=i
+       if(packed.ids[count]!==i){
+        packed.ids[count]=i
         changed=true
        }
        count++
