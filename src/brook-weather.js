@@ -1,6 +1,7 @@
 import {Vector3,Vector4} from 'three'
 import {wrap,pulse} from './brook-kit.js'
 import {striderPose} from './brook-shore.js'
+import {crabContacts} from './brook-crab.js'
 
 export const shower=t=>pulse(22,27,37,42,wrap(t,86))
 // A small sheet of quads handles rain, drips from the maple, spreading
@@ -215,10 +216,12 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
 }
 
 export function bedShadows({k,material,motion,residents}){
- const sizes={sculpin:[.69,.246],'river-crab':[.548,.381],'river-shrimp':[.575,.176]}
+ const sizes={sculpin:[.69,.246],'river-crab':[.435,.571],'river-shrimp':[.575,.176]}
  const animals=residents.filter(r=>Object.hasOwn(sizes,r.model))
- for(const {length,model} of animals){
-  const [w,h]=sizes[model]
+ const patches=animals.concat(crabContacts(animals))
+ for(const patch of patches){
+  const {length,model}=patch
+  const [w,h]=patch.sizes??sizes[model]
   k.add(k.grid(1,1,(u,v)=>[(2*u-1)*w*length,.411,(2*v-1)*h*length]),
    (x,y,z,j)=>[(j%2)*2-1,j<2?-1:1,0])
  }
@@ -230,11 +233,13 @@ export function bedShadows({k,material,motion,residents}){
  const {position,tint}=obj.geometry.attributes
  const rest=position.array.slice()
  motion.push(()=>{
-  for(const [i,{o}] of animals.entries()){
+  for(const [i,patch] of patches.entries()){
+   patch.update?.()
+   const {o,x:dx=0,z:dz=0}=patch
    const s=Math.sin(o.rotation.y),c=Math.cos(o.rotation.y)
-   const opacity=(o.scale.x<.001?0:.71)/(1+24*Math.max(0,o.position.y-.424))
+   const opacity=(o.scale.x<.001?0:patch.opacity??.71)/(1+24*Math.max(0,o.position.y-.424))
    for(let j=i*4;j<i*4+4;j++){
-    const x=rest[3*j],z=rest[3*j+2]
+    const x=rest[3*j]+dx,z=rest[3*j+2]+dz
     position.setXYZ(j,x*c+z*s+o.position.x,.411,z*c-x*s+o.position.z)
     tint.setZ(j,opacity)
    }

@@ -1,31 +1,8 @@
 import {colony,portrait,closeSurface,tau,seatOnRocks} from './brook-kit.js'
+import {riverCrabs} from './brook-crab.js'
 
 const {sin,cos,PI}=Math
-const ink=[.034,.022,.013],amber=[.783,.417,.161]
-function crab({oval,line,sweep}){
- const shell=[.446,.185,.066],rust=[.613,.258,.083]
- sweep([[-.231,.14,0,.002,.098],[-.191,.152,0,.062,.203],[-.054,.174,0,.097,.273],
-  [.114,.177,0,.084,.271],[.171,.174,0,.051,.224],[.196,.171,0,.002,.127]],shell,0,14,3)
- for(const s of [-1,1]){
-  line([[.159,.201,.153*s],[.222,.242,.183*s]],.022,amber)
-  oval(.222,.244,.184*s,.024,.023,.023,ink,2)
-  for(let i=0;i<4;i++){
-   const x=.107-.096*i
-   const d=.111-.093*i
-   const a=[x,.148,s*.191,.9],b=[x+d,.194-.018*i,s*(.361-.013*i),.86]
-   const c=[x+d*1.31,.092,s*(.422-.007*i),.58]
-   const foot=[x+d*1.82,0,s*(.483-.018*i),.05]
-   const tag=3+2*i+(s===1?1:0)
-   line([a,b],.036,shell,tag)
-   line([b,c,foot],.029,rust,tag,6,2)
-   oval(...b.slice(0,3),.03,.031,.03,amber,tag,0,7,4)
-  }
-  line([[.101,.135,.18*s],[.181,.12,.325*s],[.283,.148,.312*s]],.053,shell,1,8,2)
-  oval(.313,.151,.286*s,.09,.064,.062,rust,1,-.16)
-  line([[.341,.127,.274*s],[.388,.107,.229*s,.63],[.423,.108,.148*s,.04]],.036,amber,1,7,2)
-  line([[.333,.175,.273*s],[.398,.168,.218*s,.74],[.425,.131,.151*s,.04]],.029,amber,1,7,2)
- }
-}
+const ink=[.034,.022,.013]
 const hardSkin=`
  if(part!=2.){
   col*=.575+.607*mottling+.347*dust;
@@ -33,15 +10,6 @@ const hardSkin=`
   col*=.58+.42*smoothstep(.0,.13,L.y);
   wet=.422;
  }
-`
-const crabWalk=`
- float activity=stride[int(individual)];
- if(part>=3.){
-  float wave=age*11.+floor((part-3.)*.5)*3.14+sign(p.z)*1.5;
-  float stepSize=activity*(1.-smoothstep(.0,.166,p.y));
-  p.y+=.071*stepSize*max(0.,cos(wave));
-  p.z+=.068*stepSize*sin(wave);
- }else if(part==1.)p.y+=.031*sin(age*2.1+p.z*6.);
 `
 // Keep the thorax at y=.14 and the feet at zero: these are the bird's
 // grasp point and the gravel contact used by the live hunting sequence.
@@ -168,21 +136,10 @@ function snail({oval,line,surface,V}){
  },[.375,.288,.109],1)
 }
 const stones=[[-.278,-1.62],[.446,-1.353],[4.067,-1.12],[-4.771,-1.091],[5.71,-.553]]
-const banks=[[-.986,-.79],[1.184,-.934],[3.523,-1.61],[-3.549,-1.1],[1.423,-1.68]]
 const sites=[[-2.729,-.784],[2.688,-.576],[-1.132,-1.552],[1.7,-1.944],[-3.236,-1.781]]
 export function brookBed(context,targets,ground){
  const {brook}=context
- const beach=banks.map(([x,z])=>brook.bottomDweller('river-crab',x,.41,z,-1.04))
- const stride={value:new Float32Array(banks.length)}
- const walking={...context,skinVertex:'uniform float stride[5];'}
- const crabs=colony(walking,'river-crab',[.135,.115,.109,.138,.12],crab,(t,o,i)=>{
-  brook.groundPose(beach[i],o)
-  stride.value[i]=beach[i].effort
- },hardSkin,crabWalk)
- crabs.o.material.uniforms.stride=stride
- portrait(context,targets,crabs,[1.406,.158,.244],[-.99,.437,-.681],{
-  track:(t,out)=>{out.copy(crabs.o.position);out.y+=.026}
- })
+ riverCrabs(context,targets)
 
  const sizes=Array.from({length:20},(_,i)=>.074+.011*cos(i*4.65))
  const group=sizes.map((size,i)=>{

@@ -1303,7 +1303,7 @@ test('brook closeups swap the surface only and restore the light mesh on exit',(
  const camera=new T.PerspectiveCamera(60,1,.035,85)
  const dummy=[new T.BoxGeometry()]
  const models={ray:dummy,clown:dummy,marlin:dummy,tuna:dummy,anemone:dummy,school:[]}
- for(const id of ['tadpole','diving-beetle','river-shrimp']){
+ for(const id of ['tadpole','diving-beetle','river-shrimp','river-crab']){
   const {o,closeGeometry:close,length}=targets.get(id).info
   const low=o.geometry
   assert.ok(close.index.count>low.index.count*2)

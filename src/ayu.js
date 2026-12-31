@@ -8,21 +8,24 @@ const tau=PI*2
 // Plecoglossus altivelis. The olive mantle slopes smoothly to the chin.
 // From snout to peduncle: station, dorsal and ventral edges, half-beam.
 const body=[
- [.5,.001,-.002,.001],[.493,.012,-.013,.015],[.475,.023,-.024,.029],
- [.451,.035,-.033,.039],[.421,.047,-.042,.044],[.38,.059,-.053,.049],
- [.338,.067,-.06,.052],[.302,.072,-.067,.053],[.243,.08,-.073,.057],
- [.154,.085,-.079,.058],[.058,.089,-.081,.056],[-.026,.087,-.077,.052],
- [-.112,.077,-.068,.043],[-.197,.059,-.052,.031],[-.27,.041,-.033,.02],
- [-.322,.031,-.024,.013],[-.355,.029,-.025,.009],[-.379,.012,-.009,.003],
- [-.388,.003,.001,.0005]
+ [.5,-.009,-.014,.002],[.496,.001,-.024,.015],[.48,.011,-.031,.029],
+ [.454,.024,-.036,.041],[.421,.042,-.04,.048],[.38,.058,-.048,.052],
+ [.338,.069,-.055,.054],[.302,.075,-.061,.057],[.243,.082,-.066,.059],
+ [.154,.089,-.071,.059],[.058,.092,-.072,.055],[-.026,.086,-.07,.049],
+ [-.112,.074,-.061,.041],[-.197,.058,-.048,.032],[-.27,.045,-.034,.022],
+ [-.322,.04,-.029,.015],[-.355,.041,-.03,.01],[-.378,.023,-.017,.005],
+ [-.389,.005,.001,.0005]
 ]
-const eyeX=.421,eyeY=.018
-const gill=y=>.315+4.12*(y-.003)**2
-const mouth=x=>.0001-.022*(.5-x)/.093-.0036*sin(PI*(.5-x)/.093)
+const eyeX=.421,eyeY=.0085,eyeWidth=.0176,eyeHeight=.0164
+const gill=y=>.307+4.68*(y-.006)**2
+const mouth=x=>-.012-.015*(.5-x)/.078-.0013*sin(PI*(.5-x)/.078)
 function beam(x,y,c,w){
- const seam=exp(-(((x-gill(y))/.012)**2))
- const rim=exp(-(((hypot(x-eyeX,y-eyeY)-.021)/.0068)**2))
- return w*sqrt(max(0,1-c*c))*(1+.051*c*c+.039*seam+.045*rim)
+ const seam=exp(-(((x-gill(y))/.009)**2))
+ const radius=hypot(x-eyeX,y-eyeY)
+ const orbital=exp(-(((radius-.019)/.0046)**2))
+ const jaw=exp(-(((y-mouth(x))/.0052)**2))*ease(.397,.46,x)
+ const cheek=exp(-(((x-.349)/.029)**2+((y+.005)/.028)**2))
+ return w*sqrt(max(0,1-c*c))*(1+.06*c*c+.057*seam+.049*orbital-.067*jaw+.065*cheek)
 }
 function cheek(x,y){
  let a=0,b=1
@@ -71,11 +74,11 @@ function model(k,hero,j){
   const r=hero?8:3,sectors=hero?24:10
   const eye=surface(r,sectors,(u,a)=>{
    const radius=1.116*(1-u*.995)
-   const x=eyeX+.0209*radius*cos(a),y=eyeY+.0199*radius*sin(a)
-   const rise=.0012+.0096*sqrt(max(0,1-radius*radius))
+   const x=eyeX+eyeWidth*radius*cos(a),y=eyeY+eyeHeight*radius*sin(a)
+   const rise=.0012+.0083*sqrt(max(0,1-radius*radius))
     +.0017*exp(-(((radius-.961)/.091)**2))-.00105*radius**13
    return V(x,y,side*(cheek(x,y)+rise))
-  },(x,y)=>[(x-eyeX)/.0209,(y-eyeY)/.0199,side],1)
+  },(x,y)=>[(x-eyeX)/eyeWidth,(y-eyeY)/eyeHeight,side],1)
   const pupil=Array.from(eye.index.array)
   for(let i=1;i<sectors-1;i++)pupil.push(r,r+i*(r+1),r+(i+1)*(r+1))
   eye.setIndex(pupil)
@@ -84,52 +87,53 @@ function model(k,hero,j){
    for(const band of [-1,0,1]){
     const rows=[]
     for(let i=0;i<=15;i++){
-     const u=i/15,x=.499-.091*u,y=mouth(x)+band*(.0013+.0012*sin(PI*u))
-     const w=(band===0?.00128:.00194)*(.23+.77*sin(PI*u)**.46)
+     const u=i/15,x=.498-.076*u,y=mouth(x)+band*(.0011+.00063*sin(PI*u))
+     const w=(band===0?.00083:.00114)*(.23+.77*sin(PI*u)**.46)
      rows.push([x,y,side*cheek(x,y),w])
     }
-    sweep(rows,band===0?[.096,.082,.057]:band<0?[.697,.628,.453]:[.312,.291,.158],2,5,1)
+    sweep(rows,band===0?[.255,.181,.157]:band<0?[.71,.569,.487]:[.526,.395,.303],2,5,1)
    }
    const rows=[]
    for(let i=0;i<=17;i++){
-    const u=i/17,y=.056-.104*u,x=gill(y)+.0027
-    rows.push([x,y,side*cheek(x,y),.0003+.0021*sin(PI*u)])
+    const u=i/17,y=.054-.099*u,x=gill(y)+.0027
+    rows.push([x,y,side*cheek(x,y),.00018+.00111*sin(PI*u)])
    }
    sweep(rows,[.567,.593,.466],2,6,1)
   }
-  // Pectoral and pelvic fins trail below the yellow shoulder patch.
+  // A short fan folded against the flank at speed, with the ventral
+  // rays sweeping aft. Root stations sit beneath the gill flap.
   web(6,12,[
-   [.316,-.012,.048,.169,-.037,.087],[.31,-.019,.048,.16,-.046,.09],
-   [.307,-.025,.047,.187,-.06,.087],[.312,-.035,.042,.227,-.065,.079],
-   [.318,-.042,.036,.282,-.054,.061]
+   [.304,-.013,.041,.205,-.012,.076],[.302,-.019,.043,.19,-.029,.086],
+   [.303,-.025,.042,.193,-.058,.09],[.307,-.032,.039,.209,-.078,.086],
+   [.314,-.038,.032,.257,-.068,.069],[.317,-.042,.027,.293,-.054,.054]
   ],side)
   web(7,8,[
-   [.047,-.07,.013,-.062,-.117,.06],[.032,-.074,.012,-.072,-.12,.052],
-   [.017,-.075,.01,-.058,-.105,.042],[.011,-.075,.008,-.031,-.091,.028]
+   [.063,-.062,.012,-.042,-.104,.057],[.044,-.063,.012,-.063,-.114,.052],
+   [.027,-.064,.009,-.071,-.098,.038],[.012,-.063,.006,-.046,-.085,.019]
   ],side)
  }
 
  web(3,11,[
-  [.071,.081,0,.011,.158,0],[.053,.081,0,-.018,.167,0],
-  [.021,.081,0,-.053,.161,0],[-.024,.079,0,-.092,.143,0],
-  [-.067,.077,0,-.12,.134,0],[-.094,.071,0,-.124,.099,0]
+  [.111,.077,0,.021,.168,0],[.082,.081,0,-.004,.182,0],
+  [.045,.08,0,-.034,.166,0],[.012,.078,0,-.054,.139,0],
+  [-.012,.074,0,-.065,.113,0],[-.036,.07,0,-.068,.089,0]
  ])
  web(4,15,[
-  [-.156,-.052,0,-.223,-.098,0],[-.171,-.049,0,-.238,-.097,0],
-  [-.198,-.045,0,-.254,-.077,0],[-.235,-.036,0,-.282,-.059,0],
-  [-.275,-.026,0,-.306,-.045,0],[-.294,-.023,0,-.305,-.03,0]
+  [-.137,-.045,0,-.207,-.101,0],[-.161,-.046,0,-.225,-.099,0],
+  [-.19,-.042,0,-.243,-.082,0],[-.218,-.036,0,-.266,-.063,0],
+  [-.255,-.027,0,-.281,-.05,0],[-.27,-.024,0,-.29,-.033,0]
  ])
  web(5,18,[
-  [-.315,.025,0,-.463,.112,0],[-.338,.021,0,-.496,.122,0],
-  [-.358,.014,0,-.487,.092,0],[-.367,.009,0,-.44,.041,0],
-  [-.375,.001,0,-.421,.003,0],[-.366,-.007,0,-.445,-.039,0],
-  [-.353,-.014,0,-.488,-.088,0],[-.341,-.017,0,-.491,-.11,0],
-  [-.316,-.019,0,-.46,-.095,0]
+  [-.312,.029,0,-.461,.107,0],[-.337,.025,0,-.493,.114,0],
+  [-.356,.018,0,-.483,.085,0],[-.364,.012,0,-.457,.041,0],
+  [-.371,.004,0,-.419,.006,0],[-.363,-.009,0,-.454,-.037,0],
+  [-.352,-.017,0,-.486,-.084,0],[-.337,-.022,0,-.497,-.106,0],
+  [-.31,-.021,0,-.468,-.098,0]
  ])
- // The small adipose fin is fleshy and has no supporting rays.
+ // Smooth, fleshy adipose fin with the orange confined to its rim.
  web(8,4,[
-  [-.229,.041,0,-.248,.059,0],[-.241,.04,0,-.261,.07,0],
-  [-.256,.037,0,-.278,.067,0],[-.269,.033,0,-.279,.046,0]
+  [-.187,.049,0,-.201,.059,0],[-.207,.052,0,-.225,.073,0],
+  [-.227,.044,0,-.248,.072,0],[-.244,.041,0,-.254,.054,0]
  ])
 }
 
@@ -147,11 +151,13 @@ const swim=`
  if(part==6.||part==7.){
   float spread=B.y*B.y*(1.-.68*effort);
   float flick=sin(5.97*t+9.07*ayuTone+B.z*.63);
-  p.z+=B.z*spread*(.009+.019*flick);
-  p.y+=.009*spread*cos(4.68*t+ayuTone);
+  p.z+=B.z*spread*(.012+.023*flick);
+  p.y+=.013*spread*cos(4.68*t+ayuTone);
  }else if(part==0.||part==2.){
-  float operculum=1.-smoothstep(.004,.03,abs(p.x-.318-4.12*p.y*p.y));
+  float operculum=1.-smoothstep(.004,.03,abs(p.x-.31-4.68*(p.y-.006)*(p.y-.006)));
   p.z+=sign(p.z)*.00139*operculum*(.64+.36*sin(5.69*t+7.3*ayuTone));
+ }else if(part==5.){
+  p.z+=.019*B.y*B.y*sin(gait.x-3.847)*(.23+.77*effort);
  }else if(part==3.){
   p.y-=.017*effort*B.y;
   p.x-=.013*effort*B.y;
@@ -172,90 +178,116 @@ const swim=`
 `
 const skin=`
  float part=floor(U.x+.5);
- vec2 stripe=L.xy+L.z*vec2(.23,.66)+ayuTone*10.3;
- float grit=n(stripe*282.);
- float cloud=fb(stripe*27.);
+ // Independent planes of pigment keep the nose, back and rolling
+ // flanks from developing long streaks when the fish banks.
+ vec2 skinUV=L.xy+ayuTone*7.91;
+ float grit=.63*n(skinUV*328.)+.37*n(L.xz*369.+ayuTone);
+ float cloud=.65*fb(skinUV*36.)+.35*fb(28.*L.xz-ayuTone);
  float rim=pow(sat(1.+dot(rd,norm)),2.4);
  vec3 bounce=reflect(rd,norm);
- float window=exp(-11.*(bounce.y-.46)*(bounce.y-.46));
- float glint=pow(sat(dot(bounce,sun)),39.);
- vec3 olive=mix(vec3(.062,.149,.141),vec3(.28,.327,.139),.23*cloud+.591*ayuTone);
- vec3 pearl=mix(vec3(.714,.817,.823),vec3(.868,.843,.702),.463*cloud+.31*ayuTone);
- float wet=.46;
+ float glint=pow(sat(dot(bounce,sun)),49.);
+ float sky=smoothstep(.06,.79,bounce.y);
+ vec3 olive=mix(vec3(.047,.101,.108),vec3(.241,.264,.136),.42*cloud+.29*ayuTone);
+ float wet=.33;
  if(part==0.){
-  float y=B.x+.04*(cloud-.52);
-  float belly=1.-smoothstep(-.75,-.179,y);
-  float head=smoothstep(.304,.38,L.x);
-  float line=.006-.018*exp(-27.*(L.x-.112)*(L.x-.112))+.026*L.x;
-  float lateral=abs(L.y-line);
-  float shoulder=smoothstep(.093,.653,y+.033*(grit-.5));
-  col=mix(pearl,olive,shoulder);
-  col=mix(col,vec3(.934,.931,.833),belly*.541);
-  col*=1.-.39*smoothstep(.653,.97,y);
-  vec2 cell=vec2((L.x+.07*L.y)*148.,(L.y-line)*209.);
-  float aa=1.-smoothstep(.39,1.29,max(fwidth(cell.x),fwidth(cell.y)));
+  float y=B.x+.052*(cloud-.5);
+  float head=smoothstep(.29,.34,L.x);
+  float tail=1.-smoothstep(-.369,-.273,L.x);
+  float lateral=.009-.014*exp(-31.*(L.x-.091)*(L.x-.091))+.013*L.x;
+  float belly=1.-smoothstep(-.89,-.17,y);
+  float back=smoothstep(.027,.692,y+.031*grit);
+  vec3 silver=mix(vec3(.365,.435,.437),vec3(.596,.648,.587),.29*cloud+.44*ayuTone);
+  silver+=vec3(.215,.214,.164)*belly;
+  silver=mix(silver,vec3(.724,.752,.688),smoothstep(.5,.88,-y));
+  col=mix(silver,olive,back);
+  col*=1.-.26*smoothstep(.61,.98,y);
+  // Offset, overlapping crescents fade to an averaged sheen at shoal scale.
+  vec2 cell=vec2((L.x+.083*L.y)*141.,(L.y-lateral)*178.);
+  float aa=1.-smoothstep(.49,1.47,max(fwidth(cell.x),fwidth(cell.y)));
   cell.x+=.5*mod(floor(cell.y),2.);
   float seed=n(floor(cell)+vec2(93.*ayuTone,.0));
   vec2 flake=fract(cell)-.5;
-  float edge=flake.x-.46*flake.y*flake.y+.23+.096*(seed-.5);
-  float scaleLip=1.-smoothstep(.031,.178,abs(edge));
-  float wink=smoothstep(.75,.956,seed)*smoothstep(-.41,.39,flake.x);
-  float scales=(1.-head)*aa*(1.-.56*belly);
-  col*=.857+.136*cloud+.133*grit;
-  col*=1.+scales*(.14*(seed-.5)-.155*scaleLip+.083*flake.x);
-  float silver=.049+.287*window+.197*bounce.y+.44*glint;
-  col+=vec3(.696,.872,1.)*silver*((.64+.42*wink*scales)*(1.-.61*shoulder)+.11*rim);
-  float trace=(1.-smoothstep(.00071,.0028,lateral))*(1.-head);
-  col*=1.-trace*(.093+.15*grit);
-  col+=vec3(.151,.184,.136)*trace*wink;
+  float edge=flake.x-.73*flake.y*flake.y+.214+.092*(seed-.5);
+  float scaleLip=1.-smoothstep(.039,.174,abs(edge));
+  float wink=smoothstep(.67,.93,seed)*(1.-smoothstep(.04,.32,abs(edge)))
+    *(1.-smoothstep(.12,.49,abs(flake.y)));
+  float scales=(1.-head)*aa*(1.-.66*belly);
+  col*=.79+.213*cloud+.192*grit;
+  col*=1.+scales*(.112*(seed-.5)-.157*scaleLip+.064*flake.x);
+  float trace=(1.-smoothstep(.0006,.002,abs(L.y-lateral)))*(1.-head);
+  col*=1.-trace*(.083+.12*grit);
+  float ripple=fb(3.*bounce.xz+vec2(4.*L.x,.1*t));
+  float longFlash=exp(-18.*pow(abs(bounce.y-.49+.18*(ripple-.5)),2.));
+  float flank=exp(-20.*pow(abs(y-.247+.114*(cloud-.5)),2.));
+  col+=vec3(.73,.89,1.)*(.31*longFlash+.17*flank+.186*sky)
+       *(.47+.68*ripple+.25*wink*scales)*(1.-.41*back);
+  col+=vec3(.094,.114,.122)*wink*scales*(.23+.61*sky);
+  float striation=.5+.5*sin(326.*(L.y-lateral)+2.*cloud);
+  col+=vec3(.054,.057,.042)*striation*(1.-head)*(1.-back);
 
-  // A slanted saffron oval just behind the gill cover, strongest on
-  // the larger, station-holding fish. Preserve the scales through it.
-  vec2 mark=(L.xy-vec2(.244+.017*(ayuTone-.5)+.158*L.y,.011))/vec2(.023,.031);
-  float spot=1.-smoothstep(.74,1.18,length(mark)+.203*(cloud-.53)+.086*(grit-.5));
-  col=mix(col,vec3(.998,.756,.067)*(.743+.183*grit+.163*cloud),spot*(.568+.403*ayuTone));
-  float gill=L.x-.315-4.12*(L.y-.003)*(L.y-.003);
-  float seam=(1.-smoothstep(.045,.064,abs(L.y)))*(1.-smoothstep(.0006,.0045,abs(gill)));
-  float cheek=exp(-12.*abs(L.x-.36)-57.*abs(L.y+.013));
-  col=mix(col,vec3(.762,.676,.433),cheek*(.29+.314*cloud));
-  col*=1.-.39*seam;
-  float mouth=.0001-.022*(.5-L.x)/.093-.0036*sin(3.14159*(.5-L.x)/.093);
-  float lip=smoothstep(.401,.42,L.x)*(1.-smoothstep(.0007,.0022,abs(L.y-mouth)));
-  float nare=length((L.xy-vec2(.462,.013))/vec2(.0047,.0027));
-  col*=1.-.607*lip-.574*(1.-smoothstep(.52,1.36,nare));
+  // The gold patch diffuses through the silver below the shoulder.
+  vec2 mark=(L.xy-vec2(.25+.016*(ayuTone-.5)+.094*L.y,.009))/vec2(.013,.032);
+  float r=length(mark)+.37*(cloud-.53)+.16*(grit-.5);
+  float spot=(1.-smoothstep(.42,1.39,r))*(.48+.24*ayuTone);
+  col=mix(col,vec3(.967,.779,.215)*(.68+.22*grit+.25*cloud),spot);
+  col=mix(col,vec3(.733,.559,.161),tail*(.31+.44*grit));
+  float gill=L.x-.307-4.68*(L.y-.006)*(L.y-.006);
+  float mask=1.-smoothstep(.035,.063,abs(L.y-.006));
+  float seam=mask*(1.-smoothstep(.0007,.0044,abs(gill)));
+  float cover=exp(-19.*abs(L.x-.356)-25.*abs(L.y+.007));
+  float cheek=exp(-23.*abs(L.x-.388)-84.*abs(L.y+.018));
+  col=mix(col,vec3(.442,.266,.189),cheek*(.51+.37*cloud));
+  float bone=abs(gill-.037+.28*L.y+4.1*L.y*L.y);
+  float filaments=fb(vec2(105.*(gill+.25*L.y),45.*L.y));
+  col=mix(col,vec3(.704,.503,.346),cover*(.15+.39*filaments));
+  col+=vec3(.233,.251,.257)*cover*filaments*sky;
+  col+=vec3(.245,.243,.221)*mask*exp(-137.*abs(bone-.006))*(.24+sky);
+  col*=1.-.39*seam-.21*mask*exp(-145.*bone);
+  vec2 eye=(L.xy-vec2(.421,.0085))/vec2(.0176,.0164);
+  col*=1.-.36*exp(-3.9*abs(length(eye)-1.03));
+  float mouth=-.012-.015*(.5-L.x)/.078-.0013*sin(3.14159*(.5-L.x)/.078);
+  float lip=smoothstep(.418,.451,L.x)*(1.-smoothstep(.0006,.0018,abs(L.y-mouth)));
+  float nare=length((L.xy-vec2(.461,.005))/vec2(.0036,.0018));
+  col*=1.-.47*lip-.41*(1.-smoothstep(.42,1.28,nare));
+  col=mix(col,vec3(.761,.547,.466),smoothstep(.443,.49,L.x)*exp(-105.*abs(L.y-mouth))*.76);
  }else if(part==1.){
-  vec2 disk=B.xy-vec2(.061+.061*sin(1.3*t+ayuTone),-.046+.038*cos(2.13*t));
+  vec2 disk=B.xy-vec2(.06+.023*sin(1.3*t+ayuTone),-.025+.021*cos(2.13*t));
   float iris=length(disk),radius=length(B.xy);
-  float fibre=sin(64.*atan(disk.y,disk.x+.0001)+2.77*grit);
-  vec3 ring=mix(vec3(.419,.365,.158),vec3(.896,.881,.667),.54-.376*B.y);
-  ring*=.79+.115*fibre+.207*grit;
-  col=mix(vec3(.014,.027,.029),ring,smoothstep(.494,.622,iris)*(1.-smoothstep(.806,.953,radius)));
-  col=mix(col,olive,smoothstep(.957,1.1,radius));
-  col+=vec3(.111,.173,.197)*smoothstep(.37,.976,bounce.y);
-  wet=1.36;
+  float fibre=sin(62.*atan(disk.y,disk.x+.0001)+2.77*grit);
+  vec3 ring=mix(vec3(.181,.189,.136),vec3(.818,.806,.658),.48-.47*B.y);
+  ring*=.73+.132*fibre+.22*grit;
+  col=mix(vec3(.013,.019,.017),ring,smoothstep(.54,.632,iris)*(1.-smoothstep(.849,.975,radius)));
+  col=mix(col,olive,smoothstep(.94,1.12,radius));
+  col+=vec3(.107,.161,.199)*sky;
+  col+=vec3(.51,.616,.697)*(1.-smoothstep(.058,.201,length(disk-vec2(.198,.34))));
+  wet=.89;
  }else if(part==2.){
-  col=B*(.793+.316*grit);
+  col=B*(.711+.29*grit+.21*cloud);
  }else{
-  float a=abs(fract(B.x+.5)-.5);
-  float ray=1.-smoothstep(.036,.165,a);
+  float f=B.x+.032*grit;
+  float a=abs(fract(f+.5)-.5);
+  float blur=clamp(.4*fwidth(f),.019,.42);
+  float ray=(1.-smoothstep(.024,.122+blur,a))*(1.-1.67*blur);
+  float branches=(1.-smoothstep(.022,.16+blur,abs(fract(2.*f+.5)-.5)))*smoothstep(.44,.9,B.y);
   float hem=smoothstep(.87,.999,B.y);
-  float base=1.-smoothstep(.16,.81,B.y);
+  float root=1.-smoothstep(.17,.78,B.y);
   float paired=part==6.||part==7.?1.:0.;
-  vec3 amber=mix(vec3(.561,.437,.168),vec3(.806,.723,.302),cloud);
-  col=mix(olive,amber,.182+.341*paired+.364*base);
-  if(part==3.)col*=.71-.29*B.y;
-  if(part==5.)col=mix(col,amber,.46*(1.-hem));
+  vec3 smoke=mix(vec3(.102,.146,.153),vec3(.369,.423,.391),cloud);
+  vec3 honey=vec3(.793,.611,.169);
+  col=mix(smoke,honey,root*(part==5.?.85:.19)+paired*.08);
+  float film=exp(-10.*pow(abs(bounce.y-.62),2.));
+  col+=vec3(.237,.264,.278)*(.66*ray+.33*branches+.31*hem+.25*grit);
+  col+=vec3(.21,.252,.27)*film*(.44+.56*ray+.49*paired);
+  col+=vec3(.067,.089,.099)*sky;
+  alpha=clamp(.52+.22*root+.16*ray+.072*hem-.12*paired,.39,.98);
   if(part==8.){
-   col=mix(olive,vec3(.988,.461,.057),smoothstep(.42,.86,B.y));
-   ray=.91;
+   col=mix(olive+vec3(.124,.117,.072),vec3(.964,.577,.121),smoothstep(.7,.97,B.y)*.91);
+   alpha=.91;
   }
-  col*=.698+.316*ray+.163*grit;
-  col+=vec3(.109,.118,.089)*(ray+.37*hem);
-  alpha=clamp(.49+.165*base+.304*ray+.121*hem-.078*paired,.385,1.);
-  wet=.237;
+  wet=.182;
  }
  float direct=sat(dot(norm,sun));
- col*=vec3(.713,.776,.803)+vec3(.278,.254,.196)*direct+.109*top+.192*caustic(P,1.47);
+ col*=vec3(.691,.736,.76)+vec3(.241,.215,.181)*direct+.11*top+.183*caustic(P,1.47);
  col+=vec3(.823,.947,1.)*wet*(.397*glint+.154*rim);
  col=mix(col,vec3(.061,.277,.276),.148*smoothstep(1.67,6.25,d));
 `
@@ -374,7 +406,7 @@ function steer(t,o,at,seed,gait,velocity,life,agent){
 }
 
 function ayuMaterial(material,station,current){
- return material(skin,swim,{alphaToCoverage:true},
+ return material(skin,swim,{transparent:true,forceSinglePass:true},
   {station:{value:station},current:{value:current}},'varying float ayuTone;',uniforms)
 }
 export function jumpingAyu(context){

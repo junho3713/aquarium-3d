@@ -7,6 +7,7 @@ import {brookSound} from '../src/brook-sound.js'
 import {streamCover} from '../src/stream-cover.js'
 import {kit} from '../src/landscapes.js'
 import {juvenilePool} from '../src/brook-nursery.js'
+import {riverCrabs,crabContacts} from '../src/brook-crab.js'
 import {stream} from '../src/meadow-route.js'
 
 test('the two quiet pockets stay inside the pane, glide through turns and freeze exactly',()=>{
@@ -35,6 +36,54 @@ test('the two quiet pockets stay inside the pane, glide through turns and freeze
    }
    if(diver)assert.ok(dives>=2)
   }
+ }
+})
+
+test('stream crabs keep eight foot contacts and drive the step from travel, not elapsed time',()=>{
+ const grid=(n,m,point)=>{
+  const g=new T.PlaneGeometry(1,1,n,m)
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++)g.attributes.position.setXYZ(j*(n+1)+i,...point(i/n,j/m))
+  g.computeVertexNormals()
+  return g
+ }
+ const material=(fragmentShader,vertexShader,opts,uniforms)=>new T.ShaderMaterial({fragmentShader,vertexShader,uniforms})
+ const k=kit({grid,material,mesh:(g,m)=>new T.Mesh(g,m)},null,14)
+ const brook=brookLife(422,brookClimate()),motion=[],residents=[]
+ riverCrabs({k,material,brook,motion,residents,group:new T.Group()},new Map())
+ const {o,length,closeGeometry}=residents[0]
+ const contacts=crabContacts(residents)
+ assert.equal(contacts.length,8*residents.length)
+ const front=contacts.slice(0,8)
+ for(const g of [o.geometry,closeGeometry]){
+  const {uv,position}=g.attributes
+  const tips=new Map()
+  for(let i=0;i<uv.count;i++){
+   const tag=uv.getX(i)
+   if(tag>=3&&tag<=10)tips.set(tag,Math.min(tips.get(tag)??Infinity,position.getY(i)))
+  }
+  assert.equal(tips.size,8)
+  for(const y of tips.values())assert.ok(Math.abs(y)<.002)
+ }
+ const {stride,travelX,travelZ,stepCycle}=o.material.uniforms
+ const crab=brook.bottom[0]
+ crab.from.copy(crab.p)
+ crab.effort=1
+ crab.p.x+=.116*length
+ motion[0](1)
+ const x=travelX.value[0],z=travelZ.value[0]
+ assert.ok(Math.abs(stepCycle.value[0]-Math.PI)<1e-5)
+ for(const pad of front)pad.update()
+ assert.equal(front.filter(pad=>pad.opacity<.01).length,4)
+ assert.ok(Math.abs(Math.hypot(x,z)-1)<1e-6)
+ crab.p.x-=.232*length
+ motion[0](1)
+ assert.ok(Math.abs(x+travelX.value[0])+Math.abs(z+travelZ.value[0])<1e-5)
+ crab.effort=0
+ motion[0](5)
+ assert.equal(stride.value[0],0)
+ for(const pad of front){
+  pad.update()
+  assert.ok(pad.opacity>.6)
  }
 })
 

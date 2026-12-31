@@ -3278,7 +3278,7 @@ function habitatZoom(){
   const [fixed,height,width]=reduced?target.still:target.tracking
   // Keep small subjects readable as they move between the pane and the
   // gravel. Manual zoom and reduced-motion portraits stay at a fixed lens.
-  const distance=!reduced&&target.info?.closeGeometry&&wing.focusRange||fixed
+  const distance=!reduced&&(target.info?.closeGeometry||wing.view==='ayu')&&wing.focusRange||fixed
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
  }
  if(isMacro(wing.view)){
@@ -4404,7 +4404,7 @@ function watchBloom(){
  tarPitch=Math.atan2(dy,Math.hypot(dx,dd))-.17
  if(target.info.room===12){
   wing.focusRange=Math.hypot(dx,dy,dd)
-  if((target.flightZoom||target.info.closeGeometry)&&!wing.freeLens&&!reduced)zoomGoal=habitatZoom()
+  if((target.flightZoom||target.info.closeGeometry||wing.view==='ayu')&&!wing.freeLens&&!reduced)zoomGoal=habitatZoom()
  }
  if((target.meadow||target.glide)&&!reduced){
   wing.focusRange=Math.hypot(dx,dy,dd)
