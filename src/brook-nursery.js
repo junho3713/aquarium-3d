@@ -56,6 +56,12 @@ export function juvenilePool(diver,i,seed=0){
   pose.thrust=min(1,a.speed*6+Math.abs(lift)*2.6)
   return pose
  }
+ // Cue the next decision, never a change of position. Neighbours keep
+ // swimming on their own clocks and the current breath can finish.
+ if(diver)update.breathe=()=>{
+  if(surface)return
+  next=breath=age+1.83
+ }
  return update
 }
 
@@ -369,5 +375,6 @@ export function nursery(context,targets,seed){
   }
   portrait(context,targets,info,diver?[1.08,.094,.096]:[1.09,.124,.117],
    [diver?-2.41:2.29,diver?1.11:.748,-.25],{track:(_t,out)=>out.copy(info.o.position),still:[1.32,1.24,2.28]})
+  if(diver)targets.get('diving-beetle').breathe=swim[0].breathe
  }
 }

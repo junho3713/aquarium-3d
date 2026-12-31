@@ -21,7 +21,7 @@ export function tourLighting(read,apply){
 
 // The controls operate the live 3D world. A change of viewpoint happens
 // only under the opaque part of the fade, never by interpolating through glass.
-export function themePlayer({select,play,paused,reduced,lights,resumeGuide,prepare,compose,finish}){
+export function themePlayer({select,play,paused,reduced,lights,forest,resumeGuide,prepare,compose,finish}){
  const $=id=>document.getElementById(id)
  const map=$('visitorMap'),menu=$('themeList'),toggle=$('switchThemes')
  const title=$('mapTitle'),hint=$('mapHint'),mapTitle=title.textContent,mapHint=hint.textContent
@@ -77,6 +77,7 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide,prepa
   changing=true
   try{
    lights.cue(current.shot.light)
+   forest?.cue(current.shot)
    select(current.shot.id,current.shot)
    if(current.shot.camera)compose?.(current.shot,reduced?0:current.elapsed)
   }finally{changing=false}
@@ -92,6 +93,7 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide,prepa
   if(!p?.shots.length)return
   if(map.open)map.close()
   lights.finish()
+  forest?.finish()
   program=p;index=-1;time=0;transition=null
   caption.title=p.guide?'생물 사진 도감으로 돌아가기 (N)':'다른 테마 선택 (T)'
   play()
@@ -102,6 +104,7 @@ export function themePlayer({select,play,paused,reduced,lights,resumeGuide,prepa
  function stop(){
   if(!program||changing)return false
   lights.finish()
+  forest?.finish()
   if(program.shots[index]?.camera)finish?.()
   program=null;transition=null;index=-1
   fade(0)

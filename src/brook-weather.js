@@ -61,7 +61,7 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
   if(U.y<.003)discard;
   float r=length(B.xy);
   if(U.x>12.5){
-   float width=max(.023,fwidth(r));
+   float width=clamp(fwidth(r),.023,.121);
    alpha=U.y*(1.-smoothstep(.0,width*1.75,abs(r-.78)));
    col=vec3(.7,.926,.917);
   }else if(U.x>11.5){
@@ -70,11 +70,15 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
   }else if(U.x>10.5){
    float angle=atan(B.x,B.y+.00001);
    float leaf=(.41+.56*pow(.5+.5*cos(7.*angle),.63)+.052*sin(41.*angle))*(.8+.2*cos(angle));
-   float shape=mix(.86-.15*abs(B.x),leaf,treeSeason.z);
+   float tip=1.-smoothstep(.0,.19,abs(B.x));
+   float petal=.64+.19*cos(2.*angle)+.11*cos(angle)-.17*tip*step(.0,B.y);
+   float shape=mix(petal,leaf,treeSeason.z);
    alpha=U.y*(1.-smoothstep(shape-.13,shape,r));
-   col=mix(vec3(1.,.847,.822),vec3(.644+.264*B.z,.076+.394*B.z,.021),treeSeason.z);
-   col*=.82+.18*sin(B.z*32.+t*.91);
-   col+=.112*(1.-smoothstep(.024,.077,abs(B.x)));
+   float fold=abs(B.x-.073*sin(B.y*3.4));
+   float vein=1.-smoothstep(.013,.068,fold);
+   vec3 blossom=mix(vec3(.76,.418,.497),vec3(1.,.87,.84),smoothstep(-.79,.45,B.y+.23*fold));
+   col=mix(blossom,vec3(.644+.264*B.z,.076+.394*B.z,.021),treeSeason.z);
+   col*=(.84+.16*sin(B.z*32.+t*.91))*(.91+.095*B.x+.07*vein);
   }else if(U.x>9.5||U.x>.5&&U.x<1.5||U.x>2.5&&U.x<5.5){
    // Leave a transparent border at all scales, even when a whole
    // rain ring covers just a few pixels in the overhead view.
@@ -158,11 +162,14 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
    float arrival=max(0.,phase-.528);
    float a=B.z*17.+fall*12.+2.*phase;
    q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
-   float size=.018+.025*treeSeason.z+.017*B.z;
+   float size=.014+.029*treeSeason.z+.014*B.z;
+   q.x*=mix(.36+.64*abs(sin(a*.84)),1.,floating);
    p.x+=.41*sin(a*.75)+.64*phase+size*q.x;
    p.y+=.019+(1.-fall)*(2.35+.83*B.z)+size*q.y*(1.-.84*floating);
    p.z+=.17*cos(a)+2.5*arrival+q.y*size*floating;
    amount=(treeSeason.x+treeSeason.z)*smoothstep(.0,.089,phase)*(1.-smoothstep(.82,.99,phase));
+   float depth=-(modelViewMatrix*vec4(p,1.)).z;
+   if(!isOrthographic)amount*=1.-.82*smoothstep(.13,.55,size*projectionMatrix[1][1]/max(.1,depth));
   }else if(U.x>9.5){
    p.xz=sip.xy+q*(.038+.37*sip.z);
    p.y+=.012+.008*sin(4.6*p.x-3.61*p.z-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t);

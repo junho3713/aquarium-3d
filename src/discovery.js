@@ -4,6 +4,9 @@ const shot=(id,title,duration)=>({id,title,duration})
 const moonlit=(id,title,duration,light='night')=>({...shot(id,title,duration),light})
 // elevation, swivel and magnification at each end of a wide shot
 const glide=(id,title,a,b,c,d,e,f,duration=18)=>({...shot(id,title,duration),camera:[a,b,c,d,e,f]})
+const forest=(id,title,duration,season,weather,light='day',camera)=>({
+ ...shot(id,title,duration),season,weather,light,camera
+})
 export function composeShot(view,shot,elapsed){
  const [a,b,c,d,e,f]=shot.camera
  const t=Math.min(1,Math.max(0,elapsed/shot.duration))
@@ -322,6 +325,24 @@ export const programs=[
    shot('kingfisher','물고기를 낚아채는 물총새',12),
    shot('tree-frog','젖은 돌 위 청개구리의 도약',14),
    shot('ayu-leap','물살을 거스르는 은어 한 쌍',10)
+  ]
+ },
+ {
+  id:'forest-year',title:'계곡의 사계',
+  description:'올챙이가 헤엄치는 봄부터 반딧불이 밝히는 여름밤, 단풍이 비치는 물가와 겨울 폭포까지 한 계곡에 머물러요.',
+  shots:[
+   forest('stream','봄 · 연둣빛 숲 아래로',13,'spring',1,'day',[26,42,-4,4,1.04,1.14]),
+   forest('tadpole','연한 꼬리로 물살을 젓는 올챙이',12,'spring',6),
+   forest('tree-frog','이끼 위에서 뛰어오르는 청개구리',16,'spring',44),
+   forest('diving-beetle','여름 · 물방개가 숨을 모으는 순간',14,'summer',2),
+   forest('ayu-leap','소나기 속 은어의 도약',10,'summer',26),
+   forest('cascade','빗소리가 잦아들고 빛이 드는 폭포',14,'summer',36),
+   forest('stream','여름밤을 수놓는 반딧불',14,'summer',71,'night'),
+   forest('dragonfly','가을 · 나뭇가지에 내려앉는 잠자리',21,'autumn',1),
+   forest('stream','물 위로 번지는 단풍',13,'autumn',46,'day',[39,23,4,-3,1.15,1.05]),
+   forest('cascade','겨울 · 눈 쌓인 바위와 고드름',13,'winter',25),
+   forest('dipper','눈밭에서 물속으로 뛰어드는 물까마귀',14,'winter',42),
+   forest('stream','눈이 갠 뒤의 고요한 물가',12,'winter',52,'dusk')
   ]
  },
  {

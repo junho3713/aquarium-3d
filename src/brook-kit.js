@@ -69,15 +69,24 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   }
   col+=mood.y*vec3(.081,.16,.154)*(.42+top);
  `,`
-  objectKey=pickKey+float(gl_InstanceID);
+  #ifdef BROOK_SLOTS
+  individual=brookSlot;
+  #else
   individual=float(gl_InstanceID);
+  #endif
+  objectKey=pickKey+individual;
   float part=floor(U.x+.5);
   float age=brookTime+individual*5.13;
   ${deform}
   p=(instanceMatrix*vec4(p,1.)).xyz;
   heightInRoom=rootHeight+(mat3(modelMatrix)*p).y;
   norm=mat3(instanceMatrix)*norm;
- `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},colonyVaryings+'uniform float habitatLevel;'+(context.skinDecl??''),colonyVaryings+'uniform float rootHeight;'+(context.skinVertex??'')+
+ `,{},{brookTime:seconds,rootHeight,habitatLevel:context.level??{value:1.65},...extra},colonyVaryings+'uniform float habitatLevel;'+(context.skinDecl??''),colonyVaryings+`
+  #ifdef BROOK_SLOTS
+  attribute float brookSlot;
+  #endif
+  uniform float rootHeight;
+ `+(context.skinVertex??'')+
    Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+
     (u.value instanceof Float32Array?'['+u.value.length+']':'')+';').join(''))
  shape(sculpt(k))
@@ -96,6 +105,15 @@ export function closeSurface({k},info,shape){
  const close=k.flush(null,false,info.o.material)
  close.removeFromParent()
  info.closeGeometry=close.geometry
+ // The macro lens often shows just one animal out of twenty. Keep the
+ // original ID for picking, pigmentation, strokes and uniforms when
+ // the renderer gathers non-adjacent individuals into one draw.
+ const batch=info.batch
+ const slot=new T.InstancedBufferAttribute(Float32Array.from({length:batch.count},(_,i)=>i),1)
+ slot.setUsage(T.DynamicDrawUsage)
+ for(const g of [batch.geometry,info.closeGeometry])g.setAttribute('brookSlot',slot)
+ batch.material.defines.BROOK_SLOTS=1
+ info.brookSlot=slot
 }
 
 // Keep picking IDs, camera targets and culling identical for shared
@@ -122,19 +140,25 @@ export function instanceColony({group,residents,motion,modelSpan=1},model,length
  function frame(t){
   const at=t+(clock?.offset||0)
   seconds.value=at
+  const packed=items[0].packed
   let radius=0
   for(let i=0;i<items.length;i++){
    const {o,length}=items[i]
    move(at,o,i,length)
    if(shader.uniforms.finDrive)shader.uniforms.finDrive.value[i]=finDrive(o,at,length)
    o.updateMatrix()
-   if(i)batch.setMatrixAt(i,local.multiplyMatrices(inv,o.matrix))
+   if(i){
+    local.multiplyMatrices(inv,o.matrix)
+    if(packed)local.toArray(packed.poses,i*16)
+    else batch.setMatrixAt(i,local)
+   }
    else if(followers)inv.copy(o.matrix).invert()
    radius=Math.max(radius,batch.position.distanceTo(o.position)+reach*length)
   }
   if(rootHeight)rootHeight.value=batch.position.y
   batch.boundingSphere.radius=radius*modelSpan/lengths[0]
-  if(followers)batch.instanceMatrix.needsUpdate=true
+  if(packed)packed.moved=true
+  else if(followers)batch.instanceMatrix.needsUpdate=true
  }
  frame(0)
  motion.push(frame)

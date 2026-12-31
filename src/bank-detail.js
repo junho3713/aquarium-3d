@@ -76,7 +76,30 @@ export function coastalPines(k){
 }
 
 export function brookBank(k){
- const {stem,frond,random,finish}=relief(k,1204)
+ const {stem,frond,strip,random,finish}=relief(k,1204)
+ // Keep a raised midrib and let the edges roll around it, even when a
+ // blade arches back down over the ledge. Six stations per blade, as
+ // on the upright leaves, with a variable pitch and a finer torn tip.
+ function blade(x,y,z,a,length,rise,bow,width,color){
+  const c=cos(a),s=sin(a),curl=(random()-.5)*1.76
+  const hook=(random()-.5)*.39*length,phase=random()*PI*2
+  const cup=.19+.21*random(),taper=.13+.31*random()
+  strip(2,5,61,color,(u,v)=>{
+   const side=2*u-1
+   const progress=.64*v+.36*v*v
+   const across=hook*v*v+.036*length*sin(PI*v)*sin(6*v+phase)
+   const w=width*(.029+.21*(1-v)+sin(PI*v)*(1.05-taper*v))
+   const tilt=curl*v+.19*sin(4.73*v+phase)
+   const keel=w*(side*sin(tilt)-Math.abs(side)*cup)
+   const dy=rise+4*bow*(1-2*v),forward=(.64+.72*v)*length
+   const span=Math.hypot(dy,forward)
+   const reach=progress*length-keel*dy/span
+   const lateral=across+side*w*cos(tilt)
+   const h=y+rise*v+4*bow*v*(1-v)+keel*forward/span
+   return [x+c*reach-s*lateral,h,z+s*reach+c*lateral,
+    (.38+.63*v)*(side===0?1.18:.89+.09*side*sin(tilt))]
+  })
+ }
  // The two live maple boughs start at the side glazing. Carry their
  // bases back to the bank above the quiet margins of the pool.
  for(const s of [-1,1]){
@@ -102,8 +125,9 @@ export function brookBank(k){
  for(const [x,y,z,r] of log.slice(1,-1)){
   const leaves=x< -1.9?23:x<0?6:x<1?16:4
   for(let i=0;i<leaves;i++){
-   const a=i*2.4,len=.19+.52*random()
-   frond(x,y+.65*r,z,a,len,.37-len,.176,.043,[.176+.23*random(),.399+.21*random(),.094])
+   const a=i*2.4+.42*random(),age=random(),len=.14+.56*age
+   blade(x+(random()-.5)*r,y+.65*r,z,a,len,.36-len,.107+.139*random(),
+    .022+.028*random(),[.165+.177*random(),.331+.207*(1-age),.068+.064*age])
   }
   const count=x< -1.9?4:x>0&&x<1?7:0
   for(let i=0;i<count;i++){
@@ -112,11 +136,21 @@ export function brookBank(k){
    for(let j=0;j<5;j++)frond(px,py,pz,j*1.257,.052,.039,.012,.022,[.996,.861,.522])
   }
  }
- for(const x of [-6.2,-5.54,-2.82,2.23,4.49,5.2]){
-  for(let i=0;i<32;i++){
-   const px=x+.65*(random()-.5)
-   frond(px,2.12,-6.54+.44*random(),i*2.4,.19+.46*random(),.72+.84*random(),.27,.032,
-    [.26+.19*random(),.476+.18*random(),.143])
+ // Tufts emerge in the cracks between boulders. The central shoots
+ // stand upright while older outer blades bow and curl over the rock.
+ for(const [x,height] of [[-6.2,1.2],[-5.54,1.49],[-2.82,1.27],[2.23,1.09],[4.49,1.31],[5.2,1.03]]){
+  for(let j=0;j<3;j++){
+   const px=x+.247*(j-1)+.081*(random()-.5),pz=-6.54+.44*random()
+   const size=height*(.89+.25*random()),az=2*PI*random()
+   const count=[9,13,10][j]
+   for(let i=0;i<count;i++){
+    const age=(i+random())/count,a=az+2.4*i+.32*random()
+    const l=(.13+.59*age)*(.77+.29*random())
+    const h=size*(1-.58*age*age)*(.91+.16*random())
+    const senescence=Math.max(0,age-.68)*2.46
+    blade(px+.046*cos(a),2.12,pz+.046*sin(a),a,l,h,.065+age*(.224+.21*random()),
+     .017+.021*random(),[.21+.14*random()+.19*senescence,.421+.19*random()-.128*senescence,.088+.048*random()])
+   }
   }
  }
  finish()

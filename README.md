@@ -4,6 +4,8 @@
 
 ## 새 관람 장면
 
+[계곡의 사계](https://junho3713.github.io/aquarium-3d/?tour=forest-year)에서는 2분 46초 동안 물가의 올챙이, 물방개의 숨 고르기, 여름밤 반딧불과 눈 내리는 폭포를 차례로 만납니다. `[`와 `]`로 장면을 넘기고 `Esc`로 마칠 수 있습니다. 직접 고른 계절과 날씨는 코스가 끝나도 유지됩니다.
+
 12번 계곡의 숲에서 [비 갠 뒤의 단풍](https://junho3713.github.io/aquarium-3d/?view=stream&season=autumn&weather=sun)과 [눈 내리는 폭포](https://junho3713.github.io/aquarium-3d/?view=cascade&season=winter&weather=rain)를 볼 수 있습니다. 왼쪽 위에서 계절을 바꾸거나 원하는 날씨부터 이어 보세요. 맑고 따뜻한 날엔 피라미가 수면에 떨어진 벌레를 따라 올라옵니다.
 
 [은어 따라보기](https://junho3713.github.io/aquarium-3d/?view=ayu)에서 은어가 방향을 바꿀 때 가슴지느러미가 접히는 모습과 옆구리의 은빛을 살펴보세요. 가나가와현 수산기술센터의 [은어](https://www.pref.kanagawa.jp/docs/a4y/images/ayu.html)·[아마고](https://www.pref.kanagawa.jp/docs/a4y/images/amago.html)·[피라미](https://www.pref.kanagawa.jp/docs/a4y/images/oikawa.html) 사진과 오사카부 환경농림수산종합연구소의 [둑중개류](https://www.knsk-osaka.jp/zukan/zukan_database/tansui/2150b2c26b1c855/3950b5b58b4c629.html) 사진을 참고했습니다. 물고기의 체형과 표면을 만들기 위해 [은어 시안](docs/assets/ayu-silver.webp)과 [세 어종의 측면 시안](docs/assets/brook-colors.webp)을 AI로 생성했습니다.

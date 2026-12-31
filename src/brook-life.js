@@ -22,6 +22,8 @@ export function brookLife(seed=4281,climate){
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const between=(a,b)=>a+(b-a)*random()
  const fish=[],schools=[],bottom=[],giants=[]
+ const splashes=strikes.map(([which,at,x,z],i)=>({which,at,origin:{x,z},entry:!i||which!==strikes[i-1][0]}))
+ const activeSplashes=[]
  const foragers=[null,null],meal=[2.7,6.4]
  const mayfly=new Vector4(0,0,0,0),sip=new Vector4(0,0,0,0)
  let riser,landing=0,nextRise=1.2,ringAt=-Infinity
@@ -37,7 +39,7 @@ export function brookLife(seed=4281,climate){
   if(band)band.outer=max(band.outer,abs(p.x))
   const a={...arcState(.84*size,kind==='chub'?shallows:channel),kind,size,band,home:p.clone(),p,goal:p.clone(),v:new Vector3(),wish:new Vector3(),
    restAfter:fish.length%6,ready:0,mode:'cruise',brave:random(),yaw:kind==='ayu'||p.x<0?PI:0,pitch:0,bank:0,
-   phase:between(0,6.28),pace:1,traits,alarm:0,offset:band?p.x-band.leader.x:0}
+   phase:between(0,6.28),pace:1,traits,alarm:0,scatterUntil:0,awayX:0,awayZ:0,offset:band?p.x-band.leader.x:0}
   a.fry=kind==='chub'&&size<.12
   fish.push(a)
   return a
@@ -158,29 +160,94 @@ export function brookLife(seed=4281,climate){
   sip.w=1-smoothstep(sip.z,.06,1)
  }
 
- function decide(a,visitor,near,shock,clocks){
+ // Read the tracked entry points once per decision tick. A bird lifting
+ // out of the water can cause a splash but casts no incoming shadow.
+ function observeBirds(clocks){
+  activeSplashes.length=0
+  if(!clocks)return
+  for(const cue of splashes){
+   const c=clocks[cue.which]
+   let age=wrap(last+c.offset-cue.at,c.period)
+   if(cue.entry&&age>c.period-.56)age-=c.period
+   if(age>=.3)continue
+   cue.age=age
+   cue.point=c.splashes?.get(cue.at)??cue.origin
+   activeSplashes.push(cue)
+  }
+ }
+ function avoidBird(a){
+  if(a.scatterUntil>time)return 1-smoothstep(time,a.scatterUntil-.86,a.scatterUntil)
+  const {p,traits:{caution}}=a
+  for(const {point,age} of activeSplashes){
+   const dx=p.x-point.x,dz=p.z-point.z
+   const u=dx/1.63,v=dz/1.4
+   if(abs(u)>=1||abs(v)>=1)continue
+   // The hunting bird already signals its chosen fry at commitment.
+   // Preserve that short, last-moment dart and the actual bill contact.
+   if(a.fry){
+    if(age>=0){
+     a.alarm=time+1.31
+     a.goal.x=p.x+(dx<0?-1:1)*1.21
+     a.goal.z=p.z+(dz<0?-.88:.88)
+    }
+    continue
+   }
+   if(a.alarm>time||u*u+v*v>=1)continue
+   let strength=1
+   if(age<0){
+    // Nearest, most exposed fish begin to bank first. Leave the
+    // surface feeder committed until it hears the splash.
+    if(a===riser)continue
+    const light=smoothstep(p.y,.95,1.45)*(1-smoothstep(dx*dx+dz*dz,.14,2.24))
+    const lead=(.33+.23*caution)*light
+    if(-age>=lead)continue
+    strength=.69*light*smoothstep(age,-lead,0)
+   }else{
+    // Keep one heading through the burst, even as the bird breaks
+    // the surface again. Rejoin the moving school over the last beat.
+    a.alarm=a.scatterUntil=time+1.2+.34*caution
+   }
+   // A fish directly underneath keeps moving forward. Elsewhere
+   // its heading breaks the symmetry without aiming at the splash.
+   const distance=hypot(dx,dz)
+   const bias=distance<.02?.24:min(.24,.62*distance)
+   const xAway=dx+bias*cos(a.yaw),zAway=dz-bias*sin(a.yaw)
+   const scale=1/hypot(xAway,zAway)
+   a.awayX=xAway*scale
+   a.awayZ=zAway*scale
+   return strength
+  }
+  return 0
+ }
+
+ function decide(a,visitor,near,shock){
   const {p,home,goal,kind,band}=a
   const cold=climate?.weights.w??0
   const {curiosity,caution,activity,rest:linger}=a.traits
   const feeding=a===foragers[0]||a===foragers[1]
   const [low,high]=limits[kind]
+  let scatter=0
   if(!feeding){
    const glance=abs(visitor-p.x)
    const shy=near&&shock&&glance<1.13+1.04*caution&&p.z> -1.86
-   if(shy&&a.alarm<time)a.alarm=time+.91+.62*caution
-   if(clocks)for(const [which,at,sx,sz] of strikes){
-    const c=clocks[which],splash=c.splashes?.get(at)
-    const x=splash?.x??sx,z=splash?.z??sz
-    if(wrap(last+c.offset-at,c.period)<.3&&abs(x-p.x)<1.63&&abs(z-p.z)<1.4){
-     a.alarm=time+1.31
-     goal.x=p.x+(p.x<x?-1:1)*1.21
-     goal.z=p.z+(p.z<z?-.88:.88)
-    }
+   if(shy){
+    a.scatterUntil=0
+    if(a.alarm<time)a.alarm=time+.91+.62*caution
    }
+   scatter=avoidBird(a)
    if(a.alarm>time){
     a.mode='escape';a.ready=a.alarm;a.pace=1.65
-    if(shy)goal.z=-3.17
-    goal.y=low+.038
+    if(scatter){
+     a.pace=.91+.74*scatter
+     if(band){
+      goal.x=band.leader.x+.34*(band.x-band.leader.x)+a.offset*.74
+      goal.z=band.leader.z+.34*(band.z-band.leader.z)
+      goal.y=band.y
+     }
+    }else{
+     if(shy)goal.z=-3.17
+     goal.y=low+.038
+    }
    }else if(a===riser){
     a.mode='rise';a.ready=time+.23;a.pace=1.07
     goal.set(mayfly.x,1.582,mayfly.z)
@@ -253,6 +320,11 @@ export function brookLife(seed=4281,climate){
    w.x*=thrust;w.z*=thrust
   }
   w.y*=feeding||a===riser?1.68:1.06
+  if(scatter){
+   w.x+=scatter*(a.awayX*cap-w.x)
+   w.z+=scatter*(a.awayZ*cap-w.z)
+   w.y+=scatter*(min(-.084,low-p.y)-w.y)
+  }
   // Steer before two routes meet, with vertical separation where
   // the available water permits. Avoid a discontinuous left/right
   // choice when two noses meet exactly head-on.
@@ -403,7 +475,8 @@ export function brookLife(seed=4281,climate){
    until+=.115
    for(const b of schools)if(b)chooseSchool(b,visitor,near,shock)
    forage(0);forage(1)
-   for(const a of fish)if(active(a))decide(a,visitor,near,shock,clocks)
+   observeBirds(clocks)
+   for(const a of fish)if(active(a))decide(a,visitor,near,shock)
    for(const a of bottom)if(active(a))roam(a,visitor,near,shock)
    for(const a of giants)crawl(a,visitor,near)
   }

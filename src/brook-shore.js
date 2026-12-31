@@ -61,7 +61,10 @@ function perches({k,motion,perchShade,climate},material){
    const lx=x+.254*cos(a),lz=z-.285+.037*sin(a)
    add(grid(9,6,(u,v)=>{
     const side=.021*(v*2-1)*Math.pow(sin(PI*u),.79),d=len*u
-    return [lx+cos(a)*d+side*sin(a),y-.084+(.116+.056*cos(i*3.11))*sin(u*2.61)+.061*u*sin(i*5)+.25*Math.abs(side),lz-Math.abs(sin(a))*d-side*cos(a)]
+    const twist=.67*sin(i*7.11+u*3.1)*u
+    const width=side*cos(twist),rib=.42*Math.abs(side)+side*sin(twist)
+    const height=(.116+.052*cos(i*3.11))*sin(u*(2.31+.35*cos(i)))+.061*u*sin(i*5)
+    return [lx+cos(a)*d+width*sin(a),y-.084+height+rib,lz-Math.abs(sin(a))*d-width*cos(a)]
    }),(x,y,z,j)=>[j%10/9,Math.floor(j/10)/6,i],3)
   }
  }
@@ -95,12 +98,16 @@ function perches({k,motion,perchShade,climate},material){
    vec3 leaf=mix(vec3(.074,.136,.029),vec3(.312,.448,.089),smoothstep(.244,.841,buds));
    col=mix(vec3(.243,.239,.207),leaf,lichen)*(.356+buds*.38+pores*.31+sand*.41);
    col+=.084*smoothstep(.681,.846,sand)*smoothstep(.436,.75,buds);
-   col=mix(col,vec3(.726,.841,.919)*(.79+.16*sand+.11*buds),frost);
+   // Worn patches stay damp where the animals perch. Break up the
+   // snow near the moss instead of painting the rock uniformly white.
+   float shelter=1.-smoothstep(.072,.184,length(L.xz-vec2(4.248,-4.59))+.038*buds);
    for(int j=0;j<3;j++){
     vec3 v=L-frogs[j];
     float occlusion=exp(-dot(v.xz,v.xz)*749.-max(0.,-v.y)*33.);
     col*=1.-.73*occlusion;
+    shelter=max(shelter,1.-smoothstep(.051,.148,length(v)+.039*(patches-.5)));
    }
+   col=mix(col,vec3(.726,.841,.919)*(.79+.16*sand+.11*buds),frost*(1.-shelter));
    vec2 shadow=L.xz-vec2(4.248,-4.59);
    float slab=1.-smoothstep(.13,.37,length(shadow)+.094*(patches-.5));
    vec3 granite=mix(vec3(.234,.218,.198),vec3(.676,.659,.581),
@@ -120,7 +127,9 @@ function perches({k,motion,perchShade,climate},material){
   }
   if(U.x>2.5){
    col*=1.+treeSeason.z*vec3(.65,-.12,-.17);
-   col=mix(col,vec3(.419,.488,.491)*(.75+.41*patches),treeSeason.w);
+   vec3 straw=col*vec3(1.55,1.02,1.17)+vec3(.06,.042,.027)*pores;
+   float rim=smoothstep(.48,.89,top+.234*patches+.13*pores);
+   col=mix(col,mix(straw,vec3(.712,.835,.931),rim),treeSeason.w);
   }
   col*=(.54+.39*top+.22*facing)*(1.-.23*streamSky.x+.16*streamSky.y);
   col+=vec3(.109,.134,.151)*pow(sat(dot(reflect(rd,norm),sun)),21.);
@@ -268,10 +277,27 @@ const leap=`
  p.xy=rock*p.xy;
  norm.xy=rock*norm.xy;
 `
-function frogPose(t,out,i=0,cold=0){
+export function frogPose(t,out,i=0,cold=0){
  const [x,y,z]=islands[i],a=wrap(t+i*5.137,15)
  const u=pulse(3.1,3.58,10.28,10.76,a)
  return out.set(x-.094+.166*u*(1-cold),y+.134*4*u*(1-u)*(1-cold)+.001*(1-u),z-.12+.159*u*(1-cold))
+}
+// Widen before takeoff, then let the animal travel through the frame.
+// Following the full jump with a long lens yanks the bank upwards.
+export function frogFrame(t,out,cold=0){
+ const a=wrap(t,15)
+ const centre=pulse(2.41,3.09,3.59,4.26,a)+pulse(9.59,10.27,10.77,11.44,a)
+ const [x,y,z]=islands[0],jump=centre*(1-cold)
+ frogPose(t,out,0,cold)
+ out.x+=(x-.011-out.x)*jump
+ out.y+=.018+(y+.066-out.y)*jump
+ out.z+=(z-.04-out.z)*jump
+ return out
+}
+export function frogLens(t,range,aspect,fov,cold=0){
+ const a=wrap(t,15)
+ const jump=(pulse(2.16,2.99,3.67,4.67,a)+pulse(9.34,10.17,10.85,11.85,a))*(1-cold)
+ return 2*range*Math.tan(fov*PI/360)*Math.min(1/(.131+.162*jump),aspect/(.224+.176*jump))
 }
 function dragon({surface,V,oval,line,sweep,grid,add}){
  const ochre=[.677,.197,.041],ink=[.114,.081,.049]
@@ -400,7 +426,7 @@ const beat=`
  }else if(part==4.)p.y+=.043*fly*(1.-smoothstep(-.09,-.014,p.y));
  else if(part==0.||part==7.)p.y+=.012*sin(3.77*age)*smoothstep(.03,.61,-p.x);
 `
-function dragonPose(t,out,i=0,cold=0){
+export function dragonPose(t,out,i=0,cold=0){
  const a=wrap(t+5.13*i,20),u=pulse(2.1,4.2,16.8,19.8,a)*(1-cold)
  const [x,y,z]=i===0?twig:islands[i-1]
  return out.set(x+u*(.51*sin(a*.781)+.164),y+(i?.013:0)+u*(.287+.183*sin(a*1.431)),z+.379*u*cos(a*.896))
@@ -435,7 +461,10 @@ export function brookShore(context,targets,bankMaterial){
   const a=wrap(t+i*5.137,15)
   o.rotation.y=-.082+(1-cold)*(-.683*pulse(2.17,3.04,3.56,4.39,a)+PI*pulse(8.8,10.12,13.71,14.89,a)-.678*pulse(9.62,10.16,10.81,11.46,a))
  },frogSkin,leap)
- portrait(context,targets,frog,[5.34,.123,.206],[5.243,1.929,-4.667],{track:(_t,out)=>{out.copy(frog.o.position);out.y+=.018},still:[5.34,.385,.565]})
+  portrait(context,targets,frog,[5.34,.131,.224],[5.183,1.912,-4.632],{
+   track:(t,out)=>frogFrame(t,out,context.climate.weights.w),still:[5.34,.385,.565]
+  })
+  targets.get('tree-frog').flightZoom=(t,range,aspect,fov)=>frogLens(t,range,aspect,fov,context.climate.weights.w)
  const fly=colony(context,'dragonfly',[.13,.117,.125,.103],dragon,(t,o,i)=>{
   const cold=context.climate.weights.w
   dragonPose(t,o.position,i,cold)
@@ -445,7 +474,9 @@ export function brookShore(context,targets,bankMaterial){
  },dragonSkin,beat)
  fly.o.material.transparent=true
  fly.o.material.forceSinglePass=true
- portrait(context,targets,fly,[4.91,.18,.303],[-2.831,2.754,-4.19],{track:(_t,out)=>out.copy(fly.o.position),still:[4.91,1.062,1.764]})
+  portrait(context,targets,fly,[4.91,.208,.326],[-2.731,2.754,-4.19],{
+   track:(t,out)=>dragonPose(t,out,0,context.climate.weights.w),still:[4.91,1.062,1.764]
+  })
  const walker=colony(context,'strider',Array(8).fill(.067),strider,(t,o,i)=>{
   striderPose(t,o.position,i)
   o.rotation.y=-.247+.53*sin(t*.71+i)

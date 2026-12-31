@@ -289,21 +289,28 @@ export function fireflies({k,material}){
   for(const side of [1,-1]){
    if(side<0&&y>2.63)continue
    add(grid(1,1,(u,v)=>[x+(u-.5)*2*r,level+(y-level)*side+(v-.5)*2*r,z]),
-    (_,y,z,j)=>[j%2-.5,Math.floor(j/2)-.5,phase],side)
+    (_,y,z,j)=>[j%2-.5,Math.floor(j/2)-.5,phase],side,r)
   }
  }
  const lights=flush(null,false,material(`
-  float pulse=pow(.5+.5*cos(B.z+t*(1.881+.22*sin(B.z))),5.);
+  float flicker=.5+.5*cos(B.z+t*(1.881+.22*sin(B.z)));
+  float pulse=pow(flicker,3.8)*(.64+.36*pow(.5+.5*sin(B.z*4.3+3.9*t),2.));
   float low=step(.0,-U.x);
   if(low>.5&&rd.y>0.)discard;
   float a=length(B.xy*vec2(1.+low,1.));
-  float core=1.-smoothstep(.012,.039,a);
-  float halo=exp(-9.5*a);
-  col=mix(vec3(1.36,1.74,.198),vec3(3.23,2.49,.946),core);
-  alpha=(.72*mood.x+mood.y)*pulse*(halo*.84+core)*(1.-.816*low);
-  alpha*=(1.-treeSeason.w)*(1.-.68*streamSky.w);
+  float core=1.-smoothstep(.009,.041+min(.052,fwidth(a)),a);
+  float halo=exp(-9.*a)*(1.-smoothstep(.34,.5,a));
+  float warmth=.5+.5*sin(1.71*B.z);
+  col=mix(vec3(2.35,2.03,.279),vec3(4.32,2.86,.632),core);
+  col*=vec3(.88+.21*warmth,1.,.73+.29*warmth);
+  alpha=(.72*mood.x+mood.y)*pulse*(halo*.81+core)*(1.-.787*low);
+  alpha*=(.59*treeSeason.x+treeSeason.y+.32*treeSeason.z)*(1.-.84*streamSky.w);
  `,`
   float phase=B.z;
+  // Keep the halo round in the oblique view and visible from above.
+  vec2 corner=B.xy*(2.*uv.y);
+  p.xy-=corner;
+  p+=vec3(corner,0.)*mat3(modelViewMatrix);
   p.x+=.342*sin(.624*t+phase)+.135*cos(.386*t+3.43*phase);
   p.y+=uv.x*(.121*cos(.88*t+phase)+.069*sin(.61*t+2.4*phase));
   p.z+=.331*cos(.55*t+phase);

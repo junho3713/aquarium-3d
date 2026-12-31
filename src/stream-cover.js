@@ -12,10 +12,10 @@ export function streamCover({k,material,climate}){
  const {V}=k
  const points=[],tints=[],parts=[],indices=[],dense=[]
  let batch=indices
- function vertex(x,y,z,u,v,s,type){
+ function vertex(x,y,z,u,v,s,type,variant=s){
   points.push(x,y,z)
   tints.push(u,v,s)
-  parts.push(type,s)
+  parts.push(type,variant)
  }
  function quad(a,b,c,d){
   batch.push(a,b,c,a,c,d)
@@ -42,7 +42,11 @@ export function streamCover({k,material,climate}){
     const a=tau*j/sides
     const w=r*(1+.092*sin(3*a+arc+phase*17)+.063*cos(5*a-arc))
     dir.copy(right).multiplyScalar(w*cos(a)).addScaledVector(up,w*sin(a))
-    vertex(p.x+dir.x,p.y+dir.y,p.z+dir.z,cos(a),arc,sin(a),type)
+    const x=p.x+dir.x,y=p.y+dir.y,z=p.z+dir.z
+    // Ice grows from a fixed point on the rock. Its offsets replace
+    // the bark coordinates so the tip stays tapered during a thaw.
+    if(type===3)vertex(x,y,z,x-path[0][0],y-path[0][1],z-path[0][2],type,phase)
+    else vertex(x,y,z,cos(a),arc,sin(a),type)
     if(i){
      const b=start+j,c=start+(j+1)%sides
      quad(b-sides,c-sides,c,b)
@@ -130,9 +134,10 @@ export function streamCover({k,material,climate}){
  // outside the falling water, leaving the open channel clear.
  batch=indices
  for(const [x,y,d,,width] of falls)for(const side of [-1,1])for(let i=0;i<9;i++){
-  const a=x+side*(width*.5+pick(.045,.251)),b=-d+pick(.028,.091)
-  const length=pick(.118,.624)
-  limb([[a,y+.016,b-.097,.036],[a,y-.068,b+.123,.024],[a+.016,y-length,b+.136,.001]],6,2,3)
+  const a=x+side*(width*.5+.067+i*.04+pick(-.007,.007)),b=-d+pick(.028,.091)
+  const length=pick(.147,.61),r=.012+.027*length
+  limb([[a,y+.016,b-.097,r*1.38],[a,y-.068,b+.123,r*.77],
+   [a+.006*sin(169*a),y-length,b+.136,.001]],6,2,3)
  }
  // In the cold months a layer of curled litter settles among the gravel.
  for(let i=0;i<187;i++){
@@ -158,6 +163,7 @@ function fitBudget(mesh,base,climate){
 }
 
 const wind=`
+ if(U.x==3.)p-=B*(1.-smoothstep(.09+.22*U.y,.9,treeSeason.w));
  if(U.x>.5&&U.x<2.5){
   float gust=.8*sin(1.74*t+1.98*L.x+L.z)+.31*sin(4.6*t+L.z*3.+B.z);
   if(U.x<1.5){
@@ -184,10 +190,11 @@ const skin=`
   col*=.53+.47*top+.35*highlight;
   col=mix(col,vec3(.784,.842,.882)*(.85+.17*fleck),treeSeason.w*smoothstep(.41,.77,top+.24*(scale-.43))*(1.-under));
  }else if(U.x>2.5&&U.x<3.5){
-  if(treeSeason.w<.08)discard;
   float rim=pow(1.-sat(-dot(norm,rd)),3.);
-  if(B.y>treeSeason.w*.78)discard;
-  col=vec3(.54,.733,.819)+.18*fleck+.29*rim;
+  float bands=.5+.5*sin(114.*B.y+7.*U.y+1.3*fleck);
+  float core=smoothstep(-.3,-.052,B.y);
+  col=vec3(.337,.529,.641)+.19*core+.076*bands+.085*fleck+.32*rim;
+  col+=vec3(.36,.428,.49)*pow(sat(dot(reflect(rd,norm),sun)),16.);
  }else{
   bool grass=U.x>1.5&&U.x<2.5;
   bool litter=U.x>3.5;

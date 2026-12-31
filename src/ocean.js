@@ -96,6 +96,7 @@ import {ashlar,drum,pillarCoral} from './antiquity.js'
 import {courtLight,courtProjection,courtCenter,courtShadowGLSL,bottomContactGLSL,floorField} from './coastal-light.js'
 import {marineGLSL,stoneGLSL,sandGLSL,sandBody} from './coastal-surface.js'
 import {themePlayer,tourLighting} from './theme-player.js'
+import {brookTour} from './brook-tour.js'
 import {lightingAt,dayLength} from './daylight.js'
 import {fieldNotes} from './field-notes.js'
 import {finishTurtle} from './turtle-detail.js'
@@ -3598,6 +3599,8 @@ function exposeScene(photo=false){
   macroOptics.render(renderer,world,camera,range,aperture,fullQuality)
  }else if(wing?.view==='arowana'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,.0038+.0052*wing.surfaceLook,fullQuality)
+ }else if(!reduced&&(wing?.view==='tree-frog'||wing?.view==='dragonfly')){
+  macroOptics.render(renderer,world,camera,wing.focusRange,.014,fullQuality)
  }else if(!reduced&&annex.targets.get(wing?.view)?.info?.closeGeometry){
   macroOptics.render(renderer,world,camera,wing.focusRange,.011,fullQuality)
  }else if(wing?.view==='salamander-face'||wing?.view==='ayu'&&!reduced){
@@ -4235,13 +4238,16 @@ function setForestSeason(key,instant){
  weatherMenu.options[2].textContent=winter?'함박눈':'소나기'
  weatherMenu.options[3].textContent=winter?'눈 갠 뒤':'비 갠 뒤'
 }
+const forestTour=brookTour(annex.climate,()=>t,setForestSeason)
 setForestSeason(params.get('season'),true)
 annex.climate.seek(t,weatherCues.get(params.get('weather')))
 seasonMenu.onchange=()=>{
+ forestTour.seasonChanged()
  setForestSeason(seasonMenu.value,paused||reduced)
  seasonMenu.blur();dirty=true;hints()
 }
 weatherMenu.onchange=()=>{
+ forestTour.weatherChanged()
  annex.climate.seek(t,weatherCues.get(weatherMenu.value))
  weatherMenu.value='';weatherMenu.blur();dirty=true;hints()
 }
@@ -4319,6 +4325,7 @@ function zoomLimit(){
  if(watch?.canyon==='canyon-shoal')return 10
  if(watch?.shelf)return 36
  if(watch?.manualWindow||watch?.family&&!watch.encounter)return 5.18
+ if(wing?.view==='tree-frog'||wing?.view==='dragonfly')return 56
  if(brookViews.includes(wing?.view))return 24
  if(wing&&(isCloseView(wing.view)||wing.view==='saved'&&(nearCase()||section(wing)>=9)))return 16
  if(dive)return 14
@@ -5201,7 +5208,7 @@ const themes=themePlayer({
   }
  },
  play(){setPaused(false);hints()},
- paused:()=>paused,reduced,lights:tourLights
+ paused:()=>paused,reduced,lights:tourLights,forest:forestTour
 })
 const album=photoAlbum({
  capture:captureView,revisit,
@@ -5404,7 +5411,7 @@ function frame(now){
  lighting.value.lerp(targetLight,reduced?1:1-exp(-dt*5));dirty=true
  }
  ambience()
- const striking=wing?.view==='kingfisher'||wing?.view==='dipper'||wing?.view==='tree-frog'||wing?.view==='diving-beetle'
+ const striking=wing?.view==='kingfisher'||wing?.view==='dipper'||wing?.view==='tree-frog'||wing?.view==='diving-beetle'||wing?.view==='dragonfly'
  let k=reduced?1:1-exp(-dt*(auto&&joining?1.45:striking?39:15))
  if(advance||dirty||abs(tarYaw-yaw)+abs(tarPitch-pitch)>.00005){
  const turn=(tarYaw-yaw)*k
@@ -5780,6 +5787,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   }
   if(annex.targets.has(id)){
    const target=annex.targets.get(id)
+   if(target.breathe&&!fromPhoto&&!paused&&!reduced)target.breathe()
    if(target.leap&&!fromPhoto){
     const clock=target.leap
     if(id==='archer'){

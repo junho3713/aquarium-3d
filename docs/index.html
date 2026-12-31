@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%228%22%20fill%3D%22%23043552%22%2F%3E%3Cpath%20d%3D%22M3%2016Q11%205%2022%2014L29%209L27%2016L29%2023L22%2018Q11%2027%203%2016%22%20fill%3D%22%237de3ff%22%2F%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2215%22%20r%3D%221.7%22%20fill%3D%22%23043552%22%2F%3E%3C%2Fsvg%3E">
 <title>3D 아쿠아리움 · 해저 터널</title>
-  <link rel="preload" as="script" href="./scene.js?v=current166" fetchpriority="high">
+  <link rel="preload" as="script" href="./scene.js?v=current167" fetchpriority="high">
 <link rel="preload" as="image" href="./assets/entrance.webp?v=2" fetchpriority="high">
 <!-- Direct exhibit links choose their own maps in the scene loader. -->
 <template id="tunnelImages">
@@ -938,6 +938,20 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
     <path fill="#112633" d="M50 21L71 28L50 25Z"/><circle fill="#112633" cx="44" cy="20" r="2"/>
    </svg>
   </button>
+  <button data-program="forest-year">
+   <svg viewBox="0 0 76 76" aria-hidden="true">
+    <path fill="#143c36" d="M0 0H76V76H0Z"/>
+    <path fill="#3c6853" d="M0 35L21 8L37 19L50 4L76 32V76H0Z"/>
+    <path fill="#e0ede9" d="M37 19L50 4L69 24L52 17L47 21L45 16Z"/>
+    <path fill="#112f31" d="M0 16Q18 14 32 27Q43 15 76 31V76H0Z"/>
+    <path fill="#3b9090" d="M0 56Q34 44 76 45V76H0Z"/>
+    <path fill="#bde5dd" d="M29 25H46Q44 39 53 49L22 53Q31 38 29 25Z"/>
+    <path fill="none" stroke="#e9fff6" stroke-width="2" d="M34 27Q35 43 30 49M41 27Q40 41 45 47M15 57H49M28 61H55"/>
+    <path fill="#e7813c" d="M0 0H39Q35 8 28 9L33 17L20 14L15 25L9 18L0 26Z"/>
+    <path fill="#aece67" d="M76 15Q61 20 56 30Q69 28 76 22ZM76 32Q67 30 60 37L76 39Z"/>
+    <path fill="#ffba57" d="M9 31L20 36L15 39ZM47 66L61 61L58 67Z"/>
+   </svg>
+  </button>
   <button data-program="east">
    <svg viewBox="0 0 76 76" aria-hidden="true">
     <path fill="#194862" d="M0 0H76V76H0Z"/>
@@ -1008,6 +1022,7 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <option value="film-sharks">상어와 나란히</option>
  <option value="film-rivers">숲속의 두 물길</option>
  <option value="film-brook">계곡의 작은 사냥꾼들</option>
+ <option value="film-forest-year">계곡의 사계</option>
  <option value="film-east">다섯 물길을 따라서</option>
 </optgroup>
 <optgroup label="01 수중 카메라">
@@ -1270,4 +1285,4 @@ body.quiet #wingExpand:not(:focus){pointer-events:none}
  <span id="loadLabel">해저 터널로 들어가고 있어요</span>
  <progress aria-label="아쿠아리움 불러오기" id="loaded" value="0" max="100"></progress>
 </div>
-<script src="./scene.js?v=current166"></script></html>
+<script src="./scene.js?v=current167"></script></html>

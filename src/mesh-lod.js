@@ -114,6 +114,25 @@ const windowPixels=new Map([
  ['king-chick',91],['ringed-seal',103],['arowana',94]
 ])
 
+// Each close-up colony keeps its complete set of local poses on the CPU.
+// Gather only the visible transforms, in original order. Re-evaluate the
+// slot map even while paused, since the camera can move independently.
+function submitColony(o,packed,count,changed){
+ const {slot,poses}=packed
+ if(changed)slot.needsUpdate=true
+ if(count&&(changed||packed.moved||count!==o.count)){
+  const out=o.instanceMatrix.array
+  if(count===slot.count)out.set(poses)
+  else for(let j=0;j<count;j++){
+   const src=slot.array[j]*16
+   for(let k=0;k<16;k++)out[16*j+k]=poses[src+k]
+  }
+  o.instanceMatrix.needsUpdate=true
+  packed.moved=false
+ }
+ o.count=count
+}
+
 // Register after collision volumes and shadow casters. Moving jaws,
 // shells and wing roots keep all seam vertices in the distant pass.
 export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distant=[]}){
@@ -161,6 +180,9 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
   if(!model)continue
   if(!groups.has(o.parent))groups.set(o.parent,[])
   const members=colonies.get(o)
+  if(members&&info.brookSlot&&!info.packed){
+   info.packed={slot:info.brookSlot,poses:o.instanceMatrix.array.slice(),moved:false}
+  }
   groups.get(o.parent).push({info,o,model,members,reach:members?memberReach(model.high):0,
    limit:length/model.threshold,full:model.fullAt?length/model.fullAt:0})
   o.geometry=model.low
@@ -180,10 +202,10 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    for(const {info,o,model,members,reach,limit,full} of fish){
     if(!o.visible)continue
     if(members){
-     // Skipping only a trailing run preserves the original gl_InstanceID,
-     // pick colours and per-animal uniforms. Reconsider the entire colony on
-     // every draw, including a paused reversal or return from overhead.
-     if(target?.batch===o){
+     const tracking=target?.batch===o,packed=info.packed
+     // Non-stream colonies still use gl_InstanceID directly and can
+     // only skip a trailing run without changing animation and picking.
+     if(tracking&&!packed){
       o.geometry=model.high
       o.count=members.length
       continue
@@ -194,6 +216,24 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
      }
      const scale=pixels*(o.geometry===model.low?1:1.17)/model.threshold
      let near=false,count=0
+     if(packed){
+      let changed=false
+      for(let i=0;i<members.length;i++){
+       const member=members[i],p=member.o.position
+       bound.set(p,reach*member.length)
+       if(member!==target&&!frustum.intersectsSphere(bound))continue
+       if(packed.slot.array[count]!==i){
+        packed.slot.array[count]=i
+        changed=true
+       }
+       count++
+       const depth=ortho?1:-(e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14])
+       if(depth<scale*member.length)near=true
+      }
+      submitColony(o,packed,count,changed)
+      o.geometry=tracking||near?model.high:model.low
+      continue
+     }
      for(let i=members.length-1;i>=0;i--){
       const {o:member,length}=members[i]
       const {x,y,z}=member.position
