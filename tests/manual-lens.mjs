@@ -5,6 +5,8 @@ import {runInNewContext} from 'node:vm'
 import {crabStops,section,stops,entrance} from '../src/annex-route.js'
 import {crabFrame} from '../src/crab-window.js'
 import {otterShot} from '../src/otter-cove.js'
+import {shoreAnimal} from '../src/shore-cases.js'
+import {CuttleHunt} from '../src/cuttle-hunt.js'
 
 // Run the actual drag, resize and album handlers without starting WebGL.
 const source=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
@@ -21,7 +23,7 @@ function reader(id,reduced,width,height){
  const zoom=crabFrame(6,id==='crab-feed',aspect,fov,reduced).zoom
  const makeWing=view=>({view,x:stops[view][0],d:stops[view][1],lift:stops[view][5]})
  const env={
-  otterShot,abs:Math.abs,t:0,
+  otterShot,shoreAnimal,abs:Math.abs,t:0,
   camera:{aspect,fov,zoom,updateProjectionMatrix:noop},zoom,zoomGoal:zoom,
   innerWidth:width,innerHeight:height,resizeBuffer:noop,canvas:{},themes:{stop:noop},upper:{},
   fingers:new Map([[1,{x0:0,y0:0,x:0,y:0}]]),reduced,wing:makeWing(id),watch:null,
@@ -29,7 +31,7 @@ function reader(id,reduced,width,height){
   isCrabShot:view=>Object.hasOwn(crabStops,view),isCloseView:view=>Object.hasOwn(crabStops,view),
   s:0,offset:0,yaw:0,pitch:0,tarYaw:0,tarPitch:0,branchYaw:0,stepInside:noop,
   riverViews:new Set(),brookViews:[],nearCase:noop,caseOverviews:new Set(),
-  eastWing:[],byRoom:new Map(),annex:{targets:new Map()},streamViews:[],bayViews:[],spiralWindows:[],bloomWindows:[],
+  eastWing:[],byRoom:new Map(),annex:{targets:new Map(),cuttleHunt:new CuttleHunt()},streamViews:[],bayViews:[],spiralWindows:[],bloomWindows:[],
   dive:null,deepViews:{},portal:{},walk:noop,hints:noop,roomGate:{},$:()=>({textContent:''}),
   lightMode:{value:'day',onchange:noop},lighting:{value:{copy:noop}},targetLight:{},FilterLens:class{},
   feedingViews:[],whaleViews:[],sharkViews:[],whaleTitles:[],sharkTitles:[],intertidal:{targets:new Map()},
@@ -64,6 +66,25 @@ test('leaving the feeding follow view preserves its long lens through repeated d
   assert.equal(c.zoomLimit(),5)
   assert.equal(c.zoomGoal,c.baseZoom())
  }
+})
+
+test('a cuttlefish photograph returns to the same slow-motion stroke and manual zoom',()=>{
+ const c=reader('cuttle-strike',false,1280,720)
+ c.isCloseView=id=>id==='cuttle-strike'
+ c.nearCase=()=>shoreAnimal(c.wing.view)
+ c.wing.freeLens=true
+ c.camera.zoom=4.7
+ const hunt=c.annex.cuttleHunt
+ hunt.cue(8,true)
+ c.t=8.91
+ const point=hunt.sample(c.t).food.clone()
+ const photo=c.captureView()
+ assert.equal(photo.subject,'cuttle-strike')
+ c.t=71
+ hunt.cue(c.t,false)
+ c.revisit(photo)
+ assert.ok(hunt.sample(c.t).food.distanceTo(point)<1e-8)
+ assert.equal(c.camera.zoom,4.7)
 })
 
 test('a cove photo restores the same bite and lens even after time has passed',()=>{

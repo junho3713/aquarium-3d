@@ -240,7 +240,7 @@ export function cups(k,x,y,z,n){
 
 // Fan-shaped colonies grow towards the side light. Preserve the
 // continuity of each axis where new branches bud from a parent.
-function fan(k,x,z,h,color){
+export function fan(k,x,z,h,color){
  const {V,grid,roll,add,tint}=k
  function grow(p,angle,r,level){
   const scale=h*(1+.047*level)*roll(.098,.164)

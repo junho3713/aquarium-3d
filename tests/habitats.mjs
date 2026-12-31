@@ -56,6 +56,7 @@ test('upper lens selects the same habitat from each gallery and close-up',()=>{
   gallery:'gallery',kelp:'kelp','crab-feed':'trench','seal-close':'5',amazon:'7',penguins:'4',
   'eagle-ray':'lagoon-hall','moon-jelly':'jelly-hall','reef-hall':'reef-hall',seahorses:'seahorse',
   'sponge-reef':'nudibranch','eel-garden':'garden-eel',cuttlefish:'cuttlefish',
+  'cuttle-strike':'cuttlefish',
   'spotted-jelly':'spotted-pool','flower-hat':'flower-pool','comb-jelly':'comb-pool',
   nautilus:'nautilus-pool',ammonite:'ammonite-pool',kingfisher:'12',dugong:'11',otters:'8',
   mangrove:'13',islet:'14',cretaceous:'16',aurora:'17','koi-pond':'19'

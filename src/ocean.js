@@ -33,7 +33,7 @@ import {reefIndices} from './reef-indices.js'
 import {reefCulling} from './reef-culling.js'
 import {antler,foliose,plateAnchor,rockBuilder} from './reef-colonies.js'
 import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
-import {shoreX,shoreY,shoreD,shoreViews} from './shore-cases.js'
+import {shoreX,shoreY,shoreD,shoreViews,shoreAnimal} from './shore-cases.js'
 import {shorePoint} from './sand-garden.js'
 import {mergeGeometries} from './batch.js'
 import {gridNormals,walkwaySectors} from './mesh-build.js'
@@ -3231,6 +3231,7 @@ function baseZoom(){
  if(wing?.view==='cascade')return cascadeZoom(camera.aspect)
  if(wing&&byRoom.has(annex.targets.get(wing.view)?.info.room))return .36
  if(streamViews.includes(wing?.view))return .38
+ if(shoreAnimal(wing?.view)==='cuttlefish')return clamp(.28,1,camera.aspect*(reduced?.61:.97))
  if(bayViews.includes(wing?.view)){
   if(wing.view==='meadow'||reduced&&wing.view!=='rabbitfish')return clamp(.31,1,camera.aspect*(reduced?.85:1.061))
   return .41
@@ -3298,7 +3299,13 @@ function habitatZoom(){
  }
  if(isMacro(wing.view)){
   if(isShore(wing.view)){
-   const cuttle=wing.view==='cuttlefish'
+   const cuttle=shoreAnimal(wing.view)==='cuttlefish'
+   if(cuttle&&!reduced&&wing.focusRange){
+    const d=annex.cuttleHunt.detail,close=wing.view==='cuttle-strike'
+    const width=close?.689-.129*d:.689+.233*d
+    const height=close?.37-.097*d:.37+.044*d
+    return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*wing.focusRange*min(1/height,camera.aspect/width))
+   }
    const frame=2*Math.tan(camera.fov*PI/360)*(cuttle?.904:.889)
    const density=cuttle?(reduced?min(1.59,camera.aspect/1.39):min(2.63,camera.aspect/.702)):
      reduced?min(1.95,camera.aspect/.406):min(2.15,camera.aspect/.269)
@@ -3856,7 +3863,7 @@ book.set('discus',['그린 디스커스','청록색 물결무늬와 배 쪽의 �
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
 book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
 book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍과 등 뒤에 꽃처럼 핀 아가미를 구별해 보세요. 파란 몸 가장자리의 노란 띠가 천천히 물결쳐요.'])
-book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 몸 양옆을 감싼 얇은 지느러미를 찾아보세요. 모래 위로 나서면 몸빛이 옅어지고 등 위로 짙은 줄무늬가 흘러요.'])
+book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 등 위로 흐르는 줄무늬를 찾아보세요. 새우가 다가오면 여덟 팔을 펼치고 그 사이에서 긴 촉수 두 개를 뻗어 낚아채요.'])
 book.set('garden-eel',['가든일','모래에 몸을 묻고 물살을 향해 고개를 내밀어요. 가까이 다가가면 이웃들이 차례로 숨어요. 잠시 멈춰 서서 다시 올라오는 모습을 지켜보세요.'])
 const card=$('guide'),pickTarget=new T.WebGLRenderTarget(7,7,{depthBuffer:true}),pixels=new Uint8Array(196)
 const jellyDetail=nettleLOD(jelly,individuals)
@@ -4059,6 +4066,10 @@ function showInfo(info){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?windowFor.get(info.model):info.model)
+ }else if(info.model==='cuttlefish'){
+  const close=wing?.view==='cuttle-strike'
+  focus.textContent=close?'위장술 보기':'새우 사냥 천천히 보기'
+  focus.onclick=()=>lookAtAnimal(close?'cuttlefish':'cuttle-strike')
  }else if(micro){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
@@ -4525,11 +4536,12 @@ function watchSeal(){
 }
 const riverViews=new Set(['arowana','piranha','pirarucu','discus','discus-fry'])
 const macroTarget=new Float64Array(7)
+const cuttleAim=v()
 const caseViews={...closeCases,...shoreViews},caseOverviews=new Set(Object.values(caseViews))
 const caseNames={seahorse:'해마의 숲',nudibranch:'갯민숭달팽이 수조',cuttlefish:'넓적갑오징어 수조','garden-eel':'가든일 정원'}
-function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,id)}
+function isMacro(id){return typeof id==='string'&&Object.hasOwn(caseViews,shoreAnimal(id))}
 function isCloseView(id){return id==='eagle-ray'||id==='penguin-swim'||id==='penguin-dive'||polarPortraits.has(id)||isCrabShot(id)||isMacro(id)||annex.targets.has(id)}
-function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,id)}
+function isShore(id){return typeof id==='string'&&Object.hasOwn(shoreViews,shoreAnimal(id))}
 function nearCase(){
  if(!wing||section(wing)>=9)return null
  if(abs(abs(wing.x)-caseX)<1.37)return wing.x<0?'nudibranch':'seahorse'
@@ -4540,8 +4552,15 @@ function nearCase(){
 }
 function watchMacro(){
  if(isShore(wing.view)){
-  const p=shorePoint(wing.view,t,reduced,macroTarget)
-  const dx=wing.x-shoreX+p[2],dd=extension+shoreD[wing.view]-wing.d-p[0]
+  const animal=shoreAnimal(wing.view)
+  const tracking=animal==='cuttlefish'&&!reduced
+  const p=tracking?annex.cuttleHunt.sample(t).frame(cuttleAim,wing.view==='cuttle-strike').toArray(macroTarget):
+   shorePoint(animal,t,reduced,macroTarget)
+  const dx=wing.x-shoreX+p[2],dd=extension+shoreD[animal]-wing.d-p[0]
+  if(tracking){
+   wing.focusRange=Math.hypot(dx,dd,shoreY+p[1]-eye)
+   if(!wing.freeLens)zoomGoal=habitatZoom()
+  }
   tarYaw=branchYaw+Math.atan2(dx,dd)
   tarPitch=Math.atan2(shoreY+p[1]-eye,Math.hypot(dx,dd))-.17
   return
@@ -4607,7 +4626,8 @@ diveWatch.onclick=()=>{
   const id=northExhibit()
   lookAtAnimal(wing.view===id?windowFor.get(id):id)
  }else if(nearLagoon())lookAtAnimal(wing.view==='eagle-ray'?'lagoon-hall':'eagle-ray')
- else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[wing.view]:nearCase())
+ else if(wing?.view==='cuttlefish')lookAtAnimal('cuttle-strike')
+ else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[shoreAnimal(wing.view)]:nearCase())
  else if(wing&&section(wing)===8)lookAtAnimal(otterNext(wing.view))
  else if(wing&&section(wing)===7){
   const action=riverAction(wing)
@@ -4740,6 +4760,7 @@ function updateArea(){
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
    room===10&&northExhibit()==='chambers'?(wing.view==='chambers'?'전시실 전체 보기':'단면 가까이 ↗'):
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
+   wing.view==='cuttlefish'?'새우 사냥 보기 ↗':
    micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
    atCove?otterAction(wing.view):
    atRiver?riverAction(wing).label:
@@ -4792,7 +4813,7 @@ function updateArea(){
  if(otterShot(wing?.view))best=annex.residents.find(f=>f.featuredOtter)
  if(dive==='vents')best=null
  if(riverViews.has(wing?.view))best=annex.residents.find(f=>riverSubject(wing,f))
- if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===wing.view&&f.featured)
+ if(isMacro(wing?.view))best=annex.residents.find(f=>f.model===shoreAnimal(wing.view)&&f.featured)
  if(annex.targets.has(wing?.view))best=annex.targets.get(wing.view).info
  if(wing?.view==='eagle-ray'&&!reduced)best=lagoonRays[wing.lagoon]
  if(watch?.specimen)best=watch.specimen
@@ -5059,6 +5080,7 @@ function captureView(){
   wing?.view==='discus-fry'?'그린 디스커스와 치어들':
   wing?.view==='beluga-ring'?'벨루가의 공기 고리':
   wing?.view==='ray-forage'?'푸른점가오리의 먹이 찾기':
+  wing?.view==='cuttle-strike'?'넓적갑오징어의 새우 사냥':
   dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
   watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):
@@ -5082,6 +5104,7 @@ function captureView(){
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
  if(wing&&section(wing)===8)view.otterTime=t+annex.otterClock.offset
+ if(nearCase()==='cuttlefish'||upper.deck?.key==='cuttlefish')view.cuttleTime=annex.cuttleHunt.snapshot(t)
  if(dive==='angler'||dive==='lure-shrimp')view.lureTime=t+observatory.visit.offset
  if(wing?.lens)view.annexLens=wing.lens
  if(watch?.manualWindow)view.manualWindow=true
@@ -5170,6 +5193,7 @@ function revisit(view){
   annex.climate.seek(t,view.weatherTime)
  }
  const id=view.subject
+ if(view.wing&&section(view.wing)===3)annex.cuttleHunt.restore(t,view.cuttleTime)
  if((view.dive==='angler'||view.dive==='lure-shrimp')&&Number.isFinite(view.lureTime)&&abs(view.lureTime)<1e9)
   observatory.visit.offset=view.lureTime-t
  if((riverViews.has(id)||view.wing&&section(view.wing)===7)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
@@ -5854,6 +5878,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   yaw=tarYaw=(wing?.showDive?-PI/2:heading)+branchYaw
   pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152
   if(isMacro(id)){
+   if(id==='cuttle-strike'&&!fromPhoto)annex.cuttleHunt.cue(t,paused)
    watchMacro()
    yaw=tarYaw;pitch=tarPitch
   }

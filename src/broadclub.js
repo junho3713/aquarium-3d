@@ -34,8 +34,10 @@ const arms=[
   [228,-19,17,1.6],[224,-22,16,.21]],
  [[84,-22,16,10],[109,-24,17,12],[135,-26,16,11],[155,-29,13,9.3],
   [176,-29,10,7.1],[193,-26,8,5.4],[205,-21,7,4.1],[211,-20,6,2],[215,-23,6,.25]],
- [[88,-13,21,5],[105,-14,24,4.5],[122,-14,24,4.3],[139,-17,20,4],
-  [156,-17,16,4.7],[166,-18,16,5.5],[175,-18,15,3.5],[178,-18,14,.36]]
+ // Keep the stalks in the corridor between the lower arms. The paired
+ // pads turn inwards around the prey, 161 mm ahead of the collar.
+ [[88,-13,21,5],[101,-12,16,4.5],[112,-11,11,3.8],[124,-11,9,3.9],
+  [142,-11,9,4.4],[161,-11,10.5,6.5],[172,-11,10,5.2],[178,-11,6.5,.36]]
 ]
 function sample(profile,u){
  const t=sat(u)*(profile.length-1),i=min(floor(t),profile.length-2),q=t-i
@@ -152,14 +154,14 @@ function sculpt(grid){
    const centerline=u=>{
     let [x,y,z]=sample(profile,u)
     const spread=ease((u-.22)/.78)
-    if(side<0){
-     y+=spread*[-20,10,-12,5,3][i]
-     x+=spread*[14,-12,-9,-7,-3][i]
-     z+=spread*[3,2,7,1,1][i]
+    if(side<0&&!club){
+     y+=spread*[-20,10,-12,5][i]
+     x+=spread*[14,-12,-9,-7][i]
+     z+=spread*[3,2,7,1][i]
     }
     return V(x,y,z*side)
    }
-   const count=club?20:36
+   const count=club?35:36
    const frames=Array.from({length:count+1},(_,j)=>{
     const u=j/count,p=centerline(u),radius=sample(profile,u)[3]
     const axis=centerline(u+.0001).sub(centerline(u-.0001)).normalize()
@@ -200,7 +202,10 @@ function sculpt(grid){
  }
  const geometry=finishSurface(mergeGeometries(parts),grids)
  geometry.computeBoundingSphere()
- geometry.boundingSphere.radius+=.019
+ // Include the extended clubs in frustum tests, keeping the static
+ // bounding box at the resting length of the animal.
+ geometry.boundingSphere.center.set(.09,0,0)
+ geometry.boundingSphere.radius=.36
  geometry.userData.species='broadclub'
  return geometry
 }
@@ -212,24 +217,60 @@ const movement=`
  p.z+=pump*breath*.016*L.z;
  if(B.x>8.5){
   // A travelling wave lifts the fringe. Its roots follow the mantle.
-  float reach=B.y;
-  float f=10.7*t+79.*L.x+.49*sin(.86*t)-reach*.62+.34*B.z;
+  float fringe=B.y;
+  float f=10.7*t+79.*L.x+.49*sin(.86*t)-fringe*.62+.34*B.z;
   float amp=(.0092+.0023*sin(1.13*t))*(.26+.74*sin(3.14159*U.x));
-  float lift=reach*reach*amp*(sin(f)+.18*sin(2.*f+.51));
+  float lift=fringe*fringe*amp*(sin(f)+.18*sin(2.*f+.51));
   p.y+=lift;
-  p.z-=B.z*reach*reach*amp*.18*(1.-cos(2.*f));
-  norm.x-=norm.y*(reach*reach*amp*79.)*(cos(f)+.36*cos(2.*f+.51));
+  p.z-=B.z*fringe*fringe*amp*.18*(1.-cos(2.*f));
+  norm.x-=norm.y*(fringe*fringe*amp*79.)*(cos(f)+.36*cos(2.*f+.51));
   norm.z-=norm.y*B.z*(58.*lift);
- }else if((B.x>1.5&&B.x<3.5)||(B.x>6.5&&B.x<7.5)){
+ }else if(B.x==3.){
+  // Extend the stalk, not the terminal pad. Its contact surface travels
+  // with the captured shrimp all the way back to the arm crown. Apply
+  // the inverse transpose of the extension to the shaft normals.
+  float u=clamp((L.x-.103)/.05,0.,1.);
+  float slope=120.*u*(1.-u)*reach;
+  float slide=reach*u*u*(3.-2.*u);
+  // Muscular stalks narrow as they uncoil. A diminishing bow leaves
+  // the suckers parallel to the shrimp during the return stroke.
+  float bow=4.*slide*(1.-smoothstep(.103,.153,L.x));
+  float side=sign(B.z);
+  float radius=1.-.394*bow;
+  vec2 shaft=vec2(-.011,side*.009);
+  p.yz=shaft+(p.yz-shaft)*radius+bow*vec2(-.0043-.0039*side,.0033*side);
+  p.xy+=vec2(.246,-.019)*slide;
+  norm.yz/=radius;
+  norm.x=(norm.x+.019*slope*norm.y)/(1.+.246*slope);
+ }else if(B.x==2.||B.x==7.){
   float arm=abs(B.z);
   float bend=smoothstep(.045,1.,U.x);
   float waveA=1.56*t+1.61*arm+.48*B.z-3.03*U.x;
   float waveB=.88*t+.73*B.z-2.28*U.x;
-  float loose=arm<1.5?1.1:(arm>4.5?.25:.64);
+  float loose=arm<1.5?1.1:.64;
   p.y+=bend*(.0036*sin(1.12*t-1.6*U.x)+.0055*loose*sin(waveA));
   p.z+=bend*(.0033*cos(.8*t-1.84*U.x)+.0051*loose*cos(waveB));
   p.x+=bend*(.0039*cos(waveA)+.0021*sin(waveB))*loose;
   norm.x+=.083*bend*(norm.y*cos(waveA)-norm.z*sin(waveB));
+  // Fan the arms apart in opposing arcs before the strike. Keep the
+  // roots seated and carry the thin swimming keels with their arms.
+  if(gather>0.){
+   float side=sign(B.z);
+   float openArm=gather*smoothstep(.091,.157,L.x);
+   vec2 angles=arm<1.5?vec2(.14,.43):arm<2.5?vec2(.34,.26):
+               arm<3.5?vec2(.58,-.07):vec2(.24,-.44);
+   angles*=vec2(side,1.)*openArm;
+   vec2 c=cos(angles),s=sin(angles);
+   mat2 flare=mat2(c.x,s.x,-s.x,c.x);
+   mat2 lift=mat2(c.y,s.y,-s.y,c.y);
+   vec3 base=vec3(.103,arm<2.5?.014:-.014,side*.019);
+   p-=base;
+   p.xz=flare*p.xz;
+   p.xy=lift*p.xy;
+   p+=base;
+   norm.xz=flare*norm.xz;
+   norm.xy=lift*norm.xy;
+  }
  }else if(B.x>7.5){
   p.y+=.0015*breath*U.x;
  }else if(B.x>5.5){
@@ -322,10 +363,17 @@ const skin=`
   col=mix(tintBase,deep,band*(.31+.5*dark));
   col=mix(col,chalk,.33*smoothstep(.65,.94,B.y)*fade);
   // Paired rows of tiny pale suckers around the inward face of each arm.
-  vec2 q=vec2(U.x*(B.x>2.5?13.:22.),(U.y-.5)*13.);
+  vec2 q=vec2(U.x*(B.x>2.5?19.:22.),(U.y-.5)*13.);
   vec2 sd=fract(q+vec2(.46*floor(q.y),0.))-.5;
   float disc=length(sd);
   float cup=(1.-smoothstep(.31,.401,disc))*oral;
+  if(B.x>2.5){
+   // Only the broad end bears suckers, the shaft is smooth and pale.
+   float pad=smoothstep(.144,.157,L.x);
+   cup*=pad;
+   col=mix(mix(ochre,chalk,.71+.15*stain),col,pad);
+   col*=.83+.21*fleck+.083*sin(83.*U.y);
+  }
   float ring=cup*smoothstep(.13,.26,disc);
   col=mix(col,vec3(.742,.51,.363),oral*.76);
   col=mix(col,deep,cup*.65);
@@ -408,7 +456,8 @@ const skin=`
 export function broadclub({grid,material}){
  const geometry=sculpt(grid)
  const declare='uniform float display,pulse;'
- const controls={display:{value:0},pulse:{value:0}}
- const mat=material(skin,movement,{transparent:true,depthWrite:true,forceSinglePass:true},controls,declare,declare)
+ const controls={display:{value:0},pulse:{value:0},reach:{value:0},gather:{value:0}}
+ const mat=material(skin,movement,{transparent:true,depthWrite:true,forceSinglePass:true},controls,declare,
+  declare+'uniform float reach,gather;')
  return [geometry,mat]
 }

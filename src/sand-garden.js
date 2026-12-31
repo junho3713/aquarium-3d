@@ -1,6 +1,8 @@
 import {Mesh,PlaneGeometry,Vector4} from 'three'
-import {cups,finishTank} from './macro-reef.js'
+import {cups,fan,finishTank} from './macro-reef.js'
 import {broadclub} from './broadclub.js'
+import {changingSkin,addHunt} from './cuttle-hunt.js'
+export {changingSkin}
 import {gardenEels,eelPoint} from './garden-eels.js'
 import {shoreX,shoreY,shoreD} from './shore-cases.js'
 
@@ -19,18 +21,6 @@ export function sandHeight(x,z){
 }
 function flats(x,z){
  return .069+.014*sin(7*x-5.4*z)+.008*cos(21*z+x*7)+.005*sin(42*x+13*z)+.064*z*z
-}
-export function changingSkin(t,out=new Float64Array(7)){
- const a=t*tau/32,near=.5+.5*sin(a)
- // Mantle first on the return sweep, arms leading over the pale shelf.
- out[0]=.352*sin(a-.65)
- out[1]=.345+.137*near+.024*cos(2*a-.65)+.004*sin(7*a)
- out[2]=-.522+.241*near+.019*cos(2*a)
- out[3]=-.137-.206*sin(a+.22)+.052*cos(2*a)
- out[4]=.053*sin(a+1.4)-.031*cos(3*a)
- out[5]=step(.19,.82,1-near)
- out[6]=step(.65,.97,cos(a-.957))
- return out
 }
 export function shorePoint(id,t,reduced,out){
  if(id==='cuttlefish'){
@@ -102,14 +92,19 @@ function pool(k,eels){
 function scroll(k,x,y,z,radius,hue,turn){
  const {grid,add,tint,roll}=k
  for(let i=0;i<5;i++){
-  const lift=i*.167,w=radius*(1-.128*i),phase=i*2.38+turn,tilt=roll(-.18,.12)
+  const lift=i*.115,w=radius*(1-.115*i),phase=i*2.38+turn,tilt=roll(-.134,.11)
   const size=roll(.79,1.14)
-  add(grid(52,7,(u,v)=>{
+  // All the shelves meet the same low central stalk. The last band
+  // folds around the rim, carrying a thin line of new pale growth.
+  add(grid(44,5,(u,v)=>{
    const a=u*tau+turn
-   const r=v*(1+.156*sin(4*a+phase)+.042*sin(13*a)+.013*sin(24*a))*w
-   const h=.32*v*v+lift+.081*sin(a*6+phase)*v*v+.132*sin(3*a+phase)*v
-   return [x+r*cos(a)+.24*w*cos(phase),y+radius*h+r*tilt,z+r*sin(a)*.69+.096*w*sin(phase)]
-  }),(_x,_y,_z,j)=>tint(hue,size*(j>=371?1.87:1)),4,(_x,_y,_z,j)=>.37+.68*sqrt(Math.floor(j/53)/7))
+   const reach=v>.99?1:v*1.197
+   const r=reach*(.89+.327*cos(a-phase)+.122*sin(4*a+phase)+.058*sin(9*a)+.033*sin(17*a))*w
+   const curl=.203+.063*sin(a*6+phase)+.092*sin(3*a+phase)+.023*sin(13*a)
+   const h=(lift+.021)*(1-(1-reach)**6)+curl*reach*reach-(v>.99?.029:0)
+   return [x+r*cos(a),y+radius*h+r*tilt,z+r*sin(a)*.78]
+  }),(_x,_y,_z,j)=>j>=225?hue.map(c=>size*(.61*c+.536)):tint(hue,size),4,
+   (_x,_y,_z,j)=>.29+.86*sqrt(Math.floor(j/45)/5))
  }
 }
 function ledges(k,eels){
@@ -122,7 +117,10 @@ function ledges(k,eels){
  for(let i=0;i<13;i++){
   const x=(i-6)*.163
   const crag=.26+.12*sin(x*6-.61)+.074*cos(11*x+2)+.302*abs(x)
-  const h=crag+roll(-.071,.049),z=eels?-.969:-.894
+  // A low saddle keeps the moving shrimp silhouetted against water,
+  // including the instant it reaches the two outstretched tentacles.
+  const saddle=eels?0:.34*exp(-(((x-.65)/.32)**2))
+  const h=crag*(1-saddle)+roll(-.071,.049),z=eels?-.969:-.894
   for(let j=0;j<5;j++){
    const t=j*.21,w=roll(.126,.191)*(1-.29*t),shift=.038*sin(i*5+t*7)
    const tint=k.tint(limestone,roll(.59,1.08))
@@ -141,30 +139,27 @@ function ledges(k,eels){
    }
   }
   if(!eels)for(let i=0;i<9;i++){
-   const x=roll(.691,1.051)*s,z=roll(-.761,-.282)
-   const h=.19+.35*(abs(x)-.691)+roll(-.082,.19)
+   const x=roll(s>0?.82:.706,1.051)*s,z=roll(-.761,-.282)
+   const h=.179+.41*(abs(x)-.732)+roll(-.082,.117)
    blob(x,.048,z,.132,h,.14,limestone,1,3)
    if(i%3!==1)scroll(k,x,h*.814,z+.053,roll(.074,.136),pick(colors),i)
    else cups(k,x,h*.863,z+.062,7)
   }
  }
+ if(!eels){
+  fan(k,-.779,-.636,.76,[.935,.302,.105])
+  fan(k,.978,-.671,.602,[.643,.17,.118])
+ }
 }
-function cephalopod({k,material,group,motion,residents},shadow){
+function cephalopod(args,hunt,shadow){
+ const {k,material,group,residents}=args
  const [geometry,mat]=broadclub({grid:k.grid,material})
  const o=new Mesh(geometry,mat)
  group.add(o)
  residents.push({o,model:'cuttlefish',length:.46,featured:true})
- const pose=new Float64Array(7)
- motion.push(t=>{
-  const [x,y,z,angle,tilt,dark,wave]=changingSkin(t,pose)
-  o.position.set(x,y,z)
-  o.rotation.set(.038*sin(.65*t),angle,tilt,'YZX')
-  mat.uniforms.display.value=dark
-  mat.uniforms.pulse.value=wave
-  shadow.set(x-.036+.083*y,z+.11*y,angle,.64-.51*y)
- })
+ addHunt(args,hunt,o,shadow)
 }
-export function shoreHabitat(id,approach){
+export function shoreHabitat(id,behavior){
  return args=>{
   const {group,k}=args
   group.position.set(shoreX,shoreY,-shoreD[id])
@@ -172,8 +167,8 @@ export function shoreHabitat(id,approach){
   const eels=id==='garden-eel',shadow=new Vector4()
   pool(k,eels)
   ledges(k,eels)
-  if(eels)gardenEels(args,sandHeight,approach)
-  else cephalopod(args,shadow)
+  if(eels)gardenEels(args,sandHeight,behavior)
   finishTank(args,eels?.595:.178,undefined,shadow)
+  if(!eels)cephalopod(args,behavior,shadow)
  }
 }

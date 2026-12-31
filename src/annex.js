@@ -33,6 +33,7 @@ import {microHabitat} from './macro-reef.js'
 import {microGlass} from './micro-display.js'
 import {shoreGlass,shoreX,shoreD} from './shore-cases.js'
 import {shoreHabitat,visitors} from './sand-garden.js'
+import {CuttleHunt} from './cuttle-hunt.js'
 import {R,floorY} from './course.js'
 import {entrance,extension,radius,centre as island,tankRadius} from './annex-route.js'
 
@@ -588,8 +589,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
  const seagrass=habitat(2,microHabitat(1),147912,display,'seahorse','해마의 숲')
  const sponges=habitat(2,microHabitat(-1),34607,display,'nudibranch','갯민숭달팽이')
- const arrivals=visitors()
- const cuttle=habitat(3,shoreHabitat('cuttlefish'),881163,display,'cuttlefish','넓적갑오징어')
+ const arrivals=visitors(),cuttleHunt=new CuttleHunt()
+ const cuttle=habitat(3,shoreHabitat('cuttlefish',cuttleHunt),881163,display,'cuttlefish','넓적갑오징어')
  const garden=habitat(3,shoreHabitat('garden-eel',arrivals.level),59861,display,'garden-eel','가든일 정원')
  // Test doors in building space. Expanding a rotated doorway into a
  // world AABB used to put the tunnel entrance in front of a visitor
@@ -795,5 +796,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
    (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
- return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,targets,climate,get visibleRooms(){return visibleRooms}}
+ return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,cuttleHunt,targets,climate,get visibleRooms(){return visibleRooms}}
 }

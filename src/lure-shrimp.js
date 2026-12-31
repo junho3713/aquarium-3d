@@ -89,7 +89,7 @@ export function lureShrimp(k){
 // about the same centre, including the fan and the paired swimmerets.
 const hinges=stations.slice(4,10).map(([x,y],i)=>[x*.001,y*.001,[.17,.251,.367,.409,.327,.208][i]]).reverse()
 const hingeData=hinges.map(v=>'vec3('+v.map(s=>s.toFixed(5)).join(',')+')').join(',\n   ')
-export const shrimpMotion=`
+export const shrimpPaddling=`
  float part=U.x;
  float u=B.x;
  float side=B.z;
@@ -135,6 +135,8 @@ export const shrimpMotion=`
    }
   }
  }
+`
+export const shrimpMotion=shrimpPaddling+`
  // Store the local light response before the material transforms the
  // normal to world coordinates. Cyan backscatter outlines the fine legs.
  vec3 delta=lampLocal-p;

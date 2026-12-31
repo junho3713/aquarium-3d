@@ -3,7 +3,7 @@ import {bloomAnimals,bloomWindows,bloomSite} from './bloom-route.js'
 import {spiralAnimals,spiralWindows,spiral} from './spiral-route.js'
 import {extension,heading,section} from './annex-route.js'
 import {closeCases} from './macro-reef.js'
-import {shoreViews} from './shore-cases.js'
+import {shoreViews,shoreAnimal} from './shore-cases.js'
 
 const cases={...closeCases,...shoreViews}
 const {clamp}=MathUtils
@@ -24,7 +24,7 @@ export function tankAt(wing,yaw,near){
   return [room]
  }
  for(const [key,value] of Object.entries(cases)){
-  if(view===value||view===key||(!view&&near===key))return [key in shoreViews?3:2,key]
+  if(view===value||shoreAnimal(view)===key||(!view&&near===key))return [key in shoreViews?3:2,key]
  }
  if(Math.abs(x)<11.72){
   if(view==='moon-jelly'||view==='jelly-hall')return [2,'jelly-hall']

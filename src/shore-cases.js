@@ -4,6 +4,7 @@ import {BufferGeometry,CircleGeometry,Float32BufferAttribute,PlaneGeometry} from
 export const shoreX=20.49,shoreY=.93
 export const shoreD={cuttlefish:15.405,'garden-eel':22.495}
 export const shoreViews={cuttlefish:'cuttle-reef','garden-eel':'eel-garden'}
+export const shoreAnimal=id=>id==='cuttle-strike'?'cuttlefish':id
 
 const w=1.25,h=.60,y=shoreY+h
 const rubber=[.014,.024,.029],graphite=[.052,.078,.087]

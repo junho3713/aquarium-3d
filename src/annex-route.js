@@ -71,6 +71,7 @@ export const stops={
  ...Object.fromEntries(Object.entries(crabStops).map(([id,[x,d,y]])=>[id,[x,extension+d,Math.PI,-.26,1,y-1.58]])),
  'cuttle-reef':[18.055,extension+shoreD.cuttlefish,-Math.PI/2,-.126],
  cuttlefish:[19.935,extension+shoreD.cuttlefish,-Math.PI/2,-.41],
+ 'cuttle-strike':[19.935,extension+shoreD.cuttlefish-.221,-Math.PI/2,-.41],
  'eel-garden':[18.055,extension+shoreD['garden-eel'],-Math.PI/2,-.126],
  'garden-eel':[19.935,extension+shoreD['garden-eel'],-Math.PI/2,-.55],
  penguins:[26.45,extension+18.96,-Math.PI/2,-.056],

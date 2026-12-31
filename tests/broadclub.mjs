@@ -88,6 +88,41 @@ test('the eight arms and two feeding tentacles emerge from the head and the fins
  }
 })
 
+test('only the two stalks extend, keeping both pads on the prey and within the culling sphere',()=>{
+ assert.equal(mat.uniforms.reach.value,0)
+ assert.equal(mat.uniforms.gather.value,0)
+ assert.notEqual(mat.uniforms.reach,mat.uniforms.gather)
+ const clubs=[[],[]]
+ for(let i=0;i<p.count;i++)if(b.getX(i)===3&&uv.getY(i)<1){
+  clubs[b.getZ(i)<0?0:1].push(i)
+ }
+ for(const [j,indices] of clubs.entries()){
+  const sign=2*j-1
+  for(const reach of [0,.25,.5,.75,1]){
+   const contact=v(.161+.246*reach,-.011-.019*reach,0)
+   const center=v()
+   let count=0,nearest=Infinity
+   for(const i of indices){
+    const q=point(i)
+    const u=T.MathUtils.smoothstep(q.x,.103,.153)
+    q.addScaledVector(v(.246,-.019,0),reach*u)
+    assert.ok(g.boundingSphere.containsPoint(q))
+    assert.ok(sign*q.z>0)
+    if(Math.abs(uv.getX(i)-5/7)<1e-6){
+     center.add(q)
+     count++
+     nearest=Math.min(nearest,q.distanceTo(contact))
+    }
+   }
+   assert.equal(count,10)
+   center.divideScalar(count)
+   assert.ok(Math.abs(center.x-contact.x)<1e-6&&Math.abs(center.y-contact.y)<1e-6)
+   assert.ok(nearest>.004&&nearest<.007)
+   assert.ok(sign*center.z>.009)
+  }
+ }
+})
+
 test('skin papillae are rooted on the mantle, brow or a larger papilla',()=>{
  const ray=new T.Raycaster(),up=v(.00016,1,.00021).normalize()
  let count=0,branches=0
