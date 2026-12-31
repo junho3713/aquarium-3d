@@ -263,7 +263,7 @@ export const anglerMotion=`
  }
  // Match the particle corona in deep-sea.js. The stem bends from
  // its fixed insertion, while the bulb and soft rays ride its end.
- vec3 drift=vec3(.027*sin(.774*t),.017*cos(1.29*t),.072*sin(1.46*t));
+ vec3 drift=bulb.xyz;
  if(U.x==8.||U.x==9.){
   float arc=smoothstep(.184,.501,p.x);
   p+=arc*drift;
@@ -280,8 +280,8 @@ export const anglerMotion=`
  vec3 lightDir=normalize(delta+vec3(.00001));
  float lambert=max(0.,dot(lightDir,localN));
  float glimmer=max(0.,dot(reflect(-eyeDir,localN),lightDir));
- float wet=U.x==4.?1.7:.31;
- U.y=(.026+.117*lambert+wet*pow(glimmer,36.))/(1.+10.*dot(delta,delta));
+ float wet=U.x==4.?1.26:.31;
+ U.y=(.013+.161*lambert+wet*pow(glimmer,36.))/(1.+10.*dot(delta,delta));
 `
 
 export const anglerSkin=`
@@ -308,7 +308,7 @@ export const anglerSkin=`
  vec3 refl=reflect(rd,Nw);
  float shine=sat(dot(refl,key));
  float catchLight=sat(dot(refl,search));
- float pulse=.912+.088*sin(t*2.5);
+ float pulse=bulb.w;
  vec3 tint=vec3(.21,.871,1.)*pulse*U.y;
  float gloss=.081*pow(shine,11.)+.221*pow(shine,61.)+.102*pow(catchLight,38.);
  vec3 albedo=(hide*.66+grain*.34)*vec3(.82,.91,1.01);
@@ -327,8 +327,8 @@ export const anglerSkin=`
  }else if(part==10.){
   float ridgeLine=sin(3.141593*B.x);
   col=albedo*light*(.32+.467*ridgeLine)+.51*tint;
-  col+=vec3(.17,.113,.094)*(.76+detail)*ridgeLine*fill;
-  col+=vec3(.67,.782,.813)*gloss*.682;
+  col+=vec3(.068,.048,.046)*(.76+detail)*ridgeLine*fill;
+  col+=vec3(.67,.782,.813)*gloss*.415;
  }else if(part==1.){
   float border=smoothstep(.224,.917,B.x);
   float roll=sin(3.141593*B.x);
@@ -343,20 +343,22 @@ export const anglerSkin=`
  }else if(part==3.||part==5.){
   // Translucent enamel over a darker, vascular root. Second-row
   // needles are in the shadow of the front teeth.
-  float enamel=smoothstep(.041,.311,B.x);
+  float enamel=smoothstep(.058,.327,B.x);
   vec3 root=vec3(.318,.166,.116)*(.44+.42*detail);
   vec3 bone=mix(vec3(.723,.676,.529),vec3(.683,.819,.781),B.x);
-  col=mix(root,bone,enamel)*(.427+.294*fill+.176*side+.143*edge+.107*B.y);
-  col=(col+tint*.79+vec3(.793,.873,.918)*gloss)*(.996-.33*B.z);
+  float translucency=.85+.107*B.y-.224*smoothstep(.67,1.,B.x);
+  col=mix(root,bone,enamel)*(.341+.328*fill+.262*side+.121*edge+.086*B.y);
+  col=(col*translucency+tint*.86+vec3(.793,.873,.918)*gloss)*(.996-.39*B.z);
  }else if(part==4.){
   // Dark, wide pupil under a moist convex cornea. Only a slender
   // amber limbus is visible between it and the wall of the orbit.
   float r=length(B.xy);
   float fibres=.5+.5*cos(47.*atan(B.y,B.x+.0001)+pits*2.);
-  float ring=smoothstep(.527,.681,r)*(1.-smoothstep(.809,.977,r));
-  col=vec3(.005,.009,.011)+vec3(.376,.253,.116)*ring*(.44+.268*fibres+.396*fill);
-  col+=vec3(.051,.098,.131)*smoothstep(.132,.887,refl.y);
-  col+=vec3(.696,.867,.932)*(.248*pow(shine,12.)+.75*pow(shine,66.)+.119*edge);
+  float ring=smoothstep(.687,.778,r+.034*fibres)*(1.-smoothstep(.805,.964,r));
+  float shade=1.-.61*smoothstep(.12,.79,B.y);
+  col=vec3(.005,.009,.011)+vec3(.242,.169,.087)*ring*(.28+.413*fibres+.31*fill)*shade;
+  col+=vec3(.037,.072,.096)*smoothstep(.132,.887,refl.y);
+  col+=vec3(.696,.867,.932)*(.132*pow(shine,12.)+.59*pow(shine,76.)+.057*edge);
   col+=tint;
  }else if(part==6.||part==7.){
   float tendon=.5+.5*cos(6.283185*B.x);
@@ -369,8 +371,9 @@ export const anglerSkin=`
   col=B*light*(.368+.73*detail)+.747*tint+vec3(.472,.651,.763)*gloss;
  }else if(part==9.){
   float core=(1.-B.y)*sin(3.141593*B.x)*sat(-dot(norm,rd));
-  vec3 pearl=mix(vec3(.127,.575,.623),vec3(.823,1.179,1.196),core);
-  col=pearl*(.963+.42*detail)*pulse;
+  float veil=.7+.23*detail+.21*speck;
+  vec3 pearl=mix(vec3(.086,.427,.511),vec3(.708,1.071,1.145),core*veil);
+  col=pearl*(.834+.47*detail+.158*pits)*pulse;
   col*=1.-.461*B.y*B.x;
  }
  col=mix(col,vec3(.003,.082,.123),smoothstep(2.1,10.,d));

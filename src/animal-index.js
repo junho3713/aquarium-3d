@@ -55,7 +55,7 @@ export const animals=[
  entry(4,'king-family','왕펭귄','King penguin',['조류','무리'],'킹펭귄','임금펭귄'),
  entry(4,'adelie','아델리펭귄','Adélie penguin',['조류']),
  entry(5,'seal-close','고리무늬물범','Ringed seal',['포유류'],'고리무늬바다표범','바다표범'),
- entry(6,'angler','초롱아귀','Anglerfish',['물고기'],'심해아귀'),
+ entry(6,'angler','초롱아귀','Anglerfish',['물고기'],'심해아귀','빛나는 미끼'),
  entry(6,'isopod','대왕등각류','Giant isopod',['무척추동물'],'대왕구족충','자이언트 아이소포드'),
  entry(6,'medusa','심해 해파리','Deep-sea jellyfish',['무척추동물'],'메두사','Medusa'),
  entry(7,'pirarucu','피라루쿠','Arapaima',['물고기'],'Pirarucu','아라파이마'),
@@ -120,6 +120,7 @@ export const animals=[
 const companions={
  clown:['말미잘','Sea anemone'],
  moray:['청소새우','Cleaner shrimp'],
+ angler:['심해새우','Deep-sea shrimp'],
  'king-family':['어린 왕펭귄','새끼 펭귄','아기 펭귄','King penguin chick']
 }
 // Match the numbered floor plan and the English signs inside each room.

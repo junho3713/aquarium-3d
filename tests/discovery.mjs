@@ -17,7 +17,10 @@ const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-10,`${x} versus ${y}`)
 test('night programme restores the visitor’s lighting unless changed by hand',()=>{
  const night=programs.find(p=>p.id==='night')
  const settings=night.shots.map(s=>s.light)
- assert.deepEqual(settings,['dusk',...Array(11).fill('night'),'day'])
+ assert.deepEqual(settings,['dusk',...Array(12).fill('night'),'day'])
+ const encounter=night.shots[night.shots.findIndex(s=>s.id==='angler')+1]
+ assert.equal(encounter.id,'lure-shrimp')
+ assert.ok(encounter.duration>=8)
  assert.ok(night.shots.find(s=>s.id==='barreleye').duration>16+2.32)
  assert.ok(night.shots.find(s=>s.id==='vampire-squid').duration>24+2.32)
  let mode='night',changes=[]

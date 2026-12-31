@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {crabStops,section,stops} from '../src/annex-route.js'
+import {crabStops,section,stops,entrance} from '../src/annex-route.js'
 import {crabFrame} from '../src/crab-window.js'
 import {otterShot} from '../src/otter-cove.js'
 
@@ -83,6 +83,29 @@ test('a cove photo restores the same bite and lens even after time has passed',(
   assert.equal(c.camera.zoom,photo.zoom)
   assert.equal(c.wing.view,photo.subject||'saved')
  }
+})
+
+test('the deep window keeps its manually framed view and the moment of the shrimp escape',()=>{
+ const c=reader('crab-feed',false,1440,900)
+ c.wing=null
+ c.dive='lure-shrimp'
+ Object.assign(c,{entrance,wreckStation:31,orca:{}})
+ c.deepViews[c.dive]=[]
+ c.observatory={visit:{offset:-4.25}}
+ c.t=13
+ c.camera.zoom=5.84
+ c.yaw=.76
+ const photo=c.captureView()
+ assert.equal(photo.lureTime,8.75)
+ c.dive=null
+ c.t=211
+ c.yaw=0
+ c.revisit(photo)
+ assert.equal(c.observatory.visit.offset+c.t,8.75)
+ assert.equal(c.t,211)
+ assert.equal(c.dive,'lure-shrimp')
+ assert.equal(c.yaw,.76)
+ assert.equal(c.camera.zoom,5.84)
 })
 
 test('an album revisit follows the same shark with the visitor’s chosen zoom',()=>{

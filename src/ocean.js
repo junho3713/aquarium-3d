@@ -105,6 +105,7 @@ import {turtleGrazers} from './turtle-grazers.js'
 import {TurtleLens} from './turtle-window.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
+import {lureZoom,approachCue,hoverCue} from './lure-visit.js'
 import {twilightViews,twilightZoom} from './twilight.js'
 import {portraitZoom} from './wreck-life.js'
 import {habitatDetail} from './habitat.js'
@@ -3335,6 +3336,7 @@ function habitatZoom(){
  return max(baseZoom(),factor*min(1,camera.aspect*1.14))
 }
 function abyssZoom(){
+ if(dive==='lure-shrimp')return lureZoom(camera.aspect,camera.fov)
  if(Object.hasOwn(twilightViews,dive))return twilightZoom(dive,camera.aspect,camera.fov)
  const factor=deepViews[dive][3]
  const tangent=Math.tan(camera.fov*PI/360)
@@ -3819,6 +3821,7 @@ const book=new Map([
 ])
 book.set(mosa,['모사사우루스','백악기 바다에 살았던 해양 파충류예요. 몸을 돌릴 때 네 개의 물갈퀴가 서로 다른 각도로 기울고 꼬리지느러미가 옆으로 휘는 모습을 살펴보세요. 피부색과 움직임은 상상해 복원했어요.','추정 복원'])
 book.set('angler',['초롱아귀','머리 위로 뻗은 낚싯대 끝에 빛나는 미끼가 달렸어요. 몸을 가만히 둔 채 미끼와 지느러미를 흔드는 모습을 살펴보세요.','가상 전시'])
+book.set('lure-shrimp',['심해새우','초롱아귀의 빛을 향해 가느다란 더듬이가 먼저 다가갑니다. 미끼가 아래로 처질 때 새우가 꼬리를 접어 뒤로 튀는 순간을 찾아보세요.','가상 전시'])
 book.set('isopod',['대왕등각류','겹쳐진 등판 아래로 일곱 쌍의 다리가 움직입니다. 머리 앞에는 길게 뻗은 더듬이가 있어요.'])
 book.set('nautilus',['앵무조개','눈 아래 깔때기로 물을 뿜고 미끄러지듯 헤엄쳐요. 가느다란 촉수가 90개도 넘어요. 껍데기 안쪽은 여러 개의 작은 방으로 나뉘어 있어요.','껍데기 지름'])
 book.set('ammonite',['암모나이트','약 6,600만 년 전 멸종한 두족류예요. 껍데기에 새겨진 갈비뼈 같은 굴곡을 살펴보세요. 살아 있을 때의 색과 팔 모양은 상상해 복원했어요.','껍데기 지름'])
@@ -4067,6 +4070,10 @@ function showInfo(info){
   const followed=watch?.family===info.model&&watch.specimen===info
   focus.textContent=followed?(info.model===orca?'무리 전체 보기':'복어와 만나는 장면 보기'):'이 개체 따라보기'
   focus.onclick=()=>lookAtAnimal(followed?(info.model===orca?'orca':'play'):stop,false,info)
+ }else if(info.model==='lure-shrimp'||info.model==='angler'&&dive==='angler'){
+  const close=dive==='lure-shrimp'
+  focus.textContent=close?'초롱아귀 전체 보기':'새우와 미끼 가까이 보기'
+  focus.onclick=()=>lookAtAnimal(close?'angler':'lure-shrimp')
  }else if(Object.hasOwn(pelagicModels,stop)){
   focus.textContent='이 개체 따라보기'
   focus.onclick=()=>lookAtAnimal(stop,false,info)
@@ -4702,7 +4709,7 @@ function updateArea(){
    dragonet?(dragonet.canFeed?'먹이 주기':dragonet.time-dragonet.lastDrop<1.4?'먹이가 내려와요':'먹이 주기 · '+Math.ceil(dragonet.cooldown)+'초'):
    watch?.growth?watch.growth.label+' ↗':
    watch?.canyon?(watch.canyon==='canyon'?'은빛 물고기 떼 ↗':'협곡 전체 보기'):
-   watch?.schoolId?(watch.tracking?'무리 전체 보기 ↗':'한 마리 따라보기 ↗'):dive?(next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
+   watch?.schoolId?(watch.tracking?'무리 전체 보기 ↗':'한 마리 따라보기 ↗'):dive?(next==='lure-shrimp'?'새우와 미끼':next==='lanternfish'?'발광기관 확대':book.get(next)?.[0]??(next==='lantern-school'?'샛비늘치 무리':next==='vents'?'열수 분출공':'심해 전체 보기'))+' →':
    atShelf?(({'living-reef':'산호 절벽','worm-crown':'나선 아가미 확대','gold-fan':'황금빛 부채산호','tree-worms':'갯지렁이 군락'}[next]??book.get(next)[0])+' →'):
    pelagic?pelagic[1]+' ↗':
    atTrench?(wing.view==='crab-feed'?'수조 전체 보기':wing.view==='spider-crab'?'먹이 집는 모습 ↗':'일본거미게 가까이 ↗'):
@@ -5031,6 +5038,7 @@ function captureView(){
  const zone=venue===area?venue:venue+' · '+area
  const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
   wing?.view==='otter-paws'?'해달의 앞발과 조개':
+  dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
   watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):
   wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
@@ -5053,6 +5061,7 @@ function captureView(){
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
  if(wing&&section(wing)===8)view.otterTime=t+annex.otterClock.offset
+ if(dive==='angler'||dive==='lure-shrimp')view.lureTime=t+observatory.visit.offset
  if(wing?.lens)view.annexLens=wing.lens
  if(watch?.manualWindow)view.manualWindow=true
  if(view.subject&&(wing?.freeLens||watch?.pan?.freeLens||watch?.finished?.pan?.freeLens))view.manualZoom=true
@@ -5140,6 +5149,8 @@ function revisit(view){
   annex.climate.seek(t,view.weatherTime)
  }
  const id=view.subject
+ if((view.dive==='angler'||view.dive==='lure-shrimp')&&Number.isFinite(view.lureTime)&&abs(view.lureTime)<1e9)
+  observatory.visit.offset=view.lureTime-t
  if((riverViews.has(id)||view.wing&&section(view.wing)===7)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
   annex.riverClock.offset=view.riverTime-t
  if((otterShot(id)||view.wing&&section(view.wing)===8)&&Number.isFinite(view.otterTime)&&abs(view.otterTime)<1e9)
@@ -5222,6 +5233,7 @@ const themes=themePlayer({
  resumeGuide:id=>guide.resume(id),
  select(id,shot){
   lookAtAnimal(shot.followFish?schoolDetail(id):id)
+  if(id==='angler'&&shot.light==='night')observatory.visit.offset=approachCue-shot.duration-t
   zoom=camera.zoom=zoomGoal;camera.updateProjectionMatrix()
   document.body.classList.toggle('cinema',!!shot.camera)
   if(shot.camera)enterDeck(null,shot.camera[0])
@@ -5884,6 +5896,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  }
  if(dive){
   const [x,y,z]=deepViews[id]
+  if(id==='lure-shrimp'&&!fromPhoto)observatory.visit.offset=(paused?hoverCue:approachCue)-t
   s=viewScene('canyon').station
   yaw=tarYaw=Math.atan2(-x,-z)+s/R-.026
   pitch=tarPitch=Math.atan2(y,Math.hypot(x,z))-.17

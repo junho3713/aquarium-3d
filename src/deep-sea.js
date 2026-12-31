@@ -1,11 +1,12 @@
-import {swimTime} from './swim-rhythm.js'
 import {flow} from './habitat-motion.js'
 import {blackSmokers} from './marine-detail.js'
 import * as T from 'three'
 import {kit} from './landscapes.js'
 import {isopod,carapace,isopodPath,steps,medusa,jellySkin,pulse} from './deep-fauna.js'
 import {deepSquidSkin,deepJet} from './giant-squid.js'
-import {angler,anglerMotion,anglerSkin,esca} from './angler.js'
+import {angler,anglerMotion,anglerSkin} from './angler.js'
+import {lureShrimp,shrimpMotion,shrimpSkin} from './lure-shrimp.js'
+import {LureVisit,lureView} from './lure-visit.js'
 import {twilight,twilightViews} from './twilight.js'
 
 const {PI,sin,cos,pow,min,max,hypot}=Math, turn=2*PI
@@ -15,13 +16,14 @@ const {PI,sin,cos,pow,min,max,hypot}=Math, turn=2*PI
 export const deepViews={
  abyss:[0,-.234,-4,1],
  angler:[-.67,.069,-3.4,2.094],
+ 'lure-shrimp':lureView,
  isopod:[.827,-1.421,-2.96,4.6],
  medusa:[1.06,.465,-4.02,2.32],
  vents:[2.53,-.36,-5.8,1.54],
  ...twilightViews
 }
 
-const route=['abyss','barreleye','vampire-squid','lantern-school','lanternfish','medusa','angler','isopod','vents']
+const route=['abyss','barreleye','vampire-squid','lantern-school','lanternfish','medusa','angler','lure-shrimp','isopod','vents']
 export const nextDeepView=id=>route[(route.indexOf(id)+1)%route.length]
 
 const cells=76
@@ -336,7 +338,7 @@ function smokers(scene,k,t,scale){
  scene.add(cloud)
 }
 
-function particles(scene,k,t,scale,lure){
+function particles(scene,k,t,scale,visit){
  const {roll}=k,points=[],data=[]
  for(let i=0;i<1420;i++){
   points.push(roll(-9,9),roll(-4,6),roll(-11,5))
@@ -347,10 +349,11 @@ function particles(scene,k,t,scale,lure){
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
  geo.setAttribute('phase',new T.Float32BufferAttribute(data,3))
  const mat=new T.ShaderMaterial({
-  uniforms:{t,scale,lure:{value:lure}},transparent:true,depthWrite:false,
+  uniforms:{t,scale,lure:{value:visit.lamp},bulb:visit.bulb},transparent:true,depthWrite:false,
   vertexShader:`
    uniform float t,scale;
    uniform vec3 lure;
+   uniform vec4 bulb;
    attribute vec3 phase;
    varying vec4 hue;
    void main(){
@@ -371,8 +374,8 @@ function particles(scene,k,t,scale,lure){
      diam*=(3.93+9.71*nearLens)*(1.-.71*detail);
      hue=vec4(.68,.84,.92,(.156+.46*seed*seed)*falloff*shimmer*(1.-.86*nearLens));
     }else{
-     p=lure;diam=184.+13.*sin(t*2.5);
-     hue=vec4(.284,.869,.96,.298);
+     p=lure;diam=172.+36.*(bulb.w-.9);
+     hue=vec4(.284,.869,.96,.298*bulb.w);
     }
     vec4 mv=modelViewMatrix*vec4(p,1.);
     gl_PointSize=clamp(scale*diam*projectionMatrix[1][1]/max(.7,-mv.z),1.,255.);
@@ -406,8 +409,16 @@ export function deepSea({grid,material,t,scale,squid}){
  blackSmokers(k)
  k.flush(null,false,material(mineral,'',{},{bedShade:{value:texture}},
   'uniform sampler2D bedShade;\n'+isopodPath+deepWater))
+ const visit=new LureVisit()
+ const illumination={t:visit.time,bulb:visit.bulb}
+ const lamp='uniform vec4 bulb;'
  angler(k)
- const fish=register(k.flush(null,false,material(anglerSkin,anglerMotion)),'angler',1.43)
+ const fish=register(k.flush(null,false,material(anglerSkin,anglerMotion,{},illumination,lamp,lamp)),'angler',1.43)
+ lureShrimp(k)
+ const shell=material(shrimpSkin,shrimpMotion,{transparent:true,forceSinglePass:true},
+  {...illumination,kick:visit.kick,lampLocal:visit.lampLocal},lamp,'uniform float kick; uniform vec3 lampLocal;')
+ const shrimp=register(k.flush(null,false,shell),'lure-shrimp',.211)
+ shrimp.renderOrder=1
  isopod(k)
  const bug=register(k.flush(null,false,material(carapace,steps,{},{},'',isopodPath)),'isopod',.68)
  const mantle=mesh(squid[0],material(deepSquidSkin,deepJet,{},{},'','attribute vec3 rest; attribute vec3 restNormal;'))
@@ -436,19 +447,15 @@ export function deepSea({grid,material,t,scale,squid}){
   o.rotation.y=2.724*i
   return register(o,'medusa',.714*r)
  })
- const lure=k.V()
  smokers(scene,k,t,scale)
- particles(scene,k,t,scale,lure)
+ particles(scene,k,t,scale,visit)
  const drift=twilight({k,material,mesh,register})
  function animate(time){
   drift(time)
-  const hover=flow(swimTime(time,17,'ambush'),17,.65),a=hover*.31
+  visit.animate(time,fish,shrimp)
   const cruise=.081*flow(time,5,.54)-.182-.009*cos(1.95*time)
   mantle.position.set(9.6*sin(cruise),3.16+.262*sin(.47*time),-9.6*cos(cruise))
   mantle.rotation.set(.21,-cruise,.055*sin(.34*time),'YZX')
-  fish.position.set(-.592+.193*sin(a),.003+.104*sin(hover*.72),-3.46+.15*cos(a))
-  fish.rotation.set(.046*sin(a),-.696+.32*cos(.27*hover),.081+.139*cos(a),'YZX')
-  lure.set(esca[0]+.027*sin(.774*time),esca[1]+.017*cos(1.29*time),esca[2]+.072*sin(1.46*time)).applyQuaternion(fish.quaternion).add(fish.position)
   // Keep the planted feet and the basalt shelf on the same clock.
   const crawl=.31*time
   bug.position.set(.723+.155*sin(crawl*.64),-1.463,-2.96+.049*cos(crawl))
@@ -461,5 +468,5 @@ export function deepSea({grid,material,t,scale,squid}){
    o.rotation.x=.13*cos(.267*current+i*.86)
   }
  }
- return {scene,residents,animate}
+ return {scene,residents,animate,visit}
 }
