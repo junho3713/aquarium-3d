@@ -30,6 +30,7 @@ import {brookClimate} from './brook-climate.js'
 import {meadowTank} from './meadow-tank.js'
 import {bloom,inBloom} from './bloom-route.js'
 import {microHabitat} from './macro-reef.js'
+import {PivotFeed} from './pivot-feed.js'
 import {microGlass} from './micro-display.js'
 import {shoreGlass,shoreX,shoreD} from './shore-cases.js'
 import {shoreHabitat,visitors} from './sand-garden.js'
@@ -588,7 +589,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
  const eastPanes=eastWing.map(({west,east,height})=>new T.Box3(
   V(west+.13,.07,-extension-bay.glass-.13),V(east-.13,height-.67,-extension-bay.glass+.13)))
  const display=[V(-1.265,-.02,-1.08),V(1.265,1.22,.01)]
- const seagrass=habitat(2,microHabitat(1),147912,display,'seahorse','해마의 숲')
+ const pivotFeed=new PivotFeed()
+ const seagrass=habitat(2,microHabitat(1,pivotFeed),147912,display,'seahorse','해마의 숲')
  const sponges=habitat(2,microHabitat(-1),34607,display,'nudibranch','갯민숭달팽이')
  const arrivals=visitors(),cuttleHunt=new CuttleHunt()
  const cuttle=habitat(3,shoreHabitat('cuttlefish',cuttleHunt),881163,display,'cuttlefish','넓적갑오징어')
@@ -797,5 +799,5 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   return !indoors||sightline&&tropical.visible&&p.x<11.8&&p.x> -11.8&&
    (-p.z<extension+5.76||view.intersectsBox(outerArch))
  }
- return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,cuttleHunt,targets,climate,get visibleRooms(){return visibleRooms}}
+ return {root,hull,architecture,exhibits,decks,origin,residents,prepare,riverLife,pondLife,riverClock,otterClock,meadowClock,diveClock,cuttleHunt,pivotFeed,targets,climate,get visibleRooms(){return visibleRooms}}
 }

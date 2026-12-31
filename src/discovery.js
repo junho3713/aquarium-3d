@@ -106,8 +106,9 @@ export const programs=[
   id:'small',title:'작은 바다',
   description:'해마가 꼬리를 감는 모습과 갯민숭달팽이의 꽃 같은 아가미를 가까이서 봐요.',
   shots:[
-   shot('seahorses','잘피 사이에 숨은 해마',12),
-   shot('seahorse','줄기를 감은 꼬리',18),
+   shot('seahorses','잘피 사이에 숨은 해마',10),
+   shot('seahorse','줄기를 감은 꼬리',11),
+   shot('seahorse-strike','해마가 요각류를 빨아들이는 순간 · 느린 화면',11),
    shot('garden-eel','모래에서 고개를 내미는 가든일',16),
    shot('cuttlefish','갑오징어의 피부 위로 흐르는 줄무늬',13),
    shot('cuttle-strike','두 촉수로 새우를 낚아채는 순간 · 느린 화면',11),

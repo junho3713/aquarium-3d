@@ -33,7 +33,7 @@ import {ravineView} from './ravine-view.js'
 import {reefIndices} from './reef-indices.js'
 import {reefCulling} from './reef-culling.js'
 import {antler,foliose,plateAnchor,rockBuilder} from './reef-colonies.js'
-import {caseX,caseY,caseD,closeCases,macroPoint} from './macro-reef.js'
+import {caseX,caseY,caseD,closeCases,macroPoint,feedingPoint} from './macro-reef.js'
 import {shoreX,shoreY,shoreD,shoreViews,shoreAnimal} from './shore-cases.js'
 import {shorePoint} from './sand-garden.js'
 import {mergeGeometries} from './batch.js'
@@ -604,7 +604,7 @@ function roomMask(id){
  if(id==='penguin-dive')return 1<<4
  if(Object.hasOwn(deepViews,id))return abyss
  if(!Object.hasOwn(annexStops,id))return tunnel
- if(Object.hasOwn(closeCases,id)||id==='seahorses'||id==='sponge-reef')return 1<<2
+ if(Object.hasOwn(closeCases,shoreAnimal(id))||id==='seahorses'||id==='sponge-reef')return 1<<2
  const [x,d]=annexStops[id]
  return 1<<section({x,d})
 }
@@ -3300,6 +3300,7 @@ function habitatZoom(){
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
  }
  if(isMacro(wing.view)){
+  if(wing.view==='seahorse-strike')return max(baseZoom(),annex.pivotFeed.zoom(wing.focusRange??.733,camera.fov,camera.aspect,reduced))
   if(isShore(wing.view)){
    const cuttle=shoreAnimal(wing.view)==='cuttlefish'
    if(cuttle&&!reduced&&wing.focusRange){
@@ -3629,6 +3630,8 @@ function exposeScene(photo=false){
   const size=fish.length*camera.projectionMatrix.elements[5]/(range*min(1,camera.aspect))
   const aperture=(fish.length<.1?.021:.012)*T.MathUtils.smoothstep(size,.33,1.45)
   macroOptics.render(renderer,world,camera,range,aperture,fullQuality)
+ }else if(wing?.view==='seahorse-strike'&&!reduced){
+  macroOptics.render(renderer,world,camera,wing.focusRange,.007,fullQuality)
  }else if(wing?.view==='discus-fry'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,.011,fullQuality)
  }else if(wing?.view==='arowana'&&!reduced){
@@ -3872,7 +3875,7 @@ book.set('arowana',['실버아로와나','아래턱 끝에 달린 두 가닥의 
 book.set('piranha',['붉은배피라냐','둥근 이마 아래로 짧고 두툼한 아래턱이 나와 있어요. 무리가 돌아설 때 은빛 비늘과 뒤쪽의 작은 기름지느러미를 찾아보세요.'])
 book.set('discus',['그린 디스커스','청록색 물결무늬와 배 쪽의 붉은 점을 찾아보세요. 어린 디스커스는 부모의 피부에서 나오는 점액을 먹으며 자라요.'])
 book.set('sea-otter',['해달','등을 대고 누운 채 조개를 가슴에 올려놨어요. 앞발로 조개를 입까지 가져갈 때 수염과 턱이 함께 움직여요.'])
-book.set('seahorse',['해마','길게 뻗은 주둥이와 단단한 몸통 마디를 찾아보세요. 꼬리로 줄기를 감은 채 등과 머리 옆의 작은 지느러미를 빠르게 움직여요.','키'])
+book.set('seahorse',['해마','해초에 꼬리를 감은 채 작은 요각류를 눈으로 쫓아요. 먹이가 가까워지면 머리를 위로 튕기며 긴 주둥이로 쏙 빨아들여요.','키'])
 book.set('nudibranch',['갯민숭달팽이','앞쪽의 주황색 촉각 한 쌍과 등 뒤에 꽃처럼 핀 아가미를 구별해 보세요. 파란 몸 가장자리의 노란 띠가 천천히 물결쳐요.'])
 book.set('cuttlefish',['넓적갑오징어','W자 모양의 눈동자와 등 위로 흐르는 줄무늬를 찾아보세요. 새우가 다가오면 여덟 팔을 펼치고 그 사이에서 긴 촉수 두 개를 뻗어 낚아채요.'])
 book.set('garden-eel',['가든일','모래에 몸을 묻고 물살을 향해 고개를 내밀어요. 가까이 다가가면 이웃들이 차례로 숨어요. 잠시 멈춰 서서 다시 올라오는 모습을 지켜보세요.'])
@@ -4085,6 +4088,10 @@ function showInfo(info){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
   focus.onclick=()=>lookAtAnimal(close?windowFor.get(info.model):info.model)
+ }else if(info.model==='seahorse'){
+  const close=wing?.view==='seahorse-strike'
+  focus.textContent=close?'해마 전체 보기':'먹이 사냥 천천히 보기'
+  focus.onclick=()=>lookAtAnimal(close?'seahorse':'seahorse-strike')
  }else if(info.model==='cuttlefish'){
   const close=wing?.view==='cuttle-strike'
   focus.textContent=close?'위장술 보기':'새우 사냥 천천히 보기'
@@ -4585,11 +4592,16 @@ function watchMacro(){
   return
  }
  const snail=wing.view==='nudibranch'
- const p=macroPoint(wing.view,t,macroTarget)
+ const strike=wing.view==='seahorse-strike'
+ const p=strike?feedingPoint(annex.pivotFeed,t,macroTarget,reduced):macroPoint(wing.view,t,macroTarget)
  const dx=wing.x-(snail?-caseX:caseX)-(snail&&reduced?0:p[0])
  const dd=extension+caseD-wing.d-(snail&&reduced?-.209:p[2])
  tarYaw=branchYaw+Math.atan2(dx,dd)
  tarPitch=Math.atan2(caseY+p[1]-eye,Math.hypot(dx,dd))-.17
+ if(strike){
+  wing.focusRange=Math.hypot(dx,dd,caseY+p[1]-eye)
+  if(!wing.freeLens)zoomGoal=habitatZoom()
+ }
 }
 function watchRiver(){
  // Compute the same pose the renderer will use, including a paused seek
@@ -4651,6 +4663,7 @@ diveWatch.onclick=()=>{
   const id=northExhibit()
   lookAtAnimal(wing.view===id?windowFor.get(id):id)
  }else if(nearLagoon())lookAtAnimal(wing.view==='eagle-ray'?'lagoon-hall':'eagle-ray')
+ else if(wing?.view==='seahorse')lookAtAnimal('seahorse-strike')
  else if(wing?.view==='cuttlefish')lookAtAnimal('cuttle-strike')
  else if(nearCase())lookAtAnimal(isMacro(wing.view)?caseViews[shoreAnimal(wing.view)]:nearCase())
  else if(wing&&section(wing)===8)lookAtAnimal(otterNext(wing.view))
@@ -4785,6 +4798,7 @@ function updateArea(){
    atLagoon?(wing.view==='eagle-ray'?'수조 전체 보기':'가오리 등 무늬 ↗'):
    room===10&&northExhibit()==='chambers'?(wing.view==='chambers'?'전시실 전체 보기':'단면 가까이 ↗'):
    atBloom?(annex.targets.has(wing.view)?'수조 전체 보기':book.get(northExhibit())[0]+' 가까이 ↗'):
+   wing.view==='seahorse'?'먹이 사냥 보기 ↗':
    wing.view==='cuttlefish'?'새우 사냥 보기 ↗':
    micro?(isMacro(wing.view)?'수조 전체 보기':book.get(micro)[0]+' 가까이 ↗'):
    atCove?otterAction(wing.view):
@@ -5108,6 +5122,7 @@ function captureView(){
   wing?.view==='beluga-ring'?'벨루가의 공기 고리':
   wing?.view==='ray-forage'?'푸른점가오리의 먹이 찾기':
   wing?.view==='hermit-hide'?'소라게와 상어 그림자':
+  wing?.view==='seahorse-strike'?'해마의 먹이 사냥':
   wing?.view==='cuttle-strike'?'넓적갑오징어의 새우 사냥':
   dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
@@ -5133,6 +5148,7 @@ function captureView(){
  if(annex.targets.get(view.subject)?.meadow)view.meadowTime=t+annex.meadowClock.offset
  if(wing&&section(wing)===7)view.riverTime=t+annex.riverClock.offset
  if(wing&&section(wing)===8)view.otterTime=t+annex.otterClock.offset
+ if(nearCase()==='seahorse'||upper.deck?.key==='seahorse')view.pivotTime=annex.pivotFeed.snapshot(t)
  if(nearCase()==='cuttlefish'||upper.deck?.key==='cuttlefish')view.cuttleTime=annex.cuttleHunt.snapshot(t)
  if(dive==='angler'||dive==='lure-shrimp')view.lureTime=t+observatory.visit.offset
  if(wing?.lens)view.annexLens=wing.lens
@@ -5222,6 +5238,7 @@ function revisit(view){
   annex.climate.seek(t,view.weatherTime)
  }
  const id=view.subject
+ if(view.wing&&view.pivotTime)annex.pivotFeed.restore(t,view.pivotTime)
  if(view.wing&&section(view.wing)===3)annex.cuttleHunt.restore(t,view.cuttleTime)
  if((view.dive==='angler'||view.dive==='lure-shrimp')&&Number.isFinite(view.lureTime)&&abs(view.lureTime)<1e9)
   observatory.visit.offset=view.lureTime-t
@@ -5466,7 +5483,7 @@ function frame(now){
   }
   if(annex.targets.has(wing?.view)&&!reduced)watchBloom()
   if(riverViews.has(wing?.view)&&!reduced)watchRiver()
-  if((wing?.view==='nudibranch'||isShore(wing?.view))&&!reduced)watchMacro()
+  if((wing?.view==='nudibranch'||wing?.view==='seahorse-strike'||isShore(wing?.view))&&!reduced)watchMacro()
   if(wing?.moon){
    // Hold the centre of the near bell, leaving extra room below its rim.
    const p=wing.moon.position,dx=wing.x-p.x,dd=extension-p.z-wing.d
@@ -5910,6 +5927,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
   pitch=tarPitch=wing?.showDive?-.065:id==='passage'?-.232:tilt??-.152
   if(isMacro(id)){
    if(id==='cuttle-strike'&&!fromPhoto)annex.cuttleHunt.cue(t,paused)
+   if(id==='seahorse-strike'&&!fromPhoto)annex.pivotFeed.cue(t,paused)
    watchMacro()
    yaw=tarYaw;pitch=tarPitch
   }

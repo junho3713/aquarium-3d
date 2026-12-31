@@ -1,4 +1,6 @@
-import {PlaneGeometry,Vector4} from 'three'
+import {PlaneGeometry,Vector3,Vector4} from 'three'
+import {headPose,PivotFeed} from './pivot-feed.js'
+import {copepod} from './copepod.js'
 import {holdfast} from './holdfast.js'
 import {greatSeahorse} from './seahorse.js'
 import {spongeBase} from './sponge-base.js'
@@ -33,6 +35,16 @@ export function macroPoint(id,t,out=new Float64Array(4)){
   grazer(t,0,out)
   out[1]+=.012
  }
+ return out
+}
+
+const aim=new Vector3()
+export function feedingPoint(feed,t,out,fixed=false){
+ const [x,y,depth,h,yaw]=grips[0]
+ const p=feed.sample(t).frame(aim,fixed)
+ out[0]=x+h*(cos(yaw)*p.x+sin(yaw)*p.z)
+ out[1]=y+h*p.y
+ out[2]=-depth+h*(cos(yaw)*p.z-sin(yaw)*p.x)
  return out
 }
 
@@ -208,7 +220,7 @@ function eelgrass(k){
 
 // A branching holdfast crosses the coil along its axis. It turns up
 // *behind* the animal so the strand cannot clip through its belly.
-function meadow({group,k,material,residents}){
+function meadow({group,k,material,residents,motion},feed){
  const {grid,blob}=k
  eelgrass(k)
  const horse=greatSeahorse({grid,material})
@@ -219,6 +231,30 @@ function meadow({group,k,material,residents}){
   o.scale.setScalar(h)
   group.add(o)
   residents.push({o,model:'seahorse',length:h,featured:!i})
+  const m=o.material.uniforms
+  if(i)motion.push(t=>headPose(t,m.seaPhase.value,m.seaHead.value,m.seaLean.value))
+  else{
+   m.t=feed.time
+   m.seaHead.value=feed.head
+   m.seaLean.value=feed.lean
+   m.seaBite.value=feed.bite
+   const prey=copepod({grid,material})
+   prey.renderOrder=1
+   o.add(prey)
+   // Compile with the tank once, then skip the hidden plankton entirely.
+   let primed=false
+   prey.onAfterRender=()=>{primed=true}
+   motion.push(t=>{
+    feed.sample(t)
+    prey.visible=!primed||feed.size>.00001
+    if(!prey.visible)return
+    prey.position.copy(feed.food)
+    prey.scale.setScalar(max(.000001,feed.size))
+    prey.rotation.set(.19*feed.kick,feed.yaw,feed.pitch,'YZX')
+    prey.material.uniforms.copeTime.value=feed.time.value
+    prey.material.uniforms.copeKick.value=feed.kick
+   })
+  }
   const root=holdfast(k,i,grips[i])
   blob(root.x,.015,root.z,.135,.153,.111,[1,.94,.648],1,3)
  }
@@ -319,14 +355,14 @@ export function finishTank(args,green,crawlers=crowns.map(()=>new Vector4()),sha
  args.k.flush(null,false,args.material(shade,bend,{},extra,fragment,localFrame))
  plankton(args)
 }
-export function microHabitat(side){
+export function microHabitat(side,feed){
  return args=>{
   const {group,k}=args
   group.position.set(side*caseX,caseY,-caseD)
   const grass=side>0
   const crawlers=crowns.map(()=>new Vector4())
   tank(k,grass)
-  if(grass)meadow(args)
+  if(grass)meadow(args,feed??new PivotFeed())
   else spongeGarden(args,crawlers)
   finishTank(args,+grass,crawlers)
  }

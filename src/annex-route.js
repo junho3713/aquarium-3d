@@ -53,6 +53,7 @@ export const stops={
  'eagle-ray':[0,extension+19.64,0,-.423,1.54,1.65],
  seahorses:[9.68,extension+18.18,0,-.127],
  seahorse:[9.592,extension+19.85,0,-.271],
+ 'seahorse-strike':[9.876,extension+19.85,0,-.17],
  'sponge-reef':[-9.68,extension+18.18,0,-.127],
  nudibranch:[-9.68,extension+19.88,0,-.517],
  'river-entry':[-3.64,extension+18.95,Math.PI/2,.008],

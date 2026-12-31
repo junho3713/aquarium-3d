@@ -1,4 +1,4 @@
-import {Float32BufferAttribute,Mesh,Vector3} from 'three'
+import {Float32BufferAttribute,Mesh,Vector3,Vector4} from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {anatomy,section} from './anatomy.js'
 
@@ -197,9 +197,11 @@ export function greatSeahorse({grid,material}){
  geometry.computeBoundingSphere()
  geometry.boundingSphere.radius+=.061
  return ({tone=0,phase=0}={})=>{
-  const vars={seaTone:{value:tone},seaPhase:{value:phase}}
+  const vars={seaTone:{value:tone},seaPhase:{value:phase},
+   seaHead:{value:new Vector4(1,0,1,0)},seaLean:{value:new Vector4(1,0,0,0)},seaBite:{value:new Vector4(0,0,0,0)}}
   const shader=material(skin,sway,{transparent:true,forceSinglePass:true},vars,
-   'uniform float seaTone,seaPhase;','uniform float seaPhase;')
+   'uniform float seaTone,seaPhase;uniform vec4 seaLean,seaBite;',
+   'uniform float seaPhase;uniform vec4 seaHead,seaLean,seaBite;')
   return new Mesh(geometry,shader)
  }
 }
@@ -210,9 +212,21 @@ const sway=`
  float breath=sin(3.44*t+seaPhase+.273*sin(.811*pulse));
  if(B.x==5.){
   float lift=uv.x*(.5-.5*cos(6.283*uv.y));
-  p.z+=sign(p.z)*.0039*lift*(.56+.44*breath);
+  p.z+=sign(p.z)*lift*(.0039*(.56+.44*breath)+.0071*seaBite.z);
  }
- if(B.x==1.)p.z*=1.+.041*breath*smoothstep(.34,.777,uv.x);
+ if(B.x==1.){
+  p.z*=1.+.041*breath*smoothstep(.34,.777,uv.x);
+  // Open across the sloping bore so the rim stays centred. The lower
+  // wall of the snout and the throat expand just behind the intake.
+  float openLip=seaBite.x*smoothstep(.135,.174,L.x);
+  vec2 crossAxis=vec2(.442,.898);
+  float height=dot(p.xy-vec2(.178,.697),crossAxis);
+  p.xy+=crossAxis*height*.368*openLip;
+  p.z*=1.+.32*openLip;
+  float throat=seaBite.y*smoothstep(-.048,.054,L.x)*(1.-smoothstep(.079,.156,L.x));
+  p.xy-=crossAxis*.011*throat*(1.-smoothstep(-.017,.014,height));
+  p.z*=1.+.181*throat;
+ }
  if(B.x==6.){
   // A traveling ripple runs up the dorsal fan.
   float flutter=51.2*t+4.1*seaPhase-uv.x*9.3-.69*uv.y;
@@ -226,22 +240,23 @@ const sway=`
   p.y+=.008*uv.y*power*cos(flutter);
   norm.x+=norm.z*.25*power*sin(flutter);
  }
- // A slow nod and turn above the neck. The lower coil never moves.
- float neck=smoothstep(.597,.731,p.y);
- float nod=neck*(.047*sin(1.13*pulse)+.024*cos(1.92*t+1.94*seaPhase));
- float yaw=neck*(.128*sin(.73*pulse)+.05*sin(1.62*t+.57*seaPhase));
- mat2 bow=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
- mat2 turn=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+ // A rigid skull keeps the bore aligned with its prey. Blend the
+ // rotation through the upper trunk only, down to the anchored coil.
+ float neck=B.x==0.||B.x>=6.?smoothstep(.597,.732,L.y):1.;
+ vec2 nod=normalize(mix(vec2(1.,0.),seaHead.xy,neck));
+ vec2 yaw=normalize(mix(vec2(1.,0.),seaHead.zw,neck));
+ mat2 bow=mat2(nod.x,nod.y,-nod.y,nod.x);
+ mat2 turn=mat2(yaw.x,yaw.y,-yaw.y,yaw.x);
  vec3 hinge=vec3(-.081,.712,0.);
  p-=hinge;
  p.xy=bow*p.xy;norm.xy=bow*norm.xy;
  p.xz=turn*p.xz;norm.xz=turn*norm.xz;
  p+=hinge;
- float reach=smoothstep(.105,.72,p.y);
- float drift=reach*(.033*sin(.828*pulse)+.011*sin(.52*t+seaPhase*1.54));
- mat2 lean=mat2(cos(drift),sin(drift),-sin(drift),cos(drift));
+ float reach=smoothstep(.105,.647,L.y);
+ vec2 drift=normalize(mix(vec2(1.,0.),seaLean.xy,reach));
+ mat2 lean=mat2(drift.x,drift.y,-drift.y,drift.x);
  p.xy=lean*p.xy;norm.xy=lean*norm.xy;
- p.z+=.018*reach*sin(.95*t+seaPhase-1.34*p.y);
+ p.z+=reach*seaLean.z;
 `
 
 const skin=`
@@ -289,6 +304,14 @@ const skin=`
   col*=1.-socket*(.27+.246*ray);
   float lip=smoothstep(.683,.772,U.x);
   col=mix(col,cream,.234*lip);
+  // Broken pearly markings along the cheek and fine folds at the rim.
+  float freckle=n(flank*167.+vec2(1.03*fleck,.47*cloud));
+  float pearl=smoothstep(.73,.862,.72*freckle+.28*sand);
+  float cheekBand=1.-smoothstep(.006,.034,abs(L.y-.767+.39*L.x+.007*cloud));
+  col=mix(col,cream,pearl*(.19+.57*cheekBand));
+  float pleat=.5+.5*cos(138.23*U.y+1.28*fleck+2.8*U.x);
+  col*=1.-.137*pleat*lip;
+  relief+=.000069*pearl+.000038*pleat*lip;
   col=mix(col,vec3(.053,.023,.014),smoothstep(.78,.858,U.x));
   gloss*=1.-.91*smoothstep(.758,.87,U.x);
  }else if(part==3.){
@@ -321,13 +344,22 @@ const skin=`
   float turn=1.24*t+.819*sin(.478*t+phase)+phase;
   vec2 look=vec2(.135*sin(turn)+.183*smoothstep(.71,.981,cos(.86*turn)),
    .131*sin(.774*turn)+.074*smoothstep(-.138,.198,sin(1.49*turn)));
+  look=mix(look,vec2(.213,-.016-.091*seaBite.w),seaLean.w);
   vec2 iris=(L.xy-vec2(.012,.791))*vec2(55.4,58.8)-look;
   float r=length(iris);
-  float fibres=.61+.28*pores+.147*sin(43.*atan(iris.y,iris.x)+4.1*fleck);
-  vec3 eye=mix(vec3(.539,.303,.116),cream,.711*fleck)*fibres;
-  eye=mix(vec3(.008,.011,.01),eye,smoothstep(.411,.468,r));
+  float angle=atan(iris.y,iris.x);
+  float fibres=.52+.25*pores+.114*sin(41.*angle+4.1*fleck)+.103*sin(27.*angle-3.1*r);
+  vec3 eye=mix(vec3(.463,.261,.107),cream,.636*fleck)*fibres;
+  eye=mix(vec3(.009,.018,.017),eye,smoothstep(.421,.469,r));
   eye*=1.-.903*smoothstep(.677,.869,r);
-  eye*=.62+.319*beam;
+  eye*=.69+.26*beam-.15*iris.y;
+  // A wide reflection from the water above wraps around the curved
+  // cornea independently of the pigment turning below it.
+  vec2 dome=iris+look*.72;
+  float arc=dome.y+.27*dome.x*dome.x-.31;
+  float windowLight=exp(-47.*arc*arc-4.*dome.x*dome.x);
+  vec2 shineAt=(dome-vec2(-.218,.274))*vec2(11.,21.);
+  eye+=vec3(.552,.787,.849)*(.146*windowLight+.417*exp(-dot(shineAt,shineAt)));
   float glint=sat(dot(reflect(rd,norm),key));
   eye+=vec3(.811,.921,.946)*(.166*rim+.24*pow(glint,8.)+.876*pow(glint,98.));
   col=mix(eye,col,smoothstep(.622,.822,U.x));
