@@ -152,7 +152,9 @@ function volumes(geometry,kind){
 export function bodyFor(info,kind){
   const {o}=info
   const balls=volumes(o.geometry,kind).map(part=>ball(part,part.r*o.scale.x+(part.beak ? .002 : .05),true))
-  return body(kind,balls,info.length)
+  const b=body(kind,balls,info.length)
+  b.envelope={left:0,right:0,low:0,high:0,back:0,front:0}
+  return b
 }
 function ball(local,r,articulated=false){
   return {local,r,offset:new Vector3(),x:0,y:0,z:0,hi:0,articulated,vx:0,vy:0,vz:0,owner:null}
@@ -343,6 +345,10 @@ export class SwimSpace {
         this.traffic[i]=b
       }
     }
+    // In a close-up the cost of building whole-animal runs can exceed
+    // the handful of probes they save. Use last frame's population as a
+    // hint only. Both paths still check the same contacts in order.
+    this.groupProbes=this.active.length>=180
     this.active.length=0
     this.time=time
     this.dt=dt
@@ -502,12 +508,19 @@ export class SwimSpace {
         const cell=base+i
         let bin=this.bins[cell]
         if(!bin){
-          bin=this.pool[this.used++]??={cell:0,count:0,items:[]}
+          bin=this.pool[this.used++]??={cell:0,count:0,items:[],end:[],first:0}
           bin.cell=cell;bin.count=0
           this.bins[cell]=bin
         }
-        // Overwrite in reservation order. Entries after count are stale.
-        bin.items[bin.count++]=a
+        // reserve() inserts all probes of one animal together. Store
+        // the exclusive end only at a run's first slot. Do not sort:
+        // the first normal still wins a tie between two penetrations.
+        const n=bin.count++
+        if(this.groupProbes&&a.articulated){
+          if(n===0||bin.items[n-1].owner!==a.owner)bin.first=n
+          bin.end[bin.first]=n+1
+        }
+        bin.items[n]=a
       }
     }
   }
@@ -517,6 +530,8 @@ export class SwimSpace {
   }
   reserve(b,pos){
     const rate=b.kind!=='fish'&&b.started&&this.dt>0?1/this.dt:0
+    const box=this.groupProbes&&b.envelope
+    let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity,back=Infinity,front=-Infinity
     for(const a of b.balls){
       if(rate){
         a.vx=(pos.x+a.offset.x-a.x)*rate
@@ -524,7 +539,18 @@ export class SwimSpace {
         a.vz=(pos.z+a.offset.z-a.z)*rate
       }else if(b.kind!=='fish')a.vx=a.vy=a.vz=0
       a.x=pos.x+a.offset.x;a.hi=a.y=pos.y+a.offset.y;a.z=pos.z+a.offset.z
+      // Accumulate from the animated pose, including paddle tips,
+      // after the final terrain and neighbour correction.
+      if(box){
+        const r=a.r
+        left=min(left,a.x-r);right=max(right,a.x+r)
+        low=min(low,a.y-r);high=max(high,a.y+r)
+        back=min(back,a.z-r);front=max(front,a.z+r)
+      }
       this.insert(a)
+    }
+    if(box){
+      box.left=left;box.right=right;box.low=low;box.high=high;box.back=back;box.front=front
     }
   }
   altitude(b,p){
@@ -571,6 +597,9 @@ export class SwimSpace {
     if(soft){this.escape.set(0,0,0);b.wake.set(0,0,0)}
     for(const a of b.balls){
       const radius=a.r+margin
+      // The early warning from a moving fin reaches further than
+      // physical contact. Both must miss before skipping a whole run.
+      const reach=(soft?max(radius,a.r+.34):radius)+1e-8
       const x=p.x+a.offset.x,y=p.y+a.offset.y,z=p.z+a.offset.z,r=max(0,radius-pad)
       const x1=cellX(x+r),z1=cellZ(z+r),y1=cellY(y+r)
       for(let j=cellY(y-r);j<=y1;j++)for(let k=cellZ(z-r);k<=z1;k++){
@@ -580,6 +609,14 @@ export class SwimSpace {
           if(!bin)continue
           for(let n=0;n<bin.count;n++){
             const other=bin.items[n]
+            if(this.groupProbes&&other.articulated&&(n===0||bin.items[n-1].owner!==other.owner)){
+              const box=other.owner.envelope
+              if(box&&(x+reach<box.left||x-reach>box.right||y+reach<box.low||
+                y-reach>box.high||z+reach<box.back||z-reach>box.front)){
+                n=bin.end[n]-1
+                continue
+              }
+            }
             // Only columns span a vertical interval. Defer the owner
             // check until a probe is close enough for a wake or contact.
             const dx=x-other.x,dy=y-(other.hi===other.y?other.y:min(other.hi,max(other.y,y))),dz=z-other.z
