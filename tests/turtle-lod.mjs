@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm'
 import * as T from 'three'
 import {gridNormals} from '../src/mesh-build.js'
 import {finishTurtle} from '../src/turtle-detail.js'
+import {turtleGrazers} from '../src/turtle-grazers.js'
 import {bodyFor,SwimSpace} from '../src/swim-space.js'
 import {fishLOD,shadowLOD} from '../src/mesh-lod.js'
 
@@ -132,4 +133,67 @@ test('steering changes only the inside blade of the turtle contact envelope',()=
   }
  }
  for(const d of peak)assert.ok(d>.1&&d<.36)
+})
+
+test('two tangs pick at separate shell plates without swimming through the turtle',()=>{
+ const [n,m]=high.userData.shellGrid
+ const surface=new T.BufferGeometry().setIndex(high.index)
+ surface.setAttribute('position',high.attributes.position)
+ surface.setDrawRange(0,6*n*m)
+ const shell=new T.Mesh(surface,new T.MeshBasicMaterial({side:T.DoubleSide}))
+ const ray=new T.Raycaster(),p=new T.Vector3()
+ const host=new T.Object3D(),shade=new Float32Array(6)
+ host.scale.setScalar(1.43)
+ const graze=turtleGrazers(high)
+ const pair=[new T.Matrix4(),new T.Matrix4()]
+ const group={},cloud={put(g,f,matrix){
+  assert.equal(g,group)
+  pair[f.len>.18?0:1].copy(matrix)
+ }}
+ const origin=new T.Vector3(.4981,-.1212,0)
+ const pose=t=>{
+  graze(cloud,group,host,t,shade)
+  return pair.map(m=>origin.clone().applyMatrix4(m))
+ }
+ // Read the height from the real indexed shell, independently of the
+ // parametric patch lookup in the animation.
+ function clearance(point){
+  p.copy(point).divide(host.scale)
+  const height=p.y
+  p.y=1
+  ray.set(p,new T.Vector3(0,-1,0))
+  const top=ray.intersectObject(shell,false)[0]
+  assert.ok(top)
+  return (height-top.point.y)*host.scale.y
+ }
+ for(let j=0;j<2;j++){
+  const plates=[]
+  for(let i=0;i<4;i++){
+   const at=i*8+2.74-(j?6.21:1.39)
+   const point=pose(at)[j]
+   plates.push(point)
+   const gap=clearance(point)
+   assert.ok(gap>.001&&gap<.004,'lip clearance '+gap)
+   assert.ok(shade[3*j+2]>.96)
+   // The base of the cheek and the low tips of the two ventral fins.
+   for(const [x,y] of [[.396,-.14],[.256,-.19],[.051,-.29],[-.115,-.314]]){
+    const low=new T.Vector3(x,y,0).applyMatrix4(pair[j])
+    assert.ok(clearance(low)>.004)
+   }
+   assert.ok(clearance(pose(at+.41)[j])>.032)
+  }
+  assert.ok(plates.every((p,i)=>p.distanceTo(plates[(i+1)%4])>.035))
+ }
+ let before=pose(-1/60)
+ for(let i=0;i<=1920;i++){
+  const now=pose(i/60)
+  assert.ok(now[0].distanceTo(now[1])>.22)
+  for(let j=0;j<2;j++)assert.ok(now[j].distanceTo(before[j])*60<.46)
+  before=now
+ }
+ const local=pose(7.42)
+ host.position.set(13.7,2.71,-11.5)
+ host.rotation.set(.22,1.32,-.25,'YZX')
+ const after=pose(39.42)
+ local.forEach((point,j)=>assert.ok(point.applyQuaternion(host.quaternion).add(host.position).distanceTo(after[j])<1e-8))
 })

@@ -10,6 +10,8 @@ const ramp=(a,b,x)=>{
 export const feedingPeriod=32
 export const feedingViews=['whale-feed','manta-feed']
 const frame={
+ turtle:['turtle-clean','등딱지 청소 보기'],
+ 'turtle-clean':['turtle','바다거북 전체 보기'],
  white:['white-close','백상아리 곁으로'],
  'white-close':['white','백상아리 전체 보기'],
  mega:['mega-close','메갈로돈 곁으로'],

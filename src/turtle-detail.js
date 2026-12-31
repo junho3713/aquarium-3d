@@ -163,6 +163,7 @@ function turtleSurface(parts){
   base+=parts[i].attributes.position.count
   offset+=(m+1)*stride
  }
+ g.userData.shellGrid=grids[0]
  return finishSurface(g,grids)
 }
 
@@ -267,6 +268,18 @@ const skin=`
   float dorsal=smoothstep(-.095,.008,B.y);
   col=mix(belly,shell,dorsal);
   ao=mix(.8+.2*smoothstep(.32,1.14,socket),1.,dorsal);
+  // The two visitors are instanced and do not cast into the large
+  // tank shadow map. Let each obscure a small, soft patch of skylight
+  // on the upper plates, fading away as it lifts off the carapace.
+  #ifndef KELP_FOREST
+  if(shellShade[0].z>0.&&B.y>0.){
+   for(int j=0;j<2;j++){
+    vec3 shade=shellShade[j];
+    vec2 delta=(L.xz-shade.xy)*vec2(13.,23.);
+    ao*=1.-.31*shade.z*exp(-dot(delta,delta));
+   }
+  }
+  #endif
   gloss=mix(.052,.123+.055*wear,dorsal);
   relief=mix(-.00046*seam-.00032*polish,.00028*tone-.00057*cut+.000104*striae,dorsal)+.000091*grain;
  }else if(B.x<2.5){
@@ -360,7 +373,7 @@ const skin=`
 
 export function finishTurtle(parts,material,flapping,turtleSkin,chelonia){
  const mat=material(skin,flapping+swim,{},{
-  turtleSkin:{value:turtleSkin},chelonia:{value:chelonia}
- },'uniform sampler2D turtleSkin,chelonia;')
+  turtleSkin:{value:turtleSkin},chelonia:{value:chelonia},shellShade:{value:new Float32Array(6)}
+ },'uniform sampler2D turtleSkin,chelonia;uniform vec3 shellShade[2];')
  return [turtleSurface(parts),mat]
 }

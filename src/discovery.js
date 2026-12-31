@@ -190,7 +190,7 @@ export const programs=[
    shot('clam-close','푸른 주름을 따라 늘어선 작은 눈',12),
    shot('clown','말미잘 촉수 사이를 누비는 흰동가리',14),
    shot('reefFish','산호초 위로 모여드는 물고기 떼',11),
-   shot('turtle','산호초를 지나가는 바다거북',13)
+   shot('turtle-clean','바다거북 등딱지에서 해조류를 뜯는 옐로탱',13)
   ]
  },
  {

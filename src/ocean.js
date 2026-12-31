@@ -101,6 +101,8 @@ import {lightingAt,dayLength} from './daylight.js'
 import {fieldNotes} from './field-notes.js'
 import {finishTurtle} from './turtle-detail.js'
 import {turtleCircuit,turtleLanes} from './turtle-motion.js'
+import {turtleGrazers} from './turtle-grazers.js'
+import {TurtleLens} from './turtle-window.js'
 import {ringMap} from './map.js'
 import {deepSea,deepViews,nextDeepView} from './deep-sea.js'
 import {twilightViews,twilightZoom} from './twilight.js'
@@ -2301,6 +2303,7 @@ function greenTurtle(){
  return finishTurtle(parts,material,flapping,turtleMap.tex,headMap.tex)
 }
 const turtle=greenTurtle(),turtleCenters=[]
+const grazeShell=turtleGrazers(turtle[0])
 const visits=new GlassVisits(),visitorGaze=v()
 turtle[0].userData.naturalScale=true
 function skirtTurtles(p,depth){
@@ -2774,7 +2777,8 @@ function steer(g,f,time,out){
  makeRoom(g,f,out)
 }
 anim.push(time=>{
- cloud.begin(watch?.schoolId)
+ const turtleLens=watch?.sub?.lens instanceof TurtleLens?watch.sub.lens:null
+ cloud.begin(turtleLens?'yellow-tang':watch?.schoolId)
  const deckFocus=upper.deck?.follow
  const shoal=deckFocus?.school?deckFocus:null
  const target=watch?.specimen
@@ -2939,6 +2943,9 @@ anim.push(time=>{
     viewBounds()
    }
  }
+ const shade=turtle[1].uniforms.shellShade.value
+ if(turtleLens)grazeShell(cloud,schoolPortraits.get('yellow-tang'),target.o,turtleLens.age(time),shade)
+ else shade[2]=shade[5]=0
  cloud.finish()
  if(shoal){
   // The school may have veered around a reef. Keep the lens, water
@@ -4047,6 +4054,10 @@ function showInfo(info){
   const study=watch?.eyeStudy
   focus.textContent=study?'유적 전체 보기':close?'눈과 호흡 가까이 보기':'위장색 가까이 보기'
   focus.onclick=()=>lookAtAnimal(study?'ruin':close?'octopus-eye':'octopus')
+ }else if(info.model===turtle&&!info.annex&&['turtle-clean','turtle'].includes(watch?.windowId)){
+  const [id,label]=nextWindow(watch.windowId)
+  focus.textContent=label
+  focus.onclick=()=>lookAtAnimal(id,false,info)
  }else if(info.model===puffer){
   const close=watch?.study&&(watch.specimen===info||watch.restingFish===info)
   focus.textContent=close?'돌고래와 만나는 장면 보기':watch?.encounter?'평소 모습 가까이 보기':'가까이 보기'
@@ -4068,7 +4079,9 @@ function showInfo(info){
    focus.onclick=()=>lookAtAnimal(following?'amazon':stop,false,info)
   }
  }
- $('facts').textContent=info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
+ $('facts').textContent=watch?.windowId==='turtle-clean'&&(info.model===turtle||info.model==='yellow-tang')?
+  '옐로탱은 바다거북 등딱지에 자란 해조류도 먹어요. 두 마리가 어느 쪽에서 다가와 주둥이를 대는지 지켜보세요.':
+  info.den?'좁은 틈에 몸을 숨기고 머리만 내민 채 주변을 살펴요. 입을 열고 닫아 아가미로 물을 보냅니다.':desc
  const measure=info.model==='lagoon-ray'?'너비':info.model==='fiddler'||info.model==='hermit'?'다리 포함 너비':info.shelf&&note?note:note==='너비'?(info.model==='crab'?'다리 포함 너비':'양 날개 너비'):['우산 지름','지름','팔 길이','키','다리 폭','껍데기 길이','껍데기 지름','전시물 지름'].includes(note)?note:'몸길이'
  const status=info.model==='ammonite'||info.room===16?'가상 복원':note==='추정 복원'||note==='가상 전시'?note:''
  const amount=info.length<.1?Math.round(info.length*1000)/10+' cm':info.length<1?Math.round(info.length*100)+' cm':Math.round(info.length*100)/100+' m'
@@ -5007,6 +5020,7 @@ function captureView(){
  const venue=$('venueName').textContent,area=$('zone').textContent
  const zone=venue===area?venue:venue+' · '+area
  const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
+  watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
   watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):
   wing?.view==='ayu-leap'?streamLabels[wing.view]:whaleTitles[whaleViews.indexOf(watch?.windowId)]||
   sharkTitles[sharkViews.indexOf(watch?.windowId)]||
@@ -5054,6 +5068,7 @@ function captureView(){
  if(view.subject==='remora')view.rideTime=(t+escorts.clock.offset)%hitchPeriod
  if(watch?.sub){
   view.framing=watch.sub.snapshot()
+  if(view.subject==='turtle-clean')view.grazingTime=watch.sub.lens.age(t)
   if(feedingViews.includes(view.subject))view.feedingTime=watch.sub.lens.age(t)
   if(whaleViews.includes(view.subject))view.whaleTime=watch.sub.lens.age(t)
   if(sharkViews.includes(view.subject)){
@@ -5116,7 +5131,7 @@ function revisit(view){
  if((riverViews.has(id)||view.wing&&section(view.wing)===7)&&Number.isFinite(view.riverTime)&&abs(view.riverTime)<1e9)
   annex.riverClock.offset=view.riverTime-t
  const follow=id&&(id==='octopus-eye'||id==='remora'||feedingViews.includes(id)||sharkViews.includes(id)||whaleViews.includes(id)||intertidal.targets.has(id)||isCloseView(id)||id==='otter-close'||id==='seal-close'||id==='moon-jelly'||riverViews.has(id)||
-  burrowViews.includes(id)||id==='mandarin'||studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
+  burrowViews.includes(id)||id==='mandarin'||id==='turtle-clean'||studyModels.has(id)||nestViews.includes(id)||['ray','orca','dolphin','clown-reef','marlin','tuna','mega','liv','mosa','manta','whaleshark','whale','blue','moray','octopus'].includes(id)||
   Object.hasOwn(pelagicModels,id)||id==='orca-close'||id==='play'||id==='bait'||isSchool(id)||schoolSubject(id)||dens.has(id)||wreckResidents.has(id))
  if(follow){
   if(id==='penguin-dive'&&Number.isFinite(view.diveTime))annex.diveClock.offset=view.diveTime%divePeriod-t
@@ -5145,6 +5160,7 @@ function revisit(view){
   if(id==='remora'&&Number.isFinite(view.rideTime))escorts.clock.offset=view.rideTime%hitchPeriod-t
   if(watch?.sub){
    watch.sub.restore(view.framing)
+   if(id==='turtle-clean'&&Number.isFinite(view.grazingTime))watch.sub.lens.start=t-view.grazingTime%watch.sub.lens.period
    if(feedingViews.includes(id)&&Number.isFinite(view.feedingTime))watch.sub.lens.start=t-view.feedingTime%feedingPeriod
    if(sharkViews.includes(id)&&Number.isFinite(view.sharkTime))watch.sub.lens.start=t-view.sharkTime%watch.sub.lens.period
    if(whaleViews.includes(id)&&Number.isFinite(view.whaleTime))watch.sub.lens.start=t-view.whaleTime%watch.sub.lens.period
@@ -5589,7 +5605,7 @@ function aimAtFish(info){
   if(lens instanceof FilterLens){
    feedAtWindow(info,lens)
    lens.update(info.o,t,camera)
-  }else if(lens instanceof NestLens||lens instanceof SharkLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
+  }else if(lens instanceof TurtleLens||lens instanceof NestLens||lens instanceof SharkLens||lens instanceof MandarinLens||lens instanceof BurrowLens){
    lens.update(info.o,t,camera)
   }else if(lens instanceof WhaleLens){
    lens.update(info.o,watch.companion?.o,t,camera)
@@ -5715,6 +5731,13 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  showHelp(false);showInfo(null);zoomGoal=1
  if(id==='entry'){reset();return}
  walk(false);offset=glide=vx=vz=0
+ if(id==='turtle-clean'){
+  const specimen=bySize.find(info=>info.route===landmarks.turtle)
+  s=turtleLanes[0][1];offset=1.66
+  const lens=new TurtleLens(t-(paused||reduced?1.35:0),reduced)
+  watch={specimen,quiet:true,openWater:true,windowId:id,sub:new SubCamera(id,lens)}
+  dirty=true;hints();return
+ }
  if(burrowViews.includes(id)){
   s=burrow.station;offset=1.66
   const close=id==='pistol-shrimp',specimen=close?burrow.shrimp:burrow.fish
@@ -5945,7 +5968,8 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
  if(['clown-reef','marlin','tuna'].includes(id)){followFish(id==='clown-reef'?'clown':id);return}
  if(studyModels.has(id)){
   const feature=featuredReef.has(id)
-  const pane=featuredReef.get(id)??studyWindow(bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish),t,viewerAt,seabed,nests)
+  const returning=id==='turtle'&&preferred?.model===turtle&&!preferred.annex
+  const pane=featuredReef.get(id)??studyWindow(returning?[preferred]:bySize.filter(f=>f.model===studyModels.get(id)&&f!==playFish),t,viewerAt,seabed,nests)
   if(pane){
    const {info,station}=pane
    s=station;offset=pane.offset
@@ -5971,6 +5995,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
      watch.feature=true;watch.restingFish=info
     }else windowAim={info,point:p.clone()}
    }
+   if(id==='turtle')watch.windowId=id
    if(pane.alternate)watch.growth=pane
    dirty=true;hints();return
   }
