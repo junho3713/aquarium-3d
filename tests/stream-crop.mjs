@@ -8,6 +8,7 @@ import {streamFerns} from '../src/ferns.js'
 import {creekSurface} from '../src/stream-water.js'
 import {brookShore} from '../src/brook-shore.js'
 import {brookClimate} from '../src/brook-climate.js'
+import {fishLOD} from '../src/mesh-lod.js'
 
 // Keep an unmodified copy from before each mesh's cropping setup.
 const group=new T.Group(),source=new Map(),climate=brookClimate()
@@ -109,5 +110,35 @@ test('a macro lens and its picking crop reduce work without losing visible trian
   const pick=verifyCrop(camera,counts)
   assert.ok(pick>0&&pick<=lens)
   assert.equal(verifyCrop(top,counts),total)
+ }
+})
+
+test('a hidden frog colony reappears intact when a toe or ledge enters the lens',()=>{
+ const frogs=bank.residents.filter(f=>f.model==='tree-frog')
+ assert.equal(frogs.length,3)
+ for(const f of frogs)f.annex=true
+ const {batch,length}=frogs[0],shape=batch.geometry,dummy=[new T.BoxGeometry()]
+ const update=fishLOD(frogs,{ray:dummy,clown:dummy,marlin:dummy,tuna:dummy,school:[],anemone:dummy})
+ const cam=new T.OrthographicCamera(-.011,.011,.011,-.011,.01,30)
+ const look=new T.Vector3()
+ function crop(x,y,quality,target){
+  climate.coverBudget(quality)
+  cam.position.set(x,y,.7).applyMatrix4(group.matrixWorld)
+  cam.lookAt(look.set(x,y,0).applyMatrix4(group.matrixWorld))
+  cam.updateMatrixWorld()
+  update(cam,quality?480:1080,target)
+  assert.equal(batch.geometry,shape)
+ }
+ const p=batch.position
+ for(const low of [true,false]){
+  crop(p.x,.46,low)
+  assert.equal(batch.count,0)
+  crop(p.x-1.52*length,p.y,low)
+  assert.equal(batch.count,1)
+  const q=frogs[2].o.position
+  crop(q.x,q.y,low)
+  assert.equal(batch.count,3)
+  crop(p.x,p.y,low,frogs[0])
+  assert.equal(batch.count,3)
  }
 })

@@ -52,7 +52,7 @@ export function brookLife(seed=4281,climate){
  }
  function salamander(x,z,yaw,size){
   const a={x,z,yaw,size,at:0,side:0,from:0,to:0,start:0,end:0,ready:between(1,5),
-   attention:0,look:0,drive:0,heading:yaw,phase:0}
+   attention:0,look:0,drive:0,heading:yaw,phase:0,startHeading:yaw,turn:0,strides:0,feet:null}
   giants.push(a)
   return a
  }
@@ -377,8 +377,44 @@ export function brookLife(seed=4281,climate){
   g.to=g.at>.164?between(-.22,.027):between(.186,.363)
   g.side=between(-.139,.126)
   g.start=time
-  g.end=time+abs(g.to-g.from)*between(8,13)
+  const travel=abs(g.to-g.from)
+  g.end=time+travel*between(8,13)
+  g.startHeading=g.heading
+  const steering=.39*travel/g.size
+  g.turn=clamp(g.yaw+g.side-g.heading,-steering,steering)
+  g.strides=max(2,Math.ceil(travel/(.058*g.size)))
   g.ready=g.end+between(3.03,12.81)*(1+1.4*(climate?.weights.w??0))
+ }
+
+ // Alternate diagonal supports at whole strides of actual travel.
+ // The first and last swings are half-steps, so all four feet are
+ // planted beneath the body before and after even a short retreat.
+ function walk(g,u){
+  const travel=g.to-g.from
+  g.at=g.from+u*travel
+  g.heading=g.startHeading+u*g.turn
+  g.drive=4*u*(1-u)
+  const q=u*g.strides,step=Math.round(q)
+  g.phase=PI*q*(travel<0?-1:1)
+  if(!g.feet)return
+  if(!g.drive){
+   for(const foot of g.feet)foot.set(0,0,0,0)
+   return
+  }
+  const swing=smoothstep(q,max(0,step-.5),min(g.strides,step+.5))
+  const from=max(0,step-1),to=min(g.strides,step+1)
+  const angle=g.heading-g.yaw,c=cos(angle),s=sin(angle)
+  for(let i=0;i<4;i++){
+   const pair=i===0||i===3?0:1
+   const moving=(step&1)===pair
+   const anchor=moving?from+(to-from)*swing:step
+   const lift=moving?4*swing*(1-swing):0
+   // Convert the footprint from its fixed position and bearing on
+   // the gravel to the current body frame. The toes rotate with it.
+   const delta=anchor/g.strides-u,dx=travel*delta/g.size
+   const spread=(i%2?.005:-.005)*lift
+   g.feet[i].set(dx*c,lift*(i<2?.019:.016),dx*s+spread,g.turn*delta)
+  }
  }
 
  function advance(a,dt){
@@ -513,10 +549,7 @@ export function brookLife(seed=4281,climate){
   }
   for(const g of giants){
    const u=g.end?smoothstep(time,g.start,g.end):0
-   g.at=g.from+u*(g.to-g.from)
-   g.drive=4*u*(1-u)
-   g.heading+=(g.yaw+g.side-g.heading)*dt*.83*g.drive
-   g.phase=g.at*39.27
+   walk(g,u)
    g.attention+=(g.look-g.attention)*(1-exp(-dt*1.5))
   }
  }

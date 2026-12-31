@@ -2,7 +2,7 @@ import {detailSkin} from './habitat-detail.js'
 import {brookBank} from './bank-detail.js'
 import * as T from 'three'
 import {stream} from './meadow-route.js'
-import {andrias} from './andrias.js'
+import {andrias,yawn,yawnPeak,yawnPeriod} from './andrias.js'
 import {streamBed,basking} from './stream-bed.js'
 import {streamFerns} from './ferns.js'
 import {streamMaple} from './maple.js'
@@ -17,6 +17,7 @@ import {brookShore} from './brook-shore.js'
 import {brookWeather,bedShadows} from './brook-weather.js'
 import {brookClimate} from './brook-climate.js'
 import {streamCover} from './stream-cover.js'
+import {cropStream} from './stream-crop.js'
 import {nursery} from './brook-nursery.js'
 
 function grove({k,material}){
@@ -31,7 +32,7 @@ function grove({k,material}){
  add(new T.PlaneGeometry(16.5,8.55).rotateX(Math.PI/2).translate(0,5.37,-4.275),
   (x,y,z)=>[.5+.04618*x,.036+.047*(8.55+z),1])
  brookBank(k)
- flush(null,false,material(detailSkin(`
+ const bank=flush(null,false,material(detailSkin(`
   // Project rays through the three walls and roof into one continuous
   // photograph. A distant virtual eye reduces parallax at the seam.
   vec3 ray=normalize(mix(L-vec3(.0,1.74,5.8),forestRay,.48));
@@ -80,6 +81,7 @@ function grove({k,material}){
   }
  `,'forestRay=(modelMatrix*vec4(p,1.)).xyz-cameraPosition;forestRay=forestRay*mat3(modelMatrix);',
   {},{},'uniform sampler2D cedarShade; varying vec3 forestRay;','varying vec3 forestRay;'))
+ cropStream(bank)
 }
 
 function amphibians(context,targets,night,ground){
@@ -93,7 +95,10 @@ function amphibians(context,targets,night,ground){
   o.position.set(x,.41,z)
   o.rotation.y=yaw
   const g=context.brook.salamander(x,z,yaw,size)
-  context.motion.push(()=>{
+  g.feet=o.material.uniforms.feet.value
+  const clock={offset:i?29:0,period:yawnPeriod,peak:yawnPeak}
+  context.motion.push(t=>{
+   o.material.uniforms.gape.value=yawn(t+clock.offset)
    o.position.set(x+g.at*Math.cos(yaw),.41,z-g.at*Math.sin(yaw))
    o.rotation.y=g.heading
    o.material.uniforms.steps.value.set(g.phase,g.drive,g.attention)
@@ -106,11 +111,19 @@ function amphibians(context,targets,night,ground){
   // Local target at the shoulder, or between the near eye and snout.
   for(const [id,px,py,pz,h,w] of [
    ['andrias',-.066,.099,0,.952,1.849],
-   ['salamander-face',.401,.092,.027,.278,.494]
+   ['salamander-face',.401,.092,.027,.313,.531]
   ]){
    const p=new T.Vector3(px,py,pz)
    const lens=id==='andrias'?[2.284,h,w]:[1.69,h,w]
-   targets.set(id,{info,tracking:lens,still:lens,aim:(t,out)=>out.copy(p).applyQuaternion(o.quaternion).add(o.position).add(group.position)})
+   const face=id==='salamander-face'
+   targets.set(id,{info,tracking:lens,still:lens,leap:face?clock:null,aim(t,out){
+    out.copy(p)
+    if(face){
+     out.y+=.031*yawn(t+clock.offset)
+     out.z+=.041*g.attention
+    }
+    return out.applyQuaternion(o.quaternion).add(o.position).add(group.position)
+   }})
   }
  }
 }

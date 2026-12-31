@@ -300,7 +300,7 @@ export const programs=[
    shot('stream','물 위의 숲과 물 아래의 돌밭',13),
    shot('ayu','물살 속에서 반짝이는 은어',19),
    shot('andrias','바위와 닮은 일본장수도롱뇽',14),
-   shot('salamander-face','납작한 머리 위로 살짝 솟은 눈',13),
+   shot('salamander-face','작은 눈 아래, 커다란 하품',13),
    shot('amazon','아마존의 물에 잠긴 숲',13),
    shot('arowana','수면에 떨어진 곤충을 낚아채는 실버아로와나',16),
    shot('discus','그린 디스커스의 청록빛 물결무늬',14),

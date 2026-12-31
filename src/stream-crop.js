@@ -38,7 +38,7 @@ function bounds({position,uv,tint},src,padding,ice){
  return boxes
 }
 
-export function cropStream(mesh,{padding=0,sort=false,base=0,ice=false}={}){
+export function cropStream(mesh,{padding=0,sort=false,base=0,ice=false,movingTail=0}={}){
  const g=mesh.geometry,{index,attributes}=g
  const src=index.array
  // Low quality used to draw the original prefix. Sort exactly those
@@ -56,6 +56,13 @@ export function cropStream(mesh,{padding=0,sort=false,base=0,ice=false}={}){
   frustum.setFromProjectionMatrix(clip)
   let first=0,last=boxes.length-1
   while(first<=last&&!frustum.intersectsBox(boxes[first]))first++
+  // Wind-blown leaves may reach the water while their source branches
+  // are wholly outside the camera. Always include the final leaf indices.
+  if(movingTail){
+   const start=Math.min(first*chunk,length-movingTail)
+   g.setDrawRange(start,length-start)
+   return
+  }
   if(first>last){g.setDrawRange(0,0);return}
   while(last>first&&!frustum.intersectsBox(boxes[last]))last--
   const start=first*chunk

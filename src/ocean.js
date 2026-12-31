@@ -3603,7 +3603,7 @@ function exposeScene(photo=false){
   macroOptics.render(renderer,world,camera,wing.focusRange,.014,fullQuality)
  }else if(!reduced&&annex.targets.get(wing?.view)?.info?.closeGeometry){
   macroOptics.render(renderer,world,camera,wing.focusRange,.011,fullQuality)
- }else if(wing?.view==='salamander-face'||wing?.view==='ayu'&&!reduced){
+ }else if(!reduced&&(wing?.view==='salamander-face'||wing?.view==='ayu')){
   macroOptics.render(renderer,world,camera,wing.focusRange,wing.view==='ayu'?.023:.012,fullQuality)
  }else if(wing?.view==='crab-feed'){
   macroOptics.render(renderer,world,camera,crabLens.focus,reduced?.005:.016,fullQuality)
@@ -3744,7 +3744,7 @@ function draw(){
 // buffer as the visible scene. Even individual shoal members are selectable.
 const book=new Map([
  ...eastAnimals.map(a=>[a.id,[a.name,a.text]]),
- ['andrias',['일본장수도롱뇽','물고기처럼 헤엄치는 양서류예요. 납작한 머리 위로 작은 눈이 살짝 솟아 있어요. 돌처럼 보이는 몸 옆의 주름과 목이 움직이는 모습을 찾아보세요.']],
+ ['andrias',['일본장수도롱뇽','납작한 머리의 돌기 사이에 작은 눈이 숨어 있어요. 얼굴을 확대하고 잠시 기다려 보세요. 가끔 하품하듯 입을 크게 벌려요.']],
  ['ayu',['은어','아가미 뒤쪽의 노란 얼룩과 등지느러미 뒤에 달린 작은 기름지느러미를 찾아보세요. 물살을 마주 보며 꼬리를 가볍게 흔들어요.']],
  ['amago',['아마고','등의 검은 점과 옆구리에 흩어진 붉은 점을 찾아보세요. 꼬리로 물살을 받으며 폭포 앞을 지켜요.']],
  ['chub',['피라미','수면 가까이에서 푸른 띠와 주홍빛 지느러미가 번쩍여요. 물살에 맞춰 몸을 기울이는 순간을 기다려 보세요.']],

@@ -92,8 +92,96 @@ function skin(q,a,row=section(profile,q/end)){
 
 const eyeQ=25.94,eyeArc=.891,nostrilQ=29.32,nostrilArc=.601
 
+// A single hinge just behind the cheek. The two lips share the closed
+// profile down to the last vertex, but carry different jaw weights. The
+// inside of each one is a continuous folded sheet back to the hinge.
+function jaws(rings,points,tints,indices,ids){
+ const start=rings.indexOf(22),end=rings.length-1
+ const lower=new Set(),split=new Map(),seam=[]
+ const tip=ids.length-1
+ for(let i=start;i<=end;i++){
+  const row=1+(i-1)*56
+  const near=i===end?tip:row+14,far=i===end?tip:row+42
+  seam.push([points[3*near],points[3*near+1],points[3*near+2]])
+  if(i<end)for(let j=near+1;j<far;j++)lower.add(j)
+  for(const edge of near===far?[near]:[near,far]){
+   split.set(edge,ids.length)
+   lower.add(ids.length)
+   points.push(points[3*edge],points[3*edge+1],points[3*edge+2])
+   tints.push(tints[edge])
+   ids.push(1)
+  }
+ }
+ for(let j=0;j<indices.length;j+=3){
+  if(!lower.has(indices[j])&&!lower.has(indices[j+1])&&!lower.has(indices[j+2]))continue
+  for(let k=j;k<j+3;k++)indices[k]=split.get(indices[k])??indices[k]
+ }
+ const m=36
+ for(const dir of [1,-1]){
+  const face=(a,b,c)=>dir===1?indices.push(a,b,c):indices.push(a,c,b)
+  let previous
+  for(let i=0;i<seam.length;i++){
+   const [x,y,w]=seam[i],row=ids.length,pole=i===seam.length-1
+   for(let j=0;j<=(pole?0:m);j++){
+    const v=pole?0:sin(PI*(j/m-.5))
+    // A rolled gum, a recessed channel beside it and a low central
+    // pad. Keep every outside vertex coincident with the split seam.
+    const border=min(.52-x,w*(1-abs(v)))
+    const depth=ease(.324,.406,x)*ease(0,.015,border)
+    const pad=bell(v/.53)*bell((x-.421)/.05)
+    const groove=bell((border-.014)/.006)
+    const flesh=dir===1?.011+.003*groove:.012+.004*groove-.008*pad
+    if(dir<0)lower.add(ids.length)
+    points.push(x,y+dir*flesh*depth,v*w)
+    tints.push([x,v,w*(1-abs(v))])
+    ids.push(7)
+   }
+   if(i)for(let j=0;j<m;j++){
+    const a=previous+j
+    if(pole)face(a,row,a+1)
+    else{face(a,row+j,a+1);face(a+1,row+j,row+j+1)}
+   }
+   previous=row
+  }
+ }
+ return lower
+}
+
+export const yawnPeriod=64
+export const yawnPeak=5.95
+export function yawn(t){
+ const at=t-yawnPeriod*Math.floor(t/yawnPeriod)
+ // A slow stretch, a short pause and a quicker relaxation.
+ return ease(3.31,5.87,at)*(1-ease(6.28,7.86,at))
+}
+
+// One soft contact under each palm. Match the same rotation and
+// translation as the planted toe pads, including the smaller animal.
+export function palmShadows(residents){
+ const patches=[]
+ for(const {model,o} of residents){
+  if(model!=='andrias')continue
+  for(const [i,step] of o.material.uniforms.feet.value.entries()){
+   const side=i%2?1:-1,front=i<2
+   const u=front?.249+.011*side:-.329+.014*side,v=(front?.159:.166)*side
+   patches.push({o,length:o.scale.x,sizes:[.072,.055],x:0,z:0,opacity:0,
+    update(){
+     const c=cos(step.w),s=sin(step.w)
+     this.x=o.scale.x*(u*c+v*s+step.x)
+     this.z=o.scale.x*(v*c-u*s+step.z)
+     this.opacity=.69/(1+107*max(0,step.y))
+    }
+   })
+  }
+ }
+ return patches
+}
+
 export function andrias({k,material},geometry,night={value:0}){
- const surfaceMaterial=variant=>material(pattern,motion,{}, {variant:{value:variant},night,steps:{value:new T.Vector3()}},detail,'uniform float variant; uniform float night; uniform vec3 steps;')
+ const surfaceMaterial=variant=>material(pattern,motion,{},{
+  variant:{value:variant},night,steps:{value:new T.Vector3()},gape:{value:0},
+  feet:{value:Array.from({length:4},()=>new T.Vector4(0,0,0,0))}
+ },detail,'uniform float variant; uniform float night; uniform vec3 steps; uniform vec4 feet[4]; uniform float gape;')
  if(geometry){
   const small=new T.Mesh(geometry,surfaceMaterial(1))
   return small
@@ -128,6 +216,7 @@ export function andrias({k,material},geometry,night={value:0}){
  rings.push(end)
  const rows=rings.map(q=>section(profile,q/end))
  surface(1,rings.length-1,56,(_,a,i)=>skin(rings[i],a>PI?a-TAU:a,rows[i]),true,true)
+ const jaw=jaws(rings,points,tints,indices,ids)
 
  function seat(q,a){
   const anchor=V(...skin(q,a))
@@ -251,31 +340,39 @@ export function andrias({k,material},geometry,night={value:0}){
  shape.computeVertexNormals()
  k.add(shape,(x,y,z,i)=>tints[i])
  const uv=shape.attributes.uv
- for(let i=0;i<ids.length;i++)uv.setX(i,ids[i])
+ for(let i=0;i<ids.length;i++)uv.setXY(i,ids[i],jaw.has(i)?-1:1)
  const o=k.flush(null,false,surfaceMaterial(0))
  o.geometry.computeBoundingSphere()
- o.geometry.boundingSphere.radius+=.087
+ o.geometry.boundingSphere.radius+=.114
  return o
 }
 
 const motion=`
- // Diagonal pairs alternate. Tie the phase to actual distance travelled
- // so the animal can stop without paddling its feet against the floor.
  float pace=steps.y,look=steps.z;
- if(U.x==2.||U.x==3.){
-  float foot=sign(p.z)*sign(p.x);
-  float anchor=1.-smoothstep(.013,.082,p.y);
-  p.x+=anchor*.035*pace*foot*sin(steps.x);
-  p.y+=anchor*.022*pace*max(0.,foot*cos(steps.x));
+ // Drive the skull, corneas, skin nodules and oral lining together.
+ // Raising the skull keeps the lower jaw clear of the gravel.
+ float hinge=smoothstep(.324,.382,position.x);
+ float angle=gape*hinge*(U.y>0.?.409:-.16);
+ mat2 jawTurn=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+ vec2 pivot=vec2(.324,.078);
+ p.xy=pivot+jawTurn*(p.xy-pivot);
+ norm.xy=jawTurn*norm.xy;
+ if(U.x==7.){
+  // The gum rolls out just inside the rim. Fade it at rest so the
+  // two sheets never poke through the closed lips.
+  float border=min(B.z,.52-position.x);
+  float roll=smoothstep(.0,.0033,border)*(1.-smoothstep(.0033,.01,border));
+  p.xy-=gape*hinge*U.y*roll*(jawTurn*vec2(0.,.0017));
  }
+ p.y+=.012*gape*smoothstep(.207,.385,position.x);
  float gaze=smoothstep(.09,.451,p.x);
  p.z+=gaze*look*.052+pace*.019*sin(steps.x-5.8*p.x);
  p.y+=gaze*abs(look)*.016;
  float age=t*(1.+variant*.114)+3.65*variant;
- float breathA=.5+.5*sin(3.06*age+.356*sin(.86*age));
- if(U.x==1.||U.x==6.){
+ float breathA=.5+.5*sin(2.84*age+.37*sin(.86*age)+.27*sin(1.41*age));
+ if(U.x==1.||U.x==6.||U.x==7.){
   float throat=smoothstep(.219,.315,p.x)*(1.-smoothstep(.387,.49,p.x))*(1.-smoothstep(.025,.077,p.y));
-  float pump=breathA*throat;
+  float pump=(breathA*(1.-.47*gape)+.77*gape)*throat;
   p.y-=.0065*pump;
   p.z*=1.+.029*pump;
   float flap=smoothstep(-.31,-.173,p.x)*(1.-smoothstep(.128,.19,p.x));
@@ -294,10 +391,24 @@ const motion=`
  p.z+=.011*stir*lift*cos(1.27*age);
  p.z+=amplitude*u*u*sin(wave);
  norm.x+=norm.z*amplitude*u*(2.*sin(wave)-3.68*u*cos(wave))/.558;
+ if(U.x==2.||U.x==3.){
+  // Shoulder and hip follow the trunk. Blend through the elbow to a
+  // rigid palm, so looking up or turning never drags the toes along.
+  int index=(position.x>0.?0:2)+(position.z>0.?1:0);
+  vec4 plant=feet[index];
+  float anchor=U.x==3.?1.:smoothstep(0.,.765,B.x);
+  float c=cos(plant.w),s=sin(plant.w);
+  mat2 bearing=mat2(c,-s,s,c);
+  vec3 landing=position;
+  landing.xz=bearing*landing.xz;
+  p=mix(p,landing+plant.xyz,anchor);
+  norm.xz=mix(norm.xz,bearing*norm.xz,anchor);
+ }
 `
 
 const detail=`
  uniform float variant;
+ uniform float gape;
  float foldA(float x){return exp(-x*x);}
 `
 
@@ -319,33 +430,59 @@ const pattern=`
  vec4 pore=ns(418.*v-91.*q);
  float grit=mix(.5,pore.r,fine);
  float soft=mix(.5,freckle,.22+.78*fine);
- float field=.42*moss+.34*sand+.16*veins+.08*soft;
- float fleck=smoothstep(.564,.643,field);
- float coal=1.-smoothstep(.399,.508,field);
+ // Irregular dark islands on a lighter ground, with pigment broken
+ // up at their edges. Use different scales on the cheek and paddle.
+ float head=smoothstep(.2,.36,L.x);
+ float cells=n(q*36.3+v*18.1+vec2(veins,sand)*.63);
+ float broken=n(86.*v-51.*q+vec2(soft,moss)*.46);
+ float field=.23*moss+.19*sand+.28*cells+.16*veins+.14*broken;
+ float fleck=smoothstep(.532,.636,field);
+ float coal=1.-smoothstep(.404,.493,field);
+ float dots=smoothstep(.574,.725,.51*broken+.31*soft+.18*cells);
  float pepper=smoothstep(.73,.81,soft+.102*(veins-.5));
  float pits=smoothstep(.773,.893,pore.g)*fine;
- vec3 bark=mix(vec3(.251,.193,.12),vec3(.464,.391,.258),smoothstep(.208,.739,moss));
- bark+=.138*(sand-.5)+.061*(grit-.5);
- bark=mix(bark,vec3(.146,.112,.072)+.057*soft,coal*.93);
- bark=mix(bark,vec3(.557,.488,.367)+.091*grit,fleck*.789);
- bark*=vec3(1.)+variant*vec3(.178,.207,.097);
- bark*=1.-.417*pepper-.17*pits;
+ vec3 bark=mix(vec3(.277,.219,.176),vec3(.539,.453,.346),smoothstep(.208,.739,moss));
+ bark+=.112*(sand-.5)+.073*(grit-.5);
+ bark=mix(bark,vec3(.123,.096,.081)+.049*soft,coal*.94);
+ bark=mix(bark,vec3(.608,.542,.424)+.089*grit,fleck*.805);
+ bark=mix(bark,vec3(.126,.099,.081)+.046*soft,dots*(.69+.13*head));
+ bark*=vec3(1.)+variant*vec3(.108,.159,.096);
+ bark*=1.-.314*pepper-.17*pits;
  float belly=id==1.?1.-smoothstep(-.71,-.124,B.y+.151*(veins-.5)):0.;
  float heightA=.00113*sand+.00044*soft+.00029*grit-.00016*pits;
- float sheen=.142,occlusion=1.;
+ float sheen=.194,occlusion=1.;
  col=mix(bark,vec3(.619,.532,.403)*(.733+.313*moss+.114*grit),belly*.816);
  if(id==1.){
   float lip=smoothstep(.331,.379,L.x);
-  float width=.00129+min(.00176,.461*scaleA);
-  float cut=lip*foldA(B.x/width);
-  float pad=lip*foldA((B.x+.00474)/.0037);
+  float width=.00089+min(.00154,.421*scaleA);
+  float cut=lip*foldA(B.x/width)*(1.-.72*gape);
+  sheen*=1.-.94*lip*foldA(B.x/.0031);
+  float pad=lip*foldA((B.x+.00474)/.0043);
   float brow=foldA((L.x-.442)/.014)*foldA((side-.084)/.015);
-  col=mix(col,vec3(.663,.503,.384),pad*.376);
-  col=mix(col,vec3(.077,.052,.038),cut*.956);
+  col=mix(col,vec3(.663,.503,.384)*(.67+.45*sand),pad*.407);
+  col=mix(col,vec3(.067,.055,.049),cut*.893);
   heightA-=.00071*cut;
   occlusion*=1.-.35*B.z-.18*brow;
   float ankle=foldA((L.x-.167)/.042)+foldA((L.x+.243)/.054);
   occlusion*=1.-.39*ankle*foldA((L.y-.064)/.039);
+ }else if(id==7.){
+  float depth=smoothstep(.322,.5,L.x);
+  float border=min(B.z,.52-L.x);
+  float collar=1.-smoothstep(.002,.019,border);
+  float throat=1.-smoothstep(.362,.473,L.x);
+  float pad=foldA(B.y/.49)*foldA((L.x-.421)/.05);
+  float fold=sin(349.*L.z+sin(143.*L.x)+5.*veins+1.7*soft+6.*B.y*(L.x-.4));
+  float ridge=foldA((border-.006)/.0027);
+  float groove=foldA((border-.014)/.005);
+  vec3 lining=mix(vec3(.273,.089,.091),vec3(.791,.536,.483),depth);
+  lining=mix(lining,vec3(.719,.391,.333),pad*.84);
+  col=mix(lining,vec3(.907,.784,.662),.56*collar+.29*ridge)*(.79+.24*sand+.031*fold);
+  col*=1.-.77*throat*(1.-.46*collar);
+  col*=1.-.34*groove;
+  col=mix(vec3(.092,.068,.045),col,smoothstep(.02,.72,gape));
+  occlusion=(.64+.32*depth)*(.7+.3*smoothstep(.001,.007,border));
+  heightA=.00068*ridge+.00023*fold+.00019*grit-.00062*groove+.0037*pad;
+  sheen=.231*gape;
  }else if(id==2.||id==3.){
   float crease=id==2.?foldA((B.x-.465+.1*B.z)/.026):foldA((B.x-.568+.031*B.z)/.039);
   float toe=id==3.?smoothstep(.511,.969,B.x):0.;
@@ -361,8 +498,8 @@ const pattern=`
    col=vec3(.019,.015,.013)+vec3(.146,.094,.049)*iris*(.66+.87*grit);
    col+=vec3(.105,.161,.183)*smoothstep(.11,.94,waterline.y);
    float reflection=foldA((waterline.y-.648)/.056)*foldA((waterline.x+.38)/.356);
-   col+=vec3(.56,.672,.719)*reflection;
-   sheen=.416;
+   col+=vec3(.29,.388,.427)*reflection;
+   sheen=.289;
    heightA=0.;
   }else{
    col*=.524+.476*smoothstep(1.,1.42,r);
@@ -389,6 +526,7 @@ const pattern=`
  col*=fill+vec3(.549,.504,.383)*(direct+.564*ca);
  col+=vec3(.722,.882,.913)*sheen*(.844*edgeA*sky+.49*pow(wet,16.)+1.51*pow(wet,104.));
  col+=vec3(.142,.148,.087)*ca*sky*direct;
+ if(id==7.)col+=vec3(.087,.052,.045)*gape*(1.-sky);
  col*=occlusion*(.541+.459*smoothstep(.001,.041,L.y));
  col=mix(col,vec3(.052,.173,.154),.368*smoothstep(1.88,6.72,d));
  col*=1.+vec3(.473,.29,.103)*mood.y;

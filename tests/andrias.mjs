@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {andrias} from '../src/andrias.js'
+import {andrias,palmShadows,yawn,yawnPeak,yawnPeriod} from '../src/andrias.js'
 import {kit} from '../src/landscapes.js'
 
 const group=new T.Group()
@@ -97,4 +97,53 @@ test('each head and back tubercle rises from the skin with its base beneath the 
   n++
  }
  assert.ok(n>250)
+})
+
+test('the two halves of the mouth part smoothly and share each lip with the lining',()=>{
+ const edges=new Set(),inside=[],direction=new Set()
+ for(let i=0;i<position.count;i++){
+  const point=p(i),sign=uv.getY(i)
+  if(point.x<.324-1e-6)continue
+  const key=[sign,...point.toArray().map(v=>Math.round(v*1e6))].join()
+  if(id(i)===1&&Math.abs(tint.getX(i))<1e-6)edges.add(key)
+  if(id(i)===7&&(Math.abs(tint.getY(i))===1||point.x>.519999)){
+   inside.push(key)
+   direction.add(sign)
+  }
+ }
+ assert.deepEqual(direction,new Set([-1,1]))
+ assert.ok(inside.length>150)
+ for(const key of inside)assert.ok(edges.has(key),key)
+ assert.equal(yawn(0),0)
+ assert.equal(yawn(yawnPeak),1)
+ assert.equal(yawn(yawnPeak-yawnPeriod),1)
+ assert.equal(yawn(8),0)
+ for(let n=0;n<yawnPeriod*60;n++){
+  const t=n/60,amount=yawn(t)
+  assert.ok(amount>=0&&amount<=1)
+  assert.ok(Math.abs(amount-yawn(t+1/60))<.017)
+ }
+ // Check the entire lower jaw at the most open angle. The extra
+ // throat excursion is smaller than the minimum clearance here.
+ for(let i=0;i<position.count;i++){
+  if(uv.getY(i)>0)continue
+  const {x,y}=p(i),angle=-.16*T.MathUtils.smoothstep(x,.324,.382)
+  assert.ok(.078+Math.sin(angle)*(x-.324)+Math.cos(angle)*(y-.078)>.009)
+ }
+})
+
+test('palm contacts follow the animated wrists and soften when a foot rises',()=>{
+ const patches=palmShadows([{o:salamander,model:'andrias'}])
+ assert.equal(patches.length,4)
+ const l=patches[0],r=patches[1]
+ l.update();r.update()
+ const x=l.x,opacity=l.opacity
+ assert.ok(l.z<0&&r.z>0)
+ const step=salamander.material.uniforms.feet.value[0]
+ step.set(.013,.011,.001,0)
+ l.update();r.update()
+ close(l.x-x,.013)
+ assert.ok(l.opacity<.5*opacity)
+ assert.equal(r.opacity,opacity)
+ step.set(0,0,0,0)
 })

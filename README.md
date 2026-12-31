@@ -6,6 +6,8 @@
 
 [계곡의 사계](https://junho3713.github.io/aquarium-3d/?tour=forest-year)에서는 2분 46초 동안 물가의 올챙이, 물방개의 숨 고르기, 여름밤 반딧불과 눈 내리는 폭포를 차례로 만납니다. `[`와 `]`로 장면을 넘기고 `Esc`로 마칠 수 있습니다. 직접 고른 계절과 날씨는 코스가 끝나도 유지됩니다.
 
+[일본장수도롱뇽의 얼굴](https://junho3713.github.io/aquarium-3d/?view=salamander-face)을 확대하면 목이 움직이다가 입을 크게 벌리는 장면을 볼 수 있습니다. [교토수족관의 관찰 자료](https://www.kyoto-aquarium.com/column/667/)와 [일본 고유종 전시 사진](https://kyoto-ryo.com/ikimono/osansyo/)을 참고해 작은 눈과 머리의 돌기, 피부 얼룩을 표현했습니다. 하품 간격은 관람을 위해 정한 연출입니다.
+
 [소금쟁이](https://junho3713.github.io/aquarium-3d/?view=strider)가 물을 밀고 나면 양옆에 잔물결이 남습니다. [미주리주 자연보전부의 사진과 설명](https://mdc.mo.gov/discover-nature/field-guide/water-striders)을 참고해 옆구리의 밝은 선과 발밑의 움푹 팬 수면을 표현했습니다. [미국 국립공원관리청의 설명](https://www.nps.gov/articles/pecies-spotlight-water-strider.htm)을 바탕으로 가운데 다리로 물을 젓고 뒷다리로 방향을 잡는 모습을 담았습니다.
 
 12번 계곡의 숲에서 [비 갠 뒤의 단풍](https://junho3713.github.io/aquarium-3d/?view=stream&season=autumn&weather=sun)과 [눈 내리는 폭포](https://junho3713.github.io/aquarium-3d/?view=cascade&season=winter&weather=rain)를 볼 수 있습니다. 왼쪽 위에서 계절을 바꾸거나 원하는 날씨부터 이어 보세요. 맑고 따뜻한 날엔 피라미가 수면에 떨어진 벌레를 따라 올라옵니다.

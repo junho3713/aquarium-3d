@@ -1,6 +1,7 @@
 import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {anatomy} from './anatomy.js'
 import {mapleDrift} from './maple-drift.js'
+import {cropStream} from './stream-crop.js'
 
 const {cos,sin,abs,PI}=Math
 // Follow two different lines from the wall towards the open water.
@@ -129,14 +130,17 @@ export function streamMaple({k,material,motion},ripple){
  }
  const leaves=new BufferGeometry()
  leaves.setAttribute('position',new Float32BufferAttribute(positions,3))
- leaves.setIndex(triangles)
+ // The three travelling blades can cross the entire tank. Keep their
+ // triangles together at the end of the draw, outside the canopy crop.
+ const moving=drift?triangles.filter(i=>tints[i][2]>1.5):[]
+ leaves.setIndex(drift?triangles.filter(i=>tints[i][2]<=1.5).concat(moving):triangles)
  leaves.computeVertexNormals()
  k.add(leaves,(x,y,z,i)=>tints[i],3,(x,y,z,i)=>margins[i])
  const light='varying vec3 mapleKey;'
  const tree=k.flush(null,false,material(foliage,breeze,drift?{defines:{DRIFT:1}}:{},
   drift?{leafFlight:{value:drift.matrices}}:{},light,light+(drift?'uniform mat4 leafFlight[3];':'')))
- tree.geometry.computeBoundingSphere()
- tree.geometry.boundingSphere.radius+=drift ? .92 : .032
+ cropStream(tree,{padding:.032,movingTail:moving.length})
+ if(drift)tree.geometry.boundingSphere.radius+=.92
  return tree
 }
 

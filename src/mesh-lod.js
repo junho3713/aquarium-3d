@@ -169,6 +169,10 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
   const high=info.o.geometry
   if(info.closeGeometry){
    models.set(high,{high:info.closeGeometry,low:high,threshold})
+  }else if(batch&&info.model==='tree-frog'){
+   // The irregular shell has no grid LOD. Still test the three widely
+   // separated ledges so underwater portraits skip the entire colony.
+   models.set(high,{high,low:high,threshold})
   }else if(high?.index?.count>=4500&&!models.has(high)){
    const low=shadowLOD(high)
    if(low!==high)models.set(high,{high,low,threshold})

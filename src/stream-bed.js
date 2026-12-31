@@ -3,6 +3,7 @@ import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {marineGLSL} from './coastal-surface.js'
 import {falls as outlets} from './stream-water.js'
 import {cropStream} from './stream-crop.js'
+import {streamGravel} from './stream-gravel.js'
 
 const {PI,cos,sin,min,max,floor,abs}=Math
 const width=16.5,depth=8.55,bed=.41
@@ -113,8 +114,8 @@ function contacts(){
   }
   for(const side of [-1,1])for(const front of [true,false]){
    const palm=front?.229+.011*side:-.309+.014*side
-   for(const [u,v,r] of [[front?.173:-.245,.128,.084],[palm,.163,.069],[palm+(front?.034:-.034),.168,.059]]){
-    shadow(x+scale*(u*c+v*side*s),-z+scale*(u*s-v*side*c),r*scale,r*scale,.46)
+   for(const [u,v,r,alpha] of [[front?.173:-.245,.128,.084,.46],[palm,.163,.082,.22]]){
+    shadow(x+scale*(u*c+v*side*s),-z+scale*(u*s-v*side*c),r*scale,r*scale,alpha)
    }
   }
  }
@@ -365,7 +366,23 @@ const streamSkin=`
   col+=vec3(.211,.203,.164)*mica;
   relief=.0087*max(grains.a,fill)+.0018*valueOf(grit)+.00091*grain+.00049*chips*(gritNoise.r-.5);
  }else col=B;
- if(bank>0.){
+ if(U.x>2.5){
+  bank=0.;
+  float motes=n(L.xz*741.+57.*L.y);
+  if(U.x<3.5){
+   col=B*(.711+.26*grain+.31*motes);
+   relief=.00053*grain+.00029*motes;
+  }else if(U.x<4.5){
+   float vein=1.-smoothstep(.018,.107,abs(B.y));
+   float stain=smoothstep(.25,.7,.7*grain+.3*motes);
+   col=mix(vec3(.201,.141,.063),vec3(.443,.318,.139),B.z);
+   col*=.71+.27*stain+.31*vein+.21*treeSeason.z;
+   relief=.00046*vein+.00025*stain;
+  }else{
+   col=mix(vec3(.131,.217,.092),vec3(.346,.412,.156),B.z)*(.764+.34*motes);
+   col*=1.-.31*treeSeason.w;
+  }
+ }else if(bank>0.){
   vec3 axis=normalize(streamAxis);
   vec2 fault=L.xy+vec2(-.53,.31)*L.z;
   float stain=fb(3.31*fault+.79*cloud);
@@ -450,6 +467,7 @@ export function streamBed({k,material,brook}){
  }
  terrain(k)
  rocks(k,rand,contact.shadow)
+ streamGravel(k,bed,basking,contact.shadow)
  const uniforms={shingleMap:{value:shingle(rand)},contactMap:{value:contact.map},...walking}
  const vertex='streamAxis=normal;streamKey=mat3(modelMatrix)*vec3(-.48,.86,.21);'
  const ground=k.flush(null,false,material(streamSkin,vertex,opts,uniforms,lighting,axes))

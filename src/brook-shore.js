@@ -436,7 +436,8 @@ export function dragonPose(t,out,i=0,cold=0){
 }
 export function brookShore(context,targets,bankMaterial){
  perches(context,bankMaterial)
- const frog=colony(context,'tree-frog',[.093,.083,.077],treeFrog,(t,o,i)=>{
+ // A fully extended rear leg reaches far beyond the crouched mesh.
+ const frog=colony({...context,animatedReach:1.7},'tree-frog',[.093,.083,.077],treeFrog,(t,o,i)=>{
   const cold=context.climate.weights.w
   frogPose(t,o.position,i,cold)
   const a=wrap(t+i*5.137,15)

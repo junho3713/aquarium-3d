@@ -1,6 +1,7 @@
 import {Vector3,Vector4} from 'three'
 import {wrap,pulse} from './brook-kit.js'
 import {crabContacts} from './brook-crab.js'
+import {palmShadows} from './andrias.js'
 
 export const shower=t=>pulse(22,27,37,42,wrap(t,86))
 // A small sheet of quads handles rain, drips from the maple, spreading
@@ -237,7 +238,7 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips,strider
 export function bedShadows({k,material,motion,residents}){
  const sizes={sculpin:[.69,.246],'river-crab':[.435,.571],'river-shrimp':[.575,.176],'river-snail':[.526,.221]}
  const animals=residents.filter(r=>Object.hasOwn(sizes,r.model))
- const patches=animals.concat(crabContacts(animals))
+ const patches=animals.concat(crabContacts(animals),palmShadows(residents))
  for(const patch of patches){
   const {length,model}=patch
   const [w,h]=patch.sizes??sizes[model]

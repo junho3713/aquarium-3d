@@ -83,6 +83,7 @@ test('three actual leaves clear the canopy, touch their rings and float with the
    sample(hit+j/20)
    p.copy(start).applyMatrix4(flight[i])
    assert.ok(Math.abs(p.y-stream.water)<.05)
+   assert.ok(tree.geometry.boundingSphere.distanceToPoint(p)<-.14,'tip stays inside the culling sphere')
    assert.ok(p.z> -4.35&&p.z< -1.31)
    assert.ok(p.x>previous&&p.x-previous<.027)
    previous=p.x
@@ -93,6 +94,37 @@ test('three actual leaves clear the canopy, touch their rings and float with the
    assert.ok(ripple.clone().sub(origin).lengthSq()<1e-8)
   }
  }
+})
+
+test('a water-level crop keeps all travelling blades even without their parent branches',()=>{
+ const motion=[],ripple=new T.Vector4()
+ const tree=streamMaple({k:kit({grid,material,mesh},null,6),motion,material},ripple)
+ const {index,attributes:{tint},drawRange}=tree.geometry
+ const moving=Array.from(index.array).filter(i=>tint.getZ(i)>1.5)
+ assert.deepEqual([...new Set(moving.map(i=>tint.getZ(i)))].sort(),[2,3,4])
+ for(const aspect of [16/9,375/812]){
+  const camera=new T.PerspectiveCamera(60,aspect,.035,85)
+  camera.zoom=8
+  for(const t of [7.901,18.501,31.401]){
+   motion[0](t)
+   camera.position.set(ripple.x,stream.water,.69)
+   camera.updateMatrixWorld()
+   for(const pick of [false,true]){
+    if(pick)camera.setViewOffset(1280*aspect,1280,640*aspect-3,637,7,7)
+    else camera.clearViewOffset()
+    tree.onBeforeRender(null,null,camera)
+    assert.equal(drawRange.count,moving.length)
+    assert.deepEqual([...index.array.slice(drawRange.start)],moving)
+   }
+  }
+ }
+ const top=new T.OrthographicCamera(-9,9,5,-5,.01,60)
+ top.position.set(0,10,-4.2)
+ top.up.set(0,0,-1)
+ top.lookAt(0,0,-4.2)
+ top.updateMatrixWorld()
+ tree.onBeforeRender(null,null,top)
+ assert.deepEqual(drawRange,{start:0,count:index.count})
 })
 
 test('both wall roots are flush and the inward sprays stay clear through the full breeze',()=>{
