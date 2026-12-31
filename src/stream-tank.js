@@ -16,6 +16,8 @@ import {brookBirds} from './brook-birds.js'
 import {brookShore} from './brook-shore.js'
 import {brookWeather,bedShadows} from './brook-weather.js'
 import {brookClimate} from './brook-climate.js'
+import {streamCover} from './stream-cover.js'
+import {nursery} from './brook-nursery.js'
 
 function grove({k,material}){
  // Continuous view behind both side returns. The ceiling is a canopy:
@@ -46,7 +48,15 @@ function grove({k,material}){
   trees=mix(trees,vec3(.55,.704,.732),mist*(.092+.24*streamSky.x+.17*treeSeason.w));
   trees*=1.-.31*streamSky.x;
   trees+=vec3(.344,.261,.132)*streamSky.y*glow*(.37+foliage)*(1.-mood.y);
-  col=mix(vec3(.036,.134,.116),trees,smoothstep(1.52,2.97,L.y));
+  // The return panes show the shadow of the bank through the pool.
+  // Fold the coordinates around the corner so no vertical seam forms.
+  vec2 bankUV=vec2(L.x+sign(L.x)*(L.z+8.55),L.y);
+  float shelf=fb(bankUV*vec2(.92,2.19)+.45*foliage);
+  float sunlit=smoothstep(.26,1.97,L.y)*(.41+.74*shelf+.28*foliage);
+  vec3 pool=vec3(.025,.115,.128)+vec3(.043,.193,.164)*sunlit;
+  pool+=vec3(.13,.216,.136)*sunlit*caustic(P,1.44)*(.61+.49*streamSky.y);
+  pool*=1.-.28*streamSky.x;
+  col=mix(pool,trees,smoothstep(1.64,2.86,L.y));
  `)+`
   // The fallen cedar runs behind the kingfisher. Keep the long
   // bark fissures under the moss visible from the close lens.
@@ -61,7 +71,10 @@ function grove({k,material}){
    col*=.41+.633*fibre+.469*pits-.293*crack;
   }
   if(U.x>59.5&&L.y>1.68){
-   if(U.x>60.5)col=mix(col,col.g*vec3(1.32,.762,.24),treeSeason.z*(.3+.49*n(L.xz*6.1)));
+   if(U.x>60.5){
+    col=mix(col,col.g*vec3(1.32,.762,.24),treeSeason.z*(.3+.49*n(L.xz*6.1)));
+    col=mix(col,vec3(.352,.319,.248)*(.51+col.g*.667),treeSeason.w);
+   }
    float cover=smoothstep(.39,.74,top+.25*n(L.xz*12.7));
    col=mix(col,vec3(.709,.809,.89)*(.57+.45*top),treeSeason.w*cover);
   }
@@ -106,6 +119,7 @@ export function streamTank(targets,night,seed=0,eye,extension=0,climate=brookCli
  return context=>{
   context.group.position.set(stream.x,0,-stream.glass)
   const life=context.brook=brookLife(14401+seed,climate)
+  context.perchShade=context.k.V(1,1,0)
   const bank={...context,climate,material:climate.decorate(context.material)}
   context.motion.push(climate.update)
   // Update the pool, then test bill contact, then upload both batches
@@ -117,6 +131,7 @@ export function streamTank(targets,night,seed=0,eye,extension=0,climate=brookCli
   })
   grove(bank)
   const ground=streamBed(bank)
+  streamCover(bank)
   const ripple=new T.Vector4(0,0,0,0)
   streamMaple(bank,ripple)
   streamFerns(bank)
@@ -131,8 +146,8 @@ export function streamTank(targets,night,seed=0,eye,extension=0,climate=brookCli
   const pair=jumpingAyu({...context,motion:moves})
   brookFish(context,targets)
   brookBed(context,targets,ground)
-  context.perchShade=context.k.V(1,1,0)
-  brookShore(context,targets,bank.material)
+  brookShore(bank,targets,bank.material)
+  nursery(bank,targets,seed)
   const birdClocks=brookBirds({...context,motion:flights},targets)
   brookWeather(bank,birdClocks)
   bedShadows(context)

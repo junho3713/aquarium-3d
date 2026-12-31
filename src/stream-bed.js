@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {marineGLSL} from './coastal-surface.js'
+import {falls as outlets} from './stream-water.js'
 
 const {PI,cos,sin,min,max,floor,abs}=Math
 const width=16.5,depth=8.55,bed=.41
-const falls=[[-4.35,3.12,6.43,.281],[3.36,2.83,6.31,.187]]
+const falls=outlets.map(([x,y,d,,w])=>[x,y,d,.5*w])
 export const basking=[[-2.10,-1.23,-.67,1],[2.56,-1.23,PI+.56,.815]]
 function ramp(a,b,x){
  const s=min(1,max(0,(x-a)/(b-a)))
@@ -108,6 +109,14 @@ function contacts(){
 function bankHeight(x,d){
  const wave=.273*cos(2.26*x+.83*d)+.149*sin(4.4*x-1.72*d)+.19*cos(1.12*x)
  let h=bed+(2.45+wave)*ramp(4.75,7.91,d)
+ // Scour below the wider drop, a low bar in the centre and a gravel
+ // fan downstream. The foreground walking beds stay at their old level.
+ if(d<4.75){
+  const pool=((x+4.33)/1.88)**2+((d-4.04)/1.53)**2
+  const bar=((x-.67*d+2.34)/2.14)**2+((d-3.41)/.91)**2
+  return h+(.149*Math.exp(-bar)-.237*Math.exp(-pool))*ramp(2.31,2.94,d)*ramp(4.75,4.36,d)
+ }
+ h+=1.01*ramp(5.25,7.03,d)*ramp(-1.6,-4.28,x)
  for(const [cx,y,lip] of falls){
   const width=.98+.48*ramp(lip,5,d)
   const channel=1-ramp(.26,width,abs(x-cx))
@@ -118,9 +127,7 @@ function bankHeight(x,d){
 }
 
 function terrain(k){
- // The first span is a single flat floor, including the swim lane.
- // Increase the sampling only where the stream cuts into the bank.
- const cut=[0,4.75,5.02,5.22,5.42,5.62,5.82,6.02,6.22,6.42,6.62,6.82,7.02,7.22,7.42,7.62,7.82,8.05,8.28,depth]
+ const cut=[0,2.31,2.68,3.05,3.42,3.73,4.04,4.36,4.61,4.75,5.02,5.22,5.42,5.62,5.82,6.02,6.22,6.42,6.62,6.82,7.02,7.22,7.42,7.62,7.82,8.05,8.28,depth]
  const g=k.grid(92,cut.length-1,(u,v)=>{
   const x=width*(u-.5),d=cut[Math.round(v*(cut.length-1))]
   return k.V(x,bankHeight(x,d),-d)
@@ -213,7 +220,10 @@ function rocks(k,rand,shadow){
   [4.192,5.903,.537,.901,.815,1.665],[5.288,6.227,1.116,.972,.789,1.825],
   [6.307,5.718,1.25,.684,.881,1.265],[7.492,5.648,.622,.91,.921,1.233]
  ]
- for(const args of crown)stone(...args,4)
+ for(const args of crown){
+  if(args[0]<-3)args[3]+=.76
+  stone(...args,4)
+ }
  for(const args of slope)stone(...args,4)
  // Partially submerged river stones at the foot of the escarpment.
  for(let i=0;i<32;i++){
@@ -243,13 +253,13 @@ function rocks(k,rand,shadow){
   const x=15.531*(rand()-.5),d=.386+4.373*rand()
   const w=.111+.193*rand(),b=w*(.673+.214*rand())
   if(protectedArea(x,d,w*1.22,b*1.22))continue
-  stone(x,d,w,(.317+.492*rand())*w,b,bed+.018,1)
+  stone(x,d,w,(.317+.492*rand())*w,b,Math.min(.54,bankHeight(x,d))+.018,1)
  }
  for(let i=0;i<637;i++){
   const x=16.12*(rand()-.5),d=.148+4.526*rand()
   const w=.024+.09*rand()**2,b=w*(.531+.428*rand())
   if(protectedArea(x,d,w*1.22,b*1.22))continue
-  stone(x,d,w,(.261+.402*rand())*w,b,bed,0)
+  stone(x,d,w,(.261+.402*rand())*w,b,bankHeight(x,d),0)
  }
  // Broken ledges frame the falls. Keep these out of the random
  // sequence shared by the gravel, the scree and the two resting beds.
@@ -262,9 +272,16 @@ function rocks(k,rand,shadow){
    stone(sideX+side*.327,d-.96,.422,.227,.33,1.58,2)
    stone(sideX-side*.126,d-.91,.131,.169,.205,1.624,1)
    stone(sideX+.115,d-.363,.287,.249,.228,2.062,2)
+   if(cx<0)stone(sideX,d-.191,.415,.83,.372,3.073,3)
    stone(cx+side*(r+.241),d+.026,.197,side>0?.131:.179,.297,y+.026,2)
   }
  }
+ // Dark, recessed rock behind the curtain, clear of the water sheet.
+ stone(-4.35,6.564,.817,.921,.304,2.712,3)
+ // A low overhang and two piers shelter the right side of the pool.
+ stone(5.75,4.93,1.27,.263,.48,1.03,3)
+ stone(4.87,4.914,.344,.372,.51,.617,2)
+ stone(6.391,4.937,.458,.476,.552,.634,2)
  // Neighbouring angular shoulders darken the seams between boulders.
  for(const rock of outcrops){
   for(let i=0;i<dye.length;i++){
@@ -344,7 +361,7 @@ const streamSkin=`
   float patina=.53*stain+.333*cloud+.243*pores+.274*top+.12*growth.g;
   moss=smoothstep(.621,.906,patina)*smoothstep(1.68,2.16,L.y+.213*pores);
   stoneTone=mix(stoneTone,vec3(.139,.182,.075)*(.351+.983*growth),.462*film);
-  vec3 mat=vec3(.037,.102,.018)+growth*vec3(.638,1.145,.587);
+  vec3 mat=vec3(.037,.097,.018)+growth*vec3(.591,.946,.491);
   mat*=.743+.452*cloud+.211*grain;
   col=mix(col,mix(stoneTone,mat,moss),bank);
   col*=1.-.391*fracture*(1.-moss);
@@ -366,6 +383,9 @@ const streamSkin=`
  vec3 sunflecks=vec3(.987,.943,.793)*direct*(.329+.66*spot+.334*pool);
  float snow=treeSeason.w*bank*smoothstep(1.724,1.97,L.y+.081*grain)
    *smoothstep(.27,.644,top+.21*(cloud-.5)+.174*(grain-.5));
+ // The spray keeps snow off the inner face of each wet chute.
+ float chute=1.-smoothstep(.35,.74,min(abs(L.x+4.35),abs(L.x-3.36)));
+ snow*=1.-chute*smoothstep(5.12,5.61,-L.z);
  col*=1.-moss*vec3(.03,.22,.03)*treeSeason.z;
  col+=vec3(.073,.128,.015)*moss*treeSeason.x;
  col=mix(col,vec3(.728,.842,.948)*(.896+.149*grain+.094*cloud),snow);
@@ -375,11 +395,18 @@ const streamSkin=`
  sunflecks*=1.-.809*cloudCover;
  sunflecks+=vec3(1.,.811,.48)*direct*breakLight*(.111+.85*spot);
  col*=ae*(sky+sunflecks);
+ // Diffuse shadow of the crest keeps the wall behind the falling sheet
+ // from turning into a flat bright rectangle in the close portrait.
+ vec2 hollow=vec2(min(abs(L.x+4.35),abs(L.x-3.36)),L.y-2.41);
+ float shade=exp(-dot(hollow*hollow,vec2(3.1,.71)))*smoothstep(5.24,6.34,-L.z);
+ col=mix(col,vec3(.054,.074,.071)*(.62+.76*grain),.87*shade);
  col+=vec3(.912,.829,.621)*glint*wet*soaked*(.041+.224*breakLight)*bank*ae*(1.-.84*moss);
  col+=vec3(.611,.802,.906)*ae*bank*wet*(1.-.91*moss)*(.098*fresnel+.221*glint*(.43+.57*spot));
  float deep=smoothstep(.16,7.47,-L.z);
  vec3 river=col*vec3(.827,1.042,1.067)*(.91+.24*pool)+vec3(.012,.044,.048);
- river=mix(river,vec3(.021,.239,.227),.586*deep);
+ float shelfLight=1.-smoothstep(.66,4.93,abs(L.x+1.17));
+ river*=mix(vec3(.82,.94,1.04),vec3(1.19,1.12,1.04),shelfLight);
+ river=mix(river,vec3(.023,.277,.269),.54*deep);
  col=mix(col,river,immersion);
 `
 

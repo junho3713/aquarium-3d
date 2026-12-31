@@ -1254,7 +1254,7 @@ test('airborne brook frogs return to their perches facing the jump',()=>{
 })
 
 test('brook portraits and instance picks stay together, including after culling',()=>{
- const counts=[7,12,4,5,20,15,1,1,3,4,8]
+ const counts=[7,12,4,5,20,15,1,1,3,4,8,12,3]
  const previous=eye.position
  eye.position=point(stops.stream[0],1.58,stops.stream[1])
  const relative=new T.Matrix4(),position=new T.Vector3()

@@ -5,6 +5,7 @@ import {Overlook,PassageFocus,tankAt} from './overlook.js'
 import {SchoolFocus} from './school-overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
+import {brookSound} from './brook-sound.js'
 import {east as eastWing,byRoom,eastAnimals,eastNext,eastGate} from './east-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
@@ -2540,6 +2541,7 @@ world.add(scene)
 roomPaint.register(tunnel,()=>renderer.compileAsync(scene,camera,world))
 roomPaint.warm(firstMask)
 const annex=await welcome.gallery(annexStages({grid,material,school,clown,ray,anemone,turtle,blacktip,mosa,clocks,behaviorSeed}))
+annex.climate.coverBudget(graphics.id==='low')
 world.add(annex.root)
 // Open on a different stretch of water each visit. Only the dedicated
 // feeding and breathing shots are cued to the start of an event.
@@ -3256,6 +3258,9 @@ function reefZoom(ratio=watch.ratio){
  return clamp(1,zoomLimit(),span*min(1/(den?.76:1.98),camera.aspect/(den?1.13:1.91)))
 }
 function habitatZoom(){
+ // Let portrait screens open nearer the stream. Pinching out can still
+ // recover both ends of the tank at the original minimum zoom.
+ if(wing.view==='stream')return max(baseZoom(),min(.62,1.36*camera.aspect))
  if(isCrabShot(wing.view))return max(baseZoom(),crabFrame(t,wing.view==='crab-feed',camera.aspect,camera.fov,reduced,crabLens).zoom)
  if(wing.view==='chambers')return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*3.07*min(1/3.69,camera.aspect/3.39))
  if(wing.showDive||wing.view==='penguin-swim'){
@@ -3742,6 +3747,8 @@ const book=new Map([
  ['tree-frog',['청개구리','풀빛 등에 눈을 지나 옆구리로 이어지는 짙은 줄이 있어요. 뒷다리를 쭉 펴고 잎사귀 쪽으로 뛰어올라요.']],
  ['dragonfly',['잠자리','두 쌍의 날개를 펴고 계곡 위를 맴돌다가 나뭇가지 끝에 내려앉아요.']],
  ['strider',['소금쟁이','수면 위에 가느다란 다리를 펼치고 미끄러져요. 지나간 자리에 동그란 파문이 퍼져요.']],
+ ['tadpole',['올챙이','개구리가 되기 전의 모습이에요. 금빛 반점이 있는 둥근 몸 뒤로 얇은 꼬리를 흔들며 잔잔한 물가를 헤엄쳐요.']],
+ ['diving-beetle',['물방개','뒷다리를 노처럼 저어 헤엄쳐요. 수면에 배 끝을 내밀고 딱지날개 아래에 공기를 채운 뒤 다시 잠수해요.']],
  ['dugong',['듀공','아래로 굽은 넓은 주둥이로 모래에 뿌리내린 해초를 뜯어요. 주둥이 앞쪽을 따라가다 보면 가는 수염과 콧구멍이 보여요. 숨을 쉴 때는 코끝을 수면 위로 내밀어요.']],
  ['rabbitfish',['흰점독가시치','해초가 무성한 얕은 바다에 사는 물고기예요. 몸 옆에 흰 점이 흩어져 있고 아가미 뒤쪽에는 커다란 검은 점이 있어요.']],
  ...shelfNotes,
@@ -4127,7 +4134,7 @@ async function setSound(enabled){
   spray.type='highpass'
   spray.frequency.value=1190
   source.connect(spray).connect(rain).connect(environment)
-  sound={ctx,master,water,environment,rain,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
+  sound={ctx,master,water,environment,rain,noise:bed,enabled:false,next:0,call:0,playing:false,music:musicPlayer(ctx,master,reportSound)}
  }
  const {ctx,master}=sound
  sound.enabled=enabled
@@ -4156,7 +4163,11 @@ $('sound').onclick=()=>enableSound(!sound?.enabled)
 function ambience(){
  if(!sound?.enabled)return
  const {ctx,environment}=sound,now=ctx.currentTime
- const showerLevel=wing&&section(wing)===12?annex.climate.rain(t)*.72:0
+ const inForest=!!wing&&section(wing)===12
+ const showerLevel=inForest?annex.climate.rain(t)*.72:0
+ if(inForest&&!sound.brook&&ctx.createStereoPanner)
+  sound.brook=brookSound(ctx,environment,sound.noise,annex.root,extension,annex.climate)
+ sound.brook?.(inForest,camera,t,lighting.value.y,paused)
  if(sound.rainLevel!==showerLevel){
   sound.rainLevel=showerLevel
   sound.rain.gain.setTargetAtTime(showerLevel,now,.24)
@@ -4171,6 +4182,7 @@ function ambience(){
   level.gain.exponentialRampToValueAtTime(.00001,start+duration)
   tone.connect(level).connect(output);tone.start(start);tone.stop(start+duration+.03)
  }
+ if(inForest)return
  if(now>sound.next){
   sound.next=now+1.4+Math.random()*4
   for(let i=0;i<4;i++){
@@ -4253,6 +4265,7 @@ function applyGraphics(next,resetScale=false){
  const redraw=next!==graphics||resetScale&&level!==1
  if(resetScale)level=1
  graphics=next
+ annex.climate.coverBudget(graphics.id==='low')
  registerShadows()
  measure=frames=late=spare=0
  warmup=6
@@ -4332,7 +4345,9 @@ const streamLabels={
  'dipper':'물까마귀의 잠수',
  'tree-frog':'청개구리의 뜀뛰기',
  'dragonfly':'잠자리의 비행',
- 'strider':'소금쟁이의 물결'
+ 'strider':'소금쟁이의 물결',
+ 'tadpole':'물가의 올챙이',
+ 'diving-beetle':'물방개의 숨 고르기'
 }
 const bayLabels={meadow:'수조 전체 보기',dugong:'듀공 따라보기',graze:'해초 뜯는 모습','surface-breath':'숨 고르는 모습',rabbitfish:'흰점독가시치'}
 const windowFor=new Map([...bloomAnimals.map((id,i)=>[id,bloomWindows[i]]),

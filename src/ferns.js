@@ -3,7 +3,7 @@ import * as T from 'three'
 const {PI,sin,cos,min,max}=Math
 const turn=PI*2
 const ledges=[
- [-7.26,3.824,-7.58],[-5.46,3.633,-7.34],[-3.32,3.553,-7.18],
+ [-7.26,4.518,-7.58],[-5.46,4.323,-7.34],[-3.32,4.236,-7.18],
  [-.92,3.737,-7.63],[1.65,3.6,-7.28],[4.41,3.212,-7.07],
  [6.65,3.848,-7.46],[-6.21,2.214,-5.698],[2.53,2.768,-6.065]
 ]
@@ -174,6 +174,7 @@ export function streamFerns({k,material}){
    else left=max(left,fall+.436)
   }
   fit(first,0,x,left,right)
+  fit(first,1,y,1.72,5.24)
   fit(first,2,z,-8.486,-4.47)
  })
  const g=new T.BufferGeometry()

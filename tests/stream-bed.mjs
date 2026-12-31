@@ -60,7 +60,7 @@ test('both resting zones are flat and all triangles clear the midwater swim path
 })
 
 test('both waterfalls have solid crests and open drops into the pool',()=>{
- for(const [cx,y,d,r,end] of [[-4.35,3.12,6.43,.281,5.13],[3.36,2.83,6.31,.187,5]]){
+ for(const [cx,y,d,r,end] of [[-4.35,3.96,6.43,.39,5.13],[3.36,2.83,6.31,.187,5]]){
   for(const x of [cx-r,cx,cx+r]){
    const lip=top(x,d+.024)
    assert.ok(lip<=y&&lip>y-.029)

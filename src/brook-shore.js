@@ -7,9 +7,9 @@ const islands=[[5.19,1.828,-4.564],[-5.57,1.874,-4.654],[1.52,1.794,-4.592]]
 const twig=[-2.893,2.532,-4.198]
 const ebony=[.062,.047,.024],moss=[.299,.472,.089]
 
-function perches({k,motion,perchShade},material){
+function perches({k,motion,perchShade,climate},material){
  const frogs=islands.map(()=>k.V())
- motion.push(t=>frogs.forEach((p,i)=>frogPose(t,p,i)))
+ motion.push(t=>frogs.forEach((p,i)=>frogPose(t,p,i,climate.weights.w)))
  const {oval,line,add,grid}=sculpt(k)
  const wood=[.341,.247,.153]
  line([[-2.72,1.363,-5.27,2.31],[-2.516,1.801,-4.645,1.98],[-2.51,2.343,-3.75,1.23],
@@ -213,6 +213,9 @@ const leap=`
  float spring=sin(3.141593*u);
  float kick=smoothstep(.014,.444,u)*(1.-smoothstep(.524,.96,u));
  float recover=smoothstep(.33,.84,u)*spring;
+ spring*=1.-treeSeason.w;
+ kick*=1.-treeSeason.w;
+ recover*=1.-treeSeason.w;
  // Rotate the thigh at the pelvis. Each subsequent joint inherits
  // the displaced position of its parent, including the rear toes.
  if(part==4.||part==6.||part==7.){
@@ -243,10 +246,10 @@ const leap=`
  p.xy=rock*p.xy;
  norm.xy=rock*norm.xy;
 `
-function frogPose(t,out,i=0){
+function frogPose(t,out,i=0,cold=0){
  const [x,y,z]=islands[i],a=wrap(t+i*5.137,15)
  const u=pulse(3.1,3.58,10.28,10.76,a)
- return out.set(x-.071+.166*u,y+.134*4*u*(1-u)+.001*(1-u),z-.12+.159*u)
+ return out.set(x-.071+.166*u*(1-cold),y+.134*4*u*(1-u)*(1-cold)+.001*(1-u),z-.12+.159*u*(1-cold))
 }
 function dragon({surface,V,oval,line,sweep}){
  const ochre=[.677,.197,.041],ink=[.103,.061,.037]
@@ -324,7 +327,7 @@ const dragonSkin=`
 `
 const beat=`
  float elapsed=mod(brookTime+individual*5.13,20.);
- float fly=smoothstep(1.87,2.175,elapsed)-smoothstep(19.62,19.967,elapsed);
+ float fly=(smoothstep(1.87,2.175,elapsed)-smoothstep(19.62,19.967,elapsed))*(1.-treeSeason.w);
  if(part==1.||part==5.){
   float phase=brookTime*79.+1.16*sin(age*4.6)+individual*1.93+(part==5.?1.81:0.)-.61*abs(p.z);
   float angle=sign(p.z)*(-.092+(part==1.?.073:-.037)+fly*(.194+.567*sin(phase)));
@@ -339,8 +342,8 @@ const beat=`
  }else if(part==4.)p.y+=.043*fly*(1.-smoothstep(-.09,-.014,p.y));
  else if(part==0.)p.y+=.033*sin(3.77*age)*smoothstep(.03,.61,-p.x);
 `
-function dragonPose(t,out,i=0){
- const a=wrap(t+5.13*i,20),u=pulse(2.1,4.2,16.8,19.8,a)
+function dragonPose(t,out,i=0,cold=0){
+ const a=wrap(t+5.13*i,20),u=pulse(2.1,4.2,16.8,19.8,a)*(1-cold)
  const [x,y,z]=i===0?twig:islands[i-1]
  return out.set(x+u*(.51*sin(a*.781)+.164),y+(i?.013:0)+u*(.287+.183*sin(a*1.431)),z+.379*u*cos(a*.896))
 }
@@ -369,20 +372,22 @@ export function striderPose(t,out,i=0){
 export function brookShore(context,targets,bankMaterial){
  perches(context,bankMaterial)
  const frog=colony(context,'tree-frog',[.093,.083,.077],treeFrog,(t,o,i)=>{
-  frogPose(t,o.position,i)
+  const cold=context.climate.weights.w
+  frogPose(t,o.position,i,cold)
   const a=wrap(t+i*5.137,15)
-  o.rotation.y=-.51-.255*pulse(2.17,3.04,3.56,4.39,a)+PI*pulse(8.8,10.12,13.71,14.89,a)-.25*pulse(9.62,10.16,10.81,11.46,a)
+  o.rotation.y=-.51+(1-cold)*(-.255*pulse(2.17,3.04,3.56,4.39,a)+PI*pulse(8.8,10.12,13.71,14.89,a)-.25*pulse(9.62,10.16,10.81,11.46,a))
  },frogSkin,leap)
- portrait(context,targets,frog,[5.34,.175,.288],[5.243,1.929,-4.667],{track:frogPose,still:[5.34,.385,.565]})
+ portrait(context,targets,frog,[5.34,.175,.288],[5.243,1.929,-4.667],{track:(_t,out)=>out.copy(frog.o.position),still:[5.34,.385,.565]})
  const fly=colony(context,'dragonfly',[.13,.117,.125,.103],dragon,(t,o,i)=>{
-  dragonPose(t,o.position,i)
-  const a=wrap(t+5.13*i,20),u=pulse(2.1,4.2,16.8,19.8,a)
+  const cold=context.climate.weights.w
+  dragonPose(t,o.position,i,cold)
+  const a=wrap(t+5.13*i,20),u=pulse(2.1,4.2,16.8,19.8,a)*(1-cold)
   const lean=.47*u*cos(a*.781)
   o.rotation.set(-.22-.244*u+.224*u*sin(2.45*a),-.452+u*.68*sin(a*.795+i),.076+.146*u*cos(a*1.431)-.19*lean,'YZX')
  },dragonSkin,beat)
  fly.o.material.transparent=true
  fly.o.material.forceSinglePass=true
- portrait(context,targets,fly,[4.91,.216,.331],[-2.831,2.754,-4.19],{track:dragonPose,still:[4.91,1.062,1.764]})
+ portrait(context,targets,fly,[4.91,.216,.331],[-2.831,2.754,-4.19],{track:(_t,out)=>out.copy(fly.o.position),still:[4.91,1.062,1.764]})
  const walker=colony(context,'strider',Array(8).fill(.067),strider,(t,o,i)=>{
   striderPose(t,o.position,i)
   o.rotation.y=-.247+.53*sin(t*.71+i)

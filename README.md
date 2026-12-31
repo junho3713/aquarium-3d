@@ -6,6 +6,8 @@
 
 12번 계곡의 숲에서 [비 갠 뒤의 단풍](https://junho3713.github.io/aquarium-3d/?view=stream&season=autumn&weather=sun)과 [눈 내리는 폭포](https://junho3713.github.io/aquarium-3d/?view=cascade&season=winter&weather=rain)를 볼 수 있습니다. 왼쪽 위에서 계절을 바꾸거나 원하는 날씨부터 이어 보세요. 맑고 따뜻한 날엔 피라미가 수면에 떨어진 벌레를 따라 올라옵니다.
 
+유리 가까운 물가에서 [올챙이](https://junho3713.github.io/aquarium-3d/?view=tadpole&season=spring)의 얇은 꼬리와 [물방개](https://junho3713.github.io/aquarium-3d/?view=diving-beetle)의 잠수를 관찰할 수 있습니다. 소리를 켜고 고개를 돌리면 두 폭포의 방향과 물총새가 뛰어드는 소리도 들립니다.
+
 [바다 위를 날다](https://junho3713.github.io/aquarium-3d/?tour=ocean-flight)에서 2분 35초 동안 아홉 장면을 위에서 따라갑니다. 첫 장면에서 새끼 혹등고래가 내쉰 거품이 수면에 닿을 때 퍼지는 잔물결을 찾아보세요.
 
 해저터널의 [옐로탱 무리](https://junho3713.github.io/aquarium-3d/?view=yellow-tang&above=30)와 [파랑돔 한 마리](https://junho3713.github.io/aquarium-3d/?view=neon-damsel-close&above=30)를 대각선에서 관찰할 수 있습니다. 왼쪽 위 버튼으로 무리와 한 마리를 번갈아 볼 때 내려다보는 각도가 유지됩니다.

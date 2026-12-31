@@ -4,7 +4,7 @@ import {wakeGeometry,wakeVertex,wakeFragment} from './ayu-splash.js'
 const {sin,cos,PI}=Math
 const level=stream.water
 // Centre x, source height and depth, impact depth, width at the lip.
-export const falls=[[-4.35,3.12,6.43,5.13,.562],[3.36,2.83,6.31,5,.374]]
+export const falls=[[-4.35,3.96,6.43,5.13,.78],[3.36,2.83,6.31,5,.374]]
 const distances=`
  float west=length(L.xz-vec2(-4.35,-5.13));
  float east=length(L.xz-vec2(3.36,-5.));
@@ -22,6 +22,12 @@ export function creekSurface({k,material},ripple){
   vec2 q=L.xz;
   vec2 flow=q*1.68+vec2(-.21*t,.08*t);
   vec2 dir=q-(west<east?vec2(-4.35,-5.13):vec2(3.36,-5.));
+  // A spreading tongue of faster water below each outfall. Advect
+  // texture coordinates with a constant speed to avoid shear over time.
+  float plume=(1.-smoothstep(.23,1.24,abs(dir.x-.165*dir.y)))*smoothstep(-.37,.28,dir.y)
+    *(1.-smoothstep(.48,3.56,dir.y))*(west<east?1.:.61);
+  vec2 current=vec2(dir.x-.165*dir.y,dir.y);
+  vec2 streak=wave(current*vec2(4.7,1.74)-vec2(.0,1.38*t));
   // Split the flow at the two shoulders of the cascade. A curving
   // seam of bubbles traces the downstream side of each rock.
   vec2 lee=vec2(abs(dir.x)-(west<east?1.08:.96),dir.y-.09);
@@ -29,6 +35,7 @@ export function creekSurface({k,material},ripple){
   float wake=1.-smoothstep(.05,1.51,dot(lee*vec2(1.77,.74),lee*vec2(1.77,.74)));
   flow+=wake*vec2(.54*sign(dir.x)*lee.y,-.65*lee.x);
   vec2 riffle=wave(flow+.47*wave(flow*.795))*.42;
+  riffle+=plume*streak*.43;
   riffle+=wake*vec2(sign(dir.x)*lee.y,-lee.x)*.19;
   float rings=exp(-1.58*r)*sin(27.*r-5.42*t);
   riffle+=dir/max(.057,r)*.44*rings;
@@ -49,11 +56,11 @@ export function creekSurface({k,material},ripple){
   vec3 mirror=tree*vec3(.68,.844,.883)+vec3(.161,.296,.269);
   mirror*=1.-.28*streamSky.x;
   mirror+=vec3(.181,.142,.069)*streamSky.y*pow(sat(.5+riffle.y),2.)*(1.-mood.y);
-  float foam=0.;
+  float foam=plume*.44*smoothstep(.63,.91,n(current*vec2(34.,17.)-vec2(0.,13.48*t)+streak)+.16*streak.x);
   if(wake>.01){
    float trail=sin(24.*lee.x+4.1*lee.y-1.31*t+riffle.y*4.3);
    float fleck=n(22.*lee+vec2(-.83,-2.34)*t+riffle);
-   foam=.53*wake*smoothstep(.47,.94,fleck+.21*trail);
+   foam+=.53*wake*smoothstep(.47,.94,fleck+.21*trail);
   }
   if(r<.84){
    vec4 fizz=ns(15.*dir+riffle+vec2(-.28*t,-1.41*t));
@@ -67,6 +74,12 @@ export function creekSurface({k,material},ripple){
   // Retain the surface and white water in a close view, but soften
   // the reflected canopy so the bill stays visible through a strike.
   alpha=sat((.239+.575*grazing)*canopyReflection+.64*foam+.25*glitter);
+  if(treeSeason.w>0.&&abs(q.x)>6.1){
+   float ice=treeSeason.w*smoothstep(6.94,7.15,abs(q.x)+.52*fb(4.*q)+.19*sin(4.*q.y)+.3*cos(1.7*q.y));
+   float seam=abs(n(13.*q)-.48);
+   col=mix(col,vec3(.65,.81,.89)+.105*n(q*67.)+.09*(1.-smoothstep(.0,.051,seam)),ice);
+   alpha=mix(alpha,.87,ice);
+  }
  `,`
   ${distances}
   canopyReflection=isOrthographic?1.:1.-.626*smoothstep(4.,11.,projectionMatrix[1][1]);
@@ -169,7 +182,7 @@ export function cascade({k,material},leaps){
    float life=1.-smoothstep(.41,1.,length(vec2(a,v))+.36*(eddy.r-.52));
    float froth=.34*eddy.r+.45*air.r+.21*fine;
    col=mix(vec3(.214,.52,.498),vec3(.868,.976,.952),froth*(1.-.39*v));
-   alpha=.593*life*smoothstep(.16,.76,froth)*(1.-.62*v);
+   alpha=.74*life*smoothstep(.16,.76,froth)*(1.-.62*v);
   }else if(U.x<1.5){
    // Noise is advected in travel time, so the same highlights stretch
    // out and accelerate away from the crest. The canopy is sampled
@@ -191,13 +204,14 @@ export function cascade({k,material},leaps){
    float pearl=smoothstep(.49,.83,.46*swirl.a+.36*strand.a+.18*bead.a);
    float air=smoothstep(.53,1.076,v+.26*warp.x+.2*(bead.b-.5));
    vec3 glass=vec3(.104,.236,.265)+.61*trees;
+   glass=mix(glass,vec3(.205,.319,.335)+.27*trees,down*.46);
    vec3 haze=vec3(.688,.854,.849)+.147*strand.b;
    col=mix(glass,haze,.26+.16*down+.22*air+.18*pearl);
    col+=vec3(.587,.626,.682)*glint+.17*bead.r*air;
    col*=1.-.22*streamSky.x+streamSky.y*glint*.246;
    float ragged=(.009+.18*down)*(.49*swirl.b+.37*strand.g+.14*bead.g);
    float edge=smoothstep(0.,.048,min(u,1.-u)-ragged);
-   float opacity=.282+.127*down+.241*pearl+.319*lit+.279*air;
+   float opacity=.408+.154*down+.241*pearl+.319*lit+.279*air;
    opacity*=.33+.67*smoothstep(.17,.47,fold+.09*(1.-down));
    alpha=edge*sat(opacity)*smoothstep(-.2,-.104,v)*smoothstep(-.009,.022,L.y-${level});
   }else if(U.x<2.5){

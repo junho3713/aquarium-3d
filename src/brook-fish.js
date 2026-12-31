@@ -28,7 +28,9 @@ export function fishForm({surface,grid,V,add,oval,line},species){
  surface(chub?24:40,chub?14:22,at,[1,1,1])
  // Encode ray position and distance from the base for the fin membrane.
  function fan(n,fn){
-  add(grid(n,5,(u,v)=>fn(u,v)),(x,y,z,i)=>[i%(n+1)/n,Math.floor(i/(n+1))/5,0],1)
+  // The rays are straight from root to rim. Keep the full outline and
+  // only subdivide the span enough for swimming deformation.
+  add(grid(n,3,(u,v)=>fn(u,v)),(x,y,z,i)=>[i%(n+1)/n,Math.floor(i/(n+1))/3,0],1)
  }
  fan(20,(u,v)=>{
   const l=2*u-1
@@ -54,8 +56,8 @@ export function fishForm({surface,grid,V,add,oval,line},species){
   })
   fan(7,(u,v)=>[.008-.046*u-.093*v,-.072*h-.05*v*(1-.51*u),s*(.029+.051*v)])
   const x=flat?.391:.401,y=(flat?.063:.042)*h,z=(flat?.073:.051)*h
-  oval(x,y,s*z,.023,.022,.011,[.201,.192,.139],3)
-  oval(x+.001,y+.001,s*(z+.005),.019,.018,.011,[.624,.534,.332],3)
+  oval(x,y,s*z,.023,.022,.011,[.201,.192,.139],3,0,10,6)
+  oval(x+.001,y+.001,s*(z+.005),.019,.018,.011,[.624,.534,.332],3,0,10,6)
   oval(x+.003,y+.001,s*(z+.011),.0138,.0131,.009,[.009,.015,.017],4)
   const mouth=flat?[[.499,-.034,0],[.479,-.029,.063*s],[.45,-.03,.101*s],[.385,-.044,.118*s]]:
    [[.499,.008,0],[.476,.001,.026*s],[.441,-.004,.042*s],[chub?.424:.388,-.008,.051*s]]

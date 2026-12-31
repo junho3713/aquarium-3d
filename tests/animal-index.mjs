@@ -55,7 +55,7 @@ test('the guide crops a 288 × 192 frame for each animal in the photographed ord
   'barreleye vampire-squid lanternfish sea-fan blue-star tree-worms',
   'wrasse sea-urchin dugong rabbitfish remora anemone-shrimp',
   'andrias ayu damsel anthias mackerel discus',
-  'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider',
+  'amago chub sculpin river-crab river-shrimp river-snail kingfisher dipper tree-frog dragonfly strider tadpole diving-beetle',
   'archer mudskipper fiddler rockskipper island-turtle lagoon-ray hermit reef-pup',
   'mosa-pass elasmo archelon beluga narwhal walrus koi goldfish softshell bannerfish eel-catfish',
   'giant-grouper napoleon sardine emperor emperor-young mandarin watchman-goby pistol-shrimp',
@@ -69,7 +69,7 @@ test('each guide entry reaches a distinct selectable observation stop',()=>{
  const views=new Set(Array.from(menu.matchAll(/<option\b[^>]*\bvalue="([^"]+)"/g),m=>m[1]))
  assert.equal(new Set(ids()).size,animals.length)
  assert.deepEqual([...new Set(animals.map(a=>a.room))],[1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,19])
- assert.equal(animals.length,122)
+ assert.equal(animals.length,124)
  for(const search of ['황제엔젤피시','옹달샘돔','ㅎㅈㅇㅈ','Emperor angelfish','Pomacanthus imperator']){
   assert.deepEqual(ids(search,1,'산호초'),['emperor','emperor-young'])
  }
@@ -137,8 +137,8 @@ test('English and Korean names, aliases and companions find the close observatio
 })
 
 test('one query combines venues, names, companions, aliases, tags and initials',()=>{
- assert.deepEqual(ids('계곡의 숲'),['andrias','ayu','amago','chub','sculpin','river-crab','river-shrimp','river-snail','kingfisher','dipper','tree-frog','dragonfly','strider'])
- assert.deepEqual(ids('양서류'),['andrias','tree-frog'])
+ assert.deepEqual(ids('계곡의 숲'),['andrias','ayu','amago','chub','sculpin','river-crab','river-shrimp','river-snail','kingfisher','dipper','tree-frog','dragonfly','strider','tadpole','diving-beetle'])
+ assert.deepEqual(ids('양서류'),['andrias','tree-frog','tadpole'])
  assert.deepEqual(ids('계류',12,'물고기'),['ayu','amago','chub','sculpin'])
  assert.deepEqual(ids('해초 초원'),['dugong','rabbitfish'])
  assert.deepEqual(ids('해초초원'),ids('Seagrass Bay'))

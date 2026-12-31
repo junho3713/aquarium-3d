@@ -160,6 +160,7 @@ export function brookLife(seed=4281,climate){
 
  function decide(a,visitor,near,shock,clocks){
   const {p,home,goal,kind,band}=a
+  const cold=climate?.weights.w??0
   const {curiosity,caution,activity,rest:linger}=a.traits
   const feeding=a===foragers[0]||a===foragers[1]
   const [low,high]=limits[kind]
@@ -189,11 +190,11 @@ export function brookLife(seed=4281,climate){
     // Rest individually. The scouts keep moving until they reach
     // the end of the bank, so resting fish never stall a whole shoal.
     const scouting=band&&abs(band.x)>6.28&&abs(p.x)<6.45
-    if(!scouting&&time>=a.restAfter&&random()<(kind==='amago'?.52:.27)*(.6+.8*linger)){
+    if(!scouting&&time>=a.restAfter&&random()<(kind==='amago'?.52:.27)*(.6+.8*linger)+cold*.21){
      a.mode='hold'
      goal.copy(p)
      const [gap,lo,hi]=rest[kind]
-     a.ready=time+lo+(hi-lo)*(.55*random()+.45*linger)
+     a.ready=time+(lo+(hi-lo)*(.55*random()+.45*linger))*(1+.63*cold)
      a.restAfter=a.ready+gap+4*(1-linger)
     }else if(a.fry){
      // Young chubs work the slower water under the overhanging branch.
@@ -235,7 +236,9 @@ export function brookLife(seed=4281,climate){
   const front=a.pool.front-(kind==='chub'?0:1.55*edge)
   goal.z=clamp(goal.z,a.pool.back+.04,front)
   const w=a.wish.subVectors(goal,p)
-  const cap=(a.fry?.339:kind==='amago'?.54:kind==='chub'?.61:.492)*a.pace
+  const quiet=a.mode!=='escape'&&a.mode!=='rise'&&!feeding
+  const cap=(a.fry?.339:kind==='amago'?.54:kind==='chub'?.61:.492)*a.pace*(quiet?1-.31*cold:1)
+  if(quiet&&cold>0&&a.mode!=='hold')w.y-=.14*cold*smoothstep(p.y,low,high)
   // Arrive and coast. A short overshoot must not create a new target
   // just behind the tail, especially during a rest or a dive.
   const distance=hypot(w.x,w.z)
@@ -303,7 +306,7 @@ export function brookLife(seed=4281,climate){
   g.side=between(-.139,.126)
   g.start=time
   g.end=time+abs(g.to-g.from)*between(8,13)
-  g.ready=g.end+between(3.03,12.81)
+  g.ready=g.end+between(3.03,12.81)*(1+1.4*(climate?.weights.w??0))
  }
 
  function advance(a,dt){

@@ -29,12 +29,12 @@ export function inBay(x,d,edge){
 // still be authored in their own orientation in the west wing.
 export const reflect=x=>9.12-x
 export const stream={...bay,x:reflect(bay.x),left:reflect(bay.right),right:reflect(bay.left),water:1.65}
-export const brookViews=['amago','chub','sculpin','river-crab','river-shrimp','river-snail','kingfisher','dipper','tree-frog','dragonfly','strider']
+export const brookViews=['amago','chub','sculpin','river-crab','river-shrimp','river-snail','kingfisher','dipper','tree-frog','dragonfly','strider','tadpole','diving-beetle']
 export const streamViews=['stream','andrias','salamander-face','ayu','cascade','ayu-leap',...brookViews]
 // Keep the lip and plunge pool in one shot, with room for the fish
 // crossing in front of them even in portrait orientation.
 export function cascadeZoom(aspect){
- return clamp(.46,2.88,aspect*4.48)
+ return clamp(.46,2.34,aspect*3.97)
 }
 export function streamNext(id){
  return streamViews[(streamViews.indexOf(id)+1)%streamViews.length]
@@ -47,7 +47,7 @@ export function streamStops(extension){
   andrias:[x-2.36,d-.89,0,-.43,1,-.487],
   'salamander-face':[x-1.99,d-.649,0,-.32,1,-.76],
   ayu:[x+1.02,d-.82,0,-.268],
-  cascade:[x-.72,d-1.76,.453,-.168,1,.587],
+  cascade:[x-.72,d-1.76,.453,-.097,1,.587],
   'ayu-leap':[x-4.2,d-1.39,0,-.184,1,.104],
   'amago':[x-3.62,d-0.87,0,0,1,-0.5],
   'chub':[x+2.14,d-0.82,0,0,1,-0.14],
@@ -59,7 +59,9 @@ export function streamStops(extension){
   'dipper':[x+3.46,d-0.706,0,0,1,0.133],
   'tree-frog':[x+5.915,d-0.681,0,0,1,1.032],
   'dragonfly':[x-3.638,d-0.734,0,0,1,1.384],
-  'strider':[x+0.532,d-0.711,0,0,1,0.951]
+  'strider':[x+0.532,d-0.711,0,0,1,0.951],
+  tadpole:[x+2.29,d-.739,0,0,1,-.714],
+  'diving-beetle':[x-2.41,d-.73,0,0,1,-.42]
  }
 }
 // Clamp each wall in the direction of the crossing. An oblique stride

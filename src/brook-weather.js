@@ -10,7 +10,7 @@ export const strikes=[
  [0,3.71,-.683,-2.78],[0,4.15,-.329,-2.697],
  [1,4.63,3.482,-3.837],[1,8.89,3.37,-3.788]
 ]
-export function brookWeather({k,material,motion,brook},clocks){
+export function brookWeather({k,material,motion,brook,climate},clocks){
  const {grid,flush,add}=k
  const level=1.65
  let seed=5482
@@ -41,7 +41,11 @@ export function brookWeather({k,material,motion,brook},clocks){
  for(let i=0;i<7;i++)patch(-5.7+i*1.62,-4.68+random()*2.63,8,random(),i)
  for(const side of [-1,0,1])patch(0,0,9,side)
  patch(0,0,10,0)
+ // Reuse the existing weather pass for pollen, petals and leaf fall.
+ for(let j=0;j<54;j++)patch((j%2?1:-1)*(2.08+4.88*random()),-4.59+2.71*random(),11,random())
+ for(let j=0;j<146;j++)patch(13.64*(random()-.5),-4.13+3.67*random(),12,random())
  const impacts={value:new Vector4()}
+ if(climate)climate.impactAge=impacts.value
  const splashes={value:strikes.map(([i,at,x,z])=>clocks[i].splashes?.get(at)??new Vector3(x,level,z))}
  const feet={value:Array.from({length:8},()=>new Vector3())}
  motion.push(t=>{
@@ -54,7 +58,18 @@ export function brookWeather({k,material,motion,brook},clocks){
  const obj=flush(null,false,material(`
   if(U.y<.003)discard;
   float r=length(B.xy);
-  if(U.x>9.5||U.x>.5&&U.x<1.5||U.x>2.5&&U.x<5.5){
+  if(U.x>11.5){
+   alpha=U.y*(1.-smoothstep(.07,.91,r));
+   col=vec3(.738,.966,.892);
+  }else if(U.x>10.5){
+   float angle=atan(B.x,B.y+.00001);
+   float leaf=(.41+.56*pow(.5+.5*cos(7.*angle),.63)+.052*sin(41.*angle))*(.8+.2*cos(angle));
+   float shape=mix(.86-.15*abs(B.x),leaf,treeSeason.z);
+   alpha=U.y*(1.-smoothstep(shape-.13,shape,r));
+   col=mix(vec3(1.,.847,.822),vec3(.644+.264*B.z,.076+.394*B.z,.021),treeSeason.z);
+   col*=.82+.18*sin(B.z*32.+t*.91);
+   col+=.112*(1.-smoothstep(.024,.077,abs(B.x)));
+  }else if(U.x>9.5||U.x>.5&&U.x<1.5||U.x>2.5&&U.x<5.5){
    // Leave a transparent border at all scales, even when a whole
    // rain ring covers just a few pixels in the overhead view.
    float aa=min(.19,fwidth(r));
@@ -113,7 +128,28 @@ export function brookWeather({k,material,motion,brook},clocks){
    p=striderFeet[idx];
    p.x-=.09*life*cos(t*.918+float(idx)*2.604);
    radius=.083;
-   amount=.603;
+   amount=.603*(1.-.82*treeSeason.w);
+  }else if(U.x>11.5){
+   float drift=fract(t*(.072+.045*B.z)+B.z*19.);
+   float depth=.48+.49*(1.+sin(28.*B.z));
+   float shine=.5+.5*sin(2.14*t+B.z*60.);
+   p.y=depth+.067*sin(6.28*drift+29.*B.z);
+   p.x+=1.09*drift+.142*cos(8.*drift+46.*B.z);
+   p.z+=.31*drift;
+   p.xy+=q*(.003+.004*shine);
+   amount=(.118+.27*shine+.14*streamSky.y)*sin(3.14159*drift);
+  }else if(U.x>10.5){
+   float phase=fract(t*(.051+.067*B.z)+B.z*13.);
+   float fall=smoothstep(.0,.528,phase);
+   float floating=smoothstep(.51,.55,phase);
+   float arrival=max(0.,phase-.528);
+   float a=B.z*17.+fall*12.+2.*phase;
+   q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+   float size=.018+.025*treeSeason.z+.017*B.z;
+   p.x+=.41*sin(a*.75)+.64*phase+size*q.x;
+   p.y+=.019+(1.-fall)*(2.35+.83*B.z)+size*q.y*(1.-.84*floating);
+   p.z+=.17*cos(a)+2.5*arrival+q.y*size*floating;
+   amount=(treeSeason.x+treeSeason.z)*smoothstep(.0,.089,phase)*(1.-smoothstep(.82,.99,phase));
   }else if(U.x>9.5){
    p.xz=sip.xy+q*(.038+.37*sip.z);
    p.y+=.012+.008*sin(4.6*p.x-3.61*p.z-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t);
@@ -138,7 +174,7 @@ export function brookWeather({k,material,motion,brook},clocks){
    p.x+=q.x*(.45+.56*u)+.27*sin(t*.58+B.z*13.)+.32*u;
    p.y+=.059+.36*u+q.y*(.17+.32*u);
    p.z+=.11*q.y;
-   amount=(.142+.146*streamSky.z)*4.*u*(1.-u);
+   amount=(.208+.156*streamSky.z)*4.*u*(1.-u);
   }else{
    p=splashPoint[idx];
    life=impactAge[idx];
