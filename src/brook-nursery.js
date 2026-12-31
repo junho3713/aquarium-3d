@@ -1,4 +1,4 @@
-import {Vector3,MathUtils} from 'three'
+import {Vector3,Vector4,MathUtils} from 'three'
 import {swimArc,arcState,climb} from './swim-arc.js'
 import {colony,portrait} from './brook-kit.js'
 
@@ -141,9 +141,19 @@ export function nursery(context,targets,seed){
   const lengths=diver?[.038,.033,.035]:[.053,.045,.041,.038,.046,.039,.047,.041,.051,.038,.042,.054]
   const drive=new Float32Array(lengths.length),effort=drive.slice()
   const swim=lengths.map((_,i)=>juvenilePool(diver,i,seed))
+  if(diver)context.beetleTips=lengths.map(()=>new Vector4())
   const info=colony(context,diver?'diving-beetle':'tadpole',lengths,diver?beetle:tadpole,(t,o,i)=>{
-   const {p,pitch,yaw,stroke,thrust}=swim[i](t,context.climate.weights.w,context.climate.rain(t))
+   const {p,pitch,yaw,stroke,thrust,air}=swim[i](t,context.climate.weights.w,context.climate.rain(t))
    o.position.copy(p)
+   if(diver){
+    const tip=-.49*lengths[i]
+    const x=p.x+tip*cos(pitch)*cos(yaw),z=p.z-tip*cos(pitch)*sin(yaw)
+    // Float with the two surface waves once the abdomen reaches the film.
+    const water=1.65+.008*sin(x*4.6-z*3.61-1.8*t)+.004*cos(6.31*z+1.8*x+.95*t)
+    const h=p.y+tip*sin(pitch)
+    o.position.y+=air*(water+.002-h)
+    context.beetleTips[i].set(x,water,z,air*smoothstep(h,1.637,1.65))
+   }
    o.rotation.set(0,yaw,pitch,'YZX')
    drive[i]=stroke
    effort[i]=thrust

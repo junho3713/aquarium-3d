@@ -10,7 +10,7 @@ export const strikes=[
  [0,3.71,-.683,-2.78],[0,4.15,-.329,-2.697],
  [1,4.63,3.482,-3.837],[1,8.89,3.37,-3.788]
 ]
-export function brookWeather({k,material,motion,brook,climate},clocks){
+export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks){
  const {grid,flush,add}=k
  const level=1.65
  let seed=5482
@@ -44,6 +44,7 @@ export function brookWeather({k,material,motion,brook,climate},clocks){
  // Reuse the existing weather pass for pollen, petals and leaf fall.
  for(let j=0;j<54;j++)patch((j%2?1:-1)*(2.08+4.88*random()),-4.59+2.71*random(),11,random())
  for(let j=0;j<146;j++)patch(13.64*(random()-.5),-4.13+3.67*random(),12,random())
+ for(let j=0;j<3;j++)patch(0,0,13,random(),j)
  const impacts={value:new Vector4()}
  if(climate)climate.impactAge=impacts.value
  const splashes={value:strikes.map(([i,at,x,z])=>clocks[i].splashes?.get(at)??new Vector3(x,level,z))}
@@ -58,7 +59,11 @@ export function brookWeather({k,material,motion,brook,climate},clocks){
  const obj=flush(null,false,material(`
   if(U.y<.003)discard;
   float r=length(B.xy);
-  if(U.x>11.5){
+  if(U.x>12.5){
+   float width=max(.023,fwidth(r));
+   alpha=U.y*(1.-smoothstep(.0,width*1.75,abs(r-.78)));
+   col=vec3(.7,.926,.917);
+  }else if(U.x>11.5){
    alpha=U.y*(1.-smoothstep(.07,.91,r));
    col=vec3(.738,.966,.892);
   }else if(U.x>10.5){
@@ -129,6 +134,13 @@ export function brookWeather({k,material,motion,brook,climate},clocks){
    p.x-=.09*life*cos(t*.918+float(idx)*2.604);
    radius=.083;
    amount=.603*(1.-.82*treeSeason.w);
+  }else if(U.x>12.5){
+   // The tip of the abdomen meets the surface, not the centre of the shell.
+   vec4 tail=beetleTips[idx];
+   float spread=fract(B.z+.91*t);
+   p.xz=tail.xz+q*(.009+.097*spread);
+   p.y=1.653+.008*sin(p.x*4.6-p.z*3.61-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t);
+   amount=.58*tail.w*smoothstep(.0,.09,spread)*(1.-smoothstep(.2,1.,spread));
   }else if(U.x>11.5){
    float drift=fract(t*(.072+.045*B.z)+B.z*19.);
    float depth=.48+.49*(1.+sin(28.*B.z));
@@ -196,8 +208,8 @@ export function brookWeather({k,material,motion,brook,climate},clocks){
   U.y=amount;
   if(amount<.003)p=position;
  `,{transparent:true,depthWrite:false,forceSinglePass:true},
- {impactAge:impacts,striderFeet:feet,splashPoint:splashes,mayfly:{value:brook.mayfly},sip:{value:brook.sip}},
- '','uniform vec4 impactAge,mayfly,sip;uniform vec3 striderFeet[8];uniform vec3 splashPoint[4];'))
+ {impactAge:impacts,striderFeet:feet,splashPoint:splashes,mayfly:{value:brook.mayfly},sip:{value:brook.sip},beetleTips:{value:beetleTips}},
+ '','uniform vec4 impactAge,mayfly,sip,beetleTips[3];uniform vec3 striderFeet[8];uniform vec3 splashPoint[4];'))
  obj.renderOrder=3
  obj.frustumCulled=false
 }

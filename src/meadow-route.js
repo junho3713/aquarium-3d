@@ -61,7 +61,7 @@ export function streamStops(extension){
   'dragonfly':[x-3.638,d-0.734,0,0,1,1.384],
   'strider':[x+0.532,d-0.711,0,0,1,0.951],
   tadpole:[x+2.29,d-.739,0,0,1,-.714],
-  'diving-beetle':[x-2.41,d-.73,0,0,1,-.42]
+  'diving-beetle':[x-2.41,d-.73,0,0,1,.294]
  }
 }
 // Clamp each wall in the direction of the crossing. An oblique stride
