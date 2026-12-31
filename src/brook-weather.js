@@ -1,6 +1,5 @@
 import {Vector3,Vector4} from 'three'
 import {wrap,pulse} from './brook-kit.js'
-import {striderPose} from './brook-shore.js'
 import {crabContacts} from './brook-crab.js'
 
 export const shower=t=>pulse(22,27,37,42,wrap(t,86))
@@ -11,7 +10,7 @@ export const strikes=[
  [0,3.71,-.683,-2.78],[0,4.15,-.329,-2.697],
  [1,4.63,3.482,-3.837],[1,8.89,3.37,-3.788]
 ]
-export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks){
+export function brookWeather({k,material,motion,brook,climate,beetleTips,striderFeet,striderWakes},clocks){
  const {grid,flush,add}=k
  const level=1.65
  let seed=5482
@@ -29,7 +28,8 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
   patch(x,z,2,phase,y)
   patch(x,z,3,phase,y)
  }
- for(let i=0;i<8;i++)patch(0,0,4,i*.653,i)
+ for(let i=0;i<16;i++)patch(0,0,4,0,i)
+ for(let i=0;i<48;i++)patch(0,0,14,0,i)
  for(const [i,[,,x,z]] of strikes.entries()){
   patch(x,z,5,0,i)
   for(let j=0;j<35;j++)patch(x,z,6,random(),i)
@@ -49,18 +49,22 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
  const impacts={value:new Vector4()}
  if(climate)climate.impactAge=impacts.value
  const splashes={value:strikes.map(([i,at,x,z])=>clocks[i].splashes?.get(at)??new Vector3(x,level,z))}
- const feet={value:Array.from({length:8},()=>new Vector3())}
  motion.push(t=>{
   for(const [j,[index,at]] of strikes.entries()){
    const c=clocks[index]
    impacts.value.setComponent(j,wrap(t+c.offset-at,c.period))
   }
-  for(let j=0;j<8;j++)striderPose(t,feet.value[j],j)
  })
  const obj=flush(null,false,material(`
   if(U.y<.003)discard;
   float r=length(B.xy);
-  if(U.x>12.5){
+  if(U.x>13.5){
+   float shadow=1.-smoothstep(.13,.87,r);
+   float rim=1.-smoothstep(.018,.24,abs(r-.62));
+   float glint=smoothstep(-.29,.61,B.y-.54*B.x);
+   col=mix(vec3(.016,.074,.067),vec3(.841,.974,.95),rim*(.33+.67*glint));
+   alpha=U.y*(.72*shadow+.59*rim);
+  }else if(U.x>12.5){
    float width=clamp(fwidth(r),.023,.121);
    alpha=U.y*(1.-smoothstep(.0,width*1.75,abs(r-.78)));
    col=vec3(.7,.926,.917);
@@ -134,11 +138,17 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
     p.xy+=vec2(.009*q.x,(U.y-1.65)*(1.-drop*drop)+q.y*(.011+.035*drop));
    }
   }else if(U.x==4.){
-   life=fract(1.47*t+B.z);
-   p=striderFeet[idx];
-   p.x-=.09*life*cos(t*.918+float(idx)*2.604);
-   radius=.083;
-   amount=.603*(1.-.82*treeSeason.w);
+   vec4 ring=striderWakes[idx];
+   life=ring.z;
+   p.xz=ring.xy;
+   radius=ring.w;
+   amount=.31*(1.-.82*treeSeason.w)*smoothstep(.0,.08,life);
+  }else if(U.x>13.5){
+   vec4 point=striderFeet[idx];
+   p=point.xyz;
+   p.xz+=q*(.0043+.004*point.w);
+   p.y+=.00035;
+   amount=.91*point.w;
   }else if(U.x>12.5){
    // The tip of the abdomen meets the surface, not the centre of the shell.
    vec4 tail=beetleTips[idx];
@@ -210,20 +220,22 @@ export function brookWeather({k,material,motion,brook,climate,beetleTips},clocks
   }
   if(U.x>.5&&U.x<1.5||U.x>2.5&&U.x<5.5){
    p.xz+=radius*(.13+.87*min(life,1.))*q;
-   p.y+=.008+.005*sin(4.6*p.x-3.61*p.z-1.8*t);
+   if(U.x==4.)p.y=1.6505+.008*sin(4.6*p.x-3.61*p.z-1.8*t)+.004*cos(6.31*p.z+1.8*p.x+.95*t);
+   else p.y+=.008+.005*sin(4.6*p.x-3.61*p.z-1.8*t);
    amount*=1.-smoothstep(.046,1.,life);
   }
   U.y=amount;
   if(amount<.003)p=position;
  `,{transparent:true,depthWrite:false,forceSinglePass:true},
- {impactAge:impacts,striderFeet:feet,splashPoint:splashes,mayfly:{value:brook.mayfly},sip:{value:brook.sip},beetleTips:{value:beetleTips}},
- '','uniform vec4 impactAge,mayfly,sip,beetleTips[3];uniform vec3 striderFeet[8];uniform vec3 splashPoint[4];'))
+ {impactAge:impacts,striderFeet:{value:striderFeet},striderWakes:{value:striderWakes},splashPoint:splashes,
+  mayfly:{value:brook.mayfly},sip:{value:brook.sip},beetleTips:{value:beetleTips}},
+ '','uniform vec4 impactAge,mayfly,sip,beetleTips[3],striderFeet[48],striderWakes[16];uniform vec3 splashPoint[4];'))
  obj.renderOrder=3
  obj.frustumCulled=false
 }
 
 export function bedShadows({k,material,motion,residents}){
- const sizes={sculpin:[.69,.246],'river-crab':[.435,.571],'river-shrimp':[.575,.176]}
+ const sizes={sculpin:[.69,.246],'river-crab':[.435,.571],'river-shrimp':[.575,.176],'river-snail':[.526,.221]}
  const animals=residents.filter(r=>Object.hasOwn(sizes,r.model))
  const patches=animals.concat(crabContacts(animals))
  for(const patch of patches){
@@ -238,11 +250,21 @@ export function bedShadows({k,material,motion,residents}){
  `,'',{transparent:true,depthWrite:false,forceSinglePass:true}))
  obj.frustumCulled=false
  const {position,tint}=obj.geometry.attributes
- const rest=position.array.slice()
+ const rest=position.array.slice(),contact=new Vector3()
  motion.push(()=>{
   for(const [i,patch] of patches.entries()){
    patch.update?.()
    const {o,x:dx=0,z:dz=0}=patch
+   if(patch.model==='river-snail'){
+    // Follow the measured tangent of the supporting rock, including
+    // the snail's slow change in heading. The bed is well below here.
+    for(let j=i*4;j<i*4+4;j++){
+     contact.set(rest[3*j],.0013,rest[3*j+2]).applyQuaternion(o.quaternion).add(o.position)
+     position.setXYZ(j,contact.x,contact.y,contact.z)
+     tint.setZ(j,.73)
+    }
+    continue
+   }
    const s=Math.sin(o.rotation.y),c=Math.cos(o.rotation.y)
    const opacity=(o.scale.x<.001?0:patch.opacity??.71)/(1+24*Math.max(0,o.position.y-.424))
    for(let j=i*4;j<i*4+4;j++){

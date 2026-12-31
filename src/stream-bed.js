@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {marineGLSL} from './coastal-surface.js'
 import {falls as outlets} from './stream-water.js'
+import {cropStream} from './stream-crop.js'
 
 const {PI,cos,sin,min,max,floor,abs}=Math
 const width=16.5,depth=8.55,bed=.41
@@ -25,7 +26,7 @@ function texture(pixels,w,h,format){
 // Store convex height as alpha so individual grains take the same light as
 // the larger stones, but keep both salamanders on perfectly level ground.
 function shingle(rand){
- const size=512,bytes=new Uint8Array(size*size*4)
+ const size=512,mask=size-1,bytes=new Uint8Array(size*size*4)
  for(let i=0;i<bytes.length;i+=4){
   const c=58+51*rand()
   bytes[i]=c*1.04;bytes[i+1]=c;bytes[i+2]=c*.924;bytes[i+3]=c*.13
@@ -33,25 +34,39 @@ function shingle(rand){
  for(let n=0;n<4750;n++){
   const x=size*rand(),y=size*rand(),angle=PI*rand(),c=cos(angle),s=sin(angle)
   const r=1.69+8.06*rand()**2,b=r*(.491+.474*rand())
-  const hue=rand(),light=66+136*rand()
-  const red=light*(.88+.36*hue),blue=light*(1.14-.48*hue)
-  const skew=rand()*.46-.23
+  const hue=rand(),light=81+112*rand()
+  const red=light*(.91+.29*hue),blue=light*(1.12-.43*hue)
+  const skew=rand()*.52-.26,facet=rand()*.43-.17
+  const left=-.48*c+.21*s,front=.48*s+.21*c
+  const height=r*(16+6*rand())
   for(let j=floor(y-r-2);j<=y+r+2;j++)for(let i=floor(x-r-2);i<=x+r+2;i++){
    const u=((i-x)*c+(j-y)*s)/r,v=((j-y)*c-(i-x)*s)/b
-   const q=1-u*u-v*v*(1+skew*u)
-   if(q<-.48)continue
-   const id=4*((i&511)+size*(j&511))
-   if(q<0){
-    for(let k=id;k<id+3;k++)bytes[k]*=.61-.81*q
-    continue
-   }
-   const dome=Math.sqrt(q),tone=(.69+.27*dome-.124*u*c+.103*v*s)
+   if(abs(u)>=1)continue
+   const q=1-u*u-v*v*(1+skew*u-facet*u*u)
+   if(q<=0)continue
+   const id=4*((i&mask)+size*(j&mask))
+   const dome=Math.sqrt(q),z=17+height*dome
+   // Retain the upper envelope. A tiny grain deposited last cannot
+   // stamp a flat disc through the crown of a larger pebble.
+   if(z<bytes[id+3])continue
+   const tone=.57+.435*max(0,.86*dome+left*u+front*v)+.053*dome
    bytes[id]=min(255,red*tone);bytes[id+1]=min(255,light*tone);bytes[id+2]=min(255,blue*tone)
-   bytes[id+3]=31+22*r*dome
+   bytes[id+3]=z
   }
+ }
+ // Bake a short cast shadow to the right of each protruding stone.
+ // Wrap both taps across the tile and keep the height channel intact
+ // for the moving caustic light. No neighbour reads in the shader.
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const id=4*(y*size+x),h=bytes[id+3]
+  const near=bytes[4*(((y+1)&mask)*size+((x-2)&mask))+3]
+  const far=bytes[4*(((y+2)&mask)*size+((x-4)&mask))+3]
+  const shade=1-.31*ramp(9,126,max(near-21,far-53)-h)
+  bytes[id]*=shade;bytes[id+1]*=shade;bytes[id+2]*=shade
  }
  const map=texture(bytes,size,size,T.RGBAFormat)
  map.wrapS=map.wrapT=T.RepeatWrapping
+ map.anisotropy=2
  return map
 }
 
@@ -323,10 +338,19 @@ const streamSkin=`
   if(U.x>.5)sand.y=.41-L.y;
   vec2 fine=sand*1.84+.146*cloud;
   vec3 grit=marineTex(vec2(0.),fine);
-  vec4 grains=texture(shingleMap,.648*sand+.041*cloud);
-  vec4 fines=texture(shingleMap,mat2(1.44,-1.23,1.23,1.44)*sand);
-  float bars=fb(sand*vec2(.94,2.93)+.87*cloud);
-  vec4 pebbles=mix(fines,grains,.323+.677*smoothstep(.307,.667,bars));
+  // Both footprints face the same light. Fine gravel fills the low
+  // spaces between larger crowns instead of showing through them.
+  vec4 grains=texture(shingleMap,1.031*sand+.036*cloud);
+  vec4 fines=texture(shingleMap,3.417*sand+vec2(.33,.74)-.02*cloud);
+  float bar=n(sand*vec2(1.46,4.91)+.87*cloud);
+  float fill=.064+.132*bar+.259*fines.a;
+  float exposed=smoothstep(-.069,.053,grains.a-fill);
+  vec3 pebbles=mix(fines.rgb*(.84+.16*grains.a),grains.rgb,exposed);
+  // Fade tiny mineral facets before they shrink below a pixel.
+  float micro=1.-smoothstep(.00039,.00158,max(fwidth(sand.x),fwidth(sand.y)));
+  vec2 gritNoise=ns(sand*1227.).rg;
+  float chips=micro*(1.-.81*exposed);
+  float mica=chips*smoothstep(.813,.977,gritNoise.r)*smoothstep(.45,.89,gritNoise.g);
   float contact=texture(contactMap,L.xz/vec2(16.5,-8.55)+vec2(.5,0.)).r;
   #ifdef BROOK_WALK
  if(L.y<.476&&L.z> -2.56&&abs(L.x)<4.02){
@@ -337,8 +361,9 @@ const streamSkin=`
  }
  #endif
  ae*=.208+.792*contact;
-  col=(pebbles.rgb*(.62+.418*grit)+.131*grit)*(.749+.288*cloud+.184*grain);
-  relief=.0126*pebbles.a+.0031*valueOf(grit)+.00135*grain;
+  col=(pebbles*(.62+.418*grit)+.131*grit)*(.773+.288*cloud+.16*grain+.31*chips*(gritNoise.r-.5));
+  col+=vec3(.211,.203,.164)*mica;
+  relief=.0087*max(grains.a,fill)+.0018*valueOf(grit)+.00091*grain+.00049*chips*(gritNoise.r-.5);
  }else col=B;
  if(bank>0.){
   vec3 axis=normalize(streamAxis);
@@ -427,5 +452,7 @@ export function streamBed({k,material,brook}){
  rocks(k,rand,contact.shadow)
  const uniforms={shingleMap:{value:shingle(rand)},contactMap:{value:contact.map},...walking}
  const vertex='streamAxis=normal;streamKey=mat3(modelMatrix)*vec3(-.48,.86,.21);'
- return k.flush(null,false,material(streamSkin,vertex,opts,uniforms,lighting,axes))
+ const ground=k.flush(null,false,material(streamSkin,vertex,opts,uniforms,lighting,axes))
+ cropStream(ground,{sort:true})
+ return ground
 }

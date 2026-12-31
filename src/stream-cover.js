@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {falls} from './stream-water.js'
+import {cropStream} from './stream-crop.js'
 
 const {sin,cos,PI}=Math
 const tau=PI*2
@@ -152,14 +153,8 @@ export function streamCover({k,material,climate}){
  g.attributes.tint.array.set(tints)
  g.attributes.uv.array.set(parts)
  const o=k.flush(null,false,material(skin,wind))
- fitBudget(o,indices.length,climate)
+ climate.coverBudget=cropStream(o,{padding:.2,sort:true,base:indices.length,ice:true})
  return o
-}
-
-function fitBudget(mesh,base,climate){
- const g=mesh.geometry
- climate.coverBudget=low=>g.setDrawRange(0,low?base:g.index.count)
- climate.coverBudget(false)
 }
 
 const wind=`

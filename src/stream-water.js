@@ -1,5 +1,6 @@
 import {stream} from './meadow-route.js'
 import {wakeGeometry,wakeVertex,wakeFragment} from './ayu-splash.js'
+import {cropStream} from './stream-crop.js'
 
 const {sin,cos,PI}=Math
 const level=stream.water
@@ -89,6 +90,7 @@ export function creekSurface({k,material},ripple){
   ripple?{leafRing:{value:ripple}}:{},'uniform sampler2D cedarShade; uniform vec4 leafRing; varying float canopyReflection;',
   'varying float canopyReflection;'))
  surface.renderOrder=2
+ cropStream(surface,{padding:.06})
 }
 
 // Travel is measured in fractions of the ballistic flight time. A few

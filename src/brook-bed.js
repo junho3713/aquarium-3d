@@ -1,5 +1,6 @@
 import {colony,portrait,closeSurface,tau,seatOnRocks} from './brook-kit.js'
 import {riverCrabs} from './brook-crab.js'
+import {Quaternion,Vector3} from 'three'
 
 const {sin,cos,PI}=Math
 const ink=[.034,.022,.013]
@@ -121,7 +122,7 @@ const prawnMotion=`
 // coordinate B.y follows a single helical suture, even at the seam.
 function snail({sweep,line,oval,surface,V},close=false){
  const n=close?18:8,steps=close?3:1
- const flesh=[.238,.229,.164],lip=[.492,.411,.293]
+ const flesh=[.322,.303,.204],lip=[.638,.527,.346]
  sweep([[-.332,.021,0,.003,.009],[-.275,.033,0,.039,.063],
   [-.153,.037,0,.053,.097],[.03,.051,0,.064,.125],[.194,.053,0,.063,.108],
   [.299,.045,0,.052,.094],[.357,.031,0,.033,.06],[.371,.023,0,.003,.013]],flesh,0,n,steps)
@@ -130,8 +131,8 @@ function snail({sweep,line,oval,surface,V},close=false){
   [.183,.142,0,.09,.125],[.245,.12,0,.075,.097],[.304,.105,0,.056,.079],
   [.345,.076,0,.046,.068],[.387,.053,0,.022,.039],[.39,.051,0,.005,.022]],flesh,0,n,steps)
  for(const s of [-1,1]){
-  line([[.272,.129,s*.052],[.308,.159,s*.088,.79],[.355,.173,s*.121,.5],
-   [.428,.207,s*.162,.3],[.504,.276+s*.029,s*.195,.048]],.0161,flesh,3,close?8:5,steps)
+  line([[.272,.129,s*.052],[.308,.159,s*.088,.79],[.355,.173,s*.121,.53],
+   [.428,.209,s*.162,.34],[.507,.266+s*.041,s*.202,.124]],.0183,flesh,3,close?8:5,steps)
   oval(.305,.147,s*.093,.008,.009,.008,ink,2,0,close?9:5,close?6:3)
   line([[-.274,.04,s*.05,.29],[-.135,.053,s*.09,.8],[.031,.066,s*.119],
    [.18,.059,s*.104,.95],[.29,.05,s*.094,.61],[.36,.038,s*.047,.11]],.0086,lip,4,close?7:4,steps)
@@ -162,9 +163,14 @@ const snailSkin=`
   float joinLine=pow(.5+.5*cos(spiral),6.);
   float rings=cos(spiral*7.+.46*mottling+.16*dust);
   float stripe=cos(spiral*3.+.24*mottling);
-  float lines=sin(186.*atan(L.z,.486*(L.x-.214)+.874*(L.y-.215)+.0001)+13.*B.x+3.6*mottling);
-  vec3 umber=mix(vec3(.194,.113,.074),vec3(.294,.25,.116),.52+.45*sin(individual*3.6));
-  vec3 horn=mix(umber,vec3(.068,.042,.037),.32+.18*stripe+.17*rings);
+  // Recover the angle from the helix. Fade hairline growth marks as
+  // the animal recedes so they never turn into a crawling pattern.
+  float angle=spiral-6.2831853*B.x*(3.38+2.22*B.x);
+  float lines=sin(116.*angle+13.*B.x+3.6*mottling)*(1.-smoothstep(.011,.036,fwidth(angle)));
+  vec3 umber=mix(vec3(.234,.119,.062),vec3(.353,.284,.109),.52+.45*sin(individual*3.6));
+  vec3 horn=mix(umber,vec3(.061,.041,.032),.302+.156*stripe+.131*rings);
+  float ridge=smoothstep(.72,.97,cos(spiral-.932))*(1.-worn);
+  horn+=vec3(.121,.078,.026)*ridge*(.42+.58*mottling);
   col=mix(horn,vec3(.598,.467,.298),worn*(.52+ .33*mottling));
   col*=.667+.424*mottling+.343*dust+.087*lines-.42*joinLine;
   col+=vec3(.097,.082,.062)*smoothstep(.725,.931,dust);
@@ -172,12 +178,17 @@ const snailSkin=`
   float window=smoothstep(.11,.718,shineDir.y)*smoothstep(.26,.75,fb(shineDir.xz*2.46+L.xy*1.6));
   col+=vec3(.167,.206,.209)*window*(1.-.83*joinLine)*(.81+.21*lines);
   col*=.38+.62*smoothstep(.038,.226,L.y);
-  wet=.69;
+  wet=.69-.42*worn;
+ }else if(part==3.){
+  float tip=smoothstep(.306,.51,L.x);
+  col=mix(B,vec3(.652,.558,.331),tip)*(.62+.54*dust+.23*mottling);
+  wet=.34;
  }else if(part!=2.){
   float noise=.43*dust+.31*n(L.xz*164.-L.y*121.)+.26*n(L.yz*197.+L.x*96.);
   float stipple=smoothstep(.579,.768,noise);
-  col=B*(.489+.611*mottling+.16*noise)+vec3(.274,.204,.136)*stipple;
-  col*=.36+.64*smoothstep(.005,.074,L.y);
+  col=B*(.519+.611*mottling+.16*noise)+vec3(.322,.246,.141)*stipple;
+  col*=.44+.56*smoothstep(.005,.073,L.y);
+  if(part==4.)col*=.91+.21*sin(113.*L.x+1.4*mottling);
   wet=.47;
  }
 `
@@ -190,7 +201,31 @@ const feelers=`
   p.x-=.026*tip*abs(sin(wave));
  }
 `
-const stones=[[-.278,-1.62],[.446,-1.353],[4.067,-1.12],[-4.771,-1.091],[5.71,-.553]]
+// Crown centres and the span of the walkable part of each boulder.
+const stones=[[-.278,-1.62,.107,.073],[.446,-1.353,.107,.09],[4.067,-1.13,.069,.071],
+ [-4.771,-1.101,.087,.09],[5.71,-.553,.107,.09]]
+// Measure the local supporting plane once, spanning the length and
+// width of the sole rather than the normal of a single small facet.
+function grazingSites(ground){
+ const probes=[],up=new Vector3(0,1,0)
+ const sites=Array.from({length:stones.length*3},(_,i)=>{
+  const [cx,cz,rx,rz]=stones[Math.floor(i/3)],a=tau*(i%3)/3
+  const x=cx+rx*cos(a),z=cz+rz*sin(a)
+  const sample=(dx,dz)=>{
+   const point=[x+dx,.41,z+dz]
+   probes.push(point)
+   return point
+  }
+  return {x,z,center:sample(0,0),left:sample(-.019,0),right:sample(.019,0),
+   back:sample(0,-.013),front:sample(0,.013)}
+ })
+ seatOnRocks(ground,probes)
+ return sites.map(({x,z,center,left,right,back,front})=>{
+  const dx=(right[1]-left[1])/.038,dz=(front[1]-back[1])/.026
+  const tilt=new Quaternion().setFromUnitVectors(up,new Vector3(-dx,1,-dz).normalize())
+  return {x,y:center[1]-.00029,z,dx,dz,tilt}
+ })
+}
 const sites=[[-2.729,-.784],[2.688,-.576],[-1.132,-1.552],[1.7,-1.944],[-3.236,-1.781]]
 export function brookBed(context,targets,ground){
  const {brook}=context
@@ -214,17 +249,19 @@ export function brookBed(context,targets,ground){
  portrait(context,targets,prawns,[1.67,.196,.224],[-2.762,.537,-.784],{
   track:(t,out)=>{out.copy(prawns.o.position);out.y+=.012}
  })
- const places=Array.from({length:15},(_,i)=>{
-  const [x,z]=stones[Math.floor(i/3)],a=tau*(i%3)/3
-  const u=x+.107*cos(a),v=z+.09*sin(a)
-  return [u,.41,v]
- })
- seatOnRocks(ground,places)
- const grazers=places.map(([x,y,z])=>brook.bottomDweller('river-snail',x,y-.001,z,-.38))
- const snails=colony(context,'river-snail',places.map((_,i)=>.056+.01*cos(i)),snail,(t,o,i)=>{
+ const places=grazingSites(ground)
+ const grazers=places.map(({x,y,z},i)=>brook.bottomDweller('river-snail',x,y,z,i?-.38+2.4*i:-.31))
+ const lengths=places.map((_,i)=>i?.056+.01*cos(i):.078)
+ const snails=colony(context,'river-snail',lengths,snail,(t,o,i)=>{
   brook.groundPose(grazers[i],o)
+  const {x,z,dx,dz,tilt}=places[i],p=o.position
+  p.y+=dx*(p.x-x)+dz*(p.z-z)
+  o.quaternion.premultiply(tilt)
  },snailSkin,feelers)
  closeSurface(context,snails,snail)
- const [x,y,z]=places[0]
- portrait(context,targets,snails,[2.32,.152,.242],[x,y+.015,z],{track:(t,out)=>{out.copy(snails.o.position);out.y+=.016}})
+ const {x,y,z}=places[0]
+ portrait(context,targets,snails,[2.32,.118,.133],[x+.005,y+.027,z],{
+  track:(t,out)=>out.set(-.021,.34,0).multiplyScalar(snails.length)
+   .applyQuaternion(snails.o.quaternion).add(snails.o.position)
+ })
 }

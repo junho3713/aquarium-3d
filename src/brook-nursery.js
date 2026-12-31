@@ -3,25 +3,33 @@ import {swimArc,arcState,climb} from './swim-arc.js'
 import {colony,portrait,closeSurface} from './brook-kit.js'
 import {section} from './anatomy.js'
 
-const {sin,cos,min,hypot}=Math
-const {smoothstep}=MathUtils
+const {sin,cos,min,hypot,abs,max}=Math
+const {smoothstep,clamp}=MathUtils
 
+const tadpoleLengths=[.053,.045,.041,.038,.046,.039,.047,.041,.051,.038,.042,.054]
+const beetleLengths=[.038,.033,.035]
+// Stagger heads in the viewing plane, including the two nearest the
+// portrait lens. Beetles return to separate patches of open surface.
+const beetleHomes=[0,-.68,.68]
+const tadpoleHomes=[0,-.38,.79,.42,-.84,-.21,.62,-.55,.22,-.68,.92,-.95]
 // Two quiet pockets between the gravel beds and the pane. Each animal
 // carries its own clock and seed. Observing one never resets its neighbours.
-export function juvenilePool(diver,i,seed=0){
+export function juvenilePool(diver,i,seed=0,guide){
  const bank=diver?-2.41:2.29
  let state=(seed+Math.imul(90713,i+1)+(diver?407:0))>>>0
  const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
- const a=arcState(diver?.083:.063,{x:bank,width:1.07,front:-.086,back:-.418})
+ const home=bank+(diver?beetleHomes:tadpoleHomes)[i]
+ const span=diver?.31:i===0?.61:.33
+ const left=max(home-span,bank-.978),right=min(home+span,bank+.978)
+ const a=arcState(diver?.083:.063,{x:diver?home:bank,width:diver?.332:1.07,front:-.086,back:-.387})
  a.yaw=i%2?Math.PI:0
- const p=new Vector3(bank+((i*7)%15-7)*.114,.648+.026*(i%7),-.186-.097*rand())
- if(i===0)p.x=bank
+ const p=new Vector3(home,.673+.041*((i*3+2)%7),-.186-.097*rand())
  const goal=p.clone()
  let last,age=0,next=0,breath=4.6+i*4,rest=false,surface=false,stroke=i*1.94
- const pose={p,air:0,pitch:0}
+ const pose={p,air:0,pitch:0,vx:0}
  function update(t,winter,wet){
   if(last===t)return pose
-  const dt=last==null?0:MathUtils.clamp(t-last,0,.08)
+  const dt=last==null?0:clamp(t-last,0,.08)
   last=t
   age+=dt
   if(age>=next){
@@ -30,12 +38,12 @@ export function juvenilePool(diver,i,seed=0){
     rest=false
     next=age+5.9+rand()*1.7
     breath=next+10+rand()*14
-    goal.set(bank+1.56*rand()-.78,1.637,-.278)
+    goal.set(home+.606*(rand()-.5),1.637,-.243)
    }else{
     rest=!surface&&!rest&&rand()<.48+.33*winter
     surface=false
     if(rest)goal.copy(p)
-    else goal.set(bank+1.91*(rand()-.5),.558+rand()*(diver?.49:.392)*(1-.73*winter),-.192-.153*rand())
+    else goal.set(MathUtils.lerp(left,right,rand()),.65+rand()*(diver?.46:.35)*(1-.57*winter),-.161-.142*rand())
     next=age+(rest?(.8+2.8*rand())*(1+1.26*winter):2.8+4.2*rand())
    }
   }
@@ -44,14 +52,21 @@ export function juvenilePool(diver,i,seed=0){
   const air=pose.air+(contact-pose.air)*(1-Math.exp(-6*dt))
   const kick=diver?.81+.19*sin(stroke):.43+.57*(.5+.5*cos(i+age*2.84))**2
   const speed=(diver?.179:.148)*kick*(1-.43*winter+.091*wet)
-  swimArc(a,p,dx,dz,rest?0:min(gap*1.86,speed)*(1-air),dt)
-  const lift=climb(a,dt,1.65*(goal.y-p.y),diver)
+  const x=p.x
+  const pace=guide?guide.pace:1
+  swimArc(a,p,dx,dz,rest?0:min(gap*1.86,speed)*(1-air)*pace,dt)
+  // In a tight trio, split the available water between both neighbours.
+  // Never push a position sideways or teleport across a passing animal.
+  let target=goal.y
+  if(guide)target=guide.high<guide.low?(guide.high+guide.low)*.5:clamp(target,guide.low,guide.high)
+  const lift=climb(a,dt,1.65*(target-p.y),diver)
   p.y+=lift*dt
+  pose.vx=dt?(p.x-x)/dt:0
   // Air is stored beneath the elytra. Pitch the *back* to the surface,
   // pause with the tip exposed, then lead the dive with the head.
   const pitch=a.pitch*(1-air)-air*.912
   stroke+=dt*(diver?1.13+57*a.speed+16*Math.abs(lift):2.1+168*a.speed)
-  pose.pitch+=MathUtils.clamp(pitch-pose.pitch,-1.97*dt,1.97*dt)
+  pose.pitch+=clamp(pitch-pose.pitch,-1.97*dt,1.97*dt)
   pose.yaw=a.yaw;pose.stroke=stroke;pose.air=air
   pose.thrust=min(1,a.speed*6+Math.abs(lift)*2.6)
   return pose
@@ -63,6 +78,48 @@ export function juvenilePool(diver,i,seed=0){
   next=breath=age+1.83
  }
  return update
+}
+
+// Test each pair against the same snapshot. Project motion parallel
+// to the glass so a pass that clears in depth doesn't obscure the
+// featured swimmer head-on. Only the next stroke and climb are steered.
+export function nurserySwim(diver,seed){
+ const lengths=diver?beetleLengths:tadpoleLengths
+ const guide=lengths.map(()=>({low:.63,high:1.04,pace:1}))
+ const swimmers=lengths.map((_,i)=>juvenilePool(diver,i,seed,guide[i]))
+ const poses=swimmers.map(()=>null)
+ let last
+ function advance(t,winter,wet){
+  if(last===t)return poses
+  // Leave room for the tallest point of either salamander's back,
+  // the gravel and the rearward tip of the longest flexing tail.
+  for(const g of guide){g.low=.63;g.high=diver?1.637:1.04;g.pace=1}
+  if(last!=null)for(let i=0;i<poses.length;i++)for(let j=0;j<i;j++){
+   const a=poses[i],b=poses[j]
+   const dx=a.p.x-b.p.x,dy=a.p.y-b.p.y
+   if(abs(dx)>.46||abs(dy)>.29)continue
+   const closing=(b.vx-a.vx)*Math.sign(dx)
+   const gap=max(0,abs(dx)-max(0,closing)*1.22)
+   if(gap>.218)continue
+   if(!diver){
+    const lower=dy>0?guide[j]:guide[i],upper=dy>0?guide[i]:guide[j]
+    const centre=clamp((a.p.y+b.p.y)*.5,.696,.974)
+    const fade=.286*smoothstep(gap,.073,.218)
+    upper.low=max(upper.low,centre+.064-fade)
+    lower.high=min(lower.high,centre-.064+fade)
+   }
+   // Only slow the animal closing the gap. Let the other clear it,
+   // and leave a beetle free to climb or dive on its breath clock.
+   const speed=max(smoothstep(abs(dx),.105,.158),diver?0:smoothstep(abs(dy),.083,.105))
+   if(a.vx*dx<0)guide[i].pace=min(speed,guide[i].pace)
+   if(b.vx*dx>0)guide[j].pace=min(speed,guide[j].pace)
+  }
+  last=t
+  for(let i=0;i<poses.length;i++)poses[i]=swimmers[i](t,winter,wet)
+  return poses
+ }
+ if(diver)advance.breathe=swimmers[0].breathe
+ return advance
 }
 
 // The muscle, membrane and markings all use the same longitudinal stations.
@@ -347,13 +404,15 @@ const paddle=`
 `
 export function nursery(context,targets,seed){
  for(const diver of [false,true]){
-  const lengths=diver?[.038,.033,.035]:[.053,.045,.041,.038,.046,.039,.047,.041,.051,.038,.042,.054]
+  const lengths=diver?beetleLengths:tadpoleLengths
   const drive=new Float32Array(lengths.length),effort=drive.slice()
-  const swim=lengths.map((_,i)=>juvenilePool(diver,i,seed))
+  const swim=nurserySwim(diver,seed)
+  let poses
   if(diver)context.beetleTips=lengths.map(()=>new Vector4())
   const shape=diver?beetle:tadpole
   const info=colony(context,diver?'diving-beetle':'tadpole',lengths,shape,(t,o,i)=>{
-   const {p,pitch,yaw,stroke,thrust,air}=swim[i](t,context.climate.weights.w,context.climate.rain(t))
+   if(i===0)poses=swim(t,context.climate.weights.w,context.climate.rain(t))
+   const {p,pitch,yaw,stroke,thrust,air}=poses[i]
    o.position.copy(p)
    if(diver){
     const tip=-.49*lengths[i]
@@ -375,6 +434,6 @@ export function nursery(context,targets,seed){
   }
   portrait(context,targets,info,diver?[1.08,.094,.096]:[1.09,.124,.117],
    [diver?-2.41:2.29,diver?1.11:.748,-.25],{track:(_t,out)=>out.copy(info.o.position),still:[1.32,1.24,2.28]})
-  if(diver)targets.get('diving-beetle').breathe=swim[0].breathe
+  if(diver)targets.get('diving-beetle').breathe=swim.breathe
  }
 }

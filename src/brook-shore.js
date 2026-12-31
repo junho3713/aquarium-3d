@@ -1,7 +1,9 @@
 import {colony,sculpt,portrait,pulse,wrap,tau,ease} from './brook-kit.js'
+import {waterStriders} from './brook-strider.js'
 import {form} from './brook-form.js'
 import {frog} from './brook-forms.js'
 import {channel} from './east-sculpt.js'
+import {cropStream} from './stream-crop.js'
 const {sin,cos,PI}=Math
 const islands=[[5.19,1.828,-4.564],[-5.57,1.874,-4.654],[1.52,1.794,-4.592]]
 const twig=[-2.893,2.532,-4.198]
@@ -68,7 +70,7 @@ function perches({k,motion,perchShade,climate},material){
    }),(x,y,z,j)=>[j%10/9,Math.floor(j/10)/6,i],3)
   }
  }
- k.flush(null,false,material(`
+ const ledges=k.flush(null,false,material(`
   float patches=fb(L.xy*19.7+L.z*11.);
   float pores=n(L.xy*173.+L.z*78.);
   float frost=treeSeason.w*smoothstep(1.67,1.86,L.y)*smoothstep(.46,.83,top+.271*(patches-.4));
@@ -135,6 +137,7 @@ function perches({k,motion,perchShade,climate},material){
   col+=vec3(.109,.134,.151)*pow(sat(dot(reflect(rd,norm),sun)),21.);
   if(L.y<1.65)col=mix(col*vec3(.46,.811,.829),vec3(.032,.207,.197),.36);
  `,'',{},{frogs:{value:frogs},perchShade:{value:perchShade}},'uniform vec3 frogs[3];uniform vec3 perchShade;'))
+ cropStream(ledges)
 }
 // A single contour from the pelvis through the throat to the tip of
 // the nose. The orbital crests share the same skin as the cheek.
@@ -431,28 +434,6 @@ export function dragonPose(t,out,i=0,cold=0){
  const [x,y,z]=i===0?twig:islands[i-1]
  return out.set(x+u*(.51*sin(a*.781)+.164),y+(i?.013:0)+u*(.287+.183*sin(a*1.431)),z+.379*u*cos(a*.896))
 }
-function strider({oval,line,sweep}){
- const bronze=[.238,.168,.092],ink=[.063,.052,.046]
- sweep([[-.446,.083,0,.004],[-.336,.095,0,.023,.026],[-.174,.101,0,.029,.047],
-  [.031,.114,0,.044,.048],[.139,.116,0,.054,.047],[.218,.125,0,.027,.029],
-  [.258,.116,0,.041,.041],[.31,.102,0,.006]],bronze,0,8,2)
- for(const s of [-1,1]){
-  oval(.253,.123,s*.035,.023,.024,.018,ink,2,0,8,5)
-  line([[.282,.112,.018*s],[.351,.159,.054*s],[.457,.179,.141*s,.73],[.554,.172,.254*s,.17]],.008,ink,3,4)
-  line([[.153,.129,.047*s],[-.071,.118,.046*s,.77],[-.304,.107,.025*s,.17]],.008,[.767,.613,.342],0,4)
-  for(let j=0;j<3;j++){
-   const x=.174-.179*j,z=[.219,.717,.588][j],reach=[.116,-.153,-.397][j]
-   line([[x,.11,.031*s],[x+.032,.113,.117*s,.83],[x+reach*.376,.175,(z-.069)*s,.59],
-    [x+reach,.009,z*s,.51],[x+reach-.061,.005,(z+.115)*s,.29],
-    [x+reach-.078,.024,(z+.15)*s,.043]],.014,ink,1+j*3,5)
-  }
- }
-}
-export function striderPose(t,out,i=0){
- const a=t+i*2.837
- return out.set([.481,-.26,-.817,1.724,2.746,3.984,-3.149,-4.26][i]+.17*sin(.918*a)+.033*sin(3.1*a),
- 1.656+.006*sin(a*1.8),-.971-.246*(i%4)+.178*cos(.731*a))
-}
 export function brookShore(context,targets,bankMaterial){
  perches(context,bankMaterial)
  const frog=colony(context,'tree-frog',[.093,.083,.077],treeFrog,(t,o,i)=>{
@@ -477,18 +458,5 @@ export function brookShore(context,targets,bankMaterial){
   portrait(context,targets,fly,[4.91,.208,.326],[-2.731,2.754,-4.19],{
    track:(t,out)=>dragonPose(t,out,0,context.climate.weights.w),still:[4.91,1.062,1.764]
   })
- const walker=colony(context,'strider',Array(8).fill(.067),strider,(t,o,i)=>{
-  striderPose(t,o.position,i)
-  o.rotation.y=-.247+.53*sin(t*.71+i)
- },`
-  float stripes=.5+.5*sin(118.*L.x+L.z*17.);
-  col*=.63+.49*dust+.18*stripes;
-  if(part==0.)col+=vec3(.093,.112,.147)*edgeLight;
-  if(part==2.)wet=1.;
- `,`
-  float pull=sin(age*5.6+individual)*(.41+.59*pow(.5+.5*sin(age*2.4),3.));
-  if(part==4.||part==7.)p.x+=pull*abs(p.z)*(part==4.?.171:-.074);
-  if(part==3.)p.z+=.033*sin(age*4.7+p.z)*smoothstep(.3,.56,p.x);
- `)
- portrait(context,targets,walker,[1.89,.119,.204],[.481,1.65,-.97],{track:striderPose,still:[1.91,.371,.781]})
+ waterStriders(context,targets)
 }

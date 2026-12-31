@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cropStream} from './stream-crop.js'
 
 const {PI,sin,cos,min,max}=Math
 const turn=PI*2
@@ -184,8 +185,7 @@ export function streamFerns({k,material}){
  k.add(g,(_x,_y,_z,i)=>pigment[i],1,(_x,_y,_z,i)=>flex[i])
  for(let i=0;i<parts.length;i++)g.attributes.uv.setX(i,parts[i])
  const o=k.flush(null,false,material(leaves,wind,{},{},light,light))
- g.computeBoundingSphere()
- g.boundingSphere.radius+=.036
+ cropStream(o,{padding:.036})
  return o
 }
 

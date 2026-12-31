@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {kit} from '../src/landscapes.js'
 import {basking,streamBed} from '../src/stream-bed.js'
+import {brookBed} from '../src/brook-bed.js'
+import {brookLife} from '../src/brook-life.js'
+import {seatOnRocks} from '../src/brook-kit.js'
 
 const V=(...p)=>new T.Vector3(...p)
 function grid(n,m,point){
@@ -43,6 +46,27 @@ test('stream terrain fits the tank in one opaque draw and preserves its fish see
  }
 })
 
+test('tileable shingle has raised crowns, fine sediment and shade on the right flank',()=>{
+ const map=bed.material.uniforms.shingleMap.value
+ const {width,height,data}=map.image
+ assert.equal(map.wrapS,T.RepeatWrapping)
+ assert.equal(map.wrapT,T.RepeatWrapping)
+ assert.ok(map.generateMipmaps)
+ const heightAt=(x,y)=>data[4*(y*width+(x+width)%width)+3]
+ let low=0,high=0,rising=0,falling=0,left=0,right=0
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=4*(y*width+x),h=data[i+3]
+  if(h<32)low++
+  if(h>144)high++
+  if(h<54)continue
+  const dx=heightAt(x+1,y)-heightAt(x-1,y)
+  if(dx>16){rising++;left+=data[i+1]}
+  if(dx< -16){falling++;right+=data[i+1]}
+ }
+ assert.ok(low>.16*width*height&&high>.065*width*height)
+ assert.ok(left/rising>1.14*right/falling)
+})
+
 test('both resting zones are flat and all triangles clear the midwater swim path',()=>{
  const tri=new T.Triangle()
  for(const [left,right,near,far,h] of [
@@ -69,6 +93,29 @@ test('both waterfalls have solid crests and open drops into the pool',()=>{
     assert.ok(top(x,d+(end-d)*t)<y+(1.65-y)*t-.03)
    }
   }
+ }
+})
+
+test('snail soles stay on their sloping boulders at both ends of a walk',()=>{
+ const brook=brookLife(),motion=[],residents=[],targets=new Map()
+ brookBed({k:kit({grid,mesh,material},null,3287),material,group:new T.Group(),brook,motion,residents},targets,bed)
+ const snails=residents.filter(r=>r.model==='river-snail')
+ const walkers=brook.bottom.filter(r=>r.kind==='river-snail')
+ assert.equal(snails.length,15)
+ const probes=[],heights=[]
+ for(const dx of [-.007,0,.007])for(const dz of [-.00182,.00182]){
+  for(const a of walkers)a.p.set(a.x+dx,a.y,a.z+dz)
+  for(const move of motion)move(1)
+  for(const {o} of snails)for(const x of [-.27,0,.27])for(const z of [-.036,.036]){
+   const p=V(x,0,z).applyMatrix4(o.matrix)
+   probes.push([p.x,.41,p.z])
+   heights.push(p.y)
+  }
+ }
+ seatOnRocks(bed,probes)
+ for(const [i,p] of probes.entries()){
+  const gap=heights[i]-p[1]
+  assert.ok(gap<.0003&&gap>-.0008,'foot gap '+gap)
  }
 })
 
