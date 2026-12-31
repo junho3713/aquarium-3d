@@ -13,6 +13,7 @@ import {breathPeriod} from '../src/seal-time.js'
 import {gulpAt,riverCenter,riverPass,riverPeriod,riverBreaths,silverAge,silverLip} from '../src/pirarucu.js'
 import {shoalCenter,discusCenter} from '../src/river-shoal.js'
 import {brookViews,stream} from '../src/meadow-route.js'
+import {fishLOD} from '../src/mesh-lod.js'
 import {birdPose} from '../src/brook-birds.js'
 import {shower,strikes} from '../src/brook-weather.js'
 import {east} from '../src/east-route.js'
@@ -1296,6 +1297,42 @@ test('brook portraits and instance picks stay together, including after culling'
   }
  }
  eye.position=previous
+})
+
+test('brook closeups swap the surface only and restore the light mesh on exit',()=>{
+ const camera=new T.PerspectiveCamera(60,1,.035,85)
+ const dummy=[new T.BoxGeometry()]
+ const models={ray:dummy,clown:dummy,marlin:dummy,tuna:dummy,anemone:dummy,school:[]}
+ for(const id of ['tadpole','diving-beetle','river-shrimp']){
+  const {o,closeGeometry:close,length}=targets.get(id).info
+  const low=o.geometry
+  assert.ok(close.index.count>low.index.count*2)
+  assert.ok(close.index.array instanceof Uint16Array)
+  const tags=g=>new Set(Array.from({length:g.attributes.uv.count},(_,i)=>g.attributes.uv.getX(i)))
+  assert.deepEqual(tags(close),tags(low))
+  for(const a of Object.values(close.attributes))assert.ok(a.array.every(Number.isFinite))
+  const root=new T.Group(),batch=new T.InstancedMesh(low,o.material,2)
+  const members=[batch,new T.Object3D()].map(o=>{
+   root.add(o)
+   o.position.z=-3
+   return {batch,o,length,annex:true}
+  })
+  members[0].closeGeometry=close
+  const update=fishLOD(members,models)
+  update(camera,760)
+  assert.equal(batch.geometry,low)
+  update(camera,760,members[1])
+  assert.equal(batch.geometry,close)
+  assert.equal(batch.count,2)
+  update(camera,760)
+  assert.equal(batch.geometry,low)
+  camera.zoom=24
+  camera.updateProjectionMatrix()
+  update(camera,760)
+  assert.equal(batch.geometry,close)
+  camera.zoom=1
+  camera.updateProjectionMatrix()
+ }
 })
 
 test('stream spray coincides with both crossings per bird and the rain fades in and out',()=>{

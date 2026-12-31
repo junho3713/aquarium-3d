@@ -148,7 +148,9 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
   const threshold=batch?150:windowPixels.get(info.model)
   if(!threshold)continue
   const high=info.o.geometry
-  if(high?.index?.count>=4500&&!models.has(high)){
+  if(info.closeGeometry){
+   models.set(high,{high:info.closeGeometry,low:high,threshold})
+  }else if(high?.index?.count>=4500&&!models.has(high)){
    const low=shadowLOD(high)
    if(low!==high)models.set(high,{high,low,threshold})
   }

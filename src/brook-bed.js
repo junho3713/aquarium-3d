@@ -1,4 +1,4 @@
-import {colony,portrait,tau,seatOnRocks} from './brook-kit.js'
+import {colony,portrait,closeSurface,tau,seatOnRocks} from './brook-kit.js'
 
 const {sin,cos,PI}=Math
 const ink=[.034,.022,.013],amber=[.783,.417,.161]
@@ -43,23 +43,120 @@ const crabWalk=`
   p.z+=.068*stepSize*sin(wave);
  }else if(part==1.)p.y+=.031*sin(age*2.1+p.z*6.);
 `
-function shrimp({oval,line,sweep}){
- const green=[.605,.588,.374],pale=[.813,.784,.526]
- sweep([[-.422,.128,0,.018],[-.345,.134,0,.038],[-.213,.179,0,.052],
-  [-.124,.183,0,.061],[-.022,.152,0,.071],[.122,.128,0,.088],
-  [.253,.144,0,.058],[.37,.205,0,.001]],green,0,10,2)
- for(const s of [-1,1]){
-  oval(-.412,.104,.031*s,.094,.015,.044,green,0,.213,8,4)
-  line([[.182,.167,.029*s],[.237,.189,.072*s]],.016,green)
-  oval(.24,.192,.071*s,.024,.024,.022,ink,2,0,8,5)
-  for(let j=0;j<5;j++){
-   const x=.169-j*.067
-   line([[x,.117,.034*s],[x+.039,.054,.077*s,.66],[x+.087,.011,.092*s,.24]],.009,pale,1,5)
+// Keep the thorax at y=.14 and the feet at zero: these are the bird's
+// grasp point and the gravel contact used by the live hunting sequence.
+function shrimp({oval,line,sweep},close=false){
+ const shell=[.68,.643,.427],pale=[.857,.785,.526],amber=[.714,.452,.183]
+ const steps=close?2:1,sides=close?6:4
+ const body=[[-.407,.093,0,.017,.018],[-.358,.111,0,.031,.026],[-.276,.153,0,.044,.032],
+  [-.211,.178,0,.059,.044],[-.148,.183,0,.071,.055],[-.091,.177,0,.075,.058],
+  [-.042,.161,0,.076,.062],[.019,.15,0,.077,.066],[.103,.145,0,.078,.068],
+  [.191,.145,0,.068,.058],[.232,.147,0,.048,.04],[.249,.149,0,.009,.026]]
+ // Each abdominal plate overlaps the next at the rounded bend of the back.
+ if(close){
+  for(let i=6;i>=1;i--){
+   const [x,y,z,h,w]=body[i]
+   body.splice(i+1,0,[x+.009,y,z,h*.919,w*.912])
   }
-  for(let j=0;j<2;j++)line([[.227,.144,.034*s],[.347,.181,.083*s,.9],
-   [.481,.211-j*.097,.152*s,.64],[.604,.189-j*.161,.275*s,.12]],.005,pale,3,4,2)
+ }
+ sweep(body,shell,0,close?16:9,steps)
+ sweep([[.15,.193,0,.024,.023],[.24,.202,0,.016,.008],[.317,.21,0,.009,.004],
+  [.383,.235,0,.0003,.0003]],pale,4,sides,steps)
+ if(close)for(let i=0;i<6;i++){
+  const x=.212+.023*i,y=.216+.006*(i/5)**2
+  line([[x,y-.006,0],[x+.007,y+.014-.001*i,0,.03]],.004,amber,4,4)
+ }
+ sweep([[-.501,.061,0,.001,.002],[-.428,.082,0,.008,.02],[-.374,.106,0,.017,.019]],shell,5,sides,steps)
+ for(const s of [-1,1]){
+  for(const j of [0,1]){
+   sweep([[-.391,.099,.011*s,.008,.01],[-.429,.073,(.032+j*.021)*s,.008,.023],
+    [-.475+j*.024,.054,(.044+j*.041)*s,.006,.024],[-.491+j*.027,.051,(.047+j*.05)*s,.001,.002]],shell,5,sides,steps)
+  }
+  line([[.179,.173,.028*s],[.212,.184,.057*s,.89],[.23,.19,.066*s,.78]],.02,shell,0,sides)
+  oval(.231,.191,.067*s,.02,.02,.018,ink,2,0,close?12:7,close?8:4)
+  for(let j=0;j<5;j++){
+   const x=.171-j*.049,r=.104-.05*j,z=.116+.012*cos(2*j)
+   const leg=[[x,.104,.036*s],[x+r*.32,.077,.069*s,.82],[x+r*.78,.087,z*s,.78],
+    [x+r*1.24,.031,(z+.014)*s,.59],[x+r*1.48,.006,(z+.023)*s,.23]]
+   line(leg,.0095,pale,1,sides,steps)
+   if(close&&j<2){
+    const [u,v,w]=leg[3]
+    line([[u,v,w],[u+.018,.01,w,.83],[u+.038,.008,w,.1]],.0058,amber,1,4)
+   }
+   if(close||j%2===0){
+    const u=-.04-.048*j
+    line([[u,.13,.024*s],[u-.029,.092,.042*s,1.33],[u-.06,.069,.047*s,.08]],.009,shell,6,sides)
+   }
+  }
+  for(const j of [0,1]){
+   line([[.213,.146,.036*s],[.317,.167-j*.025,.077*s,.76],
+    [.421,.196-j*.089,.116*s,.59],[.543,.22-j*.148,.174*s,.43],
+    [.659,.202-j*.167,.29*s,.12]],.0048,pale,3,sides,steps)
+  }
+  if(close){
+   line([[.227,.153,.028*s],[.304,.183,.036*s,.64],[.437,.231,.081*s,.4],
+    [.49,.274,.104*s,.12]],.0039,pale,3,4,2)
+   sweep([[.219,.157,.044*s,.011],[.282,.156,.069*s,.01,.016],
+    [.329,.16,.073*s,.002]],shell,4,6,2)
+  }
  }
 }
+const prawnSkin=`
+ if(part==2.){
+  col+=vec3(.094,.141,.127)*smoothstep(.021,.9,shineDir.y);
+  col+=vec3(.61,.74,.67)*(1.-smoothstep(.001,.005,length(L.xy-vec2(.238,.198))));
+  wet=1.12;
+ }else{
+  float amber=.5+.5*sin(4.31*individual);
+  float glass=pow(sat(1.+dot(rd,norm)),1.3);
+  float fleck=smoothstep(.61,.83,.67*dust+.33*mottling);
+  vec3 cuticle=mix(vec3(.342,.456,.293),vec3(.548,.487,.307),amber);
+  col=mix(cuticle,B,.21+.21*mottling+.17*dust);
+  if(part==0.){
+   float shell=1.-smoothstep(.002,.018,L.x);
+   float bend=L.x+.61*abs(L.z)+.21*L.y;
+   float rib=cos(99.*bend+1.1*sin(23.*L.x)+.53*mottling);
+   float mask=sin(87.*(L.x+.054*cos(16.*L.y)+.36*abs(L.z))+.76*mottling);
+   float bands=smoothstep(.758,.97,mix(mask,rib,shell));
+   float gut=1.-smoothstep(.007,.038,abs(L.y-.157-.018*sin(-L.x*15.)+.16*abs(L.z)));
+   col*=1.-.39*gut-.29*bands-.18*fleck;
+   col+=vec3(.17,.174,.115)*smoothstep(.91,1.,-rib)*shell;
+   col+=vec3(.284,.217,.097)*smoothstep(.748,.887,dust)*smoothstep(.131,.196,L.y);
+   alpha=.68+.29*glass+.13*bands+.22*gut;
+  }else if(part==1.||part==3.){
+   float stripe=smoothstep(.68,.97,cos(116.*L.y+40.*abs(L.z)));
+   col=mix(col,vec3(.802,.455,.119),stripe*.82);
+   col*=.75+.24*dust;
+  }else{
+   col*=.81+.18*mottling-.31*fleck;
+   alpha=.68+.31*glass;
+  }
+  col+=vec3(.251,.275,.207)*glass;
+  wet=.63;
+ }
+`
+const prawnMotion=`
+ float run=stepDrive[int(individual)],flee=tailDrive[int(individual)];
+ if(part==1.){
+  float stepPhase=16.*age+p.x*59.+2.8*sign(p.z);
+  float foot=1.-smoothstep(.0,.094,p.y);
+  p.x+=(.006+.026*run)*foot*sin(stepPhase);
+  p.y+=(.005+.022*run)*foot*max(.0,cos(stepPhase));
+ }else if(part==3.){
+  float tip=smoothstep(.234,.64,p.x);
+  p.y+=.048*tip*sin(3.7*age+p.x*7.+sign(p.z));
+  p.z+=.053*tip*sin(2.43*age+p.x*6.);
+ }else if(part==6.){
+  p.x+=.022*(1.-smoothstep(.064,.127,p.y))*sin(22.*age+39.*p.x);
+ }
+ if(p.x<-.118){
+  float flick=(.091*sin(3.3*age)+flee*(.32+.17*sin(21.*age)))*smoothstep(.118,.426,-p.x);
+  mat2 curl=mat2(cos(flick),sin(flick),-sin(flick),cos(flick));
+  vec2 joint=vec2(-.118,.165);
+  p.xy=joint+curl*(p.xy-joint);
+  norm.xy=curl*norm.xy;
+ }
+`
 function snail({oval,line,surface,V}){
  const horn=[.223,.214,.11]
  oval(0,.094,0,.345,.092,.152,horn)
@@ -92,21 +189,18 @@ export function brookBed(context,targets,ground){
   const [x,z]=sites[Math.floor(i/4)]
   return brook.bottomDweller('river-shrimp',x+.144*((i+1)%4-1.5),.41,z+.081*sin(i*2.25),-.12,size)
  })
+ const stepDrive=new Float32Array(sizes.length),tailDrive=stepDrive.slice()
  const prawns=colony(context,'river-shrimp',sizes,shrimp,(t,o,i)=>{
-  brook.groundPose(group[i],o)
- },`
- if(part!=2.){
-  float lines=pow(.5+.5*cos(L.x*104.+3.*L.y),6.);
-  col=mix(vec3(.173,.297,.199),B,.46+.25*dust+.161*lines);
-  col*=.62+.42*mottling+.21*lines;
- }
- `,`
- if(part==1.)p.x+=.022*sin(22.*age+p.x*34.);
- if(part==3.)p.y+=.041*sin(7.*age+p.x*12.);
- p.y+=.029*sin(age*5.)*smoothstep(.18,.52,-p.x);
- `)
- portrait(context,targets,prawns,[1.67,.313,.592],[-2.762,.537,-.784],{
-  track:(t,out)=>{out.copy(prawns.o.position);out.y+=.026}
+  const a=group[i]
+  brook.groundPose(a,o)
+  stepDrive[i]=a.grip||a.flee?0:a.effort
+  tailDrive[i]=!a.grip&&a.flee?a.effort:0
+ },prawnSkin,prawnMotion,null,{stepDrive:{value:stepDrive},tailDrive:{value:tailDrive}})
+ closeSurface(context,prawns,shrimp)
+ prawns.o.material.transparent=true
+ prawns.o.material.forceSinglePass=true
+ portrait(context,targets,prawns,[1.67,.196,.224],[-2.762,.537,-.784],{
+  track:(t,out)=>{out.copy(prawns.o.position);out.y+=.012}
  })
  const places=Array.from({length:15},(_,i)=>{
   const [x,z]=stones[Math.floor(i/3)],a=tau*(i%3)/3

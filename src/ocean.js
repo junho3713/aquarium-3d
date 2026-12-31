@@ -3275,7 +3275,10 @@ function habitatZoom(){
    return clamp(baseZoom(),zoomLimit(),target.flightZoom(t,wing.focusRange,camera.aspect,camera.fov))
   }
   if((target.meadow||target.glide)&&!reduced)return bayZoom()
-  const [distance,height,width]=reduced?target.still:target.tracking
+  const [fixed,height,width]=reduced?target.still:target.tracking
+  // Keep small subjects readable as they move between the pane and the
+  // gravel. Manual zoom and reduced-motion portraits stay at a fixed lens.
+  const distance=!reduced&&target.info?.closeGeometry&&wing.focusRange||fixed
   return max(baseZoom(),2*Math.tan(camera.fov*PI/360)*distance*min(1/height,camera.aspect/width))
  }
  if(isMacro(wing.view)){
@@ -3593,6 +3596,8 @@ function exposeScene(photo=false){
   macroOptics.render(renderer,world,camera,range,aperture,fullQuality)
  }else if(wing?.view==='arowana'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,.0038+.0052*wing.surfaceLook,fullQuality)
+ }else if(!reduced&&annex.targets.get(wing?.view)?.info?.closeGeometry){
+  macroOptics.render(renderer,world,camera,wing.focusRange,.011,fullQuality)
  }else if(wing?.view==='salamander-face'||wing?.view==='ayu'&&!reduced){
   macroOptics.render(renderer,world,camera,wing.focusRange,wing.view==='ayu'?.023:.012,fullQuality)
  }else if(wing?.view==='crab-feed'){
@@ -4399,7 +4404,7 @@ function watchBloom(){
  tarPitch=Math.atan2(dy,Math.hypot(dx,dd))-.17
  if(target.info.room===12){
   wing.focusRange=Math.hypot(dx,dy,dd)
-  if(target.flightZoom&&!wing.freeLens&&!reduced)zoomGoal=habitatZoom()
+  if((target.flightZoom||target.info.closeGeometry)&&!wing.freeLens&&!reduced)zoomGoal=habitatZoom()
  }
  if((target.meadow||target.glide)&&!reduced){
   wing.focusRange=Math.hypot(dx,dy,dd)
@@ -5397,7 +5402,7 @@ function frame(now){
  lighting.value.lerp(targetLight,reduced?1:1-exp(-dt*5));dirty=true
  }
  ambience()
- const striking=wing?.view==='kingfisher'||wing?.view==='dipper'||wing?.view==='tree-frog'
+ const striking=wing?.view==='kingfisher'||wing?.view==='dipper'||wing?.view==='tree-frog'||wing?.view==='diving-beetle'
  let k=reduced?1:1-exp(-dt*(auto&&joining?1.45:striking?39:15))
  if(advance||dirty||abs(tarYaw-yaw)+abs(tarPitch-pitch)>.00005){
  const turn=(tarYaw-yaw)*k

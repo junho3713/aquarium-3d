@@ -89,6 +89,15 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
  return instanceColony(context,model,lengths,template.geometry,shader,move,seconds,rootHeight,clock)
 }
 
+// Provide a second surface for a magnified specimen. Both resolutions
+// use the same instance transforms, picking IDs, uniforms and material.
+export function closeSurface({k},info,shape){
+ shape(sculpt(k),true)
+ const close=k.flush(null,false,info.o.material)
+ close.removeFromParent()
+ info.closeGeometry=close.geometry
+}
+
 // Keep picking IDs, camera targets and culling identical for shared
 // ocean meshes and animals sculpted in the local exhibit.
 export function instanceColony({group,residents,motion,modelSpan=1},model,lengths,geometry,shader,move,seconds,rootHeight,clock){
