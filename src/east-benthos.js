@@ -265,7 +265,7 @@ const footwork=fiddler=>`
   float stepUp=max(0.,sin(phase+.51*sin(.63*age)));
   stepUp*=stepUp*(.68+.32*sin(1.314*age+individual));
   ${fiddler?'':`
-  float drive=hermitStride[gl_InstanceID];
+  float drive=hermitStride[int(individual)];
   stepUp*=drive;
   p.x-=.057*drive*cos(phase+.51*sin(.63*age))*smoothstep(.0,.24,.173-p.y);`}
   float span=side*(${fiddler?'.463':'.391'}-.014*abs(joint-1.5));

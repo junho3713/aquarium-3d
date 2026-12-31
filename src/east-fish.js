@@ -102,8 +102,8 @@ const skin=`
 `
 
 const motion=`
- float spit=gl_InstanceID==0?archerSpit:0.;
- float bite=gl_InstanceID==0?archerBite:0.;
+ float spit=individual==0.?archerSpit:0.;
+ float bite=individual==0.?archerBite:0.;
  float breath=.5+.5*sin(4.89*age);
  float gill=(.036*breath+.032*spit+.075*bite)*exp(-pow(abs(26.*(p.x-.254)),2.));
  p.z*=1.+gill;
@@ -117,7 +117,7 @@ const motion=`
  float effort=.5+.5*sin(.91*age+.84*sin(1.31*age+individual));
  float t1=age*4.39+9.13*p.x-.86*cos(.91*age);
  float reach=max(.0,.174-p.x);
- float push=finDrive[gl_InstanceID];
+ float push=finDrive[int(individual)];
  float amp=.317*reach*reach*push*(.42+.58*effort);
  p.z+=amp*sin(t1);
  norm.x-=norm.z*(amp*9.13*cos(t1)-reach*.65*push*(.42+.58*effort)*sin(t1));

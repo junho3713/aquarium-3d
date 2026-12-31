@@ -157,12 +157,14 @@ export class Overlook{
  // reach 90° too, keeping the same front edge all the way up and back.
  get elevation(){return this.tilt??90}
  reset(){
-  this.zoom=1
+  this.zoom=this.pond?3:1
+  this.pond?.reset()
   this.pitchGoal=null
   this.turn=this.goal=0
   this.dx=this.dz=0
  }
  select(tanks,key){
+  this.pond=null
   this.tanks=tanks
   this.deck=tanks.find(d=>d.key===key)||tanks[0]
   const {room,group,key:id}=this.deck
@@ -199,14 +201,18 @@ export class Overlook{
   return true
  }
  pan(dx,dy){
-  this.dx-=dx*this.camera.right*2
-  this.dz-=dy*(this.camera.top-this.camera.bottom)
+  const view=this.pond??this
+  view.dx-=dx*this.camera.right*2
+  view.dz-=dy*(this.camera.top-this.camera.bottom)
  }
  magnify(scale){
   this.zoom=clamp(this.zoom*scale,1,10)
  }
  snapshot(){
-  return {key:this.deck.key,dx:this.dx,dz:this.dz,zoom:this.zoom,elevation:this.tilt,turn:this.turn}
+  const {dx,dz}=this.pond??this
+  const state={key:this.deck.key,dx,dz,zoom:this.zoom,elevation:this.tilt,turn:this.turn}
+  if(this.pond)state.koiIndex=this.pond.index
+  return state
  }
  restore(state){
   if(![state.dx,state.dz,state.zoom].every(Number.isFinite))return
@@ -214,8 +220,9 @@ export class Overlook{
   this.tilt=Number.isFinite(state.elevation)?clamp(state.elevation,10,90):null
   this.swivel(this.tilt!=null&&Number.isFinite(state.turn)?state.turn:0)
   this.turn=this.goal
-  this.dx=state.dx
-  this.dz=state.dz
+  const view=this.pond??this
+  view.dx=state.dx
+  view.dz=state.dz
   this.zoom=clamp(state.zoom,1,10)
  }
  // A regular tilted near plane would cut through the foreground and
@@ -269,8 +276,20 @@ export class Overlook{
   const sideMargin=room===1||room===6?0:s
   const span=Math.max(w*.51,w*c-h*sideMargin)
   const safeW=w*down+s*v,safeH=(h*down+c*v)*(key==='reef-hall'?1-.42*s:1)
-  const scale=.495*Math.min(height,span/aspect,
-   safeW/(down*c*aspect+s),safeH/(down*s*aspect+c))/this.zoom
+  const fit=.495*Math.min(height,span/aspect,
+   safeW/(down*c*aspect+s),safeH/(down*s*aspect+c))
+  let scale=fit/this.zoom
+  if(this.pond){
+   const p=this.pond.center,ax=p.x-x,az=p.z-z
+   const a=Math.cos(angle),b=Math.sin(angle)
+   scale=Math.min(fit,3*this.pond.length*Math.max(.88,1/aspect)/this.zoom)
+   // Transform the swimming depth as well as the horizontal route.
+   // The same edge constraints then protect both upright and tilted views.
+   this.pond.dx=clamp(this.pond.dx,-scale*aspect,scale*aspect)
+   this.pond.dz=clamp(this.pond.dz,-scale,scale)
+   this.dx=ax*a-az*b+this.pond.dx
+   this.dz=(ax*b+az*a)*down-(p.y-(ceiling+bottom)*.5)*back+this.pond.dz
+  }
   cam.right=scale*aspect
   cam.left=-cam.right
   const rx=span/2-cam.right,rz=height/2-scale

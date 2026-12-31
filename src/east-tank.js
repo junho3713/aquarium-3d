@@ -11,7 +11,7 @@ import {skipperPose,landingRipple} from './skipper-motion.js'
 import {Mesh,Object3D,Sphere,Vector3,Vector4,ShaderMaterial} from 'three'
 import {insectMesh,insectSkin,insectStroke} from './river-insect.js'
 import {archerLength,archerPose,archerCamera,ArcherHunt,tide,arc,flight,launch,cutoff} from './archer-hunt.js'
-import {colony,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook-kit.js'
+import {colony,colonySlots,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook-kit.js'
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {rayTurn} from './east-benthos.js'
@@ -22,6 +22,8 @@ import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
 export {tide}
 const levels=[1.663,2.133,8.71,2.622,pondLevel]
+// These colonies address every per-animal uniform by original member ID.
+const slotted=new Set(['archer','fiddler','hermit','koi','goldfish'])
 const waterColor=['.197,.413,.257','.201,.838,.827','.087,.512,.681','.188,.525,.711','.363,.523,.247']
 export const lengths={
  archer:[archerLength,.38,.358,.37,.35],mudskipper:[.339,.247],rockskipper:[.269,.26],fiddler:[.209,.157,.171,.193],
@@ -234,6 +236,7 @@ function windowLife(context,targets,area,clock,pelagic){
    }
    const paint=id==='beluga'?{...context,skinDecl:skinDecl+'uniform float belugaFace[3];'}:context
    info=colony(paint,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
+   if(slotted.has(id))colonySlots(info)
   }
   const pose=new Object3D()
   eastPose(id,0,pose)

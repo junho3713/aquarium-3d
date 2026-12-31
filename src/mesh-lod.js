@@ -178,7 +178,7 @@ export function fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,distan
    models.set(high,{high,low:high,threshold})
   }else if(high?.index?.count>=4500&&!models.has(high)){
    const low=shadowLOD(high)
-   if(low!==high)models.set(high,{high,low,threshold})
+   if(low!==high||info.brookSlot)models.set(high,{high,low,threshold})
   }
  }
  for(const info of individuals){

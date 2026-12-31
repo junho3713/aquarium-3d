@@ -105,13 +105,18 @@ export function closeSurface({k},info,shape){
  const close=k.flush(null,false,info.o.material)
  close.removeFromParent()
  info.closeGeometry=close.geometry
+ colonySlots(info)
+}
+
+export function colonySlots(info){
  // The macro lens often shows just one animal out of twenty. Keep the
  // original ID for picking, pigmentation, strokes and uniforms when
  // the renderer gathers non-adjacent individuals into one draw.
  const batch=info.batch
  const slot=new T.InstancedBufferAttribute(Float32Array.from({length:batch.count},(_,i)=>i),1)
  slot.setUsage(T.DynamicDrawUsage)
- for(const g of [batch.geometry,info.closeGeometry])g.setAttribute('brookSlot',slot)
+ batch.geometry.setAttribute('brookSlot',slot)
+ info.closeGeometry?.setAttribute('brookSlot',slot)
  batch.material.defines.BROOK_SLOTS=1
  info.brookSlot=slot
 }

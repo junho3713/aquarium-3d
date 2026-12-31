@@ -59,9 +59,11 @@ function fins(k,koi){
  }
  for(const s of [-1,1]){
   if(koi){
+   // Fan the leading rays outwards and trail the softer ones along
+   // the flank. A vertical fan collapses to a line over the pond.
    fin(k,4,[[.242,-.025,.078],[.233,-.044,.072],[.214,-.058,.062]],
-    [[.089,-.043,.181],[.071,-.055,.19],[.068,-.072,.189],[.084,-.103,.174],
-     [.117,-.126,.146],[.138,-.132,.127],[.166,-.132,.108]],14,s,.013,-.014)
+    [[.176,-.036,.201],[.151,-.041,.211],[.12,-.054,.206],[.092,-.071,.19],
+     [.076,-.089,.166],[.078,-.106,.136],[.104,-.116,.112],[.133,-.119,.092]],14,s,.008,-.008)
    fin(k,3,[[.026,-.078,.029],[-.025,-.075,.02]],
     [[-.074,-.151,.081],[-.105,-.154,.076],[-.127,-.143,.063],[-.128,-.116,.048]],8,s,.006)
   }else{
@@ -289,14 +291,14 @@ function pigment(koi){
 // change in speed never resets a tail beat or causes an abrupt kick.
 function motion(koi){
  return `
- float drive=finDrive[gl_InstanceID];
+ float drive=finDrive[int(individual)];
  float breath=sin(4.31*age+.31*sin(1.59*age));
  float pace=.5+.5*sin(.91*age+.72*sin(1.27*age+individual));
  ${koi?`
  float meal=mod(brookTime,${mealPeriod}.);
  float gather=smoothstep(2.47,4.49,meal)-smoothstep(10.11,13.1,meal);
  pace*=1.-.86*gather;
- float gulp=biteDrive[gl_InstanceID];
+ float gulp=biteDrive[int(individual)];
  `:`float gulp=.09*(1.+breath);`}
  float flex=drive*(.5+.5*pace);
  float side=sign(L.z);
@@ -337,6 +339,8 @@ function motion(koi){
   float wave=age*${koi?'4.46':'5.77'}+6.42*L.x+4.57*L.y;
   ${koi?`
   p.z+=.012*tip*sin(wave-.9)*(.31+drive);
+  // The two lobes twist slightly out of phase as the tail recovers.
+  p.z+=.019*tip*(2.*B.y-1.)*cos(wave-.42);
   p.y+=.005*tip*cos(wave+.45);
   `:`
   float delay=1.47*B.x+side*.37;

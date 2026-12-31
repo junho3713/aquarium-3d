@@ -71,6 +71,7 @@ export function eastStops(extension){
  }
  stops['beluga-ring']=stops.beluga.slice()
  stops['ray-forage']=stops['lagoon-ray'].slice()
+ stops['koi-pattern']=stops.koi.slice()
  return stops
 }
 

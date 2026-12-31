@@ -2,6 +2,7 @@ import * as T from 'three'
 import {loadGraphics,saveGraphics,renderRatio,graphicsTrial} from './graphics.js'
 import {swimTime,shoalClock} from './swim-rhythm.js'
 import {Overlook,PassageFocus,tankAt} from './overlook.js'
+import {PondView} from './pond-view.js'
 import {SchoolFocus} from './school-overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
@@ -2554,6 +2555,7 @@ world.add(annex.root)
 // feeding and breathing shots are cued to the start of an event.
 const riverStart=Math.random()*32*riverPeriod
 const pondClock=annex.targets.get('koi').leap
+const pondFish=annex.residents.filter(info=>info.model==='koi')
 const pondStart=Math.floor(32*Math.random())*pondClock.period+14+21*Math.random()
 annex.riverClock.offset=riverStart
 pondClock.offset=pondStart
@@ -3455,6 +3457,7 @@ function leaveDeck(resume=false){
  const follow=upper.deck.follow
  upper.sky?.removeFromParent()
  upper.deck=null
+ upper.pond=null
  if(follow){
   sky.visible=true
   horizon.visible=false
@@ -3480,7 +3483,7 @@ function leaveDeck(resume=false){
  }
  deckControls()
 }
-function enterDeck(saved,elevation=null){
+function enterDeck(saved,elevation=null,koiIndex=saved?.koiIndex){
  upper.tilt=elevation
  if(auto)walk(false)
  themes.stop()
@@ -3496,6 +3499,10 @@ function enterDeck(saved,elevation=null){
   const center=loc(s,offset,0)
   upper.select([{room:1,key:'ring',group:scene,x:center.x,z:center.z,top:8.84,
    width:38,depth:35,heading:-s/R,follow:passageFocus()}])
+ }
+ if(upper.deck.room===19&&Number.isInteger(koiIndex)&&pondFish[koiIndex]){
+  upper.pond=new PondView(pondFish,koiIndex)
+  upper.reset()
  }
  if(saved)upper.restore(saved)
  updateArea()
@@ -3548,6 +3555,10 @@ function drawDeck(){
    passageRange.value.set(follow.center.x,follow.center.z,follow.range)
   }
  }
+ if(upper.pond){
+  advance(t)
+  upper.pond.sample(t)
+ }
  const lens=upper.frame(camera.aspect,lighting.value.y)
  if(room===6)observatory.animate(t)
  else{
@@ -3578,10 +3589,10 @@ function drawDeck(){
    court.expose(lens.position)
    watch=saved;windowAim=aim;s=station
   }else{
-   advance(t)
+   if(!upper.pond)advance(t)
    skylight.aim(lens.position,lighting.value)
   }
-  fishDetail(lens,renderer.domElement?.height,follow?.subject,group)
+  fishDetail(lens,renderer.domElement?.height,upper.pond?.subject??follow?.subject,group)
   if(room===1)jellyDetail(lens,renderer.domElement?.height)
  }
  exposeScene()
@@ -4062,6 +4073,10 @@ function showInfo(info){
   const close=wing?.view==='beluga-ring'
   focus.textContent=close?'벨루가 전체 보기':'공기 고리 보기'
   focus.onclick=()=>lookAtAnimal(close?'beluga':'beluga-ring')
+ }else if(info.model==='koi'){
+  const current=upper.pond?.subject===info
+  focus.textContent=current?'무리로 돌아가기':'이 잉어 따라보기'
+  focus.onclick=()=>lookAtAnimal(current?'koi':'koi-pattern',false,info)
  }else if(annex.targets.has(info.model)){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
@@ -4589,6 +4604,12 @@ function watchRiver(){
 }
 diveWatch.onclick=()=>{
  if(diveWatch.getAttribute('aria-disabled')==='true')return
+ if(upper.pond){
+  themes.stop()
+  showInfo(null)
+  upper.pond.next(t,paused||reduced)
+  updateArea();dirty=true;hints();return
+ }
  if(burrowViews.includes(watch?.windowId)){
   themes.stop()
   if(burrow.life.warn())setPaused(false)
@@ -4743,7 +4764,7 @@ function updateArea(){
   const wait=(splashAt-(t+annex.diveClock.offset)%divePeriod+divePeriod)%divePeriod
   const breathing=t%breathPeriod
   const next=atShelf?shelfNext(watch?.shelf):dive&&nextDeepView(dive)
-  const text=partners?partners.label:
+  const text=upper.pond?'다음 잉어 →':partners?partners.label:
    dragonet?(dragonet.canFeed?'먹이 주기':dragonet.time-dragonet.lastDrop<1.4?'먹이가 내려와요':'먹이 주기 · '+Math.ceil(dragonet.cooldown)+'초'):
    watch?.growth?watch.growth.label+' ↗':
    watch?.canyon?(watch.canyon==='canyon'?'은빛 물고기 떼 ↗':'협곡 전체 보기'):
@@ -4768,7 +4789,9 @@ function updateArea(){
    wing.view==='penguin-swim'?'펭귄관 전체 보기':wing.showDive?'젠투펭귄과 나란히 ↗':wait>14.5||wait<.65?'다이빙 중 ↗':'다이빙 보기 ↗'
   if(diveWatch.textContent!==text)diveWatch.textContent=text
  }
- if(upper.deck?.label){
+ if(upper.pond){
+  name='비단잉어 '+(upper.pond.index+1)+' / '+pondFish.length
+ }else if(upper.deck?.label){
   name=upper.deck.label
   diveWatch.hidden=false
   diveWatch.textContent='이 수조 정면에서 보기 ↗'
@@ -5097,7 +5120,8 @@ function captureView(){
  if(upper.deck){
   view.overhead=upper.snapshot()
   const follow=upper.deck.follow
-  if(!follow)view.subject=null
+  if(upper.pond)view.subject='koi'
+  else if(!follow)view.subject=null
   else if(follow.group)view.subject='orca'
   else view.subject??=followStops.get(follow.subject.model)
  }
@@ -5160,7 +5184,7 @@ function captureFrame(metadata){
      const o=info?.o
      if(o?.visible&&o.geometry)preview.push([o,o.geometry,o.count])
     }
-    const lens=deck?upper.camera:camera,focus=deck?deck.follow?.subject:watch?.specimen
+    const lens=deck?upper.camera:camera,focus=deck?(upper.pond?.subject??deck.follow?.subject):watch?.specimen
     fishDetail(lens,canvas.height,deck?focus:focus??annex.targets.get(wing?.view)?.info,deck?.group)
     if(!deck||deck.room===1)jellyDetail(lens,canvas.height,focus)
    }
@@ -5790,6 +5814,8 @@ function canyonWatch(id){
  return {still:true,canyon:id,quiet:close,savedZoom:close?canyonZoom(camera.aspect,camera.fov):1}
 }
 function lookAtAnimal(id,fromPhoto=false,preferred=null){
+ const pattern=id==='koi-pattern'
+ if(pattern)id='koi'
  leaveDeck()
  if(id==='penguin-dive'&&!fromPhoto){
   const clock=annex.diveClock
@@ -5941,6 +5967,7 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
    yaw=tarYaw;pitch=tarPitch
   }
   zoomGoal=wing?habitatZoom():baseZoom()
+  if(pattern)enterDeck(null,null,Math.max(0,pondFish.indexOf(preferred)))
   dirty=true;hints();return
  }
  if(dive){
@@ -6233,8 +6260,8 @@ else if(view&&view!=='guide'&&view!=='finds'&&!view.startsWith('film-')&&(school
 lighting.value.copy(targetLight)
 const above=Number(params.get('above'))
 if(!params.has('tour')&&view!=='guide'&&view!=='finds'){
- if(above===1)enterDeck()
- else if(above>=10&&above<=90)enterDeck(null,Math.round(above))
+ if(above===1)enterDeck(null,null,upper.pond?.index)
+ else if(above>=10&&above<=90)enterDeck(null,Math.round(above),upper.pond?.index)
 }
 last=performance.now();frame(last);
 }
