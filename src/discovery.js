@@ -361,6 +361,7 @@ export const programs=[
    shot('mosa-pass','모사사우루스의 커다란 꼬리',14),
    shot('aurora','오로라가 번지는 얼음 해안',10),
    shot('beluga','벨루가가 지나가는 물길',12),
+   shot('beluga-ring','물속에 피어나는 벨루가의 공기 고리',8),
    shot('narwhal','물속에서 빛나는 나선형 엄니',12),
    shot('koi-pond','벚꽃잎이 떠 있는 연못',10),
    shot('koi','먹이를 따라 모이는 비단잉어',14)

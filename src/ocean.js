@@ -6,7 +6,7 @@ import {SchoolFocus} from './school-overlook.js'
 import {gardenStation,reefWindow,shelfNext,shelfNotes} from './reef-window.js'
 import {bay,bayNext,bayViews,streamViews,brookViews,streamNext,cascadeZoom,reflect} from './meadow-route.js'
 import {brookSound} from './brook-sound.js'
-import {east as eastWing,byRoom,eastAnimals,eastNext,eastGate} from './east-route.js'
+import {east as eastWing,byRoom,eastAnimals,eastAction,eastGate} from './east-route.js'
 import {musicPlayer,trackFor} from './music.js'
 import {Seabed,SwimSpace,bodyFor,smallBody} from './swim-space.js'
 import {galleryFish} from './gallery-fish.js'
@@ -4047,6 +4047,10 @@ function showInfo(info){
   const next=id===wing?.view?bayNext(id):id
   focus.textContent=bayLabels[next]
   focus.onclick=()=>lookAtAnimal(next)
+ }else if(info.model==='beluga'){
+  const close=wing?.view==='beluga-ring'
+  focus.textContent=close?'벨루가 전체 보기':'공기 고리 보기'
+  focus.onclick=()=>lookAtAnimal(close?'beluga':'beluga-ring')
  }else if(annex.targets.has(info.model)){
   const close=wing?.view===info.model
   focus.textContent=close?'수조 전체 보기':'가까이 보기'
@@ -4412,7 +4416,7 @@ function facingEast(){
  return wing.x>eastGate-4.2&&facingMeadow()
 }
 function northExhibit(){
- if(byRoom.has(section(wing)))return eastNext(section(wing),wing.view).id
+ if(byRoom.has(section(wing)))return eastAction(section(wing),wing.view).id
  if(section(wing)===12)return streamNext(wing.view)
  if(section(wing)===11)return bayNext(wing.view)
  if(section(wing)===10&&abs(wing.x-spiral.centre)<1.53)return 'chambers'
@@ -4724,7 +4728,7 @@ function updateArea(){
    pelagic?pelagic[1]+' ↗':
    atTrench?(wing.view==='crab-feed'?'수조 전체 보기':wing.view==='spider-crab'?'먹이 집는 모습 ↗':'일본거미게 가까이 ↗'):
    room===12?streamLabels[streamNext(wing.view)]+' →':
-   byRoom.has(room)?eastNext(room,wing.view).name+' →':
+   byRoom.has(room)?eastAction(room,wing.view).name+' →':
    room===11&&facingEast()?'맹그로브의 숲 →':
    room===10&&facingBrook()?'계곡의 숲으로 →':
    room===11?bayLabels[bayNext(wing.view)]+' →':
@@ -5049,6 +5053,7 @@ function captureView(){
  const title=upper.deck?(upper.deck.label||area)+(upper.elevation===90?' · 위에서 보기':' · 대각선 '+Math.round(upper.elevation)+'°'):
   wing?.view==='otter-paws'?'해달의 앞발과 조개':
   wing?.view==='discus-fry'?'그린 디스커스와 치어들':
+  wing?.view==='beluga-ring'?'벨루가의 공기 고리':
   dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
   watch?.canyon?(watch.canyon==='canyon'?'해저 협곡':'협곡의 은빛 물고기 떼'):
@@ -5856,11 +5861,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
      const cue=paused?clock.peak:0
      // Cue the nearest hunt instead of always draining the mangrove at entry.
      clock.offset=Math.round((t+clock.offset-cue)/clock.period)*clock.period+cue-t
-    }else if(id!=='koi')clock.offset=(paused?clock.peak:0)-t
-    else if(previousRoom!==19){
+    }else if(id==='koi'&&previousRoom!==19){
      const meal=Math.ceil((t+clock.offset)/clock.period)
      clock.offset=meal*clock.period+(paused?clock.peak:0)-t
-    }
+    }else if(id!=='koi'&&id!=='beluga'&&id!=='narwhal')clock.offset=(paused?clock.peak:0)-t
    }
    if(id==='dipper'&&!reduced)wing.lift=.86
    if(target.meadow){

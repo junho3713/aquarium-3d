@@ -22,7 +22,7 @@ export const east=[
   {id:'archelon',name:'아르켈론',english:'Archelon',tags:['파충류','고대 생물'],x:-2.49,text:'백악기의 거대한 바다거북을 가상 복원했어요. 넓은 앞지느러미와 휘어진 부리를 살펴보세요.'}
  ]},
  {room:17,id:'aurora',name:'북극의 바다',en:'Arctic ocean',color:'#b8b5ff',animals:[
-  {id:'beluga',name:'벨루가',english:'Beluga whale',tags:['포유류'],x:-1.39,text:'둥근 이마와 등지느러미 없이 매끈한 등이 특징이에요. 빙하 사이의 물길을 따라 헤엄쳐요.'},
+  {id:'beluga',name:'벨루가',english:'Beluga whale',tags:['포유류'],x:-1.39,text:'둥근 이마와 등지느러미 없이 매끈한 등이 특징이에요. 하얀 벨루가가 입술을 오므릴 때, 공기 고리가 물속으로 퍼져 나가는 모습을 살펴보세요.'},
   {id:'narwhal',name:'일각고래',english:'Narwhal',tags:['포유류'],x:1.48,text:'길게 자라난 엄니를 보세요. 비스듬히 감긴 나선과 등 쪽의 불규칙한 얼룩이 보여요.'},
   {id:'walrus',name:'바다코끼리',english:'Walrus',tags:['포유류'],x:4.03,text:'얼음 위에서 졸던 바다코끼리가 고개를 들면 두 엄니 사이의 수염이 부채처럼 펼쳐져요. 콧구멍과 수염이 함께 움직이는 순간을 찾아보세요.'}
  ]},
@@ -50,6 +50,11 @@ export function eastNext(room,id){
  const i=bay.animals.findIndex(b=>b.id===id)
  return bay.animals[i+1]||bay
 }
+const ringView={id:'beluga-ring',name:'벨루가의 공기 고리'}
+export function eastAction(room,id){
+ if(room===17&&id==='beluga')return ringView
+ return eastNext(room,id==='beluga-ring'?'beluga':id)
+}
 export function eastStops(extension){
  const stops={}
  for(const a of east){
@@ -61,6 +66,7 @@ export function eastStops(extension){
     'mosa-pass':2.34,elasmo:4.94,archelon:.87,narwhal:-.496,beluga:.34,
     walrus:2.031,mudskipper:.731,rockskipper:.785})[b.id]??.004]
  }
+ stops['beluga-ring']=stops.beluga.slice()
  return stops
 }
 

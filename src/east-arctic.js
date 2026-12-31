@@ -12,12 +12,12 @@ const adult=[
  [.254,.004,.099,.103,.107],[.297,.002,.09,.091,.098],
  [.322,.004,.083,.084,.087],[.346,.005,.081,.079,.08],
  [.365,.004,.085,.076,.079],[.397,.002,.091,.074,.076],
- [.426,.001,.089,.068,.07],[.448,-.001,.081,.062,.063],
- [.464,-.005,.074,.054,.058],[.48,-.008,.06,.048,.053],
- [.488,-.012,.047,.044,.048],[.49,-.014,.034,.043,.046],
- [.496,-.016,.024,.042,.042],[.505,-.015,.022,.038,.038],
- [.512,-.016,.02,.032,.032],[.516,-.017,.017,.026,.026],
- [.519,-.017,.012,.015,.017],[.52,-.017,.0001,.0001,.0001]
+ [.426,.001,.092,.069,.07],[.448,-.001,.088,.064,.064],
+ [.464,-.005,.079,.059,.059],[.478,-.008,.062,.054,.055],
+ [.484,-.012,.049,.052,.051],[.488,-.014,.038,.05,.049],
+ [.496,-.016,.031,.047,.046],[.505,-.015,.028,.042,.042],
+ [.512,-.016,.023,.035,.034],[.516,-.017,.017,.026,.025],
+ [.519,-.017,.009,.015,.013],[.52,-.017,.0001,.0001,.0001]
 ]
 const bull=[
  [-.457,.002,.0002,.0002,.0002],[-.43,.004,.016,.028,.016],
@@ -89,7 +89,11 @@ function carveWhale(k,tusk){
   const scapula=.008*bell((x-(tusk?.262:.238)+.39*(y+.05))/.052)*bell((y+.046)/.033)
   const trough=.0043*bell((x-.323-.38*y)/.014)*bell((y+.044)/.045)
   const fold=tusk?0:.0035*bell((x-.328-.43*y)/.007)*bell((y+.022)/.048)
-  const lip=tusk?0:.0049*bell((x-.479)/.041)*bell((y+.011-.061*(x-.48))/.007)
+  // Roll the upper lip down over a recessed seam. The pigment follows
+  // the same profile on the skin, including the centre of the muzzle.
+  const seam=-.02-.0045*ramp((x-.41)/.054)+.0075*ramp((x-.466)/.054)
+  const lip=tusk?0:ramp((x-.407)/.032)*ramp((.52-x)/.009)*
+   (.0046*bell((y-seam-.009)/.009)+.0017*bell((y-seam+.009)/.008)-.0021*bell((y-seam)/.004))
   const keel=bell((x+.299)/.136)*bell((Math.abs(h)-.89)/.327)
   return w*(1-.37*keel)+scapula+cheek+jaw-orbit+brow-trough-fold+lip
  },{sides:64})
@@ -100,24 +104,19 @@ function carveWhale(k,tusk){
  for(const lip of [0,1]){
   const path=Array.from({length:19},(_,i)=>{
    const u=i/9-1,x=air+.008*(1-u*u)+.004*lip,z=.016*u
-   return [x,top(x)-5.4*z*z+.00047,z,.15+.85*sqrt(1-u*u)]
+   return [x,top(x)-5.4*z*z-.00051,z,.15+.85*sqrt(1-u*u)]
   })
   k.line(path,lip?.00248:.00193,shade(c,lip?.973:.36),7,8,1)
  }
  for(const s of [-1,1]){
   eye(k,s,ex,ey,side,tusk?.00615:.00618,tusk?[.452,.469,.468]:shade(c,.788),[.157,.132,.097],.738)
-  const line=tusk?[[.412,-.023,.03],[.424,-.024,.61],[.448,-.025,.91],
-    [.473,-.025,.95],[.491,-.023,.89],[.5,-.019,.61],[.503,-.011,.21]]:
-   [[.406,-.021,.03],[.419,-.018,.48],[.438,-.019,.96],[.454,-.023,1],
-    [.477,-.027,.97],[.497,-.026,1],[.51,-.023,.92],[.518,-.019,.65],[.52,-.017,.07]]
-  crease(k,s,side,line,tusk?.00102:.00149,tusk?[.264,.241,.234]:[.338,.307,.293])
-  crease(k,s,side,line.map(([x,y,r])=>[x,y-.0036*r,r]),.00235,tusk?[.54,.518,.491]:shade(c,.876),6)
-  crease(k,s,side,[[ex-.025,ey+.004,.03],[ex-.011,ey+.006,.67],
-   [ex,ey+.007,1],[ex+.013,ey+.004,.02]],.00165,shade(c,.897),6)
-  if(!tusk){
-   // A subtle crescent under the eye and a fold behind the mobile neck.
-   crease(k,s,side,[[.367,-.017,.04],[.381,-.022,.86],[.389,-.022,1],[.399,-.019,.03]],.00163,shade(c,.872),6)
-   crease(k,s,side,[[.301,-.054,.04],[.311,-.039,.84],[.325,-.012,1],[.334,.019,.06]],.00235,shade(c,.907),6)
+  if(tusk){
+   const line=[[.412,-.023,.03],[.424,-.024,.61],[.448,-.025,.91],
+    [.473,-.025,.95],[.491,-.023,.89],[.5,-.019,.61],[.503,-.011,.21]]
+   crease(k,s,side,line,.00102,[.264,.241,.234])
+   crease(k,s,side,line.map(([x,y,r])=>[x,y-.0036*r,r]),.00235,[.54,.518,.491],6)
+   crease(k,s,side,[[ex-.025,ey+.004,.03],[ex-.011,ey+.006,.67],
+    [ex,ey+.007,1],[ex+.013,ey+.004,.02]],.00165,shade(c,.897),6)
   }
   paddle(k,s,tusk?shortFins:fins,c,1)
   paddle(k,s,tusk?bullTail:tail,c,2)
@@ -143,6 +142,19 @@ export function whale(tusk){
    float joint=smoothstep(.207,.365,p.x);
    float nod=joint*(.106*sin(.794*age)-.052*cos(.47*age));
    float turn=joint*${tusk?'.079':'.175'}*sin(.67*age+.43*sin(.393*age));
+   ${tusk?'':`
+   if(calf<.5){
+    nod=joint*belugaFace[0];
+    turn=joint*belugaFace[1];
+    // The lips narrow and purse first. Move the mouth crease with
+    // the snout, leaving the melon, eye socket and jaw hinge still.
+    vec2 lip=vec2(p.y+.017,p.z);
+    float effort=belugaFace[2]*smoothstep(.477,.519,p.x);
+    float pout=effort*exp(-dot(lip,lip)*1134.);
+    p.x+=.009*pout;
+    p.z*=1.-.187*effort;
+    norm.yz+=20.4*lip*pout*norm.x;
+   }`}
    mat2 tilt=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
    mat2 swivel=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
    vec2 pivot=vec2(.284,0.);
@@ -210,6 +222,28 @@ export function whale(tusk){
      col*=.927+.104*mottling+.035*U.y;
      col+=vec3(.057,.035,.027)*ventral;
      if(part==0.){
+      float seam=-.02-.0045*smoothstep(.41,.464,L.x)+.0075*smoothstep(.466,.52,L.x);
+      float dy=L.y-seam+.00057*(mottling-.5);
+      float reach=smoothstep(.401,.43,L.x);
+      float softness=max(.0007,.66*fwidth(dy));
+      if(reach>0.){
+       float line=1.-smoothstep(.00037,.00136+softness,abs(dy));
+       float trough=exp(-abs(dy)*212.);
+       float dimple=length((L.xy-vec2(.415,-.02))*vec2(119.,245.));
+       col*=1.-.174*exp(-2.*dimple*dimple);
+       col*=1.-reach*(.34*trough+.34*line*min(1.,.002/softness));
+       col+=reach*vec3(.041,.017,.008)*exp(-abs(dy+.008)*146.);
+       if(individual<.5&&L.x>.501){
+        float lip=length(vec2(1.09*(L.y+.017),L.z));
+        float open=belugaFace[2];
+        float radius=.0068*open;
+        col*=1.-.83*open*(1.-smoothstep(radius*.61,radius+.0016,lip));
+       }
+      }
+      // Short folds following the socket, fading towards the temple.
+      float lid=abs(orbit.y+.041-.209*orbit.x*orbit.x);
+      col*=1.-.18*exp(-abs(lid-.659)*13.)*exp(-1.73*orbit.x*orbit.x);
+      col*=1.-.089*exp(-abs(orbit.y+.827-.11*orbit.x)*18.)*exp(-1.28*orbit.x*orbit.x);
       // Two short, fading healed scratches above the flank.
       float track=L.x+.041+.079*L.z;
       float arc=L.y-.042+track*(.192+.81*track)+.0013*mottling;

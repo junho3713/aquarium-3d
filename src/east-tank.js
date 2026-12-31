@@ -15,6 +15,7 @@ import {colony,instanceColony,portrait,wrap,ease,pulse,sculpt,tau} from './brook
 import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {rayTurn} from './east-benthos.js'
+import {addBelugaRings,belugaPlay,firstRing} from './beluga-play.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
@@ -146,7 +147,9 @@ function windowLife(context,targets,area,clock,pelagic){
   const {id}=animal
   const size=lengths[id][0]
   const event=id==='archer'||id==='koi'
-  const acting=event?clock:null
+  // The two lanes share their swimming clock even when the bubble
+  // portrait cues a particular instant or restores a photograph.
+  const acting=event||id==='beluga'||id==='narwhal'?clock:null
   const cast=bottomDwellers.has(id)
   const first=context.shadowCount
   if(cast)context.shadowCount+=lengths[id].length
@@ -218,11 +221,13 @@ function windowLife(context,targets,area,clock,pelagic){
    if(feet)Object.assign(tail,feet)
    if(fins)Object.assign(tail,fins)
    if(id==='walrus')tail.restPose={value:context.haul.pose}
+   if(id==='beluga')tail.belugaFace={value:context.play.head}
    if(id==='archer'){
     tail.archerSpit={value:0}
     tail.archerBite={value:0}
    }
-   info=colony(context,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
+   const paint=id==='beluga'?{...context,skinDecl:skinDecl+'uniform float belugaFace[3];'}:context
+   info=colony(paint,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
   }
   const pose=new Object3D()
   eastPose(id,0,pose)
@@ -528,7 +533,11 @@ export function eastTank(area,targets,pelagic){
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   if(i<2)context.axes=context.shadows.map(()=>new Vector4())
   if(i===1)context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
-  if(i===3)context.haul=walrusRest()
+  if(i===3){
+   context.haul=walrusRest()
+   context.play=belugaPlay(eastPose,lengths.beluga[0])
+   clock.peak=firstRing+1.04
+  }
   if(i===4)context.contacts=Array.from({length:4*lengths.softshell.length},()=>new Vector4())
   if(i===0)context.landings=Array.from({length:4},()=>new Vector4())
   landscape(context,i,area)
@@ -536,6 +545,7 @@ export function eastTank(area,targets,pelagic){
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)
   windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,hunt,targets.get('archer').info.o)
+  if(i===3)addBelugaRings(context,targets,clock,context.play)
   if(i===4)petals(context,clock,ring)
  }
 }
