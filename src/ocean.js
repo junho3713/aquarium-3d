@@ -567,6 +567,8 @@ const roomPaint=galleryPaint(uniforms,loader,(tex,mask)=>{
 })
 uniforms.cretaceousPlate={value:roomPaint.texture('./assets/cretaceous-plate.jpg',1<<16)}
 uniforms.reefStudy={value:roomPaint.texture('./assets/reef-colors.webp',tunnel)}
+uniforms.ayuStudy={value:roomPaint.texture('./assets/ayu-silver.webp',1<<12)}
+uniforms.brookStudy={value:roomPaint.texture('./assets/brook-colors.webp',1<<12)}
 const lookAhead=walkAhead(roomPaint,idleFrame)
 const pendingRooms=backgroundRooms(roomPaint,idleFrame,()=>{dirty=true})
 function skin(url,w,h,mask=tunnel){

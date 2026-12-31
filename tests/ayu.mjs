@@ -76,6 +76,32 @@ test('both eyes are exposed and each fin grows from inside the shell at either r
  }
 })
 
+test('the ayu study registers the eye and the fork and keeps both free pectoral tips outside the trunk',()=>{
+ for(const {o} of residents.slice(0,2)){
+  const {uv,tint,position:p}=o.geometry.attributes
+  let tip=-Infinity,fork=-Infinity
+  const eyes=new Set(),fans=new Set()
+  for(let i=0;i<p.count;i++){
+   if(uv.getY(i)!==0)continue
+   const x=38+2105*(.5-p.getX(i)),y=408-2105*p.getY(i)
+   assert.ok(x>=0&&x<2172&&y>=0&&y<724)
+   const part=uv.getX(i)
+   if(part===1&&Math.hypot(tint.getX(i),tint.getY(i))<.01){
+    assert.ok(Math.abs(x-180)<1&&Math.abs(y-388)<1)
+    eyes.add(Math.sign(p.getZ(i)))
+   }
+   if(part===5){
+    tip=Math.max(tip,x)
+    if(Math.abs(y-404)<26)fork=Math.max(fork,x)
+   }
+   if(part===6&&tint.getY(i)>.99&&Math.abs(p.getZ(i))>.077)fans.add(Math.sign(p.getZ(i)))
+  }
+  assert.equal(eyes.size,2)
+  assert.equal(fans.size,2)
+  assert.ok(tip>2105&&fork>1970&&fork<2040)
+ }
+})
+
 test('the school faces upstream and stays separated during darts and slow corrections',()=>{
  const out=V(),previous=V(),velocity=V(),last=all.map(()=>V())
  let speed=0

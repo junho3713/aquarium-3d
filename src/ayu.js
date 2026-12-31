@@ -5,27 +5,31 @@ import {leapSchool} from './ayu-leap.js'
 const {PI,cos,sin,abs,sqrt,min,max,exp,hypot,atan2,floor}=Math
 const tau=PI*2
 
-// Plecoglossus altivelis. The olive mantle slopes smoothly to the chin.
-// From snout to peduncle: station, dorsal and ventral edges, half-beam.
+// Lateral measurements on the 2172 x 724 ayu study. Each station is
+// (column, crown, underside, half-width) in the undeformed pose. The
+// jaw, shoulders and narrow tail stock have different cross sections.
+const span=2105
+const X=px=>.5-(px-38)/span,Y=py=>(408-py)/span
 const body=[
- [.5,-.009,-.014,.002],[.496,.001,-.024,.015],[.48,.011,-.031,.029],
- [.454,.024,-.036,.041],[.421,.042,-.04,.048],[.38,.058,-.048,.052],
- [.338,.069,-.055,.054],[.302,.075,-.061,.057],[.243,.082,-.066,.059],
- [.154,.089,-.071,.059],[.058,.092,-.072,.055],[-.026,.086,-.07,.049],
- [-.112,.074,-.061,.041],[-.197,.058,-.048,.032],[-.27,.045,-.034,.022],
- [-.322,.04,-.029,.015],[-.355,.041,-.03,.01],[-.378,.023,-.017,.005],
- [-.389,.005,.001,.0005]
-]
-const eyeX=.421,eyeY=.0085,eyeWidth=.0176,eyeHeight=.0164
-const gill=y=>.307+4.68*(y-.006)**2
-const mouth=x=>-.012-.015*(.5-x)/.078-.0013*sin(PI*(.5-x)/.078)
+ [38,408,423,4],[43,398,431,18],[53,390,447,33],[72,376,464,48],
+ [109,352,479,72],[145,333,489,86],[180,317,496,99],[218,302,504,107],
+ [262,286,510,112],[313,269,517,115],[371,254,524,117],[422,244,530,120],
+ [508,231,540,124],[636,223,546,126],[787,220,546,120],[880,220,542,114],
+ [1040,239,531,98],[1190,261,523,84],[1294,270,521,76],[1389,280,504,66],
+ [1480,289,486,55],[1608,312,469,38],[1720,322,466,32],[1787,320,473,23],
+ [1839,342,449,11],[1863,380,412,2]
+].map(([px,hi,lo,w])=>[X(px),Y(hi),Y(lo),w/span])
+const eyeX=X(180),eyeY=Y(388),eyeWidth=37/span,eyeHeight=36/span
+const gill=y=>X(392)+6.1*(y+.007)**2+.071*(y+.007)
+const mouth=x=>Y(427)-.293*(X(52)-x)+.0027*sin(PI*(X(52)-x)/.085)
 function beam(x,y,c,w){
- const seam=exp(-(((x-gill(y))/.009)**2))
+ const seam=exp(-(((x-gill(y))/.008)**2))
  const radius=hypot(x-eyeX,y-eyeY)
  const orbital=exp(-(((radius-.019)/.0046)**2))
- const jaw=exp(-(((y-mouth(x))/.0052)**2))*ease(.397,.46,x)
- const cheek=exp(-(((x-.349)/.029)**2+((y+.005)/.028)**2))
- return w*sqrt(max(0,1-c*c))*(1+.06*c*c+.057*seam+.049*orbital-.067*jaw+.065*cheek)
+ const jaw=exp(-(((y-mouth(x))/.0038)**2))*ease(.4,.46,x)
+ const cheek=exp(-(((x-.352)/.027)**2+((y+.009)/.029)**2))
+ const muzzle=exp(-(((x-.47)/.028)**2))
+ return w*sqrt(max(0,1-c*c))*(1+.12*c*c+.067*seam+.038*orbital-.106*jaw+.073*cheek+.105*muzzle*c)
 }
 function cheek(x,y){
  let a=0,b=1
@@ -42,7 +46,7 @@ function model(k,hero,j){
  const {V,grid}=k
  const add=(g,tint,type)=>k.add(g,tint,type,j)
  const {surface,sweep}=anatomy({V,add,grid})
- const n=hero?72:26,m=hero?30:14
+ const n=hero?85:26,m=hero?32:14
  const trunk=surface(n,m,(u,a)=>{
   const [x,hi,lo,w]=section(body,u),c=cos(a)
   const y=.5*(hi+lo+c*(hi-lo))
@@ -57,12 +61,13 @@ function model(k,hero,j){
 
  // The rays lead from an embedded base to a scalloped membrane.
  // Store their fractional index and the distance along each ray.
- function web(type,count,rows,side=1){
+ function fan(type,count,landmarks,side=1){
+  const rows=landmarks.map(([x,y,z,a,b,d])=>[X(x),Y(y),z/span,X(a),Y(b),d/span])
   const n=hero?count*3:Math.max(5,Math.ceil(count*.79)),m=hero?6:3
   const g=grid(n,m,(u,v)=>{
    const [x,y,z,a,b,d]=section(rows,u)
    const rib=sin(u*count*PI)**2
-   const f=v*(1-.031*rib*v**5)
+   const f=v*(1-.014*rib*v**5)
    const curl=(type===5?.003:.009)*sin(PI*v)*sin(PI*u)+rib*.00081*v
    return V(x+f*(a-x),y+(b-y)*f,side*(z+f*(d-z)+curl))
   })
@@ -82,58 +87,59 @@ function model(k,hero,j){
   const pupil=Array.from(eye.index.array)
   for(let i=1;i<sectors-1;i++)pupil.push(r,r+i*(r+1),r+(i+1)*(r+1))
   eye.setIndex(pupil)
-  if(hero){
-   // A projecting upper lip, narrow lower lip and opercular flange.
+if(hero){
+   // Relief of the operculum and lips. Each ridge sinks back into the
+   // curved cheek at both ends rather than terminating in a round cap.
    for(const band of [-1,0,1]){
     const rows=[]
-    for(let i=0;i<=15;i++){
-     const u=i/15,x=.498-.076*u,y=mouth(x)+band*(.0011+.00063*sin(PI*u))
-     const w=(band===0?.00083:.00114)*(.23+.77*sin(PI*u)**.46)
-     rows.push([x,y,side*cheek(x,y),w])
+    for(let i=0;i<=16;i++){
+     const u=i/16,x=X(53+172*u),y=mouth(x)+band*(.00135+.00133*sin(PI*u))
+     const w=(band===0?.00061:.00163)*(.11+.89*sin(PI*u)**.48)
+     rows.push([x,y,side*(cheek(x,y)-.00053),w])
     }
-    sweep(rows,band===0?[.255,.181,.157]:band<0?[.71,.569,.487]:[.526,.395,.303],2,5,1)
+    sweep(rows,band===0?[.304,.184,.133]:band<0?[.75,.605,.521]:[.652,.513,.372],2,6,1)
    }
    const rows=[]
-   for(let i=0;i<=17;i++){
-    const u=i/17,y=.054-.099*u,x=gill(y)+.0027
-    rows.push([x,y,side*cheek(x,y),.00018+.00111*sin(PI*u)])
+   for(let i=0;i<=18;i++){
+    const u=i/18,y=Y(329+168*u),x=gill(y)+.002
+    rows.push([x,y,side*cheek(x,y),.00006+.00109*sin(PI*u)])
    }
-   sweep(rows,[.567,.593,.466],2,6,1)
+   sweep(rows,[.573,.56,.445],2,6,1)
   }
-  // A short fan folded against the flank at speed, with the ventral
-  // rays sweeping aft. Root stations sit beneath the gill flap.
-  web(6,12,[
-   [.304,-.013,.041,.205,-.012,.076],[.302,-.019,.043,.19,-.029,.086],
-   [.303,-.025,.042,.193,-.058,.09],[.307,-.032,.039,.209,-.078,.086],
-   [.314,-.038,.032,.257,-.068,.069],[.317,-.042,.027,.293,-.054,.054]
+  // Each fin has a measured root below the surface and a free web.
+  // Positive z values are mirrored on the far side of the animal.
+  fan(6,12,[
+   [392,462,76,607,450,151],[399,467,81,637,464,163],
+   [407,478,78,637,524,180],[418,486,66,623,571,174],
+   [433,495,52,581,581,151],[459,499,44,502,555,115]
   ],side)
-  web(7,8,[
-   [.063,-.062,.012,-.042,-.104,.057],[.044,-.063,.012,-.063,-.114,.052],
-   [.027,-.064,.009,-.071,-.098,.038],[.012,-.063,.006,-.046,-.085,.019]
+  fan(7,8,[
+   [879,518,28,1053,671,98],[897,516,32,1076,656,101],
+   [916,521,28,1107,586,94],[942,517,27,1100,539,63]
   ],side)
  }
-
- web(3,11,[
-  [.111,.077,0,.021,.168,0],[.082,.081,0,-.004,.182,0],
-  [.045,.08,0,-.034,.166,0],[.012,.078,0,-.054,.139,0],
-  [-.012,.074,0,-.065,.113,0],[-.036,.07,0,-.068,.089,0]
+ fan(3,11,[
+  [835,248,0,1021,42,0],[878,251,0,1057,35,0],[913,255,0,1108,85,0],
+  [963,261,0,1178,169,0],[1014,263,0,1219,230,0],[1071,271,0,1190,243,0]
  ])
- web(4,15,[
-  [-.137,-.045,0,-.207,-.101,0],[-.161,-.046,0,-.225,-.099,0],
-  [-.19,-.042,0,-.243,-.082,0],[-.218,-.036,0,-.266,-.063,0],
-  [-.255,-.027,0,-.281,-.05,0],[-.27,-.024,0,-.29,-.033,0]
+ fan(4,15,[
+  [1260,496,0,1410,655,0],[1310,490,0,1444,660,0],
+  [1360,481,0,1471,619,0],[1430,462,0,1516,555,0],
+  [1510,448,0,1592,507,0],[1564,448,0,1613,478,0]
  ])
- web(5,18,[
-  [-.312,.029,0,-.461,.107,0],[-.337,.025,0,-.493,.114,0],
-  [-.356,.018,0,-.483,.085,0],[-.364,.012,0,-.457,.041,0],
-  [-.371,.004,0,-.419,.006,0],[-.363,-.009,0,-.454,-.037,0],
-  [-.352,-.017,0,-.486,-.084,0],[-.337,-.022,0,-.497,-.106,0],
-  [-.31,-.021,0,-.468,-.098,0]
+ // Short central rays and two swept lobes. The insert overlaps the
+ // narrowing peduncle so it stays joined during the strongest stroke.
+ fan(5,18,[
+  [1733,339,0,2059,189,0],[1768,344,0,2106,185,0],
+  [1800,356,0,2092,238,0],[1813,365,0,2051,329,0],
+  [1820,382,0,2009,382,0],[1824,394,0,1995,404,0],
+  [1817,410,0,2024,445,0],[1803,420,0,2099,519,0],
+  [1786,439,0,2137,617,0],[1767,449,0,2112,632,0],
+  [1737,452,0,2034,612,0]
  ])
- // Smooth, fleshy adipose fin with the orange confined to its rim.
- web(8,4,[
-  [-.187,.049,0,-.201,.059,0],[-.207,.052,0,-.225,.073,0],
-  [-.227,.044,0,-.248,.072,0],[-.244,.041,0,-.254,.054,0]
+ fan(8,4,[
+  [1463,311,0,1495,283,0],[1485,308,0,1545,252,0],
+  [1514,317,0,1581,256,0],[1571,328,0,1609,299,0]
  ])
 }
 
@@ -149,13 +155,19 @@ const swim=`
  float part=floor(U.x+.5);
  float effort=gait.y;
  if(part==6.||part==7.){
-  float spread=B.y*B.y*(1.-.68*effort);
-  float flick=sin(5.97*t+9.07*ayuTone+B.z*.63);
-  p.z+=B.z*spread*(.012+.023*flick);
-  p.y+=.013*spread*cos(4.68*t+ayuTone);
+  float spread=B.y*B.y*(1.-.64*effort);
+  float beat=4.7*t+9.07*ayuTone+B.z*.63-.93*B.y+.081*B.x;
+  float flick=sin(beat);
+  p.z+=B.z*spread*(.017+.029*flick);
+  p.x+=spread*(.009+.016*flick);
+  p.y+=.014*spread*cos(beat);
  }else if(part==0.||part==2.){
-  float operculum=1.-smoothstep(.004,.03,abs(p.x-.31-4.68*(p.y-.006)*(p.y-.006)));
-  p.z+=sign(p.z)*.00139*operculum*(.64+.36*sin(5.69*t+7.3*ayuTone));
+  float gy=p.y+.007;
+  float operculum=1.-smoothstep(.004,.029,abs(p.x-.332-6.1*gy*gy-.071*gy));
+  float breath=.5+.5*sin(5.69*t+7.3*ayuTone);
+  p.z+=sign(p.z)*.0021*operculum*breath*smoothstep(.01,.04,abs(p.z));
+  float jaw=smoothstep(.391,.493,p.x)*(1.-smoothstep(-.01,.002,p.y+.293*(.493-p.x)));
+  p.y-=jaw*.002*(1.-breath);
  }else if(part==5.){
   p.z+=.019*B.y*B.y*sin(gait.x-3.847)*(.23+.77*effort);
  }else if(part==3.){
@@ -178,118 +190,119 @@ const swim=`
 `
 const skin=`
  float part=floor(U.x+.5);
- // Independent planes of pigment keep the nose, back and rolling
- // flanks from developing long streaks when the fish banks.
- vec2 skinUV=L.xy+ayuTone*7.91;
- float grit=.63*n(skinUV*328.)+.37*n(L.xz*369.+ayuTone);
- float cloud=.65*fb(skinUV*36.)+.35*fb(28.*L.xz-ayuTone);
- float rim=pow(sat(1.+dot(rd,norm)),2.4);
+ // Rest-space registration keeps the scales fixed to each cross section
+ // as it bends. Both cheeks have the same landmarks and separate normals.
+ vec2 pixel=vec2(38.+2105.*(.5-L.x),408.-2105.*L.y);
+ vec2 size=vec2(2172.,724.);
+ vec2 uv=pixel/size;
+ vec2 dx=dFdx(uv),dy=dFdy(uv);
+ vec3 paint=textureGrad(ayuStudy,uv,dx,dy).rgb;
+ float grit=n(L.xy*401.+L.z*vec2(109.,47.)+ayuTone);
+ float cloud=fb(L.xy*27.+L.z*vec2(8.,23.)+ayuTone);
  vec3 bounce=reflect(rd,norm);
- float glint=pow(sat(dot(bounce,sun)),49.);
- float sky=smoothstep(.06,.79,bounce.y);
- vec3 olive=mix(vec3(.047,.101,.108),vec3(.241,.264,.136),.42*cloud+.29*ayuTone);
- float wet=.33;
+ float sky=smoothstep(.04,.84,bounce.y);
+ float rim=pow(1.-sat(-dot(rd,norm)),3.);
+ float flash=pow(sat(dot(bounce,sun)),61.);
+ float wet=.43;
  if(part==0.){
-  float y=B.x+.052*(cloud-.5);
-  float head=smoothstep(.29,.34,L.x);
-  float tail=1.-smoothstep(-.369,-.273,L.x);
-  float lateral=.009-.014*exp(-31.*(L.x-.091)*(L.x-.091))+.013*L.x;
-  float belly=1.-smoothstep(-.89,-.17,y);
-  float back=smoothstep(.027,.692,y+.031*grit);
-  vec3 silver=mix(vec3(.365,.435,.437),vec3(.596,.648,.587),.29*cloud+.44*ayuTone);
-  silver+=vec3(.215,.214,.164)*belly;
-  silver=mix(silver,vec3(.724,.752,.688),smoothstep(.5,.88,-y));
-  col=mix(silver,olive,back);
-  col*=1.-.26*smoothstep(.61,.98,y);
-  // Offset, overlapping crescents fade to an averaged sheen at shoal scale.
-  vec2 cell=vec2((L.x+.083*L.y)*141.,(L.y-lateral)*178.);
-  float aa=1.-smoothstep(.49,1.47,max(fwidth(cell.x),fwidth(cell.y)));
-  cell.x+=.5*mod(floor(cell.y),2.);
-  float seed=n(floor(cell)+vec2(93.*ayuTone,.0));
-  vec2 flake=fract(cell)-.5;
-  float edge=flake.x-.73*flake.y*flake.y+.214+.092*(seed-.5);
-  float scaleLip=1.-smoothstep(.039,.174,abs(edge));
-  float wink=smoothstep(.67,.93,seed)*(1.-smoothstep(.04,.32,abs(edge)))
-    *(1.-smoothstep(.12,.49,abs(flake.y)));
-  float scales=(1.-head)*aa*(1.-.66*belly);
-  col*=.79+.213*cloud+.192*grit;
-  col*=1.+scales*(.112*(seed-.5)-.157*scaleLip+.064*flake.x);
-  float trace=(1.-smoothstep(.0006,.002,abs(L.y-lateral)))*(1.-head);
-  col*=1.-trace*(.083+.12*grit);
-  float ripple=fb(3.*bounce.xz+vec2(4.*L.x,.1*t));
-  float longFlash=exp(-18.*pow(abs(bounce.y-.49+.18*(ripple-.5)),2.));
-  float flank=exp(-20.*pow(abs(y-.247+.114*(cloud-.5)),2.));
-  col+=vec3(.73,.89,1.)*(.31*longFlash+.17*flank+.186*sky)
-       *(.47+.68*ripple+.25*wink*scales)*(1.-.41*back);
-  col+=vec3(.094,.114,.122)*wink*scales*(.23+.61*sky);
-  float striation=.5+.5*sin(326.*(L.y-lateral)+2.*cloud);
-  col+=vec3(.054,.057,.042)*striation*(1.-head)*(1.-back);
-
-  // The gold patch diffuses through the silver below the shoulder.
-  vec2 mark=(L.xy-vec2(.25+.016*(ayuTone-.5)+.094*L.y,.009))/vec2(.013,.032);
-  float r=length(mark)+.37*(cloud-.53)+.16*(grit-.5);
-  float spot=(1.-smoothstep(.42,1.39,r))*(.48+.24*ayuTone);
-  col=mix(col,vec3(.967,.779,.215)*(.68+.22*grit+.25*cloud),spot);
-  col=mix(col,vec3(.733,.559,.161),tail*(.31+.44*grit));
-  float gill=L.x-.307-4.68*(L.y-.006)*(L.y-.006);
-  float mask=1.-smoothstep(.035,.063,abs(L.y-.006));
-  float seam=mask*(1.-smoothstep(.0007,.0044,abs(gill)));
-  float cover=exp(-19.*abs(L.x-.356)-25.*abs(L.y+.007));
-  float cheek=exp(-23.*abs(L.x-.388)-84.*abs(L.y+.018));
-  col=mix(col,vec3(.442,.266,.189),cheek*(.51+.37*cloud));
-  float bone=abs(gill-.037+.28*L.y+4.1*L.y*L.y);
-  float filaments=fb(vec2(105.*(gill+.25*L.y),45.*L.y));
-  col=mix(col,vec3(.704,.503,.346),cover*(.15+.39*filaments));
-  col+=vec3(.233,.251,.257)*cover*filaments*sky;
-  col+=vec3(.245,.243,.221)*mask*exp(-137.*abs(bone-.006))*(.24+sky);
-  col*=1.-.39*seam-.21*mask*exp(-145.*bone);
-  vec2 eye=(L.xy-vec2(.421,.0085))/vec2(.0176,.0164);
-  col*=1.-.36*exp(-3.9*abs(length(eye)-1.03));
-  float mouth=-.012-.015*(.5-L.x)/.078-.0013*sin(3.14159*(.5-L.x)/.078);
-  float lip=smoothstep(.418,.451,L.x)*(1.-smoothstep(.0006,.0018,abs(L.y-mouth)));
-  float nare=length((L.xy-vec2(.461,.005))/vec2(.0036,.0018));
-  col*=1.-.47*lip-.41*(1.-smoothstep(.42,1.28,nare));
-  col=mix(col,vec3(.761,.547,.466),smoothstep(.443,.49,L.x)*exp(-105.*abs(L.y-mouth))*.76);
+  float y=B.x;
+  float belly=1.-smoothstep(-.96,-.4,y);
+  float flank=1.-smoothstep(.67,.976,abs(y));
+  float head=smoothstep(.319,.408,L.x);
+  float tail=smoothstep(1715.,1865.,pixel.x);
+  // Remove the flat fin in the study from beneath the articulated web.
+  // At the belly and crown project body colour over the curved surface.
+  float root=smoothstep(437.,464.,pixel.y)*smoothstep(390.,431.,pixel.x)*(1.-smoothstep(620.,650.,pixel.x));
+  float pelvic=smoothstep(504.,531.,pixel.y)*smoothstep(862.,914.,pixel.x)*(1.-smoothstep(1080.,1137.,pixel.x));
+  if(root+pelvic>0.){
+   vec2 under=vec2(pixel.x+32.,436.+.3*(pixel.y-458.))/size;
+   vec3 plate=textureGrad(ayuStudy,under,dx,dy).rgb;
+   paint=mix(paint,mix(plate,vec3(.746,.749,.659),.47),max(root,pelvic));
+  }
+  float value=dot(paint,vec3(.28,.61,.11));
+  // Control the studio light in the lateral study before applying the
+  // moving stream reflection. Retain the very fine guanine highlights.
+  vec3 silver=paint*vec3(.931,1.,1.041);
+  float shoulder=smoothstep(.04,.64,y);
+  silver*=1.-.24*shoulder*(1.-head);
+  silver+=vec3(.029,.044,.043)*(1.-head);
+  vec3 back=mix(vec3(.061,.146,.148),vec3(.242,.266,.129),.46*cloud+.21*ayuTone);
+  back*=.69+.34*grit+.31*value;
+  float band=smoothstep(.37,.975,y+.046*(cloud-.5));
+  col=mix(silver,back,band);
+  col=mix(col,vec3(.795,.811,.766)*(.91+.11*grit+.06*cloud),belly*(1.-.8*head)*(1.-tail));
+  // Replace any rim samples outside the silhouette with local tissue.
+  float border=(1.-flank)*(1.-smoothstep(.15,.276,value));
+  col=mix(col,mix(vec3(.709,.673,.579),back,smoothstep(-.26,.63,y)),border);
+  // Over the peduncle, fade the round section into the bases of the
+  // caudal rays, keeping pigmentation continuous across the two meshes.
+  float fork=smoothstep(1754.,1861.,pixel.x+19.*grit+17.*abs(y));
+  col=mix(col,paint*vec3(1.,.986,.946)+vec3(.051,.064,.049),fork);
+  col*=.963+.077*grit;
+  float mark=smoothstep(.11,.334,paint.g-paint.b)*smoothstep(.19,.251,L.x);
+  col=mix(col,mix(col,vec3(value),.48),mark*(1.-ayuTone));
+  // Rows of scales catch a broken, rolling band of reflected sky.
+  vec2 facets=vec2((L.x+.17*L.y)*164.,(L.y-.044*L.x)*198.);
+  float detail=1.-smoothstep(.61,1.63,max(fwidth(facets.x),fwidth(facets.y)));
+  facets.x+=.5*mod(floor(facets.y),2.);
+  vec2 q=fract(facets)-.5;
+  float crescent=(1.-smoothstep(.0,.24,abs(q.x+.24-.99*q.y*q.y)))*(1.-smoothstep(.27,.49,abs(q.y)));
+  float seed=n(floor(facets)+ayuTone);
+  float scale=detail*(1.-head)*flank*(1.-tail);
+  float ripple=fb(3.2*bounce.xz+vec2(4.1*L.x,.147*t));
+  float window=bounce.y-.55+.22*(ripple-.5)+.177*scale*(seed-.5);
+  float gleam=exp(-18.*window*window);
+  col+=vec3(.702,.883,.987)*(.229*gleam+.079*sky)*(.59+.72*ripple)*(1.-.55*head)*(1.-.75*tail);
+  col+=vec3(.276,.307,.28)*scale*crescent*(.14+.83*gleam)*(seed-.38);
+  float gy=L.y+.007;
+  float joint=L.x-.332-6.1*gy*gy-.071*gy;
+  col*=1.-.24*exp(-361.*abs(joint))*(1.-smoothstep(.037,.056,abs(gy)));
+  float socket=length((pixel-vec2(416.,483.))/vec2(53.,22.));
+  col*=1.-.27*exp(-1.81*socket*socket);
+  float lip=abs(L.y+.009+.293*(.493-L.x)-.0027*sin(3.14159*(.493-L.x)/.085));
+  col*=1.-.28*smoothstep(.403,.45,L.x)*(1.-smoothstep(.0004,.00173,lip));
+  col*=1.-.27*exp(-3.9*abs(length((L.xy-vec2(.43254,.0095))/vec2(.01758,.0171))-1.06));
  }else if(part==1.){
-  vec2 disk=B.xy-vec2(.06+.023*sin(1.3*t+ayuTone),-.025+.021*cos(2.13*t));
-  float iris=length(disk),radius=length(B.xy);
-  float fibre=sin(62.*atan(disk.y,disk.x+.0001)+2.77*grit);
-  vec3 ring=mix(vec3(.181,.189,.136),vec3(.818,.806,.658),.48-.47*B.y);
-  ring*=.73+.132*fibre+.22*grit;
-  col=mix(vec3(.013,.019,.017),ring,smoothstep(.54,.632,iris)*(1.-smoothstep(.849,.975,radius)));
-  col=mix(col,olive,smoothstep(.94,1.12,radius));
-  col+=vec3(.107,.161,.199)*sky;
-  col+=vec3(.51,.616,.697)*(1.-smoothstep(.058,.201,length(disk-vec2(.198,.34))));
-  wet=.89;
+  vec2 disk=B.xy;
+  float r=length(disk);
+  float look=.024*sin(1.38*t+ayuTone);
+  vec3 iris=textureGrad(ayuStudy,uv+vec2(.0167*look,0.),dx,dy).rgb;
+  col=mix(iris*vec3(.85,.901,.882),paint,smoothstep(.72,1.02,r));
+  col=mix(col,vec3(.009,.014,.023),1.-smoothstep(.336,.505,length(disk+vec2(look,.02))));
+  col+=vec3(.167,.239,.294)*sky*smoothstep(.09,.95,disk.y);
+  col+=vec3(.692,.747,.89)*(1.-smoothstep(.021,.133,length(disk-vec2(.19,.32))));
+  wet=.66;
  }else if(part==2.){
-  col=B*(.711+.29*grit+.21*cloud);
+  col=mix(paint,B,.47)*(.89+.19*grit);
  }else{
-  float f=B.x+.032*grit;
-  float a=abs(fract(f+.5)-.5);
-  float blur=clamp(.4*fwidth(f),.019,.42);
-  float ray=(1.-smoothstep(.024,.122+blur,a))*(1.-1.67*blur);
-  float branches=(1.-smoothstep(.022,.16+blur,abs(fract(2.*f+.5)-.5)))*smoothstep(.44,.9,B.y);
-  float hem=smoothstep(.87,.999,B.y);
-  float root=1.-smoothstep(.17,.78,B.y);
-  float paired=part==6.||part==7.?1.:0.;
-  vec3 smoke=mix(vec3(.102,.146,.153),vec3(.369,.423,.391),cloud);
-  vec3 honey=vec3(.793,.611,.169);
-  col=mix(smoke,honey,root*(part==5.?.85:.19)+paired*.08);
-  float film=exp(-10.*pow(abs(bounce.y-.62),2.));
-  col+=vec3(.237,.264,.278)*(.66*ray+.33*branches+.31*hem+.25*grit);
-  col+=vec3(.21,.252,.27)*film*(.44+.56*ray+.49*paired);
-  col+=vec3(.067,.089,.099)*sky;
-  alpha=clamp(.52+.22*root+.16*ray+.072*hem-.12*paired,.39,.98);
-  if(part==8.){
-   col=mix(olive+vec3(.124,.117,.072),vec3(.964,.577,.121),smoothstep(.7,.97,B.y)*.91);
+  float rayIndex=B.x+.028*grit;
+  float beam=abs(fract(rayIndex+.5)-.5);
+  float blur=clamp(.46*fwidth(rayIndex),.016,.41);
+  float rib=(1.-smoothstep(.013,.12+blur,beam))*(1.-1.96*blur);
+  float root=1.-smoothstep(.09,.88,B.y);
+  float value=dot(paint,vec3(.23,.62,.15));
+  float strand=smoothstep(.205,.69,value);
+  float film=exp(-9.*pow(abs(bounce.y-.61),2.));
+  // In the shadow between rays the water is visible through the web.
+  col=mix(vec3(.172,.224,.218),paint,.81)+vec3(.107,.144,.128);
+  col+=vec3(.124,.164,.173)*(.47*rib+film*(.39+.57*strand));
+  alpha=clamp(.325+.228*root+.404*strand+.083*rib,.326,.976);
+  if(part==5.){
+   col=mix(col,paint*vec3(1.,.964,.91),.57*root);
+   alpha+=.20*root;
+  }else if(part==6.||part==7.){
+   col*=.83+.14*smoothstep(.14,.77,B.y);
+   alpha*=.86;
+  }else if(part==8.){
+   col=mix(paint,vec3(.241,.265,.172),.36);
+   col+=vec3(.412,.173,.027)*smoothstep(.727,.991,B.y);
    alpha=.91;
   }
-  wet=.182;
+  wet=.209;
  }
- float direct=sat(dot(norm,sun));
- col*=vec3(.691,.736,.76)+vec3(.241,.215,.181)*direct+.11*top+.183*caustic(P,1.47);
- col+=vec3(.823,.947,1.)*wet*(.397*glint+.154*rim);
- col=mix(col,vec3(.061,.277,.276),.148*smoothstep(1.67,6.25,d));
+ col*=vec3(.767,.812,.827)+vec3(.18,.162,.116)*facing+.084*top+.129*caustic(P,1.47);
+ col+=vec3(.79,.913,1.)*wet*(.37*flash+.17*rim);
+ col=mix(col,vec3(.061,.277,.276),.135*smoothstep(1.67,6.25,d));
 `
 
 // The large individual and five smaller bands share the current but
@@ -407,7 +420,7 @@ function steer(t,o,at,seed,gait,velocity,life,agent){
 
 function ayuMaterial(material,station,current){
  return material(skin,swim,{transparent:true,forceSinglePass:true},
-  {station:{value:station},current:{value:current}},'varying float ayuTone;',uniforms)
+  {station:{value:station},current:{value:current}},'uniform sampler2D ayuStudy; varying float ayuTone;',uniforms)
 }
 export function jumpingAyu(context){
  return leapSchool(context,model,(station,current)=>ayuMaterial(context.material,station,current))

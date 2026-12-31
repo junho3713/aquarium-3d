@@ -6,6 +6,10 @@
 
 12번 계곡의 숲에서 [비 갠 뒤의 단풍](https://junho3713.github.io/aquarium-3d/?view=stream&season=autumn&weather=sun)과 [눈 내리는 폭포](https://junho3713.github.io/aquarium-3d/?view=cascade&season=winter&weather=rain)를 볼 수 있습니다. 왼쪽 위에서 계절을 바꾸거나 원하는 날씨부터 이어 보세요. 맑고 따뜻한 날엔 피라미가 수면에 떨어진 벌레를 따라 올라옵니다.
 
+[은어 따라보기](https://junho3713.github.io/aquarium-3d/?view=ayu)에서 은어가 방향을 바꿀 때 가슴지느러미가 접히는 모습과 옆구리의 은빛을 살펴보세요. 가나가와현 수산기술센터의 [은어](https://www.pref.kanagawa.jp/docs/a4y/images/ayu.html)·[아마고](https://www.pref.kanagawa.jp/docs/a4y/images/amago.html)·[피라미](https://www.pref.kanagawa.jp/docs/a4y/images/oikawa.html) 사진과 오사카부 환경농림수산종합연구소의 [둑중개류](https://www.knsk-osaka.jp/zukan/zukan_database/tansui/2150b2c26b1c855/3950b5b58b4c629.html) 사진을 참고했습니다. 물고기의 체형과 표면을 만들기 위해 [은어 시안](docs/assets/ayu-silver.webp)과 [세 어종의 측면 시안](docs/assets/brook-colors.webp)을 AI로 생성했습니다.
+
+물가에서는 [청개구리의 눈꺼풀](https://www.knsk-osaka.jp/zukan/zukan_database/Amphibia/565110a0ac2dd14/4750bd8223c8978.html)과 [잠자리의 날개맥](https://www.knsk-osaka.jp/zukan/zukan_database/konchu/5350b31ec1be415/9350bfeb3a08726.html)을 오사카부 생물도감 사진에 맞춰 표현했습니다. [다슬기](https://junho3713.github.io/aquarium-3d/?view=river-snail)의 나선형 껍데기는 [지쿠고강 생물도감](https://www.qsr.mlit.go.jp/chikugo/siryo/02-kawa/01_chikugo/teisei/kawanina.html) 표본을 참고했습니다.
+
 유리 가까운 물가에서 [올챙이](https://junho3713.github.io/aquarium-3d/?view=tadpole&season=spring)의 얇은 꼬리와 [물방개](https://junho3713.github.io/aquarium-3d/?view=diving-beetle)의 잠수를 관찰할 수 있습니다. 소리를 켜고 고개를 돌리면 두 폭포의 방향과 물총새가 뛰어드는 소리도 들립니다.
 
 [바다 위를 날다](https://junho3713.github.io/aquarium-3d/?tour=ocean-flight)에서 2분 35초 동안 아홉 장면을 위에서 따라갑니다. 첫 장면에서 새끼 혹등고래가 내쉰 거품이 수면에 닿을 때 퍼지는 잔물결을 찾아보세요.

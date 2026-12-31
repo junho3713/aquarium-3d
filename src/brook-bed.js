@@ -3,14 +3,6 @@ import {riverCrabs} from './brook-crab.js'
 
 const {sin,cos,PI}=Math
 const ink=[.034,.022,.013]
-const hardSkin=`
- if(part!=2.){
-  col*=.575+.607*mottling+.347*dust;
-  col+=vec3(.21,.146,.079)*smoothstep(.81,.88,dust);
-  col*=.58+.42*smoothstep(.0,.13,L.y);
-  wet=.422;
- }
-`
 // Keep the thorax at y=.14 and the feet at zero: these are the bird's
 // grasp point and the gravel contact used by the live hunting sequence.
 function shrimp({oval,line,sweep},close=false){
@@ -125,16 +117,79 @@ const prawnMotion=`
   norm.xy=curl*norm.xy;
  }
 `
-function snail({oval,line,surface,V}){
- const horn=[.223,.214,.11]
- oval(0,.094,0,.345,.092,.152,horn)
- for(const s of [-1,1])line([[.25,.094,s*.064],[.374,.174,s*.101,.64],[.48,.209,s*.157,.06]],.024,horn,3,5,2)
- surface(64,10,(u,a)=>{
-  const turn=5.12*tau*u,rad=.122*(1-u)+.009
-  const r=rad*(1+cos(a))
-  return V(.103-.676*u+sin(turn)*r,.304+.451*u+.97*cos(turn)*r+.64*rad*sin(a),cos(turn)*r-.97*rad*sin(a))
- },[.375,.288,.109],1)
+// Semisulcospira. The mantle flares up into the last whorl. Turn
+// coordinate B.y follows a single helical suture, even at the seam.
+function snail({sweep,line,oval,surface,V},close=false){
+ const n=close?18:8,steps=close?3:1
+ const flesh=[.238,.229,.164],lip=[.492,.411,.293]
+ sweep([[-.332,.021,0,.003,.009],[-.275,.033,0,.039,.063],
+  [-.153,.037,0,.053,.097],[.03,.051,0,.064,.125],[.194,.053,0,.063,.108],
+  [.299,.045,0,.052,.094],[.357,.031,0,.033,.06],[.371,.023,0,.003,.013]],flesh,0,n,steps)
+ // A low, extensible snout, and the dark soft collar closing the aperture.
+ sweep([[.011,.101,0,.032,.051],[.103,.145,0,.102,.113],
+  [.183,.142,0,.09,.125],[.245,.12,0,.075,.097],[.304,.105,0,.056,.079],
+  [.345,.076,0,.046,.068],[.387,.053,0,.022,.039],[.39,.051,0,.005,.022]],flesh,0,n,steps)
+ for(const s of [-1,1]){
+  line([[.272,.129,s*.052],[.308,.159,s*.088,.79],[.355,.173,s*.121,.5],
+   [.428,.207,s*.162,.3],[.504,.276+s*.029,s*.195,.048]],.0161,flesh,3,close?8:5,steps)
+  oval(.305,.147,s*.093,.008,.009,.008,ink,2,0,close?9:5,close?6:3)
+  line([[-.274,.04,s*.05,.29],[-.135,.053,s*.09,.8],[.031,.066,s*.119],
+   [.18,.059,s*.104,.95],[.29,.05,s*.094,.61],[.36,.038,s*.047,.11]],.0086,lip,4,close?7:4,steps)
+ }
+ // The low mesh retains the rounded body whorl. Fine cords, chips and
+ // growth lines are shaded along that same surface at both resolutions.
+ const axial=close?110:36,around=close?28:12
+ surface(axial,around,(u,a)=>{
+  const turn=3.38*u+2.22*u*u+a/tau
+  const suture=(.5+.5*cos(tau*turn))**6
+  const tip=1-.86*Math.pow(Math.max(0,(u-.964)/.036),2)
+  const flare=Math.sqrt(Math.min(1,.012+5.24*u))
+  const radius=(.226-.203*u)*flare*tip*(1-.131*suture)
+  const h=radius*cos(a),w=radius*sin(a)
+  // The opening folds towards the foot on the underside of the shell.
+  const toe=(1-u)**7
+  return V(.214-.745*u+.486*h-.06*toe*cos(a),.215+.418*u+.874*h-.058*toe,w)
+ },(x,y,z,i)=>{
+  const u=(i%(axial+1))/axial,a=Math.floor(i/(axial+1))/around
+  return [u,3.38*u+2.22*u*u+a,cos(tau*a)]
+ },1)
 }
+
+const snailSkin=`
+ if(part==1.){
+  float worn=smoothstep(.802,.993,B.x);
+  float spiral=6.2831853*B.y;
+  float joinLine=pow(.5+.5*cos(spiral),6.);
+  float rings=cos(spiral*7.+.46*mottling+.16*dust);
+  float stripe=cos(spiral*3.+.24*mottling);
+  float lines=sin(186.*atan(L.z,.486*(L.x-.214)+.874*(L.y-.215)+.0001)+13.*B.x+3.6*mottling);
+  vec3 umber=mix(vec3(.194,.113,.074),vec3(.294,.25,.116),.52+.45*sin(individual*3.6));
+  vec3 horn=mix(umber,vec3(.068,.042,.037),.32+.18*stripe+.17*rings);
+  col=mix(horn,vec3(.598,.467,.298),worn*(.52+ .33*mottling));
+  col*=.667+.424*mottling+.343*dust+.087*lines-.42*joinLine;
+  col+=vec3(.097,.082,.062)*smoothstep(.725,.931,dust);
+  col+=vec3(.077,.069,.061)*smoothstep(.916,1.,rings)*(.25+.75*mottling);
+  float window=smoothstep(.11,.718,shineDir.y)*smoothstep(.26,.75,fb(shineDir.xz*2.46+L.xy*1.6));
+  col+=vec3(.167,.206,.209)*window*(1.-.83*joinLine)*(.81+.21*lines);
+  col*=.38+.62*smoothstep(.038,.226,L.y);
+  wet=.69;
+ }else if(part!=2.){
+  float noise=.43*dust+.31*n(L.xz*164.-L.y*121.)+.26*n(L.yz*197.+L.x*96.);
+  float stipple=smoothstep(.579,.768,noise);
+  col=B*(.489+.611*mottling+.16*noise)+vec3(.274,.204,.136)*stipple;
+  col*=.36+.64*smoothstep(.005,.074,L.y);
+  wet=.47;
+ }
+`
+const feelers=`
+ if(part==3.){
+  float tip=smoothstep(.298,.505,p.x);
+  float wave=1.19*age+2.16*sign(p.z)-tip;
+  p.y+=tip*(.043*sin(wave)+.017*cos(.37*age));
+  p.z+=tip*(.049*cos(.83*wave)+.033*sin(.45*age));
+  p.x-=.026*tip*abs(sin(wave));
+ }
+`
 const stones=[[-.278,-1.62],[.446,-1.353],[4.067,-1.12],[-4.771,-1.091],[5.71,-.553]]
 const sites=[[-2.729,-.784],[2.688,-.576],[-1.132,-1.552],[1.7,-1.944],[-3.236,-1.781]]
 export function brookBed(context,targets,ground){
@@ -168,9 +223,8 @@ export function brookBed(context,targets,ground){
  const grazers=places.map(([x,y,z])=>brook.bottomDweller('river-snail',x,y-.001,z,-.38))
  const snails=colony(context,'river-snail',places.map((_,i)=>.056+.01*cos(i)),snail,(t,o,i)=>{
   brook.groundPose(grazers[i],o)
- },hardSkin+`
- if(part==1.)col*=.82+.22*cos(164.*(L.x-.424*L.y)+mottling);
- `,'if(part==3.)p.y+=.019*sin(age*2.8);')
+ },snailSkin,feelers)
+ closeSurface(context,snails,snail)
  const [x,y,z]=places[0]
  portrait(context,targets,snails,[2.32,.152,.242],[x,y+.015,z],{track:(t,out)=>{out.copy(snails.o.position);out.y+=.016}})
 }

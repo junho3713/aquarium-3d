@@ -113,7 +113,7 @@ export function streamCover({k,material,climate}){
  }
  // Ribbon grass in the slack water, well below the fish routes. Taper
  // towards the two gaps where the salamanders walk up to the glass.
- for(const [x,d,h,span] of [[-6.86,1.5,.92,.65],[-5.24,.42,.69,.56],[-4.21,1.91,.59,.37],
+ for(const [x,d,h,span] of [[-6.86,1.5,.92,.65],[-5.24,.42,.69,.56],[-4.36,2.49,.409,.37],
   [-.14,1.23,.32,.39],[4.48,.66,.58,.58],[5.86,1.62,.76,.65],[7.02,.53,1.03,.62],
   [-6.04,4.54,.86,.86],[-2.91,4.68,.72,.68],[1.09,4.65,.61,1.06],[5.67,4.61,.51,1.41]]){
   for(let j=0;j<13;j++){
