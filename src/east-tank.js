@@ -16,6 +16,7 @@ import {landscape,bedHeight} from './east-land.js'
 import {species} from './east-fauna.js'
 import {rayTurn} from './east-benthos.js'
 import {addBelugaRings,belugaPlay,firstRing} from './beluga-play.js'
+import {addRayForage,firstSift,rayForage} from './ray-forage.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
@@ -131,7 +132,7 @@ export function eastPose(id,t,o,j=0,floor=bedHeight){
  }
  o.rotation.set(0,yaw,pitch,'YZX')
 }
-function tankSchool(context,id,[geometry,source],move){
+function tankSchool(context,id,[geometry,source],move,clock){
  // Keep the gallery clock and picking independent of the main course.
  const seconds={value:0}
  const uniforms={...source.uniforms,pickKey:{value:0},brookTime:seconds,exhibitTime:seconds,
@@ -140,7 +141,7 @@ function tankSchool(context,id,[geometry,source],move){
   side:source.side,uniforms,defines:{EXHIBIT_SCHOOL:1,KELP_FOREST:1},
   vertexShader:'uniform float exhibitTime;\n'+source.vertexShader,fragmentShader:source.fragmentShader
  })
- return instanceColony(context,id,lengths[id],geometry,shader,move,seconds)
+ return instanceColony(context,id,lengths[id],geometry,shader,move,seconds,null,clock)
 }
 function windowLife(context,targets,area,clock,pelagic){
  for(const animal of area.animals){
@@ -149,7 +150,7 @@ function windowLife(context,targets,area,clock,pelagic){
   const event=id==='archer'||id==='koi'
   // The two lanes share their swimming clock even when the bubble
   // portrait cues a particular instant or restores a photograph.
-  const acting=event||id==='beluga'||id==='narwhal'?clock:null
+  const acting=event||area.room===14||id==='beluga'||id==='narwhal'?clock:null
   const cast=bottomDwellers.has(id)
   const first=context.shadowCount
   if(cast)context.shadowCount+=lengths[id].length
@@ -165,6 +166,7 @@ function windowLife(context,targets,area,clock,pelagic){
   }:null
   function swim(t,o,j){
    if(id==='koi')return koiPose(t,o,j,life?.byModel.koi?.[j])
+   if(bend&&!j)return context.huntRay.pose(t,o)
    eastPose(id,t,o,j,context.pondHeight)
    life?.pond(id,o,j)
   }
@@ -182,7 +184,8 @@ function windowLife(context,targets,area,clock,pelagic){
    if(bend){
     bend[j]=rayTurn(o,t)
     const {x,y,z}=o.position
-    context.rayShadows[j].set(x+.16*y,z-.058*y,o.rotation.y,1/lengths[id][j])
+    const above=Math.max(0,y-.255)
+    context.rayShadows[j].set(x+.194*above,z-.076*above,o.rotation.y,1/lengths[id][j])
    }
    if(cast){
     const r=lengths[id][j]*(skipper?.331:.513)
@@ -211,11 +214,14 @@ function windowLife(context,targets,area,clock,pelagic){
   }
   let info
   if(id==='mosa-pass')info=tankSchool(context,id,galleryMosasaur(context,pelagic.marineHide),move)
-  else if(pelagic[id])info=tankSchool(context,id,pelagic[id],move)
+  else if(pelagic[id])info=tankSchool(context,id,pelagic[id],move,acting)
   else{
    const {shape,motion,skin}=species(id)
    const tail=event||id==='goldfish'||bend?{finDrive:{value:new Float32Array(lengths[id].length)}}:{}
-   if(bend)tail.rayBend={value:bend}
+   if(bend){
+    tail.rayBend={value:bend}
+    tail.raySift={value:context.huntRay.sift}
+   }
    if(id==='koi')tail.biteDrive={value:context.koiBites}
    if(stride)tail.hermitStride={value:stride}
    if(feet)Object.assign(tail,feet)
@@ -532,19 +538,28 @@ export function eastTank(area,targets,pelagic){
   context.shadowCount=0
   context.shadows=area.animals.flatMap(({id})=>bottomDwellers.has(id)?lengths[id].map(()=>new Vector4()):[])
   if(i<2)context.axes=context.shadows.map(()=>new Vector4())
-  if(i===1)context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
+  if(i===1){
+   context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
+   context.siftMark=new Vector4()
+   clock.trigger='ray-forage'
+   clock.start=firstSift-2.87
+   clock.peak=firstSift+.927
+  }
   if(i===3){
    context.haul=walrusRest()
    context.play=belugaPlay(eastPose,lengths.beluga[0])
+   clock.trigger='beluga-ring'
    clock.peak=firstRing+1.04
   }
   if(i===4)context.contacts=Array.from({length:4*lengths.softshell.length},()=>new Vector4())
   if(i===0)context.landings=Array.from({length:4},()=>new Vector4())
   landscape(context,i,area)
+  if(i===1)context.huntRay=rayForage(eastPose,lengths['lagoon-ray'][0],context.sandHeight,context.siftMark)
   surface(context,i,ring,area,hunt)
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)
   windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,hunt,targets.get('archer').info.o)
+  if(i===1)addRayForage(context,targets,clock)
   if(i===3)addBelugaRings(context,targets,clock,context.play)
   if(i===4)petals(context,clock,ring)
  }

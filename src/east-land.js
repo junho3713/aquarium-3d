@@ -192,7 +192,9 @@ export function landscape(context,i,area){
  }
  if(beach){
   isletCoral(k,shelves,shade)
-  sandStars(k,shoreProfile(terrain,columns))
+  const flats=shoreProfile(terrain,columns)
+  context.sandHeight=flats.height
+  sandStars(k,flats)
  }
  if(i===4)context.pondHeight=garden(k,terrain,columns)
  const land=flush(null,false,material(`
@@ -338,8 +340,8 @@ export function landscape(context,i,area){
   ...(context.axes?{bedAxes:{value:context.axes}}:{}),
   ...(context.contacts?{webContacts:{value:context.contacts}}:{}),
   ...(ice?{ivoryTips:{value:context.haul.tips}}:{}),
-  ...(beach?{rayShadows:{value:context.rayShadows}}:{})},'uniform float eastLevel;'+
-  (beach?'uniform vec4 rayShadows[2];':'')+
+  ...(beach?{rayShadows:{value:context.rayShadows},siftMark:{value:context.siftMark}}:{})},'uniform float eastLevel;'+
+  (beach?'uniform vec4 rayShadows[2],siftMark;':'')+
   (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
   (context.contacts?'uniform vec4 webContacts['+context.contacts.length+'];':'')+
   (ice?'uniform sampler2D plumage;uniform vec4 ivoryTips[2];':'')+

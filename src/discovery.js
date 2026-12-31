@@ -355,6 +355,7 @@ export const programs=[
    shot('fiddler','갯벌 위에서 집게를 흔드는 농게',10),
    shot('islet','산호섬의 하얀 모래톱',10),
    shot('lagoon-ray','모래 위를 스치는 푸른 점',12),
+    shot('ray-forage','푸른점가오리가 일으킨 모래 구름',9),
    shot('island-turtle','바다거북의 느린 날갯짓',12),
    shot('cretaceous','백악기로 돌아간 바다',10),
    shot('elasmo','협곡을 지나는 긴 목의 수장룡',14),

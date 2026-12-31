@@ -374,11 +374,22 @@ export const beachShade=`
       float c=cos(body.z),s=sin(body.z);
       q=mat2(c,s,-s,c)*q;
       float r=length(q*vec2(.956,1.06))+(.5-noiseA)*.086;
-      float disc=1.-smoothstep(.254,.682,r);
+       float contact=j==0?siftMark.w:0.;
+       float disc=1.-smoothstep(.254+.148*contact,.682-.129*contact,r);
       float tail=1.-smoothstep(.012,.156,abs(q.y)+max(0.,abs(q.x+.698)-.378));
-      col*=1.-vec3(.407,.329,.268)*disc-.137*tail;
+       col*=1.-vec3(.407,.329,.268)*disc*(1.+.48*contact)-.137*tail;
      }
     }
+     // A softly ridged feeding hollow remains after the cloud disperses.
+     if(siftMark.z>0.){
+      vec2 hollow=(L.xz-siftMark.xy)*vec2(4.51,5.65);
+      float radius=dot(hollow,hollow)+.21*(noiseA-.5);
+      if(radius<1.83){
+       float pit=1.-smoothstep(.152,1.,radius);
+       float ridge=1.-smoothstep(.02,.628,abs(radius-.962));
+       col*=1.+siftMark.z*(ridge*(.077+.095*hollow.y)-.283*pit);
+      }
+     }
    }
    float run=1.-smoothstep(.17,.68,L.y);
    float basin=smoothstep(2.98,5.44,abs(L.x)+.57*noiseA);
