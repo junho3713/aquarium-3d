@@ -16,6 +16,16 @@ const path=new CatmullRomCurve3([
 // velocity and acceleration stay continuous, including across the seam.
 path.arcLengthDivisions=1024
 const samples=64,knots=path.getSpacedPoints(samples)
+// Dip under the returning lane along the glass, then rise as the
+// channel widens. Bend the spline itself so even the head and tail
+// follow the change in height smoothly at the two hairpins.
+for(const p of knots){
+ const shelf=.615+.543*ease(30.88,31.92,p.x)
+ p.y=.48*(.61*p.y+.39*1.01)+.52*shelf
+ // The closest run passes under the hunting bird's approach.
+ const channel=(1-ease(30.91,31.61,p.x))*(1-ease(2.8,5.,Math.abs(p.z+18.95)))
+ p.y+=.52*(.641-p.y)*channel
+}
 // getSpacedPoints includes both ends. Wrap one more point at either end.
 knots.unshift(knots[samples-1])
 knots.push(knots[2])
@@ -31,7 +41,7 @@ function sample(u,out,t,bird){
  const side=(out.z+18.95)/8.5
  const bank=.217*t+1.73*bird+.72*sin(.33*t+bird)
  out.z-=.698*(1+sin(bank))*side**3
- out.y+=(1.01-out.y)*.39+.163*sin(.61*t+bird*2.31)
+ out.y+=.096*sin(.61*t+bird*2.31)
  return out
 }
 const ahead=new Vector3(),next=new Vector3()
@@ -62,17 +72,17 @@ export function polarFrame(t,swimming,aspect,fov,out={}){
   swimmerAt(t,0,pt,delta)
   // Stay on the public walkway and slide along the glazing. Lead the
   // nearest pass by a little, then let the bird turn away at both ends.
-  x=28.52
-  y=1.021
+  x=28.66
+  y=1.53
   z=-18.95+.781*(pt.z+18.95)+.373*delta.z
   tx=pt.x
   ty=pt.y+.084*delta.y
   tz=pt.z+.154*delta.z
   const dist=hypot(tx-x,tz-z)
-  zoom=2*h*dist*min(1/1.64,aspect/2.27)
+  zoom=2*h*dist*min(1/1.39,aspect/2.14)
   // Integrate an inverted smoothstep to ease into the same 3.64x cap
   // without snapping the lens speed to zero at each turn.
-  const low=3.32,span=.64
+  const low=3.05,span=1.18
   if(zoom>low){
    const u=min(1,(zoom-low)/span)
    zoom=low+span*u*(1-u*u*(1-.5*u))
@@ -82,17 +92,20 @@ export function polarFrame(t,swimming,aspect,fov,out={}){
   // along the glass with the bird and rise with it on the return.
   const a=diveAt(t,diver),b=diveAt(t+.244,lead)
   const age=t-divePeriod*Math.floor(t/divePeriod)
-  const below=ease(3.76,5.03,age)-ease(11.74,13.12,age)
-  x=28.34
-  y=2.49-1.29*below
-  z=-16.36
+  const below=ease(3.72,4.99,age)-ease(11.82,13.2,age)
+  x=28.27
+  y=2.49-1.17*below
+  // Hold the three-quarter view of takeoff, then slide toward the
+  // centre pane for the chase. Looking across the lanes keeps a passing
+  // swimmer from masking the dive for the length of the turn.
+  z=-16.36-2.13*(ease(1.46,6.71,age)-ease(10.41,14.39,age))
   tx=a.x
   // Pan along the walk, keeping the individual footfalls out of the lens.
   const lift=stepLift*(.66*Math.abs(a.step)+.34*Math.abs(b.step))
   ty=.66*a.y+.34*b.y-lift+.056-.105*a.swim
   tz=a.z+.73*(b.z-a.z)
   const chase=ease(6.42,8.14,age)-ease(8.71,10.59,age)
-  zoom=2*h*min(.517*(1+.156*chase),aspect*.46)*hypot(tx-x,tz-z)
+  zoom=2*h*min(.517*(1+.156*chase),aspect*.427)*hypot(tx-x,tz-z)
  }
  out.x=x
  out.y=y

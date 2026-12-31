@@ -778,21 +778,44 @@ function shore(k,material,wakeTime){
  water.renderOrder=2
 }
 
+// Sample each foot at the middle of its stance. Near either parent
+// the swing fades out, so neighbouring placements converge to the
+// same two prints before the chick stops lifting its toes.
+function chickStation(halfStep){
+ const c=cos((halfStep*PI-.51)/16-.108)
+ const face=1.18*c-.18*c*c*c
+ return face+ease(.57,.72,abs(c))*(.942*Math.sign(c)-face)
+}
+
+function chickSole(out,axis,station,side,face,sway,h){
+ const yaw=PI-1.382*station,c=cos(yaw),s=sin(yaw)
+ const x=side*s-sway/h,z=side*c+.066*(face-station)/h
+ out.set(axis.x*x+axis.y*z,axis.x*z-axis.y*x,axis.x*c-axis.y*s,-axis.x*s-axis.y*c)
+}
+
 // The chick turns on the ledge, then reaches up just after each adult
 // bows. Keep this on the aquarium clock so walking up to the window,
 // taking a photograph and joining the tour all see the same encounter.
 export const familyPeriod=10.4
-function family(t,i,x,z,h,yaw,place){
+function family(t,i,x,z,h,yaw,place,feet){
  const phase=turn*(t-1.85)/familyPeriod
  const ledge=2.14
  if(i===2){
   const c=cos(phase-.108),side=1.18*c-.18*c*c*c
   const reach=ease(.54,.986,abs(c)),shuffle=1-ease(.32,.89,abs(c))
-  const step=groundStep(shuffle*sin(phase*16+.51))
+  const gait=phase*16+.51,step=groundStep(shuffle*sin(gait)),sway=.011*step
+  const half=gait/PI,n=Math.floor(half),plant=chickStation(n+.5)
+  const start=chickStation(n-.5),end=chickStation(n+1.5)
+  const pass=start+(end-start)*ease(0,1,half-n)
+  chickSole(feet.left,feet.axis,n%2?pass:plant,-.085,side,sway,h)
+  chickSole(feet.right,feet.axis,n%2?plant:pass,.085,side,sway,h)
+  // Keep the small contact shadow between the two prints.
+  const stance=.5*(plant+pass)
+  feet.x=x;feet.z=z-.066*stance;feet.yaw=PI-1.382*stance
   const lift=.169+.085*sin(2.92*t)
   const pitch=lift+reach*(.878-lift-.043*(1-cos(12*phase)))
   const gaze=.33*side+.133*(1-reach)*sin(1.91*t)
-  place(t,x+.011*step,ledge+h*.46+.017*abs(step),z-.066*side,
+  place(t,x+sway,ledge+h*.46+.017*abs(step),z-.066*side,
    PI-1.382*side,-.029+.069*reach,0,step,0,pitch,gaze)
   return
  }
@@ -848,6 +871,15 @@ function locateBill(o,pose,body,clock,gape,mouth,forward){
  forward.set(u*cos(look),sin(pitch+angle),u*sin(look)).applyQuaternion(o.quaternion)
 }
 
+// The standing adults turn their shoulders and lean over their feet.
+// Anchor both soles once in world axes, as for a mid-stance Adélie.
+function restingFeet(x,z,yaw,annexYaw,pair){
+ const c=cos(yaw+annexYaw),s=sin(yaw+annexYaw)
+ const back=pair?-.043:-.022
+ const sole=side=>new T.Vector4(c*back+s*side,c*side-s*back,c,-s)
+ return {left:sole(-.085),right:sole(.085),rest:{x,z,yaw,back}}
+}
+
 export function buildPenguins({k,material,group,residents,motion,diveClock={offset:0},annexYaw=0}){
  const {V,flush,add}=k
  const wakeTime={value:0}
@@ -883,6 +915,14 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
   if(ledge){
    patch=usedShadow?shadow.clone():shadow;usedShadow=true
    group.add(patch)
+   patch.scale.setScalar(size)
+   if(feet?.rest){
+    // The two dense contact lobes lie 0.029 body lengths ahead of
+    // the patch centre. Keep them over the pads during the bow.
+    const {x,z,yaw,back}=feet.rest,d=size*(back+.009)
+    patch.position.set(x+d*cos(yaw),ledge+.0014,z-d*sin(yaw))
+    patch.rotation.set(0,yaw,0)
+   }
   }
   return (t,x,y,z,yaw,tilt,swim,step=0,bank=0,nod=0,gaze=null,bend=0,attention=0,open=0,raise=0)=>{
    const a=t+phase,stroke=sin(a*9.1+.81*sin(a*2.1)),rest=1-swim
@@ -918,13 +958,12 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
     locateBill(o,pose,body,clock,meal.x,mouth,forward)
     feed(t,age,mouth,forward)
    }
-   if(patch){
+   if(patch&&!feet?.rest){
     patch.visible=x>33.27&&y>ledge
-    // The feet lie behind the sternum as the bird leans forward.
-    const back=size*(.46*sin(tilt)+.018)
+    if(kind===3){x=feet.x;z=feet.z;yaw=feet.yaw}
+    const back=size*(kind===3?.009:.46*sin(tilt)+.018)
     patch.position.set(x+back*cos(yaw),ledge+.0014,z-back*sin(yaw))
-    patch.scale.setScalar(size)
-    patch.rotation.y=yaw
+    patch.rotation.set(0,yaw,0)
    }
   }
  }
@@ -942,7 +981,7 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
   [33.66,-16.23,2.14,.771,1.93,0,0],
   [35.85,-25.61,2.26,.69,2.28,.661,2],
   [35.74,-24.23,2.26,.78,-2.1,0,0],
-  [35.75,-23.28,2.26,.93,-2.5,0,1],
+  [35.75,-23.43,2.26,.93,-2.5,0,1],
   [35.74,-13.77,2.26,.714,2.34,.461,2],
   [35.81,-12.44,2.26,.941,-2.11,0,1],
   [35.83,-11.49,2.26,.862,1.82,0,0]
@@ -950,18 +989,20 @@ export function buildPenguins({k,material,group,residents,motion,diveClock={offs
  const noStep=new T.Vector4(0,0,0,0)
  const axis=new T.Vector2(cos(annexYaw),sin(annexYaw))
  colony.forEach(([x,z,y,h,yaw,travel,kind],i)=>{
-  const feet=travel?{left:new T.Vector4(),right:new T.Vector4(),axis}:null
+  const pair=i===5||i===6
+  const feet=travel||kind===3?{left:new T.Vector4(),right:new T.Vector4(),axis}
+   :restingFeet(x,z,yaw,annexYaw,pair)
   const place=bird(h,i*2.54,y,kind,false,feet)
   if(i<3){
-   motion.push(t=>family(t,i,x,z,h,yaw,place))
+   motion.push(t=>family(t,i,x,z,h,yaw,place,feet))
    return
   }
-  if(i===5||i===6){
+  if(pair){
    motion.push(t=>greet(t,i,x,z,h,yaw,place))
    return
   }
   if(i===4)residents.at(-1).featuredAdelie=true
-  if(feet){
+  if(travel){
    motion.push(time=>{
     const a=adelieWalk(time,i,travel,h,feet)
     place(a.t,x+a.x,y+h*.46+.017*abs(a.step),z+a.z,a.yaw,a.tilt,0,a.step,0,a.nod,a.gaze,0,1,0,a.spread)

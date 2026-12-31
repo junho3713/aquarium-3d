@@ -3846,7 +3846,7 @@ const jellyDetail=nettleLOD(jelly,individuals)
 for(let info of individuals.slice(1)){
  const o=info.o
  if(!info.annex&&(o.userData.course||info.model===ray||info.model===manta||info.model===turtle||info.model===dolphin))
-  skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,turtle,ray,manta,whale,blueWhale].includes(info.model))
+  skylight.add(o,[orca,dolphin,whiteShark,hammer,blacktip,mega,liv,mosa,whaleShark,turtle,ray,manta,whale,blueWhale].includes(info.model))
  o.onBeforeRender=()=>{
   if(info.hitch){
    o.material.uniforms.hitch.value.copy(info.hitch)
@@ -3914,7 +3914,8 @@ const fishDetail=fishLOD(individuals,{ray,clown,marlin,tuna,school,anemone,
  distant:[[whiteShark,202],[hammer,202],[blacktip,204],[turtle,194,undefined,340],[manta,306],
   ...bySize.filter(i=>i.reefResident).map(i=>[i.model,126,reefLOD]),
   [[mandarin.info.o.geometry],126,reefLOD],
-  ...[blueWhale,whale,liv,mega,mosa,whaleShark,dolphin,orca,mola,ribbon].map(model=>[model,245]),
+  // The whale shark's reduced throat is only for casting shadows.
+  ...[blueWhale,whale,liv,mega,mosa,dolphin,orca,mola,ribbon].map(model=>[model,245]),
   [octopus,195,octopusLOD],[remora,96,()=>remoraFar],
   ...spiralAnimals.map((id,i)=>[[annex.targets.get(id).info.o.geometry],78,g=>spiralLOD(g,i===1)])]})
 function identify(x,y){

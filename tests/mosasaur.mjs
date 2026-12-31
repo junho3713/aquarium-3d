@@ -3,14 +3,18 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {buildMosasaur} from '../src/mosasaur.js'
 import {preparePectorals} from '../src/large-swim.js'
+import {shadowLOD} from '../src/mesh-lod.js'
 
 function grid(n,m,point){
- const g=new T.PlaneGeometry(1,1,n,m),{position,uv}=g.attributes
+ const g=new T.PlaneGeometry(1,1,n,m),{position,uv}=g.attributes,index=[]
  for(let i=0;i<position.count;i++){
   const u=i%(n+1)/n,v=Math.floor(i/(n+1))/m
   position.setXYZ(i,...point(u,v))
   uv.setXY(i,u,v)
+  // Match the tunnel grid's winding and diagonal for the shadow pass.
+  if(u&&v)index.push(i-n-2,i-n-1,i,i-n-2,i,i-1)
  }
+ g.setIndex(index)
  g.computeVertexNormals()
  return g
 }
@@ -41,6 +45,28 @@ test('the mosasaur fits its normalized course envelope in a single indexed mesh'
  // The four local armatures must not receive a second shark-fin rotation.
  preparePectorals(g,'mosa')
  assert.ok(g.attributes.pectoral.array.every(w=>w===0))
+})
+
+test('the light pass reuses the distant mosasaur without losing a paddle or jaw',()=>{
+ const shadow=shadowLOD(g)
+ assert.equal(shadowLOD(g),shadow)
+ assert.ok(shadow.index.count<g.index.count*.32)
+ for(const [name,attr] of Object.entries(g.attributes))assert.equal(shadow.attributes[name],attr)
+ const parts=new Set(Array.from(shadow.index.array,i=>tint.getX(i)))
+ assert.deepEqual(parts,new Set(Array.from({length:position.count},(_,i)=>tint.getX(i))))
+ const used=new Set(shadow.index.array)
+ const dir=V(),p=V()
+ for(let i=0;i<48;i++){
+  const y=i/24-1,r=Math.sqrt(1-y*y)
+  dir.set(r*Math.cos(2.4*i),y,r*Math.sin(2.4*i))
+  let hi=-Infinity,lo=-Infinity
+  for(let j=0;j<position.count;j++){
+   const d=p.fromBufferAttribute(position,j).dot(dir)
+   hi=Math.max(hi,d)
+   if(used.has(j))lo=Math.max(lo,d)
+  }
+  assert.ok((hi-lo)*20*768/30<1)
+ }
 })
 
 test('the two lobes share a continuous fluke with a longer ventral tip',()=>{

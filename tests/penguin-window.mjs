@@ -68,6 +68,44 @@ test('all swimming lanes stay inside the window and clear of the central diving 
  }
 })
 
+test('the near lane leaves a sightline to the swimming gentoo and the feeding pass',()=>{
+ // Probe the view rays to the sternum and neck against three rounded
+ // sections of each foreground penguin. Count brief natural crossings
+ // separately from the periods where both landmarks disappear.
+ const birds=Array.from({length:7},()=>new Vector3()),axes=birds.map(()=>new Vector3())
+ const q=new Vector3(),o=new Vector3()
+ for(const swim of [true,false]){
+  let head=0,body=0,both=0
+  for(let i=0;i<3600;i++){
+   const t=i/30,eye=polarFrame(t,swim,16/9,60)
+   for(let j=0;j<7;j++)swimmerAt(t,j,birds[j],axes[j])
+   const pose=swim?null:diveAt(t),p=swim?birds[0]:toPoint(pose),dir=swim?axes[0]:forward(pose)
+   let covered=0
+   for(const offset of [0,.31]){
+    q.copy(p).addScaledVector(dir,offset)
+    outer:for(let j=swim?1:0;j<7;j++){
+     if(birds[j].x>=p.x-.15)continue
+     for(const step of [-.23,0,.23]){
+      o.copy(birds[j]).addScaledVector(axes[j],step)
+      const u=(o.x-eye.x)/(q.x-eye.x)
+      if(u<=0||u>=1)continue
+      const dy=(eye.y+u*(q.y-eye.y)-o.y)/.172
+      const dz=(eye.z+u*(q.z-eye.z)-o.z)/.179
+      if(dy*dy+dz*dz<1){
+       if(offset)head++
+       else body++
+       covered++
+       break outer
+      }
+     }
+    }
+   }
+   if(covered===2)both++
+  }
+  assert.ok(head<=(swim?8:120)&&body<=(swim?8:148)&&both<=(swim?3:74),JSON.stringify({swim,head,body,both}))
+ }
+})
+
 test('polar programme includes diving, one full swim, and the two coasts in different light',()=>{
  const p=programs.find(p=>p.id==='polar')
  assert.equal(p.shots.reduce((t,s)=>t+s.duration,0),174)

@@ -3,6 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import {section} from '../src/anatomy.js'
 import {buildWhaleShark} from '../src/whale-shark.js'
+import {shadowLOD} from '../src/mesh-lod.js'
+import {windowLight} from '../src/window-light.js'
 import {preparePectorals,CoursePose,largeRoutes} from '../src/large-swim.js'
 import {Seabed,SwimSpace,bodyFor} from '../src/swim-space.js'
 
@@ -245,6 +247,46 @@ test('trim drives only the paired blades and contact probes follow their sweep a
    q.x+=.23*u*wave*wave
    course.deform(q).multiplyScalar(fish.scale.x).applyQuaternion(fish.quaternion)
    assert(body.balls.some(b=>q.distanceToSquared(b.offset)<=b.r*b.r),'unprotected vertex')
+  }
+ }
+})
+
+test('the shadow follows the full gulp with a watertight lip and the original paired fins',()=>{
+ preparePectorals(g,'whaleshark')
+ const light=windowLight(),proxy=shadowLOD(g),faces=proxy.index.array
+ light.add(fish,true)
+ let rendered=false
+ const renderer={getRenderTarget(){},setRenderTarget(){},render(scene){
+  rendered=true
+  const [caster]=scene.children
+  assert.equal(caster.geometry,proxy)
+  assert.equal(caster.material.uniforms.feast,skin.uniforms.feast)
+ }}
+ light.render(renderer,fish.position,new T.Vector2(),768)
+ assert.ok(rendered&&fish.geometry===g)
+ for(const [key,a] of Object.entries(g.attributes))assert.equal(proxy.attributes[key],a)
+ assert.ok(faces.length<index.length*.45)
+ // The two surfaces duplicate the lip for UVs. Join only that contour
+ // for the edge count. Every undirected edge must have two incident faces.
+ let inner=0
+ while(part(inner)===0)inner++
+ const edges=new Map(),weld=i=>i>=inner&&i<inner+104?i-inner:i
+ let end=0
+ for(;part(faces[end])===0||part(faces[end])===6;end+=3){
+  for(let j=0;j<3;j++){
+   const a=weld(faces[end+j]),b=weld(faces[end+(j+1)%3])
+   const key=Math.min(a,b)*position.count+Math.max(a,b)
+   edges.set(key,(edges.get(key)??0)+1)
+  }
+ }
+ assert.ok([...edges.values()].every(count=>count===2))
+ assert.deepEqual(faces.subarray(end),index.subarray(index.length-(faces.length-end)))
+ const tri=new T.Triangle(),face=V(),p=V()
+ for(const pose of [[0,0,0],[1,1,0],[.48,.1,.4],[0,0,1],[1,1,1]]){
+  const {position:posed,normal:lit}=feeding(...pose).attributes
+  for(let i=0;i<end;i+=3){
+   tri.setFromAttributeAndIndices(posed,faces[i],faces[i+1],faces[i+2]).getNormal(face)
+   for(let j=i;j<i+3;j++)assert.ok(face.dot(p.fromBufferAttribute(lit,faces[j]))>0)
   }
  }
 })

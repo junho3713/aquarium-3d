@@ -1,5 +1,6 @@
 import {BufferAttribute,BufferGeometry,Vector4} from 'three'
 import {gridNormals} from './mesh-build.js'
+import {setShadowIndex} from './mesh-lod.js'
 
 const {PI,sin,cos,min,max,exp,abs,sign,hypot}=Math
 const tau=2*PI
@@ -168,11 +169,27 @@ const lowerTail=[
  [-.440,-.465,-.091,.005],[-.461,-.483,-.1005,.0028],[-.475,-.475,-.104,0]
 ]
 
+// The trunk and throat each run from a shared lip contour to a single
+// tip. Keep every lip edge for the moving jaw, then use alternate rows
+// and meridians for the light pass. Wrap around the last meridian.
+function shadowShell(index,first,n,m){
+ for(let i=0;i<n;i+=2){
+  const prev=first+i*m,row=first+min(n,i+2)*m,tip=i+2>=n
+  for(let j=0;j<m;j+=2){
+   const q=(j+2)%m,c=tip?row:row+j
+   if(!i)index.push(prev+j,prev+j+1,c,prev+j+1,prev+q,c)
+   else index.push(prev+j,prev+q,c)
+   if(!tip)index.push(prev+q,row+q,c)
+  }
+ }
+}
+
 export function buildWhaleShark({line,common,lateral,material}){
- const xyz=[],tint=[],uv=[],index=[]
+ const xyz=[],tint=[],uv=[],index=[],shadow=[]
  // One indexed sheet per anatomical surface. Share the longitude seam
  // and fan into one vertex at each tip so the normals stay continuous.
  function loft(tag,n,m,point,capStart=false,capEnd=true){
+  if(tag===0||tag===6)shadowShell(shadow,xyz.length/3,n,m)
   let last
   for(let i=0;i<=n;i++){
    const u=i/n,count=(i===n&&capEnd||i===0&&capStart)?1:m
@@ -218,6 +235,7 @@ export function buildWhaleShark({line,common,lateral,material}){
   const pleat=.00121*ease(.11,.36,u)*(1-ease(.65,.91,u))*cos(53*s)
   return [x*(1-u)+.372*u,.001*u+r*(y*(1-.172*lip+.63*sin(PI*u))+pleat),r*z*(1-.043*lip-.118*u),u,c]
  })
+ const detailStart=index.length
 
  // Interpolate the outermost skin at the eye and nasal flaps, from
  // the actual head vertices. Each rim turns back into that skin.
@@ -284,6 +302,11 @@ export function buildWhaleShark({line,common,lateral,material}){
  },true)
  const geometry=new BufferGeometry()
  geometry.setIndex(index)
+ // Append the original eye, nose, flipper and caudal surfaces verbatim.
+ const full=geometry.index.array,faces=new full.constructor(shadow.length+full.length-detailStart)
+ faces.set(shadow)
+ faces.set(full.subarray(detailStart),shadow.length)
+ setShadowIndex(geometry,new BufferAttribute(faces,1))
  geometry.setAttribute('position',new BufferAttribute(new Float32Array(xyz),3))
  geometry.setAttribute('tint',new BufferAttribute(new Float32Array(tint),3))
  geometry.setAttribute('uv',new BufferAttribute(new Float32Array(uv),2))

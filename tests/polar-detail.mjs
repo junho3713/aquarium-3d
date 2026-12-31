@@ -393,7 +393,70 @@ test('the chick has snow under every planted toe through both turns at the lip',
  checkSnow(chick,new T.Box3(V(33.34,2,-21.3),V(33.76,2.28,-20.75)),familyPeriod)
 })
 
+test('the chick pivots on the supporting foot and holds both prints while reaching up',()=>{
+ const chick=residents.find(r=>r.model==='king-chick').o
+ const {birdPose,leftSole,rightSole}=chick.material.uniforms
+ const h=chick.scale.x,hz=120
+ function toe({value:sole},side){
+  const stride=side*birdPose.value.w
+  // Middle toe on the chick's wider foot, fully weighted to the sole.
+  return V(sole.x+.122*sole.z-.02*side*sole.w,
+   -.46-.017*Math.abs(stride)/h+.066*Math.max(0,stride),
+   sole.y+.122*sole.w+.02*side*sole.z).applyQuaternion(toGallery).multiplyScalar(h).add(chick.position)
+ }
+ let prev,step,paused=0,peak=0
+ for(let i=0;i<=familyPeriod*hz;i++){
+  const t=i/hz
+  update(t)
+  const next=birdPose.value.w,pair=[toe(leftSole,-1),toe(rightSole,1)]
+  assert.ok(pair[0].distanceTo(pair[1])>.05)
+  if(prev)for(let j=0;j<2;j++){
+   const speed=pair[j].distanceTo(prev[j])*hz
+   peak=Math.max(peak,speed)
+   if(j?Math.max(step,next)<=0:Math.min(step,next)>=0)assert.ok(speed<1e-9)
+  }
+  if(!next)paused++
+  if(i%61===0){
+   update(87.23)
+   update(t)
+   assert.deepEqual([toe(leftSole,-1),toe(rightSole,1)],pair)
+  }
+  prev=pair;step=next
+ }
+ assert.ok(paused>200&&peak>.2&&peak<.48)
+ update(0)
+})
+
 test('the Adélie stands on the actual upper shelf through both turns',()=>{
  const walker=residents.find(r=>r.featuredAdelie).o
  checkSnow(walker,new T.Box3(V(34.59,2.6,-18.74),V(35.04,2.68,-17.18)),12)
+})
+
+test('both feet and their contact shadows stay planted as the adults bow and turn',()=>{
+ update(0)
+ const shadows=group.children.filter(o=>o.material?.fragmentShader.includes('float foot='))
+ const adults=[0,1,3,5,6,8,9,11,12].map(i=>{
+  const {o}=residents[i],patch=shadows[i],pads=planted(o)
+  // Check the terrain once, then compare every pad against this pose
+  // through both rounds of the nest display and the family exchange.
+  checkSnow(o,new T.Box3().setFromCenterAndSize(o.position,V(.55,.96,.61)),0)
+  assert.ok(patch.visible)
+  patch.updateMatrix()
+  for(const side of [-1,1]){
+   const centre=V(.076*.385,0,side*.337*.251).applyMatrix4(patch.matrix)
+   assert.ok(pads.some(p=>p.distanceTo(centre)<.018),'shadow under toe pad '+i)
+  }
+  return {o,patch,pads,matrix:patch.matrix.clone()}
+ })
+ for(let frame=1;frame<=2*gentooPeriod*10;frame++){
+  update(frame/10)
+  for(const {o,patch,pads,matrix} of adults){
+   const contact=planted(o)
+   assert.equal(contact.length,pads.length)
+   for(let j=0;j<contact.length;j++)assert.ok(contact[j].distanceToSquared(pads[j])<1e-14)
+   patch.updateMatrix()
+   assert.ok(patch.visible&&patch.matrix.equals(matrix))
+  }
+ }
+ update(0)
 })
