@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {crabStops,section,stops} from '../src/annex-route.js'
 import {crabFrame} from '../src/crab-window.js'
+import {otterShot} from '../src/otter-cove.js'
 
 // Run the actual drag, resize and album handlers without starting WebGL.
 const source=readFileSync(new URL('../src/ocean.js',import.meta.url),'utf8')
@@ -20,6 +21,7 @@ function reader(id,reduced,width,height){
  const zoom=crabFrame(6,id==='crab-feed',aspect,fov,reduced).zoom
  const makeWing=view=>({view,x:stops[view][0],d:stops[view][1],lift:stops[view][5]})
  const env={
+  otterShot,abs:Math.abs,t:0,
   camera:{aspect,fov,zoom,updateProjectionMatrix:noop},zoom,zoomGoal:zoom,
   innerWidth:width,innerHeight:height,resizeBuffer:noop,canvas:{},themes:{stop:noop},upper:{},
   fingers:new Map([[1,{x0:0,y0:0,x:0,y:0}]]),reduced,wing:makeWing(id),watch:null,
@@ -61,6 +63,25 @@ test('leaving the feeding follow view preserves its long lens through repeated d
   assert.equal(c.wing.view,null)
   assert.equal(c.zoomLimit(),5)
   assert.equal(c.zoomGoal,c.baseZoom())
+ }
+})
+
+test('a cove photo restores the same bite and lens even after time has passed',()=>{
+ for(const id of ['otter-close','otter-paws','otters']){
+  const c=reader(id,false,1600,900)
+  c.annex.otterClock={offset:-5.25}
+  c.t=14.5
+  c.wing.freeLens=true
+  c.camera.zoom=id==='otter-paws'?8.2:1.7
+  const photo=c.captureView()
+  assert.equal(photo.subject,id==='otters'?null:id)
+  assert.equal(photo.otterTime,9.25)
+  c.t=237.5
+  c.annex.otterClock.offset=0
+  c.revisit(photo)
+  assert.equal(c.annex.otterClock.offset+c.t,9.25)
+  assert.equal(c.camera.zoom,photo.zoom)
+  assert.equal(c.wing.view,photo.subject||'saved')
  }
 })
 

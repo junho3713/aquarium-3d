@@ -63,6 +63,7 @@ export const stops={
  discus:[-16.8,extension+18.95,Math.PI/2,-.352,4.92,-.32],
  otters:[-18.4,extension+33.36,0,-.287,1,.284],
  'otter-close':[-18.4,extension+35.54,0,-.27,2.12,.192],
+ 'otter-paws':[-18.4,extension+35.62,0,-.46,3.73,.67],
  'kelp-entry':[4.73,extension+18.95,-Math.PI/2],
  kelp:[16.22,extension+19.22,0,.016],
  trench:[16.22,extension+17.41,Math.PI,-.207],

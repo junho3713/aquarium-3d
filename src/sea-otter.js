@@ -292,7 +292,7 @@ export function feedingPose(time,out=Array.from({length:5},()=>new T.Vector4()))
 }
 
 const declarations=`
- uniform float otterPhase,otterPelt;
+ uniform float otterPhase,otterPelt,otterLift;
  uniform vec4 otterPose[5];
  varying float waterHeight;
  varying vec3 furLight;
@@ -363,7 +363,8 @@ const pose=`
    p.x+=weight*otterPose[3].y;
   }
  }
- waterHeight=p.y;
+ // The wet fringe stays level as the shoulders rock and the paws roll.
+ waterHeight=(mat3(modelMatrix)*p).y+otterLift;
  furLight=normalize(mat3(modelMatrix)*vec3(-.56,.81,.34));
 `
 
@@ -446,7 +447,8 @@ const skin=`
  col*=1.-.23*wet;
  col+=sky*wet*(.23*shine+.078*edge);
  col=mix(col,col*vec3(.54,.808,.88)+vec3(.029,.109,.126),dark);
- col+=sky*.072*(1.-smoothstep(.0,.008,abs(waterHeight)));
+ float waterEdge=abs(waterHeight+.007*(wisps-.5)+.004*rake);
+ col+=sky*(.105+.276*stretch)*(1.-smoothstep(.001,.008,waterEdge));
 `
 
 export function seaOtter({grid,paint,material}){
@@ -464,6 +466,6 @@ export function seaOtter({grid,paint,material}){
  limbs(parts)
  shell(parts)
  const geometry=mergeGeometries(pieces)
- const mat=material(skin,pose,{},{otterPhase:{value:0},otterPose:{value:feedingPose(0)},otterPelt:{value:0}},declarations,declarations+joints)
+ const mat=material(skin,pose,{},{otterPhase:{value:0},otterPose:{value:feedingPose(0)},otterPelt:{value:0},otterLift:{value:0}},declarations,declarations+joints)
  return [geometry,mat]
 }
