@@ -521,7 +521,8 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
   }
   const start=residents.length
   const life=room===7?riverLife:room===19?pondLife:null
-  build({group,k,material,life,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock})
+  const context={group,k,material,life,animal:spawn,school,turtle,motion:moves,residents,annexYaw,otterClock,diveClock}
+  build(context)
   if(life){
    life.bind(residents.slice(start))
    const pond=room===19
@@ -537,7 +538,7 @@ export function* annexStages({grid,material,school,clown,ray,anemone,turtle,blac
    if(room===7)time+=riverClock.offset
    for(const move of moves)move(time)
   }
-  deck(room,key,label,group,bounds,time=>{
+  deck(room,key,label,group,context.deckBounds??bounds,time=>{
    group.visible=true
    animate(time)
   })

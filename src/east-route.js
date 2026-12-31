@@ -52,9 +52,12 @@ export function eastNext(room,id){
 }
 const ringView={id:'beluga-ring',name:'벨루가의 공기 고리'}
 const sandView={id:'ray-forage',name:'모래 속 먹이 찾기'}
+const shelterView={id:'hermit-hide',name:'껍데기 속으로'}
 export function eastAction(room,id){
  if(room===14&&id==='lagoon-ray')return sandView
  if(room===14&&id==='ray-forage')return eastNext(room,'lagoon-ray')
+ if(room===14&&id==='hermit')return shelterView
+ if(room===14&&id===shelterView.id)return eastNext(room,'hermit')
  if(room===17&&id==='beluga')return ringView
  return eastNext(room,id==='beluga-ring'?'beluga':id)
 }
@@ -71,6 +74,7 @@ export function eastStops(extension){
  }
  stops['beluga-ring']=stops.beluga.slice()
  stops['ray-forage']=stops['lagoon-ray'].slice()
+ stops[shelterView.id]=stops.hermit.slice()
  stops['koi-pattern']=stops.koi.slice()
  return stops
 }

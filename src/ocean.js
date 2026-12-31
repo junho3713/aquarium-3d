@@ -4069,6 +4069,10 @@ function showInfo(info){
   const close=wing?.view==='ray-forage'
   focus.textContent=close?'가오리 전체 보기':'모래 속 먹이 찾기'
   focus.onclick=()=>lookAtAnimal(close?'lagoon-ray':'ray-forage')
+ }else if(info.model==='hermit'){
+  const close=wing?.view==='hermit-hide'
+  focus.textContent=close?'소라게 다시 보기':'껍데기 속으로'
+  focus.onclick=()=>lookAtAnimal(close?'hermit':'hermit-hide')
  }else if(info.model==='beluga'){
   const close=wing?.view==='beluga-ring'
   focus.textContent=close?'벨루가 전체 보기':'공기 고리 보기'
@@ -5103,6 +5107,7 @@ function captureView(){
   wing?.view==='discus-fry'?'그린 디스커스와 치어들':
   wing?.view==='beluga-ring'?'벨루가의 공기 고리':
   wing?.view==='ray-forage'?'푸른점가오리의 먹이 찾기':
+  wing?.view==='hermit-hide'?'소라게와 상어 그림자':
   wing?.view==='cuttle-strike'?'넓적갑오징어의 새우 사냥':
   dive==='lure-shrimp'?'초롱아귀의 불빛과 심해새우':
   watch?.windowId==='turtle-clean'?'바다거북과 옐로탱':
@@ -5916,7 +5921,10 @@ function lookAtAnimal(id,fromPhoto=false,preferred=null){
     if(clock.trigger){
      // A dedicated action can cue the whole swimming group. Moving
      // between the regular portraits must preserve the current pass.
-     if(id===clock.trigger)clock.offset=(paused?clock.peak:clock.start??0)-t
+     if(target.replay||id===clock.trigger){
+      const cue=target.replay??clock
+      clock.offset=(paused?cue.peak:cue.start??0)-t
+     }
     }else if(id==='archer'){
      const cue=paused?clock.peak:0
      // Cue the nearest hunt instead of always draining the mangrove at entry.

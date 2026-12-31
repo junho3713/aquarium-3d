@@ -258,6 +258,89 @@ const forage=`
    ${hinge('xy','.225,.197','.131*sin(age*3.52+.62*side)-.19*probe')}
   }
  }`
+// The two exposed pairs fold forwards against the shield. Mirror both
+// sides into the same local frame, carrying the wrist with the upper leg
+// so there is no separation at either hinge, even in a partial retreat.
+const shelter=`
+ if(part!=9.&&part!=10.){
+  vec4 tuck=shelterPose[int(individual)];
+  if(any(greaterThan(tuck,vec4(0.)))){
+   float side=sign(L.z);
+   if(part==3.||part==4.){
+    bool rear=part==4.;
+    float span=rear?.384:.370;
+    float swing=(rear?-1.81:-1.023)*tuck.y;
+    mat2 sweep=mat2(cos(swing),sin(swing),-sin(swing),cos(swing));
+    vec2 pivot=vec2(rear?-.066:.103,.096);
+    vec2 knee=pivot+sweep*(vec2(rear?-.11892:.18924,.69*span)-pivot);
+    vec2 wrist=pivot+sweep*(vec2(rear?-.149052:.238344,.91*span)-pivot);
+    p.z*=side;norm.z*=side;
+    p.xz=pivot+sweep*(p.xz-pivot);
+    norm.xz=sweep*norm.xz;
+    if(U.y>.75){
+     ${hinge('xy','wrist.x,.078','-1.17*tuck.y')}
+     ${hinge('xz','wrist','.61*tuck.y')}
+    }
+    if(U.y>.25)${hinge('xy','knee.x,rear?.18186:.148','-.55*tuck.y')}
+    // Lift off before the toes swing across the sand.
+    p.y+=.14*tuck.y*(1.-tuck.y)*smoothstep(.04,.16,abs(L.z)-.096);
+    p.z*=side;norm.z*=side;
+   }else if(part==8.){
+    // The heavy palm turns up over the opening. The smaller claw folds
+    // across the lower edge, underneath the tips of the larger one.
+    p=mix(p,L,tuck.w);norm=mix(norm,restAxis,tuck.w);
+    p.z*=side;norm.z*=side;
+    float angle=-.5*tuck.w;
+    mat2 sweep=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+    vec2 pivot=vec2(.092,.073);
+    p.xz=pivot+sweep*(p.xz-pivot);
+    norm.xz=sweep*norm.xz;
+    if(U.y>.25){
+     vec2 wrist=pivot+sweep*(vec2(.291,.191)-pivot);
+     ${hinge('xz','wrist','-.52*tuck.w')}
+     ${hinge('yz','.089,wrist.y','(side>0.?1.02:.32)*tuck.w')}
+    }
+    p.z*=side;norm.z*=side;
+   }else if(part==11.){
+    // Coil the long flagellum along an arc as its socket folds back.
+    // sin(a)/a is the ratio of the chord to the original thread length.
+    p=mix(p,L,tuck.z);norm=mix(norm,restAxis,tuck.z);
+    p.z*=side;norm.z*=side;
+    float reach=0.;
+    if(U.y>.25&&U.y<.75){
+     reach=length(p-vec3(.225,.197,.116));
+     ${hinge('xz','.225,.116','-.62*tuck.z')}
+     float curl=-6.4*tuck.z*reach;
+     float chord=abs(curl)<.001?1.:sin(curl)/curl;
+     p.xy=mix(vec2(.225,.197),p.xy,chord);
+     ${hinge('xy','.225,.197','curl')}
+    }
+    ${hinge('xy','.15,.165','2.61*tuck.z')}
+    p.y-=.134*tuck.z*tuck.z*clamp((reach-.007)*6.7,0.,1.);
+    p.z*=side;norm.z*=side;
+   }else if(part==12.||(part==1.&&U.y<.25)){
+    ${hinge('xy','.133,.155','1.61*tuck.z')}
+   }
+   // Retreat into the tilted lip, curving the abdomen up into the last
+   // whorl. Both the spiral and its lining stay anchored on the sand.
+   vec3 q=p-vec3(.301,.117,0.);
+   float depth=clamp(-q.x*5.8,0.,1.);
+   vec2 radius=vec2(.928,.857)-vec2(.413,.458)*clamp(-q.x*4.,0.,1.);
+   q.x=max(q.x,-.165+.132*q.x);
+   q.yz*=radius;
+   mat2 rise=mat2(.9892,.14647,-.14647,.9892);
+   mat2 face=mat2(.84619,.53288,-.53288,.84619);
+   q.xy=rise*q.xy;
+   q.xz=face*q.xz;
+   q+=vec3(.058,.119,-.036)+depth*vec3(-.014,.09,.133);
+   p=mix(p,q,tuck.x);
+   vec3 foldedNormal=norm;
+   foldedNormal.yz/=radius;
+   foldedNormal.xy=rise*foldedNormal.xy;
+   foldedNormal.xz=face*foldedNormal.xz;
+   norm=mix(norm,foldedNormal,tuck.x);
+  }
+ }`
 const footwork=fiddler=>`
  if(part>=3.&&part<=6.&&U.y>.25){
   float side=sign(p.z),joint=part-3.;
@@ -323,7 +406,7 @@ const unarmoured=`
 export function crustacean(fiddler){
  return {
   shape:k=>crab(k,fiddler),
-  motion:(fiddler?display:forage)+footwork(fiddler),
+  motion:(fiddler?display:forage)+footwork(fiddler)+(fiddler?'':shelter),
   skin:(fiddler?'':whorls)+unarmoured+(fiddler?`
    if(part==2.){
     vec3 burnt=mix(vec3(.721,.184,.052),vec3(.978,.576,.212),smoothstep(.031,.295,L.y));

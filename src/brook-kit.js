@@ -87,8 +87,12 @@ export function colony(context,model,lengths,shape,move,skin='',deform='',clock=
   #endif
   uniform float rootHeight;
  `+(context.skinVertex??'')+
-   Object.entries(extra).map(([name,u])=>'uniform '+(u.value.isMatrix4?'mat4':'float')+' '+name+
-    (u.value instanceof Float32Array?'['+u.value.length+']':'')+';').join(''))
+   Object.entries(extra).map(([name,{value}])=>{
+    const vectors=value[0]?.isVector4
+    const type=vectors?'vec4':value.isMatrix4?'mat4':'float'
+    const count=vectors||value instanceof Float32Array?'['+value.length+']':''
+    return 'uniform '+type+' '+name+count+';'
+   }).join(''))
  shape(sculpt(k))
  const template=k.flush(null,false,shader)
  template.removeFromParent()

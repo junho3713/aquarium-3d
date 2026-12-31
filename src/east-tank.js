@@ -17,6 +17,7 @@ import {species} from './east-fauna.js'
 import {rayTurn} from './east-benthos.js'
 import {addBelugaRings,belugaPlay,firstRing} from './beluga-play.js'
 import {addRayForage,firstSift,rayForage} from './ray-forage.js'
+import {addShelterView,hermitShelter,pupShadow} from './hermit-shelter.js'
 import {galleryMosasaur} from './east-mosasaur.js'
 import {skinDecl,eastSkin} from './east-material.js'
 const {sin,cos,PI,atan2}=Math
@@ -174,6 +175,8 @@ function windowLife(context,targets,area,clock,pelagic){
   }
   const move=(t,o,j)=>{
    swim(t,o,j)
+   if(id==='reef-pup')pupShadow(context.shelter.shadows[j],o,lengths[id][j])
+   if(stride)context.shelter.update(t)
    if(skipper){
     const {curl,lift,sail}=o.userData
     fins.skipCurl.value[j]=curl
@@ -203,8 +206,18 @@ function windowLife(context,targets,area,clock,pelagic){
       // so the floor can fade out the contact at a raised foot.
       const age=t+j*5.13
       const phase=age*(id==='fiddler'?6.41:5.52)+.51*sin(.63*age)
-      const pair=cos(phase),drive=stride?o.userData.drive:1
-      if(stride)stride[j]=drive
+      const pair=cos(phase),tuck=stride?context.shelter.pose[j]:null
+      const drive=tuck?o.userData.drive*(1-tuck.z)*(1-tuck.y):1
+      if(tuck){
+       stride[j]=drive
+       // Carry the contact patch from the feet back under the fixed
+       // whorl as the crab pulls its walking legs clear of the sand.
+       const contact=context.shadows[first+j],shift=.10*lengths[id][j]*tuck.x
+       contact.x-=shift*axes.x
+       contact.y+=shift*axes.y
+       contact.z*=1-.35*tuck.x
+       contact.w=1-tuck.y
+      }
       axes.z=1+pair*Math.abs(pair)*(.68+.32*sin(1.314*age+j))*drive
       axes.w=stride ? .057*drive*sin(phase):0
      }else{
@@ -225,7 +238,11 @@ function windowLife(context,targets,area,clock,pelagic){
     tail.raySift={value:context.huntRay.sift}
    }
    if(id==='koi')tail.biteDrive={value:context.koiBites}
-   if(stride)tail.hermitStride={value:stride}
+   if(stride){
+    tail.hermitStride={value:stride}
+    tail.shelterPose={value:context.shelter.pose}
+    tail.shellShade={value:context.shelter.shade}
+   }
    if(feet)Object.assign(tail,feet)
    if(fins)Object.assign(tail,fins)
    if(id==='walrus')tail.restPose={value:context.haul.pose}
@@ -234,8 +251,10 @@ function windowLife(context,targets,area,clock,pelagic){
     tail.archerSpit={value:0}
     tail.archerBite={value:0}
    }
-   const paint=id==='beluga'?{...context,skinDecl:skinDecl+'uniform float belugaFace[3];'}:context
-   info=colony(paint,id,lengths[id],shape,move,eastSkin(id,skin),'restAxis=normal;'+motion,acting,tail)
+   const paint=id==='beluga'?{...context,skinDecl:skinDecl+'uniform float belugaFace[3];'}:
+    stride?{...context,skinDecl:skinDecl+'uniform float shellShade['+stride.length+'];'}:context
+   const shade=stride?'col*=1.-vec3(.405,.336,.281)*shellShade[int(individual)];':''
+   info=colony(paint,id,lengths[id],shape,move,eastSkin(id,skin)+shade,'restAxis=normal;'+motion,acting,tail)
    if(slotted.has(id))colonySlots(info)
   }
   const pose=new Object3D()
@@ -543,6 +562,7 @@ export function eastTank(area,targets,pelagic){
   if(i<2)context.axes=context.shadows.map(()=>new Vector4())
   if(i===1){
    context.rayShadows=lengths['lagoon-ray'].map(()=>new Vector4())
+   context.shelter=hermitShelter(eastPose,lengths.hermit,lengths['reef-pup'])
    context.siftMark=new Vector4()
    clock.trigger='ray-forage'
    clock.start=firstSift-2.87
@@ -562,7 +582,10 @@ export function eastTank(area,targets,pelagic){
   if(i===4)context.koiBites=new Float32Array(lengths.koi.length)
   windowLife(context,targets,area,clock,pelagic)
   if(i===0)strike(context,clock,hunt,targets.get('archer').info.o)
-  if(i===1)addRayForage(context,targets,clock)
+  if(i===1){
+   addRayForage(context,targets,clock)
+   addShelterView(context,targets,clock)
+  }
   if(i===3)addBelugaRings(context,targets,clock,context.play)
   if(i===4)petals(context,clock,ring)
  }

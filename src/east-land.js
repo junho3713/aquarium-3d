@@ -4,8 +4,9 @@ import {sandbar,coralBeach,mangroves,mudflat,islandSky,beachShade,coastalSurface
 import {garden,gardenBed,gardenSurface,cherrySurface,gardenCurrent,shoreProfile} from './pond-garden.js'
 import {silverSchool} from './cretaceous-shoal.js'
 import {isletShoal} from './islet-shoal.js'
-import {isletCoral,isletCoralShade,shoreShadow,sandStars} from './islet-coral.js'
+import {isletCoral,isletCoralShade,shoreShadow,sandStars,shellBed} from './islet-coral.js'
 import {trimBuriedStones} from './pond-culling.js'
+import {passingShade} from './hermit-shelter.js'
 import * as T from 'three'
 import {tau} from './brook-kit.js'
 const {sin,cos}=Math
@@ -118,6 +119,9 @@ export function landscape(context,i,area){
  const {grid,add,flush,roll}=k
  backdrop(context,i,area)
  const edge=area.span/2-.22,back=area.depth-.14
+ // The wall cavity is wider than the actual seabed. Frame the sand
+ // from above, keeping the full cavity for walkway visibility tests.
+ context.deckBounds=[new T.Vector3(-edge+.012,0,-back+.012),new T.Vector3(edge-.012,area.height,-.012)]
  const depth=level.value
  const beach=i===1,ice=i===3,deep=i===2
  const rock=slate[i]
@@ -195,6 +199,7 @@ export function landscape(context,i,area){
   const flats=shoreProfile(terrain,columns)
   context.sandHeight=flats.height
   sandStars(k,flats)
+  shellBed(k,flats)
  }
  if(i===4)context.pondHeight=garden(k,terrain,columns)
  const land=flush(null,false,material(`
@@ -236,6 +241,15 @@ export function landscape(context,i,area){
      vec3 soil=col*(1.+delta)+glint;
      soil*=1.-.43*stones*(1.-smoothstep(.83,1.63,length(r+vec2(.063,-.037))/size));
      soil=mix(soil,grit*(.86+.34*r.x/size),.76*pebble);
+     ${beach?`
+     // Resolve the finer carbonate grit only on the close sand flats.
+     float fine=1.-smoothstep(.00037,.00138,length(fwidth(bed)));
+     if(fine>0.&&L.y<.56){
+      vec2 fleck=ns(bed*831.).rg;
+      float mica=smoothstep(.81,.976,fleck.y)*smoothstep(.54,.81,fleck.x);
+      soil*=1.+fine*(.299*(fleck.x-.5)+.132*(fleck.y-.5));
+      soil+=vec3(.251,.223,.16)*mica*fine;
+     }`:''}
      ${i===0?`
      // Reuse the fine sand sample to darken wet silt and catch a few
      // glints from grains without adding a texture lookup on the bank.
@@ -267,6 +281,13 @@ export function landscape(context,i,area){
        // Project the nearest walking toe into local body lengths. Work
        // only inside the animal footprint instead of scanning every leg.
        local*=.513;
+       ${beach?`
+       float retreat=1.-footprint.w;
+       vec2 opening=local*(1.-.35*retreat)-vec2(.10*retreat+.049,-.032);
+       vec2 lip=vec2(.84*opening.x+.53*opening.y,-.53*opening.x+.84*opening.y);
+       lip*=vec2(1.55,.84);
+       col*=1.-.69*nearBed*(1.-smoothstep(.0,.013,dot(lip,lip)));
+       `:''}
        float leg=clamp(floor((${beach?'.279':'.238'}-local.x)/${beach?'.453':'.196'}+.5),0.,${beach?'1.':'3.'});
        float pair=sign(local.y)*(1.-2.*mod(leg,2.));
        float lift=max(0.,pair*(axis.z-1.));
@@ -275,7 +296,8 @@ export function landscape(context,i,area){
        vec2 delta=vec2(local.x-${beach?'.279':'.238'}+leg*${beach?'.453':'.196'},abs(local.y)-toe+.043*lift);
        float fade=1.-smoothstep(.024,.732,lift);
        float foot=1.-smoothstep(.0,.0019+.003*lift,dot(delta,delta));
-       col*=1.-.55*footprint.w*(1.-smoothstep(.0,1.27,r2));
+       ${beach?'fade*=footprint.w;':''}
+       col*=1.-.55*${beach?'':'footprint.w*'}(1.-smoothstep(.0,1.27,r2));
        col*=1.-.56*foot*fade*nearBed;
       }
      }`:context.contacts?`
@@ -308,6 +330,10 @@ export function landscape(context,i,area){
    col*=U.y*(1.-.092*pow(sat(seam),5.));
    ${ice?`if(L.y>eastLevel){${floeShade}}`:''}
   }else if(type==7.)col=B*1.28;
+  ${beach?`else if(type==16.){
+   col=B*(.397+.416*lit+.21*top+.13*noiseA+.097*speck);
+   col*=.95+.052*sin(92.*U.y+noiseA*4.);
+  }`:''}
   else if(type==8.){
    float fault=L.y+.149*L.x+.138*L.z+.11*noiseA;
    float band=sin(18.*fault+1.4*sin(fault*5.1));
@@ -329,6 +355,7 @@ export function landscape(context,i,area){
   }`:''}
   ${i<2?coastalSurface:''}
   ${i===0?tidalShade:beach?beachShade:deep?reefShade:ice?iceShade:gardenSurface}
+  ${context.shelter?'if((type==0.||type==16.)&&L.y<.56&&L.z> -5.8){'+passingShade+'}':''}
   float raysA=caustic(P,1.829);
   col*=mix(1.,.759+.53*raysA,sub);
   col*=.73+.27*smoothstep(.13,.434,L.y);
@@ -340,8 +367,10 @@ export function landscape(context,i,area){
   ...(context.axes?{bedAxes:{value:context.axes}}:{}),
   ...(context.contacts?{webContacts:{value:context.contacts}}:{}),
   ...(ice?{ivoryTips:{value:context.haul.tips}}:{}),
+  ...(context.shelter?{pupShadows:{value:context.shelter.shadows}}:{}),
   ...(beach?{rayShadows:{value:context.rayShadows},siftMark:{value:context.siftMark}}:{})},'uniform float eastLevel;'+
   (beach?'uniform vec4 rayShadows[2],siftMark;':'')+
+  (context.shelter?'uniform vec4 pupShadows['+context.shelter.shadows.length+'];':'')+
   (context.axes?'uniform vec4 bedAxes['+context.axes.length+'];':'')+
   (context.contacts?'uniform vec4 webContacts['+context.contacts.length+'];':'')+
   (ice?'uniform sampler2D plumage;uniform vec4 ivoryTips[2];':'')+

@@ -263,6 +263,59 @@ export function sandStars(k,bed){
  g.attributes.tint.array.set(tone)
 }
 
+// Empty, half-buried valves among the broken grains. The ribs run all
+// the way from the hinge to the scalloped rim. Sample the triangulated
+// sand under every point, so even a chipped corner can't float.
+export function shellBed(k,bed){
+ const chalk=[1.04,.914,.734],pink=[1.078,.59,.407],ochre=[.748,.496,.279]
+ const pieces=[
+  [-2.956,-1.643,.057,1.03,13,pink],[-2.679,-1.516,.039,-.55,10,chalk],
+  [-3.283,-1.069,.038,3.87,11,ochre],[-.689,-1.117,.044,1.89,12,chalk],
+  [.641,-1.156,.035,4.38,10,pink],[2.694,-1.457,.046,5.52,12,ochre]
+ ]
+ for(const [x,z,size,yaw,ribs,col] of pieces){
+  const n=2*ribs,m=8
+  const g=k.grid(n,m,(u,v)=>{
+   const a=(u-.5)*2.17,angle=yaw+a
+   const ridge=.5+.5*cos(u*tau*ribs)
+   const r=size*(.057+.943*v)*(1-.087*a*a+.031*ridge+.031*sin(7*a+yaw))
+   const X=x+r*cos(angle),Z=z+r*sin(angle)
+   const arch=sin(PI*u)**.49*sin(PI*v**.774)
+   const h=size*(arch*(.225+.049*ridge+.034*a)-.024-.048*v**6)
+   return [X,bed.height(X,Z)+h,Z]
+  })
+  gridNormals(g)
+  k.add(g,(x,y,z,i)=>{
+   const v=Math.floor(i/(n+1))/m,rib=i%(n+1)
+   const root=.68+.26*v+.105*cos(19*v+.27*rib)-.144*(rib%2)
+   return col.map(c=>c*root+.209*v**5)
+  },16,(_x,_y,_z,i)=>Math.floor(i/(n+1))/m)
+ }
+ // Separate seed: changing the scatter must not rearrange the shoal.
+ let seed=531
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const chips=[chalk,pink,ochre,[.42,.354,.302],[.759,.722,.652]]
+ const xyz=[],tints=[],faces=[]
+ for(const [x,z] of pieces)for(let j=0;j<22;j++){
+  const angle=random()*tau,r=.049+.231*random(),span=.002+.009*random()**2
+  const cx=x+r*cos(angle),cz=z+r*sin(angle),a=random()*tau
+  const origin=xyz.length/3,tint=chips[Math.floor(random()*chips.length)]
+  xyz.push(cx,bed.height(cx,cz)+.168*span,cz)
+  tints.push(...tint)
+  for(let i=0;i<6;i++){
+   const dx=cos(i*PI/3)*span*(.36+.19*random()),dz=sin(i*PI/3)*span*(.16+.18*random())
+   const X=cx+dx*cos(a)+dz*sin(a),Z=cz-dx*sin(a)+dz*cos(a)
+   xyz.push(X,bed.height(X,Z)-.052*span,Z)
+   tints.push(.64*tint[0],.64*tint[1],.64*tint[2])
+   faces.push(origin,origin+1+(i+1)%6,origin+1+i)
+  }
+ }
+ const g=new BufferGeometry().setAttribute('position',new Float32BufferAttribute(xyz,3)).setIndex(faces)
+ gridNormals(g)
+ k.add(g,chalk,16,.43)
+ g.attributes.tint.array.set(tints)
+}
+
 // Keep the broad pigment and pale growth rims visible at a distance.
 // Resolve the tiny, recessed corallite cups only at close range.
 export const isletCoralShade=`

@@ -97,6 +97,24 @@ test('overhead camera stays inside translated and rotated tanks and restores the
   assert.equal(lens.deck,tanks[0])
  }
 })
+test('the overhead window stays on the sand at the edges of every east exhibit',()=>{
+ const lens=new Overlook()
+ for(const area of east){
+  lens.select(decks.get(area.room))
+  const {group}=lens.deck
+  for(const aspect of [.46,1,1.78,2.49]){
+   lens.reset()
+   for(const sign of [0,-1,1]){
+    lens.pan(sign*42,sign*42)
+    const cam=lens.frame(aspect)
+    for(const x of [-1,1])for(const y of [-1,1]){
+     const p=group.worldToLocal(new T.Vector3(x,y,0).unproject(cam))
+     assert.ok(Math.abs(p.x)<area.span/2-.22&&p.z<0&&p.z> -area.depth+.14)
+    }
+   }
+  }
+ }
+})
 test('tilted cameras clip the same lid even in a seven pixel pick and restore the saved angle',()=>{
  const lens=new Overlook()
  for(const tanks of decks.values())for(const tank of tanks){
